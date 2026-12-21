@@ -1,0 +1,263 @@
+'use strict';
+/* The showroom (models.html): the models on the wallpaper's own track, under its sky and lights, built by the same
+   code. Not part of the wallpaper: only looked at (and driven by the tests and the review sheets).
+
+   ?m=    what stands on the track, coupled in a row: names separated by commas, each `name[:cargo][@livery][~]`
+          (`:*` every cargo of it, `~` turned end for end), or `all` (default), or `theme:soviet`
+   ?view= fit | cruise | high | close | side | front | top   (or ?az= ?el= ?d= ?look=x,y,z)
+   ?hour= the sun's hour (12);  ?doors=1  ?panto=0  ?load=0.5  ?kmh=60  ?livery=N (each vehicle's N-th livery)
+   Drag turns the view, the wheel zooms, the buttons do the rest. */
+let renderer,
+  scene,
+  T = 0,
+  ready = false,
+  shadersReady = false;
+
+const SHOW = (() => {
+  const DEG = Math.PI / 180,
+    num = (k, d) => (URLQ.has(k) ? +URLQ.get(k) : d);
+  const VIEWS = {
+    // az (0: from ahead, 90: from the camera's side of the line), el, distance, the height looked at
+    cruise: [90, 4.8, 150, 12],
+    high: [90, 34, 230, 4],
+    close: [58, 11, 46, 2.4],
+    side: [90, 3, 40, 2.6],
+    front: [14, 8, 34, 2.6],
+    top: [90, 62, 60, 2],
+  };
+  const st = {
+    v: num('kmh', 0) / 3.6,
+    doors: num('doors', 0),
+    pantograph: num('panto', 1),
+    load: num('load', 1),
+    night: 0,
+  };
+  const S = {
+    cam: null,
+    row: null,
+    spec: URLQ.get('m') || 'all',
+    livery: num('livery', 0),
+    hour: num('hour', 12),
+    az: 90,
+    el: 5,
+    d: 80,
+    look: [0, 3, 0],
+    st,
+    VIEWS,
+  };
+  let pipe, pass;
+  const target = new THREE.Vector3();
+
+  /* the row asked for → STOCK.consist's list */
+  function parse(spec) {
+    const out = [];
+    let names = spec.split(',').filter(Boolean);
+    if (spec === 'all') names = STOCK.names();
+    else if (spec.startsWith('theme:')) names = STOCK.names().filter(n => STOCK.DEFS[n].theme === spec.slice(6));
+    for (let n of names) {
+      const flip = n.endsWith('~');
+      if (flip) n = n.slice(0, -1);
+      const [a, livery] = n.split('@'),
+        [name, cargo] = a.split(':'),
+        d = STOCK.DEFS[name];
+      if (!d) continue;
+      const keys = Object.keys(d.liveries),
+        lv = livery || keys[S.livery % keys.length];
+      if (cargo === '*') for (const c of d.cargo || ['']) out.push({ name, cargo: c, livery: lv, flip });
+      else out.push({ name, cargo, livery: lv, flip });
+    }
+    return out;
+  }
+  function build() {
+    if (S.row) {
+      scene.remove(S.row.group);
+      S.row.dispose();
+    }
+    S.row = STOCK.consist(parse(S.spec), { seed: 1 });
+    S.row.group.position.set(S.row.length / 2, LAND.RAIL_Y, LAND.TRACKS.ours);
+    scene.add(S.row.group);
+    info();
+  }
+  function view(name) {
+    if (name === 'fit') {
+      const tanH = Math.tan(11 * DEG) * (S.cam.aspect || 1.78);
+      [S.az, S.el, S.d, S.look[1]] = [90, 5, Math.max(34, (S.row.length / 2 + 2.5) / tanH), 3];
+    } else [S.az, S.el, S.d, S.look[1]] = VIEWS[name];
+    S.look[0] = 0;
+    S.look[2] = LAND.TRACKS.ours;
+  }
+  function place() {
+    const a = S.az * DEG,
+      e = S.el * DEG,
+      c = Math.cos(e) * S.d;
+    target.set(S.look[0], S.look[1], S.look[2]);
+    S.cam.position.set(target.x + Math.cos(a) * c, target.y + Math.sin(e) * S.d, target.z + Math.sin(a) * c);
+    S.cam.lookAt(target);
+    S.cam.updateMatrixWorld();
+  }
+  /* the hour: the sun over a line that runs east at 52° north in June, the lamps and windows by it */
+  function light() {
+    const lon = 40,
+      ms = Date.UTC(2026, 5, 21) + (S.hour - lon / 15) * 3600e3;
+    SKY.update(ms, 52, lon, 90);
+    st.night = 1 - smoothstep(-5, 3, SKY.state.el);
+    KIT.light(st.night, SKY.P.zen, SKY.P.hor);
+  }
+  function info() {
+    const el = document.getElementById('info');
+    if (!el || !S.row) return;
+    const rows = S.row.vehicles.map(
+      v =>
+        `${v.def.title.padEnd(28)} ${v.name}${v.cargo ? ':' + v.cargo : ''}@${v.livery}  ${v.length.toFixed(2)} m  ${v.tris} tris`
+    );
+    rows.push(
+      `${S.row.vehicles.length} vehicles · ${S.row.length.toFixed(1)} m · ${S.row.vehicles.reduce((a, v) => a + v.tris, 0)} triangles`
+    );
+    el.textContent = rows.slice(-9).join('\n');
+  }
+  function buttons() {
+    const bar = document.getElementById('bar'),
+      label = t => (bar.appendChild(document.createElement('span')).textContent = t),
+      btn = (t, fn, on) => {
+        const b = document.createElement('button');
+        b.textContent = t;
+        b.onclick = () => {
+          fn();
+          for (const x of bar.querySelectorAll('button')) x.classList.toggle('on', !!(x._on && x._on()));
+        };
+        b._on = on;
+        bar.appendChild(b);
+      };
+    label('view');
+    for (const k of ['fit', ...Object.keys(VIEWS)]) btn(k, () => view(k));
+    label('hour');
+    for (const h of [12, 17, 21.2, 23])
+      btn(
+        String(h),
+        () => {
+          S.hour = h;
+          light();
+        },
+        () => S.hour === h
+      );
+    label('');
+    btn(
+      'doors',
+      () => (S.doorsTo = S.doorsTo ? 0 : 1),
+      () => !!S.doorsTo
+    );
+    btn(
+      'pantograph',
+      () => (S.pantoTo = S.pantoTo === 0 ? 1 : 0),
+      () => S.pantoTo !== 0
+    );
+    btn('load', () => (S.loadTo = S.loadTo === 0 ? 1 : S.loadTo === 1 ? 0.5 : 0));
+    btn(
+      'run',
+      () => (st.v = st.v ? 0 : 60 / 3.6),
+      () => st.v > 0
+    );
+    btn('livery', () => {
+      S.livery++;
+      build();
+    });
+    for (const x of bar.querySelectorAll('button')) x.classList.toggle('on', !!(x._on && x._on()));
+  }
+  function init() {
+    const canvas = document.getElementById('c');
+    renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: URLQ.get('gl') === 'webgl2' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    scene = new THREE.Scene();
+    S.cam = new THREE.PerspectiveCamera(22, 1, 2, 90000);
+    SKY.init(scene);
+    LAND.init(scene);
+    S.doorsTo = st.doors;
+    S.pantoTo = st.pantograph;
+    S.loadTo = st.load;
+    build();
+    light();
+    resize();
+    view(URLQ.get('view') || 'fit');
+    if (URLQ.has('az')) S.az = num('az');
+    if (URLQ.has('el')) S.el = num('el');
+    if (URLQ.has('d')) S.d = num('d');
+    if (URLQ.has('look')) S.look = URLQ.get('look').split(',').map(Number);
+    place();
+    LAND.update(S.cam, Infinity);
+    pass = THREE.TSL.pass(scene, S.cam, { samples: 4 });
+    pipe = new THREE.RenderPipeline(renderer);
+    pipe.outputNode = pass;
+    buttons();
+    let drag = null;
+    canvas.addEventListener('pointerdown', e => {
+      drag = [e.clientX, e.clientY, S.az, S.el];
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag) return;
+      S.az = drag[2] + (e.clientX - drag[0]) * 0.3;
+      S.el = clamp(drag[3] + (e.clientY - drag[1]) * 0.25, 0.5, 89);
+    });
+    canvas.addEventListener('pointerup', () => (drag = null));
+    canvas.addEventListener('wheel', e => (S.d = clamp(S.d * (e.deltaY > 0 ? 1.1 : 0.9), 8, 600)));
+    addEventListener('resize', resize);
+    ready = true;
+    renderer.init().then(async () => {
+      try {
+        await pass.compileAsync(renderer);
+      } catch (e) {
+        console.warn('shader warm-up failed', e);
+      }
+      renderFrame();
+      shadersReady = true;
+      let last = 0;
+      if (!URLQ.has('noloop'))
+        renderer.setAnimationLoop(ms => {
+          step(Math.min(0.1, (ms - last) / 1000 || 0));
+          last = ms;
+          renderFrame();
+        });
+    });
+  }
+  function resize() {
+    const w = innerWidth,
+      h = innerHeight;
+    if (!(w > 0 && h > 0)) return;
+    renderer.setSize(w, h, false);
+    S.cam.aspect = w / h;
+    S.cam.updateProjectionMatrix();
+  }
+  const toward = (x, to, dt, rate) => (x < to ? Math.min(to, x + dt * rate) : Math.max(to, x - dt * rate));
+  function tick(dt) {
+    st.doors = toward(st.doors, S.doorsTo, dt, 0.7);
+    st.pantograph = toward(st.pantograph, S.pantoTo, dt, 0.35);
+    st.load = toward(st.load, S.loadTo, dt, 0.4);
+    S.row.tick(dt, st);
+  }
+  function draw() {
+    place();
+    LAND.update(S.cam, 1);
+    SKY.place(S.cam, target);
+    pass.camera = S.cam;
+    pipe.render();
+  }
+  Object.assign(S, { init, build, view, place, light, tick, draw, parse });
+  return S;
+})();
+
+function renderFrame() {
+  SHOW.draw();
+}
+function step(dt) {
+  T += dt;
+  SHOW.tick(dt);
+}
+/* a mesh that is gone for good: three keeps a record of every object it drew until its material is disposed */
+function forget(mesh) {
+  const all = renderer._objects && renderer._objects._renderObjects;
+  if (all) for (const r of all) if (r.object === mesh) r.dispose();
+}
+SHOW.init();

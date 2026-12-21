@@ -22,7 +22,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → stock-soviet → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -36,7 +36,11 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, save / load per hemisphere, `advance` (time away) |
 | `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
 | `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry |
-| `js/train.js` | `STANDIN` (box consists of stage 1), `TRAIN` (the visible train, its speed following the journey, ≤ 120 km/h on screen), `ONCOMING` (a train the other way now and then) |
+| `js/kit.js` | `KIT`: the one writer of model geometry and the one material — templates (welded, without paint), liveries as colour slots, bones (rigid parts moved in the vertex shader), kinds (`KIND`, `GLASS`, `LAMP`, `RIB`) — see "The models" |
+| `js/stock.js` | `PARTS` (wheelsets, bogies, coupler, buffers, tanks, ladders, pantograph) and `STOCK`: `def` / `make` / `consist` |
+| `js/stock-soviet.js` | the Soviet theme's vehicles (stage 2.1: passenger electric, open sleeper, gondola, flat wagon with its loads) |
+| `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
+| `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise and high poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
@@ -48,7 +52,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=4`.
+  (WE's CEF caches aggressively). Current: `v=5`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -100,8 +104,8 @@ Reply to the user in Russian; code, docs and commits stay English.
   instances rewritten; `STATS.built` counts builds. Nothing tall on the camera's side (z > 0): it would hide the train.
 - **Double track**: `LAND.TRACKS` — our train keeps right on the camera's side (`ours` +2.05), what comes the other
   way runs on the far track (`other` −2.05); left-hand running (Japan, India, Britain…) swaps them in stage 6.
-  `ONCOMING` (train.js): one pooled stand-in consist shown while it passes, every 70–220 s, 55–100 km/h; stage 7 brings
-  the real traffic. `STANDIN` builds the box consists of stage 1 (replaced by the models stage).
+  `ONCOMING` (train.js): one pooled freight consist shown while it passes, every 70–220 s, 55–100 km/h; stage 7 brings
+  the real traffic.
 - Floating origin: `ORIGIN.x` moves by whole `STEP`s (2000 m) when the train passes; `LAND.rebase` / `CAM.rebase`.
 - Sky time (property `timemode`): **local** — now, at the train's position (the sun as it really stands there);
   **pc** — the PC clock's hour as local solar time wherever the train is. `?hour=H` forces H o'clock local solar time
@@ -110,6 +114,29 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Camera: `?cam=cruise|high` forces a pose. Stage 1 rises while the train stands (dwell / arrived); stage 4 rises ahead
   of stations, junctions and borders.
 - Tests run the WebGL 2 backend with `?noloop` (no frame loop; `__t.sim` steps, `__t.render` draws a frame).
+
+## The models (stage 2; the brief and the catalogue: `MODELS.md`)
+- A model is **code**, written through `KIT` (`js/kit.js`) into a **template**; `KIT.mesh(template, livery)` is one
+  mesh, **one draw call**, all with the one kit material (one pipeline for every model, warmed with the scene).
+  Vertex buffers: position, normal, `kit` (kind + 16 · bone, a, b, c), `kitc` (colour, sRGB bytes) — 4 of the 8.
+- Per mesh, read by the shader from `userData` (TSL `userData` / `referenceBuffer`): `kitA` (metres run → the wheels'
+  faces turn; cab light; –; seed of its windows), `kitL` (front white, front red, rear white, rear red lamps),
+  `kitB` (16 bone matrices, written by `KIT.pose` from `userData.bones`). **Never** a material, a colour or a geometry
+  changed at run time; a new moving part is a bone, a new look is a kind / mode in the shader.
+- `KIT.light(night, skyUp, skyLow)` after every `SKY.update` (`setSky` in main.js): windows and lamps by `U.night`,
+  the glass mirrors the sky's two colours. `KIT.U.lit` = the share of saloon windows lit.
+- **Adding a vehicle**: `STOCK.def` in its theme's file (frame: +X front, origin on the rail top at its centre;
+  `K.side` / `K.end` for what sits on walls; `K.sym` for both sides; `PARTS` for the running gear), liveries as slots,
+  a `pose(bones, st)` for what moves; look at it in `models.html` from every side, by day and at `?hour=23`; run
+  `tests/models.spec.js` (budget, unit normals, faces outward, no zero-area triangle, envelope, same twice — for every
+  cargo). A new theme adds its gauge's envelope to `ENVELOPE` there.
+- Offsets on a wall: ≥ 1 cm between layers (paint band, frame, glass) — the depth buffer is good for millimetres at
+  the camera's 150–300 m, not less.
+- Showroom: `models.html?m=sov-electric,sov-sleeper@blue,sov-flat:logs,sov-gondola:ore~` (`:cargo`, `:*` every cargo,
+  `@livery`, `~` turned round; `all`, `theme:soviet`), `view=fit|cruise|high|close|side|front|top` or
+  `az= el= d= look=x,y,z`, `hour=`, `doors=1`, `panto=0`, `load=0.5`, `kmh=60`, `livery=N`; drag and wheel.
+- Not there yet (noted for the stages that need them): the headlight's beam and the windows' light on the ground
+  (stage 7), bogies turning on a turnout (stage 6), text on models (stage 4).
 
 ## Journey (stage 0 state; the two clocks proper come in stage 3)
 - Geographic progress: km at the edge's speed (land 70, bridge 60, ferry 28 km/h; themes bring their own in stage 5)
@@ -128,8 +155,10 @@ Reply to the user in Russian; code, docs and commits stay English.
   `requestAnimationFrame` (`__t.sim(sec)` = `step(0.05)` per tick), storage cleared on the first load, any page error
   fails the test.
 - `world.spec.js` (pure world over the baked data), `journey.spec.js` (map, click, running, time away, hemispheres),
-  `repo.spec.js` (cache-buster, load order line above, properties, labels, comments, formatting).
-- Review sheets: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (git-ignored).
+  `scene.spec.js` (the corridor, the camera, the sun, the oncoming train, the time of day), `models.spec.js` (every
+  vehicle; boots `models.html`: `wp.boot({ page: 'models.html', query })`), `repo.spec.js` (cache-buster — the
+  showroom's tags too, load order line above, properties, labels, comments, formatting).
+- Review sheets: `tools/test.ps1 -c tools/preview.config.js [-g models]` → `review/*.png` (git-ignored).
 - Preview: `python tools/serve.py 8779` (no-store: `python -m http.server` lets the browser keep old scripts), open
   `http://localhost:8779/`. URL params: `?hemi=W`, `?ts=60`, `?seed=N`, `?hour=14`, `?cam=high`, `?gl=webgl2`, `?noloop`.
 - **Read the pictures**: after a visual change, screenshot it and look; a passing test says nothing about the look.
@@ -163,7 +192,9 @@ what was done, and what comes next — and wait for their word before the next s
    UTC, the camera's cruise view and its rise while the train stands, the mini map + full map, settings drawer.
 2. **Models** — every model the wallpaper needs, built in code: the brief is **`MODELS.md`** (conventions, budgets,
    the catalogue: five themes of rolling stock, railway infrastructure, stations, the land kit, the showroom). The user
-   runs this stage on a stronger model for quality; it has sub-stages of its own, each stopped for review.
+   runs this stage on a stronger model for quality; it has sub-stages of its own (`MODELS.md` §8), each stopped for
+   review: **2.1 kit & showroom ✅** (+ the first four Soviet vehicles, running in the wallpaper), 2.2 the rest of the
+   Soviet theme, 2.3 the other four themes, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

@@ -1,0 +1,966 @@
+'use strict';
+/* The kit: one writer of geometry and one material for everything that is modelled (rolling stock now; stations,
+   infrastructure and the land kit later). Nothing is loaded: a model is code, and the same code gives the same model.
+
+   A builder opens the writer (`KIT.open`), writes parts in the frame on top of the stack (`KIT.at`), and closes it into
+   a **template** (`KIT.close`). A template is the geometry without its paint: every vertex has a place, a normal, a
+   `kit` = (kind + 16 · bone, a, b, c) and either a colour of its own or a **livery slot** ('body', 'band', 'roof'…).
+   `KIT.mesh(template, livery)` gives a mesh: its geometry shares the template's buffers and brings only the colours
+   (one small buffer per livery, cached) — so a model is made once, a livery costs a colour buffer, a mesh nothing.
+
+   - **kind** (`KIND`): what a face is made of; the one material (`KIT.material`) shades them all — painted steel (with
+     ribs, grime, dust low down), bare metal, glass (the sky by day, lit by night, each window its own), lamps
+     (emissive: lamps are not lights), black rubber, wheels (their faces turn in the shader).
+   - **bone**: what moves. A part written inside `KIT.rig(bone, …)` follows that bone: a rigid transform about the
+     bone's pivot, set per mesh (`KIT.pose`) and applied in the vertex shader — doors, pantographs, loads take no draw
+     call of their own and no geometry is rewritten. ≤ 16 bones a model (bone 0 stands still).
+   - per mesh (`userData`): `kitA` = (metres run — the wheels turn by it, the cab's light 0–1, spare, a seed for its
+     windows), `kitL` = (front white, front red, rear white, rear red lamps, 0–1), `kitB` = the bones' matrices.
+
+   Frame of a model: metres, +Y up; vehicles +X the front, origin at the centre on the rail top. Faces are wound
+   outward (the material is one-sided; a test checks). No Math.random. */
+
+const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5 };
+/* what a pane of glass is (kit.b): a saloon window (lit by night, each by its own chance, people and seats inside), a
+   cab (dark by night but for the glow of its desk), frosted (a lavatory), dark (an engine room), a doorway (what is
+   seen when a door is open: dark by day; by night the vestibule under its one lamp, not a lit panel), a vestibule's
+   window (in the door: dimly lit by night) */
+const GLASS = { saloon: 0, cab: 1, frosted: 2, dark: 3, doorway: 4, vestibule: 5 };
+/* what switches a lamp (kit.a): the night, or one of the vehicle's own — white and red at its front end (fw, fr), white
+   and red at its rear end (rw, rr): a locomotive shows white ahead and a train red behind, whichever way a vehicle is
+   turned in it */
+const LAMP = { night: 0, fw: 1, fr: 2, rw: 3, rr: 4 };
+/* which way a ribbed face's ribs repeat (kit.b; kit.a their pitch in metres, kit.c how deep they look) */
+const RIB = { y: 0, x: 1, z: 2 };
+
+const KIT = (() => {
+  const NB = 16; // bones a mesh
+  const BONE = 16; // kit.x = kind + BONE · bone
+  const WELD = 2000; // places are welded to 1 / WELD m
+  const TAU = Math.PI * 2;
+  let W = null;
+  const _a = new THREE.Vector3(),
+    _b = new THREE.Vector3(),
+    _m = new THREE.Matrix4(),
+    _l = new THREE.Matrix4(),
+    _q = new THREE.Quaternion(),
+    _e = new THREE.Euler(),
+    _c = new THREE.Color();
+
+  /* ---------- small vector helpers on [x, y, z] ---------- */
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  function unit(a) {
+    const l = Math.hypot(a[0], a[1], a[2]);
+    return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : null;
+  }
+  const faceN = (a, b, c) => unit(cross(sub(b, a), sub(c, a)));
+  const TINY = 1e-8; // m²: a triangle smaller than this is not written
+  const area = (a, b, c) => Math.hypot(...cross(sub(b, a), sub(c, a))) / 2;
+
+  /* ---------- the writer ---------- */
+  function open(seed = 1) {
+    W = {
+      P: [],
+      N: [],
+      K: [],
+      C: [],
+      S: [],
+      H: [],
+      m: new THREE.Matrix4(),
+      nm: new THREE.Matrix3(),
+      flip: false,
+      stack: [],
+      slots: [''],
+      bones: [{ name: 'root', pivot: [0, 0, 0], parent: -1 }],
+      bone: 0,
+      col: { slot: 0, rgb: [255, 255, 255], shade: 1 },
+      k: [0, 0, 0, 0],
+      rnd: seeded(seed),
+    };
+    return API;
+  }
+  const INKS = new Map();
+  /* the colour and the kind of what is written next. `col`: a hex number or '#rrggbb' — its own colour — or a livery
+     slot's name, with a shade if wanted: 'body', 'body*0.8' */
+  function ink(col, kind = KIND.paint, a = 0, b = 0, c = 0) {
+    let k = INKS.get(col);
+    if (!k) {
+      if (typeof col === 'number') k = { name: '', rgb: [(col >> 16) & 255, (col >> 8) & 255, col & 255], shade: 1 };
+      else if (col[0] === '#') {
+        const n = parseInt(col.slice(1), 16);
+        k = { name: '', rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255], shade: 1 };
+      } else {
+        const [name, sh] = col.split('*');
+        k = { name, rgb: [255, 0, 255], shade: sh ? +sh : 1 };
+      }
+      INKS.set(col, k);
+    }
+    let slot = 0;
+    if (k.name) {
+      slot = W.slots.indexOf(k.name);
+      if (slot < 0) slot = W.slots.push(k.name) - 1;
+    }
+    W.col = { slot, rgb: k.rgb, shade: k.shade };
+    W.k = [kind, a, b, c];
+    return API;
+  }
+  /* a colour of its own, darker or lighter */
+  function shade(hex, f) {
+    const c = n => Math.max(0, Math.min(255, Math.round(n * f)));
+    return (c((hex >> 16) & 255) << 16) | (c((hex >> 8) & 255) << 8) | c(hex & 255);
+  }
+  /* the kind alone (the colour stays) */
+  function kind(kind, a = 0, b = 0, c = 0) {
+    W.k = [kind, a, b, c];
+    return API;
+  }
+  /* painted, ribbed: ribs `pitch` m apart repeating along `axis` (RIB), `depth` 0–1 */
+  function ribs(col, pitch, axis = RIB.y, depth = 0.6) {
+    return ink(col, KIND.paint, pitch, axis, depth);
+  }
+  /* glass: each pane written after this gets a number of its own (its chance to be lit) from the model's stream */
+  function glass(mode = GLASS.saloon, sill = 0, col = 0x101c24) {
+    return ink(col, KIND.glass, W.rnd(), mode, wy(sill));
+  }
+  function lampInk(col, channel = LAMP.night, gain = 1) {
+    return ink(col, KIND.lamp, channel, 0, gain);
+  }
+  /* a wheel's ink: its centre (in the frame on top) and radius go with every vertex, so its face can turn */
+  function wheelInk(col, cx, cy, r, spokes = 0) {
+    _a.set(cx, cy, 0).applyMatrix4(W.m);
+    return ink(col, KIND.wheel, _a.x, _a.y, r + 16 * spokes);
+  }
+  /* the model's height of a height in the frame on top (a window's sill, for the shader) */
+  function wy(y) {
+    return _a.set(0, y, 0).applyMatrix4(W.m).y;
+  }
+
+  /* a bone: a part that moves about `pivot` (in the frame on top), following `parent` (a bone's index) if given */
+  function bone(name, pivot = [0, 0, 0], parent = -1) {
+    if (W.bones.length >= NB) throw new Error('too many bones: ' + name);
+    _a.set(pivot[0], pivot[1], pivot[2]).applyMatrix4(W.m);
+    return W.bones.push({ name, pivot: [_a.x, _a.y, _a.z], parent }) - 1;
+  }
+  /* what `fn` writes follows bone `b` */
+  function rig(b, fn) {
+    const was = W.bone;
+    W.bone = b;
+    fn();
+    W.bone = was;
+    return API;
+  }
+
+  /* write `fn`'s parts in a frame of their own: a Matrix4, or [x, y, z, ry, rz, rx, s] */
+  function at(m, fn) {
+    W.stack.push([W.m.clone(), W.flip]);
+    W.m.multiply(m.isMatrix4 ? m : frame(...m));
+    W.nm.getNormalMatrix(W.m);
+    W.flip = W.m.determinant() < 0;
+    fn();
+    [W.m, W.flip] = W.stack.pop();
+    W.nm.getNormalMatrix(W.m);
+    return API;
+  }
+  function frame(x = 0, y = 0, z = 0, ry = 0, rz = 0, rx = 0, s = 1) {
+    return new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YZX')),
+      new THREE.Vector3(s, s, s)
+    );
+  }
+  /* both sides: fn(1) as it is, fn(−1) mirrored in z (the winding is kept right) */
+  function sym(fn) {
+    fn(1);
+    return at(new THREE.Matrix4().makeScale(1, 1, -1), () => fn(-1));
+  }
+  /* a wall's own plane: x along the model, y up, z out of the wall. `s` = 1: the wall at z = +hw; −1: at z = −hw,
+     mirrored (the same x on both sides) */
+  function side(s, hw, fn) {
+    return at(new THREE.Matrix4().makeScale(1, 1, s).setPosition(0, 0, s * hw), fn);
+  }
+  /* an end's plane: x across (to the right as seen from outside), y up, z out. `s` = 1: the front, at x = +X0 */
+  function end(s, x0, fn) {
+    return at(frame(s * x0, 0, 0, (s * Math.PI) / 2), fn);
+  }
+
+  function v(p, n) {
+    _a.set(p[0], p[1], p[2]).applyMatrix4(W.m);
+    _b.set(n[0], n[1], n[2]).applyMatrix3(W.nm).normalize();
+    W.P.push(_a.x, _a.y, _a.z);
+    W.N.push(_b.x, _b.y, _b.z);
+    W.K.push(W.k[0] + BONE * W.bone, W.k[1], W.k[2], W.k[3]);
+    W.C.push(W.col.rgb[0], W.col.rgb[1], W.col.rgb[2]);
+    W.S.push(W.col.slot);
+    W.H.push(W.col.shade);
+  }
+  /* one triangle, places and normals; counter-clockwise seen from outside */
+  function emit(a, na, b, nb, c, nc) {
+    v(a, na);
+    if (W.flip) {
+      v(c, nc);
+      v(b, nb);
+    } else {
+      v(b, nb);
+      v(c, nc);
+    }
+  }
+  function tri(a, b, c) {
+    const n = faceN(a, b, c);
+    if (n && area(a, b, c) > TINY) emit(a, n, b, n, c, n);
+    return API;
+  }
+  /* a flat quad a b c d round its edge, counter-clockwise seen from outside */
+  function quad(a, b, c, d) {
+    const n1 = faceN(a, b, c),
+      n2 = faceN(a, c, d),
+      n = n1 || n2;
+    // (a quad that closes to a point at one corner is one triangle)
+    if (n1 && area(a, b, c) > TINY) emit(a, n, b, n, c, n);
+    if (n2 && area(a, c, d) > TINY) emit(a, n, c, n, d, n);
+    return API;
+  }
+  /* a flat quad that faces `out`, whatever order its corners come in */
+  function quadO(a, b, c, d, out) {
+    const n = faceN(a, b, c) || faceN(a, c, d);
+    if (!n) return API;
+    return dot(n, out) < 0 ? quad(a, d, c, b) : quad(a, b, c, d);
+  }
+  /* a triangle of points with normals of their own ({ p, n }), wound to agree with them */
+  function sm(a, b, c) {
+    const f = faceN(a.p, b.p, c.p);
+    if (!f || area(a.p, b.p, c.p) <= TINY) return API;
+    if (dot(f, add(add(a.n, b.n), c.n)) < 0) emit(a.p, a.n, c.p, c.n, b.p, b.n);
+    else emit(a.p, a.n, b.p, b.n, c.p, c.n);
+    return API;
+  }
+
+  /* a box by its middle and size. o.t = [tx, tz]: the top drawn in by that much each way; o.skip: faces left out
+     ('+y-y': a part that stands on another keeps no bottom only if nothing can see or light it from below) */
+  function box(x, y, z, w, h, d, o = {}) {
+    const [tx, tz] = o.t || [0, 0],
+      X = w / 2,
+      Y = h / 2,
+      Z = d / 2,
+      sk = o.skip || '',
+      p = (sx, sy, sz) => [x + sx * (X - (sy > 0 ? tx : 0)), y + sy * Y, z + sz * (Z - (sy > 0 ? tz : 0))];
+    if (!sk.includes('+x')) quad(p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1));
+    if (!sk.includes('-x')) quad(p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), p(-1, -1, -1));
+    if (!sk.includes('+y')) quad(p(-1, 1, -1), p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1));
+    if (!sk.includes('-y')) quad(p(-1, -1, 1), p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1));
+    if (!sk.includes('+z')) quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1));
+    if (!sk.includes('-z')) quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1));
+    return API;
+  }
+  /* a box by its extents */
+  function slab(x0, x1, y0, y1, z0, z1, o) {
+    return box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, o);
+  }
+  /* a round bar from a to b: radii r0, r1, n sides, smooth; `caps` closes its ends */
+  function cyl(a, b, r0, r1 = r0, n = 10, caps = true) {
+    const ax = unit(sub(b, a));
+    if (!ax) return API;
+    const L = Math.hypot(...sub(b, a)),
+      e1 = unit(cross(ax, Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])),
+      e2 = cross(ax, e1),
+      sl = (r0 - r1) / L,
+      ring = (c, r, i) => {
+        const t = (i / n) * TAU,
+          d = add(mul(e1, Math.cos(t)), mul(e2, Math.sin(t)));
+        return { p: add(c, mul(d, r)), n: unit(add(d, mul(ax, sl))) };
+      },
+      back = mul(ax, -1);
+    for (let i = 0; i < n; i++) {
+      const p0 = ring(a, r0, i),
+        p1 = ring(a, r0, i + 1),
+        q0 = ring(b, r1, i),
+        q1 = ring(b, r1, i + 1);
+      sm(p0, q0, q1);
+      sm(p0, q1, p1);
+      if (caps && r0 > 0) emitO(a, p1.p, p0.p, back);
+      if (caps && r1 > 0) emitO(b, q0.p, q1.p, ax);
+    }
+    return API;
+  }
+  /* a flat triangle that faces `out` */
+  function emitO(a, b, c, out) {
+    const n = faceN(a, b, c);
+    if (!n || area(a, b, c) <= TINY) return;
+    if (dot(n, out) < 0) emit(a, out, c, out, b, out);
+    else emit(a, out, b, out, c, out);
+  }
+  /* a bar bent through points (a handrail, a pipe, a stay) */
+  function tube(pts, r, n = 5) {
+    for (let i = 0; i < pts.length - 1; i++) cyl(pts[i], pts[i + 1], r, r, n, true);
+    return API;
+  }
+
+  /* a skin over a grid of points g[i][j] (i along, j across): smooth where neighbouring faces agree within
+     `o.crease` degrees (default 40), an edge where they do not. o.closed: j wraps round. o.out: a direction its
+     outside faces, roughly (a closed skin finds its outside itself). o.cell(i, j): called before each cell — set the
+     ink there (a window in a nose, a band round a body); return false to leave the cell out. */
+  function surf(g, o = {}) {
+    const ni = g.length,
+      nj = g[0].length,
+      cj = o.closed ? nj : nj - 1,
+      cr = Math.cos(((o.crease ?? 40) * Math.PI) / 180),
+      J = j => (o.closed ? (j + nj) % nj : j),
+      F = [];
+    for (let i = 0; i < ni - 1; i++) {
+      F.push([]);
+      for (let j = 0; j < cj; j++) {
+        const a = g[i][j],
+          b = g[i + 1][j],
+          c = g[i + 1][J(j + 1)],
+          d = g[i][J(j + 1)];
+        F[i].push(unit(cross(sub(c, a), sub(d, b))));
+      }
+    }
+    // which way is out
+    let s = 0;
+    if (o.out) {
+      for (const r of F) for (const n of r) if (n) s += dot(n, o.out);
+    } else if (o.closed) {
+      for (let i = 0; i < ni - 1; i++) {
+        let mid = [0, 0, 0];
+        for (const p of g[i]) mid = add(mid, mul(p, 1 / nj));
+        for (let j = 0; j < cj; j++) if (F[i][j]) s += dot(F[i][j], sub(mix3(g[i][j], g[i + 1][J(j + 1)], 0.5), mid));
+      }
+    }
+    const sg = s < 0 ? -1 : 1;
+    // a corner's normal in a cell: the faces round that corner that agree with the cell's
+    const nrm = (i, j, ci, cjj) => {
+      const f = F[ci][cjj];
+      let n = [0, 0, 0];
+      for (const di of [-1, 0])
+        for (const dj of [-1, 0]) {
+          const ii = i + di;
+          let jj = j + dj;
+          if (ii < 0 || ii >= ni - 1) continue;
+          if (o.closed) jj = (jj + cj) % cj;
+          else if (jj < 0 || jj >= cj) continue;
+          const q = F[ii][jj];
+          if (q && dot(q, f) >= cr) n = add(n, q);
+        }
+      return mul(unit(n) || f, sg);
+    };
+    for (let i = 0; i < ni - 1; i++)
+      for (let j = 0; j < cj; j++) {
+        if (!F[i][j]) continue;
+        if (o.cell && o.cell(i, j) === false) continue;
+        const j1 = J(j + 1),
+          a = { p: g[i][j], n: nrm(i, j, i, j) },
+          b = { p: g[i + 1][j], n: nrm(i + 1, j, i, j) },
+          c = { p: g[i + 1][j1], n: nrm(i + 1, j + 1, i, j) },
+          d = { p: g[i][j1], n: nrm(i, j + 1, i, j) };
+        sm(a, b, c);
+        sm(a, c, d);
+      }
+    return API;
+  }
+  /* a shape turned round the frame's x axis: pts [[x, r], …]; n sides. A tank, a boiler, a dome, a lamp's housing. */
+  function lathe(pts, n = 12, o = {}) {
+    const g = pts.map(([x, r]) =>
+      Array.from({ length: n }, (_, j) => [x, r * Math.cos((j / n) * TAU), r * Math.sin((j / n) * TAU)])
+    );
+    return surf(g, { closed: true, crease: o.crease ?? 50, cell: o.cell });
+  }
+  /* a flat polygon (points in space, convex or star-shaped round its middle) that faces `out` */
+  function cap(pts, out) {
+    let mid = [0, 0, 0];
+    for (const p of pts) mid = add(mid, mul(p, 1 / pts.length));
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i],
+        b = pts[(i + 1) % pts.length],
+        n = faceN(mid, a, b);
+      if (!n || area(mid, a, b) <= TINY) continue;
+      if (dot(n, out) < 0) emit(mid, mul(n, -1), b, mul(n, -1), a, mul(n, -1));
+      else emit(mid, n, a, n, b, n);
+    }
+    return API;
+  }
+  /* the end of a body whose ring is the same left and right (point j mirrors point n − 1 − j): strips across, level
+     by level, so a raked windscreen stays a plane. `cols`: where each strip is cut across (0 … 1); o.cell(k, c) as in
+     `surf`. */
+  function capSym(ring, out, cols = [0, 1], o = {}) {
+    const n = ring.length;
+    for (let k = 0; k < Math.floor(n / 2); k++) {
+      const l0 = ring[k],
+        r0 = ring[n - 1 - k],
+        l1 = ring[k + 1],
+        r1 = ring[n - 2 - k];
+      if (k + 1 > n - 2 - k) break;
+      for (let c = 0; c < cols.length - 1; c++) {
+        if (o.cell && o.cell(k, c) === false) continue;
+        quadO(mix3(l0, r0, cols[c]), mix3(l0, r0, cols[c + 1]), mix3(l1, r1, cols[c + 1]), mix3(l1, r1, cols[c]), out);
+      }
+    }
+    return API;
+  }
+  /* a shape [[y, z], …] drawn out along x from x0 to x1, its ends closed (o.caps === false: left open). Edges are
+     hard unless o.crease says otherwise. A beam, a sill, a platform's edge. */
+  function prism(shape, x0, x1, o = {}) {
+    const g = [x0, x1].map(x => shape.map(([y, z]) => [x, y, z]));
+    surf(g, { closed: true, crease: o.crease ?? 1, cell: o.cell });
+    if (o.caps !== false) {
+      cap(g[0], [-1, 0, 0]);
+      cap(g[1], [1, 0, 0]);
+    }
+    return API;
+  }
+  /* an outline [[x, y], …] drawn out along z from z0 to z1, its faces closed: a bogie's side frame, a bracket */
+  function plate(outline, z0, z1) {
+    const g = [z0, z1].map(z => outline.map(([x, y]) => [x, y, z]));
+    surf(g, { closed: true, crease: 1 });
+    cap(g[0], [0, 0, -1]);
+    return cap(g[1], [0, 0, 1]);
+  }
+  /* a body drawn through rings: stations [{ x, ring: [[y, z], …] }] (or rings of points in space: `pts`), every ring
+     the same count. o.caps: 'both' | 'front' | 'back' | none; the rest as `surf`. */
+  function loft(st, o = {}) {
+    const g = st.map(s => s.pts || s.ring.map(([y, z]) => [s.x, y, z]));
+    surf(g, { closed: true, crease: o.crease ?? 40, cell: o.cell });
+    if (o.caps === 'both' || o.caps === 'back') cap(g[0], sub(g[0][0], g[1][0]));
+    if (o.caps === 'both' || o.caps === 'front') cap(g[g.length - 1], sub(g[g.length - 1][0], g[g.length - 2][0]));
+    return API;
+  }
+  /* the cross-section of a body, as a ring [[y, z], …] from the bottom of the left side (−z), up it, over the roof
+     and down the right side — the same left and right (see `capSym`):
+     hw half-width, y0 the bottom, y1 the cantrail (where the roof starts), y2 the roof's top; `ys` more heights up the
+     side (band edges: a cell row each), `n` the roof's segments over half of it, `tumble` how much narrower the bottom
+     is each side, `flat` the half-width of a flat middle of the roof, `pow` the roof's fullness (2: an ellipse). */
+  function section(o) {
+    const { hw, y0, y1, y2, ys = [], n = 5, tumble = 0, flat = 0, pow = 2 } = o,
+      left = [],
+      hs = [y0, ...ys.filter(y => y > y0 && y < y1).sort((a, b) => a - b), y1],
+      yt = o.tumbleY ?? y0 + (y1 - y0) * 0.35;
+    for (const y of hs) left.push([y, -(hw - tumble * clamp((yt - y) / (yt - y0), 0, 1))]);
+    for (let i = 1; i <= n; i++) {
+      const t = (i / n) * (Math.PI / 2),
+        z = flat + (hw - flat) * Math.pow(Math.cos(t), 2 / pow),
+        y = y1 + (y2 - y1) * Math.pow(Math.sin(t), 2 / pow);
+      if (i < n || flat > 0) left.push([y, -z]);
+    }
+    const ring = [...left];
+    if (!(flat > 0)) ring.push([y2, 0]);
+    for (let i = left.length - 1; i >= 0; i--) ring.push([left[i][0], -left[i][1]]);
+    /* what cell j of a skin over this ring is: the k-th band of a side (from the bottom), the roof or the floor */
+    const ns = hs.length - 1,
+      nr = ring.length;
+    ring.zone = j => (j < ns ? j : j === nr - 1 ? 'floor' : j >= nr - 1 - ns ? nr - 2 - j : 'roof');
+    /* the roof's height over z */
+    ring.roofY = z =>
+      Math.abs(z) <= flat
+        ? y2
+        : y1 + (y2 - y1) * Math.pow(Math.max(0, 1 - Math.pow((Math.abs(z) - flat) / (hw - flat), pow)), 1 / pow);
+    return ring;
+  }
+
+  /* ---------- flat things on a wall (in a `side` / `end` frame: x along, y up, z out) ---------- */
+  function rect(x0, y0, x1, y1, off = 0) {
+    return quad([x0, y0, off], [x1, y0, off], [x1, y1, off], [x0, y1, off]);
+  }
+  /* a convex outline [[x, y], …], counter-clockwise */
+  function poly(pts, off = 0) {
+    for (let i = 1; i < pts.length - 1; i++)
+      tri([pts[0][0], pts[0][1], off], [pts[i][0], pts[i][1], off], [pts[i + 1][0], pts[i + 1][1], off]);
+    return API;
+  }
+  function rrect(x0, y0, x1, y1, r, off = 0, n = 2) {
+    if (!(r > 0)) return rect(x0, y0, x1, y1, off);
+    const pts = [],
+      cs = [
+        [x1 - r, y0 + r, -Math.PI / 2],
+        [x1 - r, y1 - r, 0],
+        [x0 + r, y1 - r, Math.PI / 2],
+        [x0 + r, y0 + r, Math.PI],
+      ];
+    for (const [cx, cy, a0] of cs)
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + ((i / n) * Math.PI) / 2;
+        pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+      }
+    return poly(pts, off);
+  }
+  function circ(x, y, r, off = 0, n = 10) {
+    const pts = [];
+    for (let i = 0; i < n; i++) pts.push([x + r * Math.cos((i / n) * TAU), y + r * Math.sin((i / n) * TAU)]);
+    return poly(pts, off);
+  }
+  /* a window on a wall: its frame (o.frame: an ink, or none), then the pane. o.mode (GLASS), o.r rounded corners,
+     o.fw the frame's width, o.off how far it stands out of the wall. The ink is left as the pane's. */
+  function pane(x0, y0, x1, y1, o = {}) {
+    const fw = o.fw ?? 0.04,
+      off = o.off ?? 0.012,
+      r = o.r || 0;
+    if (o.frame) {
+      ink(o.frame, o.frameKind ?? KIND.paint);
+      rrect(x0 - fw, y0 - fw, x1 + fw, y1 + fw, r ? r + fw : 0, off);
+    }
+    glass(o.mode ?? GLASS.saloon, y0, o.tint);
+    return rrect(x0, y0, x1, y1, r, off + 0.008);
+  }
+  /* a round lamp on a wall: a dark bezel and its lens */
+  function lamp(x, y, r, col, channel = LAMP.night, gain = 1, off = 0.02) {
+    ink(0x1b1d20, KIND.dark);
+    circ(x, y, r * 1.28, off, 10);
+    lampInk(col, channel, gain);
+    return circ(x, y, r, off + 0.01, 10);
+  }
+  /* stencilled lettering too small to read: a few pale bars of different lengths */
+  function greek(x0, y0, w, h, rows, off = 0.012) {
+    const rh = h / (rows * 1.7);
+    for (let i = 0; i < rows; i++) {
+      const y = y0 + h - (i * 1.7 + 1) * rh,
+        l = w * (0.45 + 0.55 * W.rnd()),
+        s = (w - l) * W.rnd() * 0.3;
+      rect(x0 + s, y, x0 + s + l, y + rh, off);
+    }
+    return API;
+  }
+
+  /* ---------- templates, geometries, meshes ---------- */
+  /* close the writer: weld what is the same, keep what the paint needs */
+  function close() {
+    const n = W.P.length / 3,
+      seen = new Map(),
+      idx = new Uint32Array(n),
+      keep = [];
+    for (let i = 0; i < n; i++) {
+      const q = x => Math.round(x * WELD),
+        key =
+          q(W.P[i * 3]) +
+          ',' +
+          q(W.P[i * 3 + 1]) +
+          ',' +
+          q(W.P[i * 3 + 2]) +
+          ',' +
+          Math.round(W.N[i * 3] * 400) +
+          ',' +
+          Math.round(W.N[i * 3 + 1] * 400) +
+          ',' +
+          Math.round(W.N[i * 3 + 2] * 400) +
+          ',' +
+          W.K[i * 4] +
+          ',' +
+          q(W.K[i * 4 + 1]) +
+          ',' +
+          q(W.K[i * 4 + 2]) +
+          ',' +
+          q(W.K[i * 4 + 3]) +
+          ',' +
+          W.S[i] +
+          ',' +
+          (W.S[i] ? Math.round(W.H[i] * 100) : (W.C[i * 3] << 16) | (W.C[i * 3 + 1] << 8) | W.C[i * 3 + 2]);
+      let k = seen.get(key);
+      if (k === undefined) {
+        k = keep.length;
+        keep.push(i);
+        seen.set(key, k);
+      }
+      idx[i] = k;
+    }
+    const m = keep.length,
+      pos = new Float32Array(m * 3),
+      nor = new Float32Array(m * 3),
+      kit = new Float32Array(m * 4),
+      lit = new Uint8Array(m * 3),
+      slot = new Uint8Array(m),
+      shade = new Float32Array(m),
+      min = [Infinity, Infinity, Infinity],
+      max = [-Infinity, -Infinity, -Infinity];
+    keep.forEach((i, k) => {
+      for (let c = 0; c < 3; c++) {
+        pos[k * 3 + c] = W.P[i * 3 + c];
+        nor[k * 3 + c] = W.N[i * 3 + c];
+        lit[k * 3 + c] = W.C[i * 3 + c];
+        min[c] = Math.min(min[c], W.P[i * 3 + c]);
+        max[c] = Math.max(max[c], W.P[i * 3 + c]);
+      }
+      for (let c = 0; c < 4; c++) kit[k * 4 + c] = W.K[i * 4 + c];
+      slot[k] = W.S[i];
+      shade[k] = W.H[i];
+    });
+    const t = {
+      attr: {
+        position: new THREE.BufferAttribute(pos, 3),
+        normal: new THREE.BufferAttribute(nor, 3),
+        kit: new THREE.BufferAttribute(kit, 4),
+      },
+      index: new THREE.BufferAttribute(m > 65535 ? idx : new Uint16Array(idx), 1),
+      lit,
+      slot,
+      shade,
+      slots: W.slots,
+      bones: W.bones,
+      tris: n / 3,
+      verts: m,
+      min,
+      max,
+      geos: new Map(),
+    };
+    W = null;
+    return t;
+  }
+  const hex3 = c => {
+    const n = typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  /* a template in a livery ({ slot: colour }): the template's buffers and a colour buffer of its own; cached */
+  function geometry(t, livery = {}) {
+    const cols = t.slots.map(s => (s ? hex3(livery[s] ?? 0xff00ff) : null)),
+      key = cols.map(c => (c ? c.join('.') : '')).join('|');
+    let g = t.geos.get(key);
+    if (g) return g;
+    const c = new Uint8Array(t.verts * 4);
+    for (let i = 0; i < t.verts; i++) {
+      const s = cols[t.slot[i]];
+      for (let k = 0; k < 3; k++) c[i * 4 + k] = s ? Math.min(255, Math.round(s[k] * t.shade[i])) : t.lit[i * 3 + k];
+      c[i * 4 + 3] = 255;
+    }
+    g = new THREE.BufferGeometry();
+    g.setIndex(t.index);
+    for (const k in t.attr) g.setAttribute(k, t.attr[k]);
+    g.setAttribute('kitc', new THREE.BufferAttribute(c, 4, true));
+    // (bones move parts out of the still model's bounds: a pantograph up, a door open)
+    g.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3((t.min[0] + t.max[0]) / 2, (t.min[1] + t.max[1]) / 2, (t.min[2] + t.max[2]) / 2),
+      Math.hypot(t.max[0] - t.min[0], t.max[1] - t.min[1], t.max[2] - t.min[2]) / 2 + 2.5
+    );
+    t.geos.set(key, g);
+    return g;
+  }
+  let MAT = null;
+  function mesh(t, livery, seed = 0) {
+    const m = new THREE.Mesh(geometry(t, livery), (MAT ||= material()));
+    m.castShadow = m.receiveShadow = true;
+    m.userData.kitA = new THREE.Vector4(0, 0, 0, seed);
+    m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
+    m.userData.kitB = new Float32Array(16 * NB);
+    m.userData.tpl = t;
+    m.userData.bones = t.bones.map(() => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 }));
+    pose(m);
+    return m;
+  }
+  /* a mesh's bones → their matrices (after changing `mesh.userData.bones[i]`: an offset, turns about the pivot, a
+     scale). A bone follows its parent. */
+  const WM = Array.from({ length: NB }, () => new THREE.Matrix4());
+  function pose(m) {
+    const t = m.userData.tpl,
+      out = m.userData.kitB;
+    for (let i = 0; i < NB; i++) {
+      const b = t.bones[i],
+        s = b && m.userData.bones[i];
+      if (!b) {
+        WM[i].identity();
+      } else {
+        const p = b.pivot;
+        _l.compose(
+          _a.set(p[0] + s.x, p[1] + s.y, p[2] + s.z),
+          _q.setFromEuler(_e.set(s.rx, s.ry, s.rz, 'YZX')),
+          _b.set(s.sx, s.sy, s.sz)
+        );
+        _l.multiply(_m.makeTranslation(-p[0], -p[1], -p[2]));
+        if (b.parent >= 0) WM[i].multiplyMatrices(WM[b.parent], _l);
+        else WM[i].copy(_l);
+      }
+      WM[i].toArray(out, i * 16);
+    }
+  }
+  /* free a template's geometries (a theme that is put away) */
+  function free(t) {
+    for (const g of t.geos.values()) g.dispose();
+    t.geos.clear();
+  }
+
+  /* ---------- the material ---------- */
+  const U = {};
+  let NOISE = null;
+  function noise() {
+    const n = 64,
+      d = new Uint8Array(n * n * 4),
+      r = seeded(77);
+    for (let i = 0; i < d.length; i++) d[i] = Math.floor(r() * 256);
+    const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }
+  function uniforms() {
+    const { uniform } = THREE.TSL;
+    U.night = uniform(0); // 0 by day … 1 by night: windows and lamps
+    U.lit = uniform(0.82); // the share of saloon windows lit by night (late at night, fewer)
+    U.skyUp = uniform(new THREE.Color('#2e66b4')); // what the glass mirrors
+    U.skyLow = uniform(new THREE.Color('#c4dcef'));
+    U.dust = uniform(new THREE.Color('#8c7b66')); // the colour of the line's dust on whatever runs low
+    U.wear = uniform(1); // how worn and dirty (0: out of the paint shop)
+  }
+  uniforms();
+  /* o.dust: [y0, y1] — below y0 a model is as dusty as it gets, above y1 clean (vehicles: the running gear) */
+  function material(o = {}) {
+    const {
+      Fn,
+      attribute,
+      varying,
+      userData,
+      referenceBuffer,
+      vec2,
+      vec3,
+      vec4,
+      float,
+      int,
+      mix,
+      max,
+      abs,
+      dot: tdot,
+      fract,
+      floor,
+      step,
+      normalize,
+      reflect,
+      texture,
+      positionLocal,
+      normalLocal,
+      positionGeometry,
+      positionWorld,
+      normalWorldGeometry,
+      normalViewGeometry,
+      cameraPosition,
+      transformNormalToView,
+      atan,
+      length,
+      sin,
+      cos,
+      pow,
+      fwidth,
+      smoothstep: ss,
+    } = THREE.TSL;
+    NOISE ||= noise();
+    const [dy0, dy1] = o.dust || [0.7, 1.7];
+    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.FrontSide });
+    m.userData.shared = true;
+    const kit = attribute('kit', 'vec4'),
+      A = userData('kitA', 'vec4'),
+      L = userData('kitL', 'vec4'),
+      B = referenceBuffer('userData.kitB', 'mat4', NB),
+      boneF = floor(kit.x.div(BONE)),
+      one = x => float(1).sub(x);
+    /* the bones: a rigid transform a part, in the vertex shader */
+    m.positionNode = Fn(() => {
+      const M = B.element(int(boneF));
+      normalLocal.assign(normalize(M.mul(vec4(normalLocal, 0)).xyz.add(vec3(0, 1e-7, 0))));
+      return M.mul(vec4(positionLocal, 1)).xyz;
+    })();
+    // sRGB bytes → linear, once a vertex
+    const raw = attribute('kitc', 'vec4').rgb,
+      lin = mix(raw.div(12.92), pow(raw.add(0.055).div(1.055), vec3(2.4)), step(vec3(0.04045), raw));
+    const K = varying(vec4(kit.x.sub(boneF.mul(BONE)), kit.y, kit.z, kit.w), 'vKit'),
+      P = varying(positionGeometry, 'vKp'),
+      C = varying(lin, 'vKc'),
+      G = varying(attribute('normal', 'vec3'), 'vKn');
+    // (a number a face hands its pixels interpolated — 2.9999 here, 3.0001 there: round it, never floor it)
+    const kd = floor(K.x.add(0.5)),
+      is = n => one(step(0.5, abs(kd.sub(n)))),
+      isPaint = is(KIND.paint),
+      isMetal = is(KIND.metal),
+      isGlass = is(KIND.glass),
+      isLamp = is(KIND.lamp),
+      isDark = is(KIND.dark),
+      isWheel = is(KIND.wheel);
+
+    /* ribs: a wave along one of the model's axes, faded out where a pixel is wider than a rib */
+    const rc = mix(mix(P.y, P.x, step(0.5, K.z)), P.z, step(1.5, K.z)).div(max(K.y, 0.01)),
+      ribOn = isPaint.mul(step(0.001, K.y)).mul(one(ss(0.3, 0.7, fwidth(rc)))),
+      ribDir = mix(mix(vec3(0, 1, 0), vec3(1, 0, 0), step(0.5, K.z)), vec3(0, 0, 1), step(1.5, K.z)),
+      wave = sin(rc.mul(TAU)),
+      slope = cos(rc.mul(TAU)).mul(K.w).mul(ribOn).mul(-0.9);
+    m.normalNode = normalize(normalViewGeometry.add(transformNormalToView(ribDir).mul(slope)));
+
+    /* glass: each pane its own number (with the mesh's seed: two cars of a kind differ) */
+    const gr = fract(K.y.add(A.w.mul(0.618))),
+      gm = floor(K.z.add(0.5)),
+      gIs = n => one(step(0.5, abs(gm.sub(n)))).mul(isGlass),
+      saloon = gIs(GLASS.saloon),
+      cab = gIs(GLASS.cab),
+      frosted = gIs(GLASS.frosted),
+      doorway = gIs(GLASS.doorway),
+      vestibule = gIs(GLASS.vestibule),
+      curtain = step(0.8, fract(gr.mul(7.31))).mul(saloon),
+      litS = step(gr, U.lit).mul(saloon),
+      V = normalize(cameraPosition.sub(positionWorld)),
+      R = reflect(V.negate(), normalWorldGeometry),
+      sky = mix(U.skyLow, U.skyUp, ss(-0.05, 0.5, R.y)),
+      fres = one(max(tdot(normalWorldGeometry, V), 0))
+        .pow(4)
+        .mul(0.85)
+        .add(0.1);
+    /* a wheel: its tread bright, its face brown with the brakes' dust, and marks on it that turn as it rolls */
+    const wr = K.w.sub(floor(K.w.div(16)).mul(16)),
+      spokes = floor(K.w.div(16)),
+      wd = vec2(P.x.sub(K.y), P.y.sub(K.z)),
+      wl = length(wd).div(max(wr, 0.01)),
+      wa = atan(wd.y, wd.x).add(A.x.div(max(wr, 0.01))),
+      wn = texture(NOISE, vec2(wa.div(TAU), wl.mul(0.37))).r,
+      spoke = ss(0.2, 0.3, abs(fract(wa.div(TAU).mul(max(spokes, 1))).sub(0.5))).mul(step(0.5, spokes)),
+      between = spoke.mul(ss(0.3, 0.34, wl)).mul(one(ss(0.8, 0.84, wl)));
+
+    const lampLevel = () => {
+      const ch = floor(K.y.add(0.5)),
+        on = n => one(step(0.5, abs(ch.sub(n))));
+      return on(LAMP.night)
+        .mul(U.night)
+        .add(on(LAMP.fw).mul(L.x))
+        .add(on(LAMP.fr).mul(L.y))
+        .add(on(LAMP.rw).mul(L.z))
+        .add(on(LAMP.rr).mul(L.w));
+    };
+
+    m.colorNode = Fn(() => {
+      const c = vec3(C).toVar();
+      const n1 = texture(NOISE, vec2(P.x.mul(0.083).add(P.z.mul(0.05)), P.y.mul(0.11).add(P.z.mul(0.071)))),
+        streak = texture(NOISE, vec2(P.x.mul(0.61).add(P.z.mul(0.31)), P.y.mul(0.028))).g,
+        upright = one(ss(0.3, 0.6, abs(G.y))),
+        painted = one(isGlass).mul(one(isLamp)),
+        wear = U.wear.mul(painted);
+      // the grooves between ribs a little darker
+      c.mulAssign(one(one(wave).mul(0.5).mul(K.w).mul(ribOn).mul(0.22)));
+      // a wheel
+      const face = c
+        .mul(wn.mul(0.5).add(0.6))
+        .mul(one(ss(0.5, 0.9, texture(NOISE, vec2(wa.div(TAU).mul(2), 0.13)).g).mul(0.35)));
+      const wheel = mix(mix(face, vec3(0.015, 0.014, 0.013), between), vec3(0.42, 0.42, 0.44), ss(0.86, 0.9, wl));
+      c.assign(mix(c, wheel, isWheel));
+      // worn: uneven, streaked down its sides, sooty on top, dusty low down
+      c.mulAssign(one(n1.r.sub(0.5).mul(0.12).mul(wear)));
+      c.mulAssign(one(ss(0.6, 0.95, streak).mul(upright).mul(0.11).mul(wear)));
+      c.mulAssign(one(ss(0.5, 0.9, G.y).mul(n1.b).mul(0.3).mul(wear)));
+      c.assign(
+        mix(
+          c,
+          U.dust,
+          one(ss(dy0, dy1, P.y))
+            .mul(n1.g.mul(0.35).add(0.3))
+            .mul(wear)
+        )
+      );
+      // glass by day: the dark inside, curtains drawn here and there, a frosted pane milky
+      const inside = mix(c, vec3(0.42, 0.4, 0.34), curtain.mul(0.55));
+      c.assign(mix(c, mix(inside, vec3(0.5, 0.52, 0.52), frosted), isGlass));
+      // a lamp's lens, dull when it is off
+      const lev = lampLevel();
+      c.assign(mix(c, c.mul(lev.mul(0.7).add(0.3)), isLamp));
+      return c;
+    })();
+    m.roughnessNode = float(0.55)
+      .add(isMetal.mul(-0.2))
+      .add(isGlass.mul(-0.48))
+      .add(isLamp.mul(-0.3))
+      .add(isDark.mul(0.4))
+      .add(isWheel.mul(-0.1).mul(ss(0.86, 0.9, wl)));
+    m.metalnessNode = isMetal.mul(0.35).add(isWheel.mul(0.3).mul(ss(0.86, 0.9, wl)));
+    m.emissiveNode = Fn(() => {
+      const e = vec3(0).toVar();
+      // the sky in the glass (not in a frosted pane)
+      e.addAssign(
+        sky
+          .mul(fres)
+          .mul(isGlass)
+          .mul(one(frosted))
+          .mul(one(curtain.mul(0.6)))
+      );
+      /* a lit saloon window: warm light, the seats' backs along its foot, a head here and there, a paler pane where
+         the curtains are drawn */
+      const u = P.x.mul(1.75),
+        cell = floor(u),
+        fu = fract(u).sub(0.5),
+        vv = P.y.sub(K.w),
+        who = texture(NOISE, vec2(cell.add(0.5).div(64), A.w.mul(0.37).add(0.3))).r,
+        seat = one(ss(0.2, 0.26, vv.add(fu.mul(fu).mul(0.5)))),
+        hd = vec2(fu.mul(0.57), vv.sub(0.46)),
+        head = one(ss(0.1, 0.13, length(hd))).mul(step(0.62, who)),
+        shoulders = one(ss(0.16, 0.2, length(vec2(fu.mul(0.4), vv.sub(0.2))))).mul(step(0.62, who)),
+        people = max(max(seat.mul(0.55), head.mul(0.75)), shoulders.mul(0.7)).mul(one(curtain)),
+        warm = mix(vec3(1.0, 0.7, 0.36), vec3(0.9, 0.78, 0.58), curtain).mul(mix(float(0.9), float(0.5), curtain));
+      e.addAssign(warm.mul(one(people)).mul(litS).mul(U.night));
+      e.addAssign(vec3(0.8, 0.66, 0.46).mul(0.2).mul(frosted).mul(U.night));
+      e.addAssign(vec3(1.0, 0.76, 0.46).mul(0.12).mul(vestibule).mul(U.night));
+      // an open door: the lamp is in the ceiling, the floor stays dark
+      const dv = ss(0.1, 1.9, vv);
+      e.addAssign(vec3(1.0, 0.74, 0.44).mul(dv.mul(dv).mul(0.13).add(0.012)).mul(doorway).mul(U.night));
+      e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(A.y));
+      // lamps
+      e.addAssign(C.mul(lampLevel()).mul(K.w).mul(5).mul(isLamp));
+      return e;
+    })();
+    return m;
+  }
+  /* the hour → the material: `night` 0–1, the sky's two colours for the glass */
+  function light(night, up, low) {
+    U.night.value = night;
+    if (up) U.skyUp.value.copy(up);
+    if (low) U.skyLow.value.copy(low);
+  }
+
+  const API = {
+    NB,
+    U,
+    open,
+    close,
+    ink,
+    shade,
+    kind,
+    ribs,
+    glass,
+    lampInk,
+    wheelInk,
+    wy,
+    bone,
+    rig,
+    at,
+    frame,
+    sym,
+    side,
+    end,
+    tri,
+    quad,
+    quadO,
+    sm,
+    box,
+    slab,
+    cyl,
+    tube,
+    surf,
+    lathe,
+    cap,
+    capSym,
+    prism,
+    plate,
+    loft,
+    section,
+    rect,
+    poly,
+    rrect,
+    circ,
+    pane,
+    lamp,
+    greek,
+    rnd: () => W.rnd(),
+    geometry,
+    mesh,
+    pose,
+    free,
+    material,
+    light,
+    get mat() {
+      return (MAT ||= material());
+    },
+  };
+  return API;
+})();

@@ -7,10 +7,9 @@ what moves, what must read at the camera's distance. Original designs only: fami
 the inspiration ("after"), never a copy of a named class, never a marque, logo, operator or real livery. Country flags
 are drawn (border posts); city landmarks are a later, separate stage.
 
-Read first: `CLAUDE.md` (rules, lessons), `CONCEPT.md` §4 (stations, infrastructure), §6 (themes), `js/land.js` (the
-corridor, the track geometry helpers `box` / `quad` / `geom`), `js/train.js` (the stand-in this replaces). Sibling code
-worth reading: CarrierWallpaper `js/models.js` (`M`, `box`, `cyl`, `taper`, `mergeStatic`, `disposeTree`), Fishy
-`js/kit.js` (a part kit with smooth normals and decals) and its `models.html` showroom.
+Read first: `CLAUDE.md` (rules, lessons, "The models"), `CONCEPT.md` §4 (stations, infrastructure), §6 (themes),
+`js/kit.js` and `js/stock.js` (the kit and the parts — §2 below), `js/stock-soviet.js` (the vehicles that set the
+bar), `js/land.js` (the corridor). Look at everything in `models.html` before and after touching it.
 
 ## 1. How the camera sees them (what detail is worth making)
 
@@ -24,36 +23,46 @@ worth reading: CarrierWallpaper `js/models.js` (`M`, `box`, `cyl`, `taper`, `mer
   `PointLight` per lamp; the scene has three fixed lights).
 - Low sun and long shadows: models cast shadows — keep them closed (no open boxes that leak light).
 
-## 2. Conventions for every builder
+## 2. Conventions for every builder (as built in sub-stage 1: `js/kit.js`, `js/stock.js`)
 
 - **Units metres, Y up.** Vehicles: **+X is the front** (the way the train runs), origin at the vehicle's **centre,
   on the rail top** (y = 0 is the top of the rail; the scene adds `LAND.RAIL_Y`), Z across (+Z the camera's side).
   Buildings and infrastructure: origin at ground level, the track side facing −Z… stated per kind below.
-- A builder is `build<Thing>(opts) → { group, length?, width?, bogies?, couplers?, tick(dt, st), dispose() }`:
-  - `opts`: `{ theme, gauge, livery, seed, variant, load }` as the kind needs; **same opts → same model** (seeded
-    stream from `seeded()`, never `Math.random`);
-  - `bogies`: x of each bogie / axle-set centre (the train puts them on the rails and turns them on curves);
-    `couplers`: x of the front and rear coupler faces (the consist spaces vehicles by them);
-  - `tick(dt, st)`: animates what moves, `st` = `{ v (m/s), wheelTurn (rad), night (0–1), doors (0–1),
-    pantograph (0–1), load (0–1), smoke (0–1), lights: { head, tail, cab } }`.
-- **Static merge**: at the end of a builder, every static mesh is merged (CarrierWallpaper's `mergeStatic`: by material
-  kind, colours baked into vertex colours). Everything that moves, turns or toggles `visible` at run time is a
-  **dynamic node**, kept out of the merge and named: bogies, wheelsets, side rods, pantographs, doors, loads,
-  smoke/steam emitter anchors, lamps that switch. Never change the colour of a merged material at run time.
-- **Materials**: a small shared set (cached, `userData.shared = true`): paint (vertex colour), metal (darker, a little
-  metalness), glass (dark, glossy), rubber/black, emissive (windows, lamps; one uniform for "night"). Liveries are
-  **colour slots** baked into vertex colours (`livery = { body, band, roof, ends, frame, ... }` → a new merged geometry
-  per livery, cached per (model, livery)), not separate materials per car.
-- **Budgets** (after the merge): locomotive ≤ 8k triangles and ≤ 6 draw calls; car ≤ 4k and ≤ 4; a station building
-  ≤ 30k; a whole big station ≤ 80k and ≤ 30 draw calls; buildings and trees that repeat are **instanced**. WebGPU: ≤ 8
-  vertex buffers per pipeline (position, normal, color, uv + instance attributes).
-- Geometry is made **once per kind/variant/livery** and shared by every use (clones of a template, or instances); no
-  geometry per spawn. `dispose()` frees what is not shared; a removed mesh also needs `forget()` (CLAUDE.md).
-- Normals: flat for hard edges (boxes), smooth for rounded bodies (cab noses, tanks, boilers); faces wound
-  consistently (outward). No zero-area or NaN triangles (a test checks).
+- **One writer, one material** (`KIT`): a builder writes parts into the open writer — `box / slab / cyl / tube / lathe /
+  surf / loft / prism / plate / cap / capSym`, a body's cross-section (`section`), flat things on a wall's own plane
+  (`side` / `end` frames: `rect / rrect / circ / poly / pane / lamp / greek`), frames (`at`, `sym` for both sides) —
+  and it closes into a **template**: welded, indexed, without its paint. Every vertex has a **kind** (`KIND`: paint,
+  metal, glass, lamp, dark, wheel) the one shader shades, and either a colour of its own or a **livery slot**.
+- **One mesh a model, one draw call.** Nothing is a separate node: what moves is written inside `K.rig(bone, …)` and
+  follows that **bone** — a rigid transform about a pivot, per mesh (`mesh.userData.bones[i]`, then `KIT.pose`),
+  applied in the vertex shader. Doors swing, pantographs fold, a heap sinks, a container is there or not (scale 0),
+  with no draw call and no geometry rewritten. ≤ 16 bones a model. Wheels do not turn as geometry: a wheel's face is
+  drawn by the shader from the metres run (`kitA.x`). Bogies are part of the body (on this line they never swivel
+  enough to see: 1–2 px at the camera's distance); `bogies` (their x) is still returned for placing a body on a turnout.
+- A vehicle is `STOCK.def(name, { theme, kind, title, gauge, liveries, cargo?, build(K, o) })`; `build` returns
+  `{ couplers: [rear x, front x], bogies: [x…], pose?(bones, st) }`. `STOCK.make(name, { livery, cargo, seed })` →
+  `{ mesh, length, couplers, bogies, set(st), tick(dt, st) }`, `st` = `{ v, doors, pantograph, load, lights:
+  { fw, fr, rw, rr, cab } }`; `STOCK.consist(list)` couples a row (white ahead on the first, red behind on the last).
+  **Same name, cargo → same model** (the writer's seeded stream; never `Math.random`).
+- **Liveries are colour slots** (`K.ink('body')`, `'body*0.8'` a shade): a livery is one small colour buffer over the
+  template's shared buffers, cached per (template, livery). Never a material per car, never a colour changed at run
+  time.
+- **Glass and lamps**: a pane has a mode (`GLASS`: saloon — lit by night by its own chance, with people and seats
+  inside; cab; frosted; dark; doorway; vestibule) and its own number, so two cars of a kind are lit differently
+  (`kitA.w`, the mesh's seed). A lamp has a channel (`LAMP`: night, or the vehicle's front / rear white / red). Lamps
+  are not lights.
+- **Ribs, grime, dust** are the shader's: `K.ribs(colour, pitch, axis, depth)` for corrugated sides, roofs, louvres,
+  container walls (faded out where a pixel is wider than a rib); wear, streaks and the line's dust low down come by
+  themselves (`KIT.U.wear`, `KIT.U.dust`).
+- **Budgets** (triangles in a template): locomotive ≤ 8k, passenger car ≤ 5k, freight car ≤ 4.5k with its load; a
+  station building ≤ 30k; a whole big station ≤ 80k and ≤ 30 draw calls; buildings and trees that repeat are
+  **instanced**. WebGPU: ≤ 8 vertex buffers per pipeline (the kit uses 4: position, normal, kit, colour).
+- Faces are wound **outward** (the material is one-sided) and nothing has zero area — `tests/models.spec.js` checks
+  every vehicle with every cargo, with the budget, the envelope of its gauge, and that two builds are the same.
 - Text on models (station names, car numbers, destination boards): drawn into a small canvas texture once per
   string, local script **and** Latin beside it for station signs; fonts drawn by the page's canvas — check the
   script renders in CEF (Cyrillic, CJK, Devanagari, Tamil, Arabic, Thai…); a script that does not gets Latin only.
+  Lettering too small to read is `K.greek` (pale bars).
 
 ## 3. Rolling stock — five themes × locomotives and cars
 
@@ -100,9 +109,12 @@ seen through lit windows at night; diaphragms between cars):
 **Freight cars** (with **visible loads** that change with `load` 0–1 — empty, loaded — and that are loaded / unloaded
 at the freight terminals of stage 4):
 
-- Boxcar / covered van (sliding doors), open wagon / gondola (coal or ore heap as a dynamic load mesh), covered hopper
-  (grain, cement), tank car (oil, chemicals; dome, ladder, walkway), flatcar with containers (20' / 40' boxes in
-  several colours, generic markings; **double-stack well cars** for North America), log car (stakes and a log pile),
+- Boxcar / covered van (sliding doors), open wagon / gondola (a heap of coal, ore, gravel or sand that sinks as it
+  empties), covered hopper (grain, cement), tank car (oil, chemicals; dome, ladder, walkway), **flat wagon with its
+  loads** (every theme's flat takes the same kinds, in its own proportions: two 20' containers, one 40', logs between
+  stakes, packs of sawn timber, large pipes, steel coils, tractors, machinery — a crate, a machine under a tarpaulin,
+  a cable drum; more as themes ask: rails, sleepers, concrete panels, excavators, covered cars; **double-stack well
+  cars** for North America), log car (stakes and a log pile),
   car carrier (open two-deck in Europe / enclosed tri-level in America, with car silhouettes), centre-beam lumber
   flat (America), caboose (America, heritage), Indian BOXN-like open wagon and covered van, small Japanese 12-ft
   containers on flats.
@@ -151,6 +163,10 @@ Per region style where the real world differs (Soviet, European, North American,
 
 ## 6. The land around the line (per biome and region)
 
+Start from what the sibling wallpapers already have (the user's wish): **Pit Wall**'s trees and biome tables and
+**Danger Close**'s buildings are read first and brought over where they fit — rewritten for the kit's writer and this
+camera's distance, not copied blind.
+
 - **Vegetation**: conifer (spruce, pine), birch, broadleaf (oak, beech), poplar rows, palm, acacia, bamboo, shrubs,
   reeds, grass tufts, crops (wheat, corn, rice paddies in water), vineyards; instanced, 2–3 shapes each with colour
   variety; seasonal colours (autumn, bare winter, snow load) as instance colours or variants.
@@ -177,15 +193,21 @@ Per region style where the real world differs (Soviet, European, North American,
   night), one per region (stations, infrastructure, houses), one for the land kit. **Read the pictures** — a passing
   test says nothing about the look.
 - Tests: every builder — triangle and draw-call budget after the merge, ≤ 8 vertex buffers, no NaN, the vehicle within
-  its gauge's envelope, same seed → same geometry, dynamic nodes present and moving in `tick`, no geometry made on a
-  second build of a cached kind (`renderer.info.memory.geometries` steady), shaders compiled at warm-up only.
+  its gauge's envelope, same seed → same geometry, bones present and moving in `tick`, no geometry made for a second
+  vehicle of a kind (`renderer.info.memory.geometries` steady), shaders compiled at warm-up only.
 
 ## 8. Order of work (sub-stages, each stopped for review with screenshots)
 
-1. **Kit & showroom**: shared helpers (box, cylinder, taper, extrude along a path, rounded nose, window band, bogie,
-   wheelset, coupler, pantograph), material set, liveries, `mergeStatic`, `models.html`, the first test file.
-2. **Soviet theme**, complete (locomotives, passenger, freight, loads) — sets the bar for the others.
-3. **European**, **North American**, **East Asian**, **Indian** themes.
+1. **Kit & showroom** ✅ — `js/kit.js` (the writer, templates and liveries, bones, the material), `js/stock.js`
+   (the register, `PARTS`: wheelsets, three bogies, the SA-3 coupler, buffers, tanks, ladders, the diamond pantograph;
+   `consist`), `models.html` + `js/show.js`, `tests/models.spec.js`, review sheets (`-g models`). Proved on the first
+   four Soviet vehicles (`js/stock-soviet.js`): the passenger electric, the open sleeper, the gondola (coal / ore /
+   gravel / sand / empty), the flat wagon (eight loads / empty) — and they run in the wallpaper (`js/train.js`).
+2. **Soviet theme**, the rest: twin-section freight electric, twin-section freight diesel, centre-cab shunter, the
+   streamlined steam 4-8-4 and its tender; compartment sleeper, first-class sleeper, dining car, baggage / mail car;
+   boxcar, covered hopper, tank car, log car, car carrier — sets the bar for the others.
+3. **European**, **North American**, **East Asian**, **Indian** themes (their couplers, bogies, pantographs join
+   `PARTS`).
 4. **Railway infrastructure** (§4).
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).

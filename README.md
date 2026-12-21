@@ -26,6 +26,8 @@ In a browser: the ⚙ drawer, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `
 
 - Wallpaper Engine: "Open from File" → `project.json`.
 - Browser: `python tools/serve.py 8779`, then `http://localhost:8779/`.
+- The models on their own (rolling stock, loads, liveries, day and night): `http://localhost:8779/models.html` —
+  drag to turn, wheel to zoom, buttons for the hour, doors, pantograph, load.
 
 ## Building the world data
 

@@ -253,6 +253,11 @@ function clockText() {
     return String(Math.floor(h)).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ' local time';
   }
 }
+/* the hour where the train is → the sky, and the models' lamps and windows by it */
+function setSky(p) {
+  SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
+  KIT.light(1 - smoothstep(-5, 3, SKY.state.el), SKY.P.zen, SKY.P.hor);
+}
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;
 function step(dt) {
@@ -266,7 +271,7 @@ function step(dt) {
   if (T - sunAt >= SUN_EVERY || sunAt < 0) {
     sunAt = T;
     const p = JOURNEY.where();
-    if (p) SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
+    if (p) setSky(p);
   }
 }
 
@@ -316,7 +321,7 @@ function init() {
   TRAIN.update(0);
   CAM.update(0, true);
   const p = JOURNEY.where();
-  if (p) SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
+  if (p) setSky(p);
   LAND.update(CAM.view, Infinity);
   initPipeline();
   ready = true;

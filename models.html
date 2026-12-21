@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sleeper — models</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1318; overflow: hidden; font: 13px/1.35 ui-monospace, Consolas, monospace; color: #dfe6ea; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #bar { position: fixed; left: 10px; top: 10px; right: 10px; display: flex; gap: 5px; flex-wrap: wrap; }
+  #bar button { background: rgba(18, 26, 32, .82); color: inherit; border: 1px solid #3a4a55; padding: 4px 9px; font: inherit; cursor: pointer; border-radius: 3px; }
+  #bar button:hover { background: #26343d; }
+  #bar button.on { border-color: #e0b04a; color: #ffd88a; }
+  #bar span { align-self: center; opacity: .6; padding: 0 4px 0 8px; }
+  #info { position: fixed; left: 10px; bottom: 10px; background: rgba(13, 19, 24, .72); padding: 6px 10px; border-radius: 3px; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"></div>
+<div id="info"></div>
+<script src="js/three.min.js?v=5"></script>
+<script src="js/sun.js?v=5"></script>
+<script src="js/core.js?v=5"></script>
+<script src="js/sky.js?v=5"></script>
+<script src="js/land.js?v=5"></script>
+<script src="js/kit.js?v=5"></script>
+<script src="js/stock.js?v=5"></script>
+<script src="js/stock-soviet.js?v=5"></script>
+<script src="js/show.js?v=5"></script>
+</body>
+</html>

@@ -14,6 +14,10 @@ test('every script and stylesheet carries the same cache-buster, the one CLAUDE.
   expect(vs.every(Boolean), 'every tag has ?v=N: ' + tags.join(' ')).toBe(true);
   expect(new Set(vs).size, 'one version on all tags').toBe(1);
   expect(read('CLAUDE.md')).toContain('Current: `v=' + vs[0] + '`');
+  // the showroom loads the same files
+  const show = [...read('models.html').matchAll(/src="(js\/[^"]+)"/g)].map(m => m[1]);
+  expect(show.length).toBeGreaterThan(5);
+  for (const t of show) expect(t.endsWith('?v=' + vs[0]), t).toBe(true);
 });
 test('CLAUDE.md lists the scripts in the order index.html loads them', () => {
   const order = [...read('index.html').matchAll(/src="js\/([\w./-]+)\.js/g)]

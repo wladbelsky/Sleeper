@@ -5,6 +5,7 @@
      are drawn by __t.render() (three's own waits for compiled shaders still get their animation frames);
    - localStorage is cleared on the first load of a page (a reload keeps it — persistence tests);
    - { we: true } boots as Wallpaper Engine would (wallpaperRegisterAudioListener defined).
+   - { page: 'models.html' } boots the showroom instead (the same globals: renderer, step, renderFrame).
    Every test using `wp` fails if the page logged an error or threw. */
 const base = require('@playwright/test');
 
@@ -108,12 +109,15 @@ const test = base.test.extend({
         });
         // the WebGL 2 backend (headless Chromium drops a presented WebGPU canvas's device)
         const q = 'gl=webgl2&noloop' + (opts.query ? '&' + opts.query : '');
-        await page.goto('/index.html?' + q, { timeout: 120000 });
+        await page.goto('/' + (opts.page || 'index.html') + '?' + q, { timeout: 120000 });
         await page.waitForFunction(() => typeof shadersReady !== 'undefined' && shadersReady, null, {
           timeout: 120000,
           polling: 50,
         });
-        await page.evaluate(() => (document.getElementById('splash').style.display = 'none'));
+        await page.evaluate(() => {
+          const s = document.getElementById('splash');
+          if (s) s.style.display = 'none';
+        });
         return wp;
       },
       eval: (f, a) => page.evaluate(f, a),

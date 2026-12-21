@@ -40,3 +40,48 @@ test('full-map-ask', async ({ wp }) => {
   await wp.eval(() => MAP.draw());
   await wp.page.screenshot({ path: path.join(OUT, 'full-map-ask.png') });
 });
+
+/* The models (stage 2), in the showroom: -g models */
+const MODELS = [
+  { name: 'models-loco', q: 'm=sov-electric&az=38&el=9&d=30&look=3,2.6,2&hour=14' },
+  { name: 'models-sleeper', q: 'm=sov-sleeper&az=62&el=8&d=40&look=-2,2.6,2&hour=14' },
+  { name: 'models-train', q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue&view=fit&hour=11' },
+  { name: 'models-night', q: 'm=sov-electric,sov-sleeper,sov-sleeper&hour=22.8&az=76&el=5&d=58&look=-6,3,2&doors=1' },
+  {
+    name: 'models-freight',
+    q: 'm=sov-gondola,sov-gondola:ore@brown,sov-gondola:none@blue,sov-flat:c20x2&az=66&el=18&d=62&look=0,2.4,2&hour=15',
+  },
+  { name: 'models-flat-loads', q: 'm=sov-flat:*&az=76&el=13&d=178&look=0,3,2&hour=15' },
+  {
+    name: 'models-liveries',
+    q: 'm=sov-electric@green,sov-electric@blue,sov-electric@red,sov-electric@grey&az=70&el=10&d=92&look=0,3,2&hour=13',
+  },
+];
+for (const s of MODELS)
+  test(s.name, async ({ wp }) => {
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ page: 'models.html', query: s.q });
+    await wp.eval(() => {
+      __t.sim(4);
+      __t.render();
+      document.getElementById('bar').style.display = 'none';
+    });
+    await wp.page.screenshot({ path: path.join(OUT, s.name + '.png') });
+  });
+/* and on the line: the train under way, a freight passing the other way */
+test('models-on-the-line', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1920, height: 1080 });
+  await wp.boot({ query: 'hour=16&ts=60' });
+  await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
+    __t.sim(60);
+    // the freight called in, and let run until its locomotive is past ours
+    ONCOMING.st.wait = 0;
+    __t.sim(0.1);
+    while (ONCOMING.st.x > TRAIN.st.x - 30) __t.sim(0.5);
+    HUD.update(true);
+    MAP.draw();
+    __t.render();
+  });
+  await wp.page.screenshot({ path: path.join(OUT, 'models-on-the-line.png') });
+});
