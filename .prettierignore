@@ -1,0 +1,7 @@
+# generated: tools/build_world.py, tools/gen_properties.py
+js/data
+js/properties.js
+node_modules
+review
+test-results
+playwright-report

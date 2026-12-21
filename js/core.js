@@ -1,0 +1,65 @@
+'use strict';
+/* Shared helpers, the configuration, storage. Classic script: everything is global. */
+
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/* a seeded random stream (mulberry32): generation never uses Math.random, and every kind of thing drawn has a stream
+   of its own, so a new feature never shifts what an old one draws */
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* real time in seconds (audio, frame pacing); the sim's own time is T, advanced only in step() */
+const RT = () => performance.now() / 1000;
+
+const URLQ = new URLSearchParams(location.search);
+
+const CFG = {
+  we: !!window.wallpaperRegisterAudioListener,
+  hemi: 'E', // 'E' Eurasia, Africa, Oceania; 'W' the Americas
+  timeScale: 1, // geographic progress × this
+  maxAway: 8, // hours: how much of a closed or hidden wallpaper's time the train makes up at most
+  seed: 1,
+};
+if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';
+if (URLQ.has('ts')) CFG.timeScale = Math.max(0.1, +URLQ.get('ts') || 1);
+if (URLQ.has('seed')) CFG.seed = +URLQ.get('seed') || 1;
+
+/* localStorage, prefixed (file:// pages share one origin with the sibling wallpapers), never throwing: storage throws
+   in private mode, is per monitor in Wallpaper Engine and wiped by its screensaver mode */
+const STORE = {
+  get(k) {
+    try {
+      const v = localStorage.getItem('sleeper.' + k);
+      return v == null ? null : JSON.parse(v);
+    } catch (e) {
+      return null;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem('sleeper.' + k, JSON.stringify(v));
+    } catch (e) {
+      /* full or forbidden: the wallpaper runs on without it */
+    }
+  },
+};
+
+const fmtKm = km => (km >= 1000 ? Math.round(km).toLocaleString('en-US') : Math.round(km)) + ' km';
+function fmtDur(h) {
+  if (h < 1) return Math.max(1, Math.round(h * 60)) + ' min';
+  const m = Math.round(h * 60);
+  if (h < 48) return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min';
+  return (h / 24).toFixed(1) + ' days';
+}

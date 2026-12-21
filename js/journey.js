@@ -1,0 +1,209 @@
+'use strict';
+/* The journey: where the train is going, how far along it is, its stops. Geographic progress runs at the edge's speed
+   × CFG.timeScale; stops (dwell) run in visible time, so they stay watchable at any scale. Saved every 10 s; a closed
+   or hidden wallpaper's time is made up when it comes back, at most CFG.maxAway hours (the train "always runs"). */
+
+const JOURNEY = (() => {
+  const AUTO_WAIT = 60; // s after arriving before the autopilot picks the next city
+  const DWELL = [
+    [300000, 2],
+    [1e6, 5],
+    [5e6, 10],
+    [Infinity, 20],
+  ]; // population up to → minutes at 1×
+  const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
+  let route = null,
+    stopSet = new Set(),
+    nextStop = null;
+
+  const dwellFor = (city, ts) => {
+    const min = DWELL.find(d => WORLD.cities[city].pop <= d[0])[1];
+    return Math.max(60, (min * 60) / Math.sqrt(Math.max(1, ts)));
+  };
+
+  function findNext() {
+    nextStop = null;
+    for (const ev of route.events)
+      if (ev.kind === 'city' && ev.km > st.km + 1e-6 && stopSet.has(ev.city)) {
+        nextStop = ev;
+        break;
+      }
+  }
+
+  function begin(from, to, keep) {
+    const r = WORLD.route(from, to);
+    if (!r) return false;
+    route = r;
+    st.from = from;
+    st.to = to;
+    if (!keep) {
+      st.km = 0;
+      st.trip++;
+      st.stops = [...WORLD.pickStops(r, seeded(CFG.seed * 7919 + from * 104729 + to * 31 + st.trip))];
+      st.phase = from === to ? 'arrived' : 'run';
+      st.wait = from === to ? AUTO_WAIT : 0;
+    }
+    stopSet = new Set(st.stops);
+    findNext();
+    return true;
+  }
+
+  /* the autopilot's next city: unvisited first, 800–6000 km away, bigger cities likelier */
+  function pickNext() {
+    const here = WORLD.cities[st.to],
+      rnd = seeded(CFG.seed * 131 + st.trip * 977 + here.id),
+      seen = new Set(st.visited),
+      cand = [];
+    let total = 0;
+    for (const c of WORLD.cities) {
+      if (c.hemi !== here.hemi || c.id === here.id || c.pop < 300000) continue;
+      const d = WORLD.gcKm(here.lat, here.lon, c.lat, c.lon);
+      if (d < 800 || d > 6000) continue;
+      const w = Math.sqrt(c.pop / 1e6) * (seen.has(c.id) ? 0.15 : 1);
+      cand.push([c.id, w]);
+      total += w;
+    }
+    let x = rnd() * total;
+    for (const [id, w] of cand) if ((x -= w) <= 0) return id;
+    return cand.length ? cand[cand.length - 1][0] : -1;
+  }
+
+  const speed = () => {
+    if (!route || !route.legs.length) return 0;
+    let k = 0,
+      leg = route.legs[0];
+    for (const l of route.legs) {
+      k += l.e.km;
+      leg = l;
+      if (k >= st.km) break;
+    }
+    return { land: 70, bridge: 60, ferry: 28 }[leg.e.kind] * CFG.timeScale;
+  };
+
+  /* dt seconds of visible time */
+  function step(dt) {
+    if (!route) return;
+    if (st.phase === 'dwell' || st.phase === 'arrived') {
+      st.wait -= dt;
+      if (st.wait > 0) return;
+      if (st.phase === 'dwell') st.phase = 'run';
+      else {
+        const nx = pickNext();
+        if (nx >= 0) go(nx);
+        return;
+      }
+    }
+    if (st.phase !== 'run') return;
+    const target = nextStop ? nextStop.km : route.length;
+    st.km = Math.min(target, st.km + (speed() * dt) / 3600);
+    if (st.km >= target - 1e-9) {
+      const city = nextStop ? nextStop.city : st.to;
+      if (!st.visited.includes(city)) st.visited.push(city);
+      if (city === st.to) {
+        st.phase = 'arrived';
+        st.wait = AUTO_WAIT;
+      } else {
+        st.phase = 'dwell';
+        st.wait = dwellFor(city, CFG.timeScale);
+      }
+      findNext();
+    }
+  }
+
+  /* make up a long gap (closed, hidden, asleep) in coarse steps */
+  function advance(sec) {
+    for (let t = 0; t < sec; t += 10) step(Math.min(10, sec - t));
+  }
+
+  /* the city a new trip starts from: where the train stands, or mid-route the next city on its way */
+  function origin() {
+    if (!route) return st.to;
+    if (st.phase === 'dwell') {
+      const ev = route.events.find(e => e.kind === 'city' && Math.abs(e.km - st.km) < 1e-6);
+      if (ev) return ev.city;
+    }
+    if (st.phase === 'run') {
+      const ev = route.events.find(e => e.kind === 'city' && e.km >= st.km);
+      if (ev) return ev.city;
+    }
+    return st.to;
+  }
+
+  /* a new destination: mid-route the train first runs on to the next city, and the new trip starts there */
+  function go(to) {
+    const from = origin();
+    if (route && st.phase === 'run') {
+      const ev = route.events.find(e => e.kind === 'city' && e.city === from && e.km >= st.km);
+      if (ev && ev.km - st.km > 1e-6) {
+        // finish the way to that city first: the new trip starts there
+        st.to = from;
+        st.stops = [from];
+        stopSet = new Set(st.stops);
+        st.pendingTo = to;
+        findNext();
+        return true;
+      }
+    }
+    st.pendingTo = undefined;
+    if (from === to) return false;
+    return begin(from, to);
+  }
+
+  function save() {
+    STORE.set('journey.' + CFG.hemi, { v: 1, ...st, savedAt: Date.now() });
+  }
+
+  function load(defaultFrom) {
+    const s = STORE.get('journey.' + CFG.hemi);
+    if (s && s.v === 1 && WORLD.cities[s.from] && WORLD.cities[s.to] && WORLD.cities[s.from].hemi === CFG.hemi) {
+      Object.assign(st, s);
+      if (begin(s.from, s.to, true)) {
+        const away = Math.min((Date.now() - (s.savedAt || Date.now())) / 1000, CFG.maxAway * 3600);
+        if (away > 30) advance(away);
+        return away;
+      }
+    }
+    Object.assign(st, { km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0, pendingTo: undefined });
+    begin(defaultFrom, defaultFrom);
+    return 0;
+  }
+
+  /* pending destination given mid-route: once at the city the train was heading for, go on */
+  function tick(dt) {
+    step(dt);
+    if (st.pendingTo !== undefined && st.phase === 'arrived') {
+      const to = st.pendingTo;
+      st.pendingTo = undefined;
+      begin(st.to, to);
+    }
+  }
+
+  const eta = () => {
+    if (!route) return 0;
+    let h = (route.length - st.km) / (70 * CFG.timeScale);
+    for (const id of st.stops) {
+      const ev = route.events.find(e => e.kind === 'city' && e.city === id);
+      if (ev && ev.km > st.km && id !== st.to) h += dwellFor(id, CFG.timeScale) / 3600;
+    }
+    return h;
+  };
+
+  return {
+    st,
+    get route() {
+      return route;
+    },
+    get nextStop() {
+      return nextStop;
+    },
+    step: tick,
+    advance,
+    go,
+    origin,
+    save,
+    load,
+    eta,
+    speed,
+    where: () => (route ? WORLD.along(route, st.km) : null),
+  };
+})();

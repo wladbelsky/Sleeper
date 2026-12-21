@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поезд через планету</title>
+<meta name="claude:search" content="Дизайн-концепт живых обоев Wallpaper Engine о поезде, который едет по реальной Земле от города к городу. Страница с эскизами кадров: перегон, станция с поднятой камерой, развилка и сортировочная, ночной пограничный пункт со сменой колеи, схема маршрута по графу городов. Описаны темы подвижного состава, генерация пейзажа по биомам, камера, журнал и варианты названия.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101215);--ink:light-dark(#15171a,#eceef1);--mute:light-dark(#555c66,#a3aab4);--line:light-dark(#dfe2e6,#2a2e35);--red:#d23a26;--red2:light-dark(#b02e1c,#ff6a52);--steel:light-dark(#eef0f3,#1a1d22);--sig:#f2b705}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 14px;font-weight:800}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 14px;font-weight:800}
+h3{font-size:19px;margin:0 0 6px;font-weight:800}
+p{margin:0 0 12px;max-width:70ch}
+ul{margin:0 0 12px;padding-left:20px;max-width:72ch}li{margin:3px 0}
+svg{display:block;width:100%;height:auto}
+figure{margin:0}figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+.hero{background:var(--red);color:#fff;padding-bottom:0}
+.hero p{color:#ffe9e4;font-size:18px}
+.hero .art{margin-top:22px;border-radius:14px 14px 0 0;overflow:hidden}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;margin-top:22px}
+.figs b{display:block;font-size:clamp(28px,3.6vw,40px);line-height:1;font-weight:800}
+.figs span{font-size:14px;color:#ffe0d9}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--steel);outline:2px solid transparent}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.scroll{overflow-x:auto}
+.alt{background:var(--steel)}
+.pair{display:grid;gap:28px;margin-top:28px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(18px,3vw,40px);align-items:start}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;counter-reset:s;margin-top:8px}
+.steps div{padding:14px 16px 14px 0;border-top:4px solid var(--red);position:relative}
+.steps div::before{content:"";position:absolute;top:-10px;left:0;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--red)}
+.steps b{display:block;margin-top:10px;font-size:17px}
+.steps span{color:var(--mute);font-size:15px}
+.bars{display:grid;gap:8px;margin:10px 0 6px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:22px;background:var(--red);border-radius:3px}
+.bar em{font-style:normal;font-weight:600;text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.chips span{padding:6px 12px;border-radius:99px;font-size:14px;font-weight:600;color:#14161a}
+.size{display:grid;gap:10px;margin:8px 0 16px}
+.size div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;align-items:center}
+.size i{display:block;height:16px;background:var(--ink);border-radius:2px}
+.size small{display:block;color:var(--mute);font-size:14px}
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:22px}
+.themes article{border-top:1px solid var(--line);padding-top:12px}
+.themes svg{background:var(--steel);border-radius:10px;margin-bottom:10px}
+.themes p{font-size:15px;color:var(--mute)}
+.strip{background:#15171a;color:#fff;border-radius:12px;padding:16px 18px;margin:12px 0}
+.strip .row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:#c9ced6}
+.strip .row b{color:#fff}
+.names{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px 32px}
+.names div{border-top:1px solid var(--line);padding-top:10px}
+.names b{font-size:24px;font-weight:800;display:block;line-height:1.15}
+.names .top b{color:var(--red2);font-size:32px}
+.names span{color:var(--mute);font-size:15px}
+.q li{margin:8px 0}
+.note{color:var(--mute);font-size:14px}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+<div class="in">
+<h1>Поезд через всю планету</h1>
+<p>Дизайн-концепт живых обоев для Wallpaper Engine. Поезд едет слева направо по реальной Земле: вы кликаете точку на своём полушарии, он прокладывает маршрут по графу городов, иногда останавливается в пути и приезжает — по умолчанию за реальное время. Пейзаж выдумывается на ходу, но всегда принадлежит тому месту, где сейчас поезд.</p>
+<div class="figs">
+<div><b>≈4 500</b><span>городов от 100 тыс. жителей — узлы графа</span></div>
+<div><b>2</b><span>полушария на выбор: Восток и Запад</span></div>
+<div><b>5</b><span>тем подвижного состава</span></div>
+<div><b>≈6 дней</b><span>Москва — Владивосток при 1×</span></div>
+</div>
+<figure class="art" aria-label="Эскиз кадра на перегоне">
+<svg id="hero" viewBox="0 0 1200 520" role="img" aria-label="Эскиз кадра в движении: степь на закате, дальний хребет, поезд из локомотива и вагонов едет вправо, опоры контактной сети"></svg>
+</figure>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Разделы">
+<a href="#flow">Как работает</a><a href="#route">Маршрут</a><a href="#clocks">Два времени</a><a href="#camera">Камера</a><a href="#land">Пейзаж</a><a href="#infra">Инфраструктура</a><a href="#stock">Составы</a><a href="#life">Жизнь и музыка</a><a href="#log">Журнал и UI</a><a href="#tech">Техника</a><a href="#stages">Этапы</a><a href="#names">Названия</a><a href="#open">Вопросы</a>
+</nav>
+
+<section class="band" id="flow">
+<div class="in">
+<h2>От открытых данных до кадра — пять шагов</h2>
+<div class="steps">
+<div><b>Данные</b><span>GeoNames (города), Natural Earth (суша, реки, границы), ETOPO (рельеф), Кёппен (климат) — запекаются офлайн в <code>js/data/*.js</code></span></div>
+<div><b>Граф</b><span>Граф относительного соседства между городами, рёбра только по суше, A* по рельефу; морские разрывы — только «допущенные» мосты из списка</span></div>
+<div><b>Маршрут</b><span>Клик → ближайший город полушария → Дейкстра по времени в пути; случайные остановки по населению</span></div>
+<div><b>Перегон</b><span>Ребро графа превращается в видимый перегон: биом, рельеф, реки, границы — по реальным координатам</span></div>
+<div><b>Кадр</b><span>Сегменты по ~250 м строятся впереди и сбрасываются позади; мир бесконечен, память — нет</span></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="route">
+<div class="in cols">
+<div>
+<h2>Кликнул точку — поезд сам найдёт дорогу</h2>
+<ul>
+<li>Карта полушария в панели: клик в любом месте → ближайший город → кратчайший по времени путь. Карточка подтверждения защищает от случайных кликов.</li>
+<li>Города на пути либо проезжаются насквозь, либо становятся остановками. Шанс остановки растёт с населением: мегаполис ≈70 %, город на 150 тыс. ≈10 %, не чаще раза в ~150 км.</li>
+<li>Граница и смена колеи — остановка всегда. Стоянка от 2 минут на полустанке до 20 минут в узле.</li>
+<li>По прибытии — открытка, затем автопилот сам выбирает новую цель (чаще непосещённые города), если вы не кликнули раньше.</li>
+<li>Морские разрывы закрыты допущением: мосты в Японию, Британию, Шри-Ланку, через Гибралтар и Баб-эль-Мандеб, цепочкой через Индонезию в Австралию.</li>
+</ul>
+</div>
+<figure>
+<svg id="map" viewBox="0 0 640 380" role="img" aria-label="Схема графа городов Евразии в реальных координатах с маршрутом Берлин — Новосибирск, остановками и сменой колеи в Бресте"></svg>
+<figcaption>Схема графа, координаты городов реальные, рёбра нарисованы вручную для примера; береговых линий нет. Красный — маршрут Берлин → Новосибирск: закрашенные точки — остановки, кольца — проезд без остановки.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="clocks">
+<div class="in cols">
+<div>
+<h2>Два времени: география честная, поезд всегда правдоподобный</h2>
+<p><b>Географический прогресс</b> — километры по маршруту со средней скоростью темы (советская 65 км/ч, европейская 95, американский грузовой 50, азиатская скоростная 160–260, «Юг» 45) × масштаб времени.</p>
+<p><b>Видимый поезд</b> всегда идёт 40–160 км/ч (скоростной — до 300). Их отношение — <b>сжатие</b>: при 1× расстояния честные, при 60× перегон между станциями укорочен, а показывается характерный кусок местности под текущими координатами. Каждый город, река и граница на пути всё равно встретятся.</p>
+<p>Стоянки, граница и смена колеи идут в видимом времени — их можно досмотреть.</p>
+</div>
+<div>
+<h3>Москва → Владивосток, ≈9 300 км</h3>
+<div class="bars" id="bars"></div>
+<p class="note">Длина полосы — логарифмическая шкала.</p>
+<p>Пока обои скрыты или на паузе, поезд нагоняет время с потолком (по умолчанию 30 минут, как в Fishy). Опция «ехать по реальным часам» — приехать за ночь и утром увидеть список проеханных городов.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="camera">
+<div class="in">
+<h2>Камера поднимается там, где важны пути перед поездом</h2>
+<div class="cols">
+<div>
+<p>Перспектива с длинным фокусом (18–24°): параллакс даром — ближняя полоса мчится, дальний хребет ползёт. Локомотив на трети кадра слева, мир едет справа налево.</p>
+<ul>
+<li><b>Перегон</b>: низко, 10–16° вниз, горизонт на ~30 % от верха.</li>
+<li><b>Станция, развилка, сортировочная, граница</b>: за ~800 м до входного сигнала камера плавно поднимается до 40–50° и отходит — пути, платформы и стрелки между поездом и зрителем читаются, поезд остаётся в кадре. После последней стрелки опускается. Пружина с критическим затуханием, без склеек.</li>
+<li><b>Длинный состав</b>: в движении в кадре голова, на стоянке камера отходит, чтобы показать весь поезд. Клик по вагону — камера держит его до следующей остановки.</li>
+<li><b>Тоннель</b>: холм перед поездом срезается мягкой полосой (поезд виден, ночью светятся окна) или простое затемнение у портала — попробовать оба.</li>
+</ul>
+</div>
+<figure>
+<svg id="cam" viewBox="0 0 600 330" role="img" aria-label="Поперечный разрез: поезд на дальнем пути, перед ним три пути; низкая камера видит поезд, высокая под 45 градусов видит и пути перед ним"></svg>
+<figcaption>Поперечный разрез пути. Низкая камера на перегоне смотрит почти вдоль земли; поднятая на станции видит пути перед поездом, сам поезд остаётся в кадре.</figcaption>
+</figure>
+</div>
+<div class="pair">
+<figure>
+<svg id="station" viewBox="0 0 1200 600" role="img" aria-label="Эскиз станции сверху под 45 градусов: наш поезд на дальнем пути у вокзала со шпилем, перед ним островные платформы, пассажиры, табло, встречный грузовой, за вокзалом силуэт города"></svg>
+<figcaption>Станция крупного города с поднятой камерой: наш поезд у вокзала, перед ним островные платформы и ещё три пути, за вокзалом — силуэт города, высота башен по населению.</figcaption>
+</figure>
+<figure>
+<svg id="yard" viewBox="0 0 1200 600" role="img" aria-label="Эскиз развилки и сортировочной горки: веер путей расходится к зрителю, вагоны скатываются с горки, наш поезд идёт по главному пути"></svg>
+<figcaption>Развилка и сортировочная перед большим городом: веер путей раскрывается к зрителю, с горки катятся вагоны, наш поезд идёт мимо по главному пути.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band" id="land">
+<div class="in cols">
+<div>
+<h2>Пейзаж выдуман, но принадлежит месту</h2>
+<p>Мир — одномерный коридор вдоль оси X: путь, обочина, ближняя, средняя и дальняя полосы, небо. Сегменты строятся по своему зерну (маршрут + номер), по частям в бюджете нескольких миллисекунд, и сбрасываются за левым краем вместе с геометрией.</p>
+<h3>Биом из климата Кёппена и высоты</h3>
+<div class="chips" id="chips"></div>
+<ul>
+<li><b>Реальный рельеф</b>: насыпи, выемки, виадуки и тоннели — из профиля высот ребра. Дальний хребет берётся из высот в 20–60 км от линии: Альпы, Тянь-Шань за Алматы и Скалистые горы стоят там, где стоят.</li>
+<li><b>Реальная вода</b>: мосты там, где линия пересекает настоящие реки (Волга, Енисей, Рейн, Миссисипи); озёра и море в дальней полосе — Байкал, побережье Чёрного моря.</li>
+<li><b>Реальное небо</b>: солнце по UTC и текущим широте и долготе — едешь на восток, ночь наступает раньше. Сезон по широте и полушарию: в декабре снег в тайге, лето в Австралии. Погода — из климата: в сухой степи дождь редкость, муссон в свой сезон. Полярное сияние в высоких широтах.</li>
+<li><b>Региональная одежда</b> от темы: дома и крыши, заборы, переезды, опоры контактной сети, сигналы, вокзалы, машины на переездах.</li>
+</ul>
+</div>
+<figure>
+<svg id="border" viewBox="0 0 640 420" role="img" aria-label="Ночной эскиз пограничного пункта: шлагбаум, прожекторы, цех смены тележек, вагон поднят на домкратах, под ним тележки двух разных колей"></svg>
+<figcaption>Ночь, граница 1520/1435: вагоны поднимают на домкратах и меняют тележки. Свет фонарей — не источники света, а светящиеся материалы и спрайты (урок Fishy).</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band alt" id="infra">
+<div class="in cols">
+<div>
+<h2>Вокзал по размеру города, граница — по-настоящему</h2>
+<div class="size" id="size"></div>
+<p>Архитектура по региону: советский модернизм с часами и шпилем, европейский кирпич с дебаркадером, американский union station или стеклянная коробка, азиатский стеклянный конкорс, колониальная штукатурка на Юге. На платформе — табло с перекидными буквами.</p>
+</div>
+<div>
+<h3>Что работает, а не только стоит</h3>
+<ul>
+<li><b>Пограничный пункт</b>: остановка, осмотр вдоль состава, при необходимости смена локомотива. Открытые границы — просто знак.</li>
+<li><b>Смена колеи</b> (1520 ↔ 1435, 1668 Иберия, 1676 Индия, 1067 Япония, 1000 Юго-Восточная Азия): цех смены тележек; пассажирский состав с раздвижными осями медленно проходит устройство перевода.</li>
+<li><b>Сортировочная</b> перед большими городами: горка, вагоны катятся по веерам; грузовой состав здесь реально меняется — вагоны отцепляют и прицепляют.</li>
+<li><b>Конец контактной сети</b>: электровоз меняется на тепловоз. Водокачки и угольные эстакады для пара, топливо для дизеля.</li>
+<li><b>Грузовые станции</b>: контейнерный кран, элеватор с рукавом, угольная эстакада, наливная эстакада, лесопилка. Груз виден: полувагон с горкой угля или пустой, контейнеры есть или нет.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="stock">
+<div class="in">
+<h2>Пять тем подвижного состава — все конструкции выдуманы</h2>
+<p>Тема задаёт и локомотивы, и вагоны. Режим <b>auto</b> следует региону: на границе меняется локомотив, на смене колеи — тележки. Или фиксированная тема. Пресеты состава: пассажирский экспресс, ночной со спальными вагонами, контейнерный, маршрутный угольный, сборный грузовой, смешанный; число вагонов; ливрея.</p>
+<div class="themes" id="themes"></div>
+<p class="note" style="margin-top:14px">Пятая тема — предложение: «Юг» (Индия, Африка, Латинская Америка) или «Паровая классика».</p>
+</div>
+</section>
+
+<section class="band alt" id="life">
+<div class="in cols">
+<div>
+<h2>Жизнь на линии</h2>
+<ul>
+<li>Встречные поезда по соседнему пути — вспышка цвета; обгон медленного грузового; грузовые, ждущие на разъездах.</li>
+<li>Переезды со шлагбаумом и ждущими машинами; животные по биому — коровы, лошади, верблюды, олени, кенгуру (видны чаще, чем в жизни — урок Fishy).</li>
+<li>Речной теплоход под мостом, ветряки, самолёт на глиссаде у больших городов.</li>
+<li>Редкие чудеса: полярное сияние, старт ракеты на горизонте, метеор, поезд-призрак ночью.</li>
+<li>Ночью светятся окна домов и вагонов, в вагоне-ресторане видны силуэты.</li>
+</ul>
+</div>
+<div>
+<h2>Музыка выбирает момент, а не картинку</h2>
+<ul>
+<li>Каждый параметр = порог + (1 − порог) · музыка; быстрый подъём, медленный спад: у стали есть масса.</li>
+<li>Басы → раскачка вагонов и гул; середина → дым и выхлоп; верха → искры пантографа и тормозов, блики; громкость → ветер, трава.</li>
+<li>Стук на стыках и выхлоп паровоза подстраиваются под темп, если он близок (±10 %); скорость поезда ради этого не меняется.</li>
+<li>Сильная доля может выбрать момент для гудка у переезда или молнии в грозу — не чаще раза в 5 секунд.</li>
+<li>Свой звук — только в браузере: колёса, гудки по темам, станционные сигналы, дождь, гул моста. У каждого звука есть причина в кадре.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="log">
+<div class="in cols">
+<div>
+<h2>Журнал как в Fishy: без денег, с атласом городов</h2>
+<ul>
+<li>Километры, дни в пути, посещённые города (атлас по странам и континентам, карта пройденных линий), границы, смены колеи, тонны груза, пассажиры.</li>
+<li><b>Открытка</b> по прибытии: город, страна, население, местное время и погода, километры и дни от старта.</li>
+<li><b>Награды</b>: экватор, полярный круг, от океана до океана, 10 и 50 границ, все колеи, ночь в тайге, самый высокий перевал, самый длинный допущенный мост, 100 городов. Открывают ливреи и украшения (гирлянды по праздникам).</li>
+<li>Код сохранения, импорт через текстовое свойство WE — один раз.</li>
+</ul>
+</div>
+<div>
+<h3>Интерфейс: только клики, всё постранично</h3>
+<div class="strip" aria-label="Пример полоски линии">
+<svg id="strip" viewBox="0 0 560 90" role="img" aria-label="Полоска маршрута в стиле схемы метро: пройденные станции, следующая остановка, пограничный пункт и цель"></svg>
+<div class="row"><span>Скоро <b>Минск</b> · 1 ч 12 мин</span><span>Беларусь · смешанный лес</span><span>местное <b>21:40</b></span></div>
+</div>
+<p class="note">Пример содержимого.</p>
+<ul>
+<li>Полоска линии сверху (как схема метро), карта полушария, депо (тема, локомотив, состав, ливрея), журнал / атлас / награды.</li>
+<li>Радио диспетчера субтитрами — коротко и редко, пулы реплик по ситуациям; можно выключить.</li>
+<li>Свойство «высота панели задач», чтобы поезд не прятался под ней.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="tech">
+<div class="in cols">
+<div>
+<h2>Техническая база — то, что уже решено в прошлых обоях</h2>
+<ul>
+<li>three.js r187, <code>WebGPURenderer</code> + TSL, запасной WebGL 2; обычные скрипты без модулей и сборки; cache-buster, генерация свойств, кэш свойств WE (WE шлёт их один раз).</li>
+<li>Чистые файлы (мир, маршрут, журнал, награды) без THREE, DOM, Date и Math.random; свой поток <code>mulberry32</code> на каждую вещь.</li>
+<li>Прогрев шейдеров + 4 кадра «осадки» под заставкой; всё, что появится позже, существует скрытым при прогреве.</li>
+<li>Не больше 8 вершинных буферов на пайплайн, без <code>DynamicDrawUsage</code>, фонари — не источники света, защита от NaN перед bloom, цепочка отката при чёрном экране.</li>
+</ul>
+</div>
+<div>
+<ul>
+<li>Камера — никогда не <code>OrthographicCamera</code> в проходе сцены: смена вида пересобирала все шейдеры.</li>
+<li>Сброшенный сегмент — dispose геометрии <b>и</b> <code>forget()</code>: three хранит запись о каждом нарисованном объекте (в Fishy утечка 5 МБ/ч).</li>
+<li>Плавающее начало координат с <code>rebase()</code> во всех системах; генерация по частям; инстансы растительности на сегмент; пулы.</li>
+<li>Данные — скрипты <code>.js</code> (страница с диска не читает файлы); Fishy выяснил, что сам WE файлы из своей папки читать даёт — бинарные сетки можно перенести туда с запасной копией.</li>
+<li>Тесты Playwright в Docker, детерминированный харнесс, soak, листы превью — «смотри на картинки».</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="stages">
+<div class="in">
+<h2>Этапы — с остановкой и скриншотами после каждого</h2>
+<div class="steps">
+<div><b>0 · Данные</b><span>Сборка мира, граф, карта с маршрутами — без 3D</span></div>
+<div><b>1 · Коридор</b><span>Путь, один биом, камера на перегоне и подъём, небо по координатам</span></div>
+<div><b>2 · Поезд</b><span>Локомотив и 3 типа вагонов одной темы, сцепки, витрина моделей</span></div>
+<div><b>3 · Станции</b><span>Размер по населению, стоянки, полоска линии, два времени</span></div>
+<div><b>4 · Мир</b><span>Все биомы, региональная одежда, хребты, реки, сезоны, погода</span></div>
+<div><b>5 · Границы</b><span>Пять тем, граница, смена колеи и локомотива, сортировочные, грузы</span></div>
+<div><b>6 · Жизнь</b><span>Встречные, переезды, животные, музыка, звук в браузере</span></div>
+<div><b>7 · Журнал</b><span>Открытки, атлас, награды, ливреи, код сохранения</span></div>
+<div><b>8 · Мастерская</b><span>Качество, превью-GIF, скриншоты, публикация</span></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="names">
+<div class="in">
+<h2>Названия: одно-два слова, жаргон профессии</h2>
+<p>Как Code 3, Danger Close, Pit Wall — слово, которое говорят железнодорожники.</p>
+<div class="names" id="nameList"></div>
+</div>
+</section>
+
+<section class="band" id="open">
+<div class="in">
+<h2>Открытые вопросы</h2>
+<ol class="q">
+<li>Пятая тема: «Юг» (Индия, Африка, Латинская Америка) или «Паровая классика»?</li>
+<li>Едет ли поезд, пока обои закрыты: нет (как в Fishy) или «по реальным часам»?</li>
+<li>Допущенные мосты везде — или паромы для самых длинных разрывов (Новая Зеландия, Исландия, Гавайи)?</li>
+<li>Флаги и названия стран на границе или нейтральные знаки?</li>
+<li>Мост через Берингов пролив — один мир вместо двух полушарий?</li>
+<li>Надписи станций местным письмом (шрифты придётся рисовать в текстуры: в CEF нет гарантированных шрифтов для иероглифов и деванагари) или только латиница?</li>
+</ol>
+<footer>Полная версия концепта для разработки — <code>train-wallpaper/CONCEPT.md</code>. Эскизы схематичны, пропорции условны.</footer>
+</div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const r = (a, b) => a + Math.random() * (b - a);
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// ---- primitives ----
+const rect = (x, y, w, h, f, ex = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${ex}/>`;
+const lab = (x, y, tx, ty, t, a = 'start', c = '#fff') =>
+  `<line x1="${x}" y1="${y}" x2="${tx}" y2="${ty}" stroke="${c}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="3.5" fill="${c}"/>` +
+  `<text x="${tx + (a === 'start' ? 6 : a === 'end' ? -6 : 0)}" y="${ty + 5}" text-anchor="${a}" font-size="17" font-weight="600" fill="${c}" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke">${t}</text>`;
+const ridge = (y0, amp, f, w, h, fill, ph = 0) => {
+  let d = `M0 ${h}`;
+  for (let x = 0; x <= w; x += 10) {
+    const y = y0 - amp * (0.55 * Math.sin(x * f + ph) + 0.3 * Math.sin(x * f * 2.7 + ph * 2) + 0.15 * Math.sin(x * f * 6.1 + ph * 3));
+    d += ` L${x} ${y.toFixed(1)}`;
+  }
+  return `<path d="${d} L${w} ${h} Z" fill="${fill}"/>`;
+};
+const PAL = {
+  sov: { body: '#2f6b4f', stripe: '#c9342a', roof: '#8a9296', win: '#e8e2c8' },
+  eu: { body: '#e8ecef', stripe: '#1f5fbf', roof: '#9aa3ab', win: '#2b3440' },
+  us: { body: '#3c4757', stripe: '#f2b705', roof: '#5b6676', win: '#d9dde3' },
+  as: { body: '#f4f6f8', stripe: '#1c7ad6', roof: '#c3cad1', win: '#24313d' },
+  so: { body: '#1d6fa3', stripe: '#f2b705', roof: '#7a8a95', win: '#ffe9a8' }
+};
+
+// a car seen from the side, slightly from above (roof band)
+function car(x, y, L, H, R, c, kind) {
+  const bh = H * 0.2, top = y - bh - H;
+  let s = '';
+  const bog = bx => rect(bx - L * 0.08, y - bh, L * 0.16, bh * 0.7, '#22252a') +
+    `<circle cx="${bx - L * 0.045}" cy="${y - bh * 0.4}" r="${bh * 0.42}" fill="#33373d"/><circle cx="${bx + L * 0.045}" cy="${y - bh * 0.4}" r="${bh * 0.42}" fill="#33373d"/>`;
+  s += bog(x + L * 0.17) + bog(x + L * 0.83);
+  if (kind === 'flat') {
+    s += rect(x, y - bh - H * 0.18, L, H * 0.18, '#3a3f46');
+    const cc = ['#c0392b', '#2c7fb8', '#e2a019', '#4f8a3a'];
+    s += rect(x + 4, top + H * 0.42, L / 2 - 6, H * 0.4, cc[Math.floor(rnd() * 4)], 'rx="1"') + rect(x + L / 2 + 2, top + H * 0.42, L / 2 - 6, H * 0.4, cc[Math.floor(rnd() * 4)], 'rx="1"');
+    s += rect(x + 4, top - R * 0.3, L - 8, H * 0.4, cc[Math.floor(rnd() * 4)], 'rx="1"');
+    s += rect(x + 4, top - R * 0.3, L - 8, R * 0.5, 'rgba(255,255,255,.25)');
+    return s;
+  }
+  if (kind === 'hopper') {
+    s += `<path d="M${x} ${top} H${x + L} V${top + H * 0.7} L${x + L * 0.8} ${y - bh} H${x + L * 0.2} L${x} ${top + H * 0.7} Z" fill="${c.body}"/>`;
+    s += `<path d="M${x + 4} ${top} Q${x + L / 2} ${top - R * 1.6} ${x + L - 4} ${top} Z" fill="#1d1f22"/>`;
+    s += rect(x, top, L, 4, 'rgba(255,255,255,.3)');
+    return s;
+  }
+  if (kind === 'tank') {
+    s += rect(x, y - bh - H * 0.14, L, H * 0.14, '#2b2e33');
+    s += rect(x + 2, top + H * 0.12, L - 4, H * 0.74, c.body, `rx="${H * 0.36}"`);
+    s += rect(x + 10, top + H * 0.2, L - 20, H * 0.12, 'rgba(255,255,255,.28)', 'rx="4"');
+    s += rect(x + L / 2 - 8, top, 16, H * 0.14, c.body);
+    return s;
+  }
+  s += rect(x, top, L, H, c.body, 'rx="3"');
+  s += rect(x + 2, top - R, L - 4, R, c.roof, 'rx="2"');
+  s += rect(x, top + H * 0.62, L, H * 0.08, c.stripe);
+  if (kind === 'box') {
+    s += rect(x + L * 0.4, top + 4, L * 0.2, H - 8, 'rgba(0,0,0,.18)');
+    for (let i = 1; i < 10; i++) s += rect(x + (L * i) / 10, top, 1.5, H, 'rgba(0,0,0,.12)');
+  } else {
+    const n = Math.max(3, Math.floor(L / 24)), gw = (L - 16) / n;
+    for (let i = 0; i < n; i++) s += rect(x + 8 + i * gw + 2, top + H * 0.2, gw - 5, H * 0.3, c.win, 'rx="2"');
+  }
+  s += rect(x, top + H * 0.72, L, H * 0.28, 'rgba(0,0,0,.16)');
+  s += rect(x, top, L, 2, 'rgba(255,255,255,.4)');
+  return s;
+}
+
+// a locomotive facing right
+function loco(x, y, L, H, R, c, kind) {
+  const bh = H * 0.2, top = y - bh - H;
+  let s = '';
+  const wheelSet = (cx, n) => { let w = ''; for (let i = 0; i < n; i++) w += `<circle cx="${cx + (i - (n - 1) / 2) * bh * 0.95}" cy="${y - bh * 0.4}" r="${bh * 0.42}" fill="#33373d"/>`; return rect(cx - bh * n * 0.55, y - bh, bh * n * 1.1, bh * 0.7, '#22252a') + w; };
+  if (kind === 'steam') {
+    const tl = L * 0.3;
+    s += rect(x, top + H * 0.15, tl - 4, H * 0.85, '#1f2226', 'rx="3"') + rect(x, top + H * 0.15, tl - 4, 3, 'rgba(255,255,255,.3)');
+    s += `<path d="M${x + 6} ${top + H * 0.15} Q${x + tl / 2} ${top - R} ${x + tl - 10} ${top + H * 0.15} Z" fill="#141518"/>`;
+    s += wheelSet(x + tl / 2, 3);
+    const bx = x + tl;
+    s += rect(bx, top - R * 0.6, L * 0.2, H + R * 0.6, c.body, 'rx="3"') + rect(bx + 6, top + H * 0.08, L * 0.12, H * 0.28, c.win, 'rx="2"');
+    s += rect(bx + L * 0.2, top + H * 0.22, L * 0.48, H * 0.56, '#1a1c20', `rx="${H * 0.26}"`) + rect(bx + L * 0.2, top + H * 0.28, L * 0.48, 4, 'rgba(255,255,255,.25)');
+    s += rect(bx + L * 0.2, top + H * 0.62, L * 0.48, H * 0.06, c.stripe);
+    s += rect(bx + L * 0.6, top - R * 0.5, 10, H * 0.32, '#1a1c20') + rect(bx + L * 0.4, top + H * 0.08, 14, H * 0.16, '#1a1c20', 'rx="6"');
+    for (let i = 0; i < 3; i++) s += `<circle cx="${bx + L * 0.27 + i * L * 0.12}" cy="${y - H * 0.3}" r="${H * 0.28}" fill="${c.stripe}" stroke="#1a1c20" stroke-width="4"/>`;
+    s += rect(bx + L * 0.24, y - H * 0.33, L * 0.3, 4, '#bfc4ca');
+    for (let i = 0; i < 5; i++) s += `<circle cx="${bx + L * 0.64 - i * 22 - i * i * 6}" cy="${top - R - 12 - i * 9}" r="${10 + i * 6}" fill="rgba(235,235,240,${0.75 - i * 0.12})"/>`;
+    return s;
+  }
+  s += wheelSet(x + L * 0.2, 3) + wheelSet(x + L * 0.78, 3);
+  if (kind === 'hood') {
+    s += rect(x, y - bh - H * 0.12, L, H * 0.12, '#2a2e34');
+    s += rect(x + 8, top + H * 0.28, L * 0.62, H * 0.6, c.body, 'rx="3"');
+    s += rect(x + L * 0.7, top - R * 0.2, L * 0.22, H * 0.88 + R * 0.2, c.body, 'rx="3"');
+    s += rect(x + L * 0.74, top + H * 0.06, L * 0.14, H * 0.24, c.win, 'rx="2"');
+    s += rect(x + L * 0.92, top + H * 0.5, L * 0.08 - 2, H * 0.38, c.body, 'rx="2"');
+    s += rect(x, top + H * 0.74, L, H * 0.05, c.stripe);
+    for (let i = 1; i < 6; i++) s += rect(x + 8 + (L * 0.62 * i) / 6, top + H * 0.3, 1.5, H * 0.56, 'rgba(0,0,0,.18)');
+    s += rect(x + L * 0.2, top + H * 0.18, L * 0.12, H * 0.1, '#2a2e34');
+    s += `<circle cx="${x + L - 3}" cy="${top + H * 0.55}" r="4" fill="#ffe9a8"/>`;
+    return s;
+  }
+  if (kind === 'bullet') {
+    s += `<path d="M${x} ${top} H${x + L * 0.55} C${x + L * 0.82} ${top} ${x + L} ${top + H * 0.55} ${x + L + 6} ${y - bh} H${x} Z" fill="${c.body}"/>`;
+    s += `<path d="M${x + L * 0.62} ${top + H * 0.08} C${x + L * 0.75} ${top + H * 0.1} ${x + L * 0.85} ${top + H * 0.3} ${x + L * 0.88} ${top + H * 0.4} H${x + L * 0.66} Z" fill="${c.win}"/>`;
+    const n = 6; for (let i = 0; i < n; i++) s += rect(x + 10 + i * 20, top + H * 0.22, 13, H * 0.22, c.win, 'rx="2"');
+    s += `<path d="M${x} ${top + H * 0.6} H${x + L * 0.9} L${x + L + 2} ${top + H * 0.76} H${x} Z" fill="${c.stripe}"/>`;
+    s += rect(x, top, L * 0.55, 2, 'rgba(255,255,255,.6)');
+    return s;
+  }
+  // box electric / diesel
+  s += `<path d="M${x} ${top} H${x + L * 0.9} L${x + L} ${top + H * 0.3} V${y - bh} H${x} Z" fill="${c.body}"/>`;
+  s += `<path d="M${x + L * 0.9} ${top + 4} L${x + L - 2} ${top + H * 0.3} V${top + H * 0.38} H${x + L * 0.86} V${top + 4} Z" fill="${c.win}"/>`;
+  s += rect(x + 2, top - R, L * 0.9, R, c.roof, 'rx="2"');
+  s += rect(x, top + H * 0.62, L, H * 0.09, c.stripe);
+  for (let i = 0; i < 4; i++) s += rect(x + L * 0.2 + i * L * 0.12, top + H * 0.2, L * 0.07, H * 0.24, 'rgba(0,0,0,.25)');
+  s += rect(x, top + H * 0.72, L, H * 0.28, 'rgba(0,0,0,.16)');
+  if (kind === 'box') s += `<path d="M${x + L * 0.25} ${top - R} l14 -24 l-14 -12 M${x + L * 0.25 - 12} ${top - R - 36} h26" stroke="#2a2e34" stroke-width="2.5" fill="none"/>`;
+  s += `<circle cx="${x + L - 4}" cy="${top + H * 0.56}" r="4" fill="#ffe9a8"/>`;
+  return s;
+}
+
+function track(y, w, k = 1, col = '#7b736a') {
+  let s = rect(0, y - 4 * k, w, 26 * k, col);
+  for (let x = 0; x < w; x += 14 * k) s += rect(x, y - 2 * k, 6 * k, 20 * k, 'rgba(60,40,25,.55)');
+  s += rect(0, y + 1 * k, w, 3 * k, '#c6c9cc') + rect(0, y + 12 * k, w, 3.5 * k, '#d3d6d9');
+  return s;
+}
+
+// ---- hero: cruise ----
+{
+  const W = 1200, H = 520, c = PAL.sov;
+  let s = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d4778"/><stop offset=".62" stop-color="#d98a5a"/><stop offset="1" stop-color="#f6c48a"/></linearGradient>
+  <linearGradient id="steppe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9965a"/><stop offset="1" stop-color="#7d6a3d"/></linearGradient></defs>`;
+  s += rect(0, 0, W, H, 'url(#sky)');
+  s += `<circle cx="930" cy="250" r="34" fill="#ffe1b0"/>`;
+  s += ridge(220, 60, 0.012, W, H, '#8d86ad', 1) + ridge(262, 34, 0.02, W, H, '#6f6c8e', 3);
+  s += rect(0, 296, W, H - 296, 'url(#steppe)');
+  for (let i = 0; i < 24; i++) { const x = rnd() * W, y = 300 + rnd() * 50; s += `<ellipse cx="${x}" cy="${y}" rx="${8 + rnd() * 20}" ry="${2 + rnd() * 3}" fill="rgba(80,60,30,.25)"/>`; }
+  for (let x = 60; x < W; x += 230) s += rect(x, 288, 4, 92, '#3b3a3f') + rect(x - 16, 296, 36, 3, '#3b3a3f');
+  s += `<path d="M0 302 ${Array.from({ length: 7 }, (_, i) => `Q${i * 230 + 177} 312 ${i * 230 + 292} 302`).join(' ')}" stroke="#2c2b30" stroke-width="1.5" fill="none"/>`;
+  s += `<ellipse cx="420" cy="420" rx="560" ry="10" fill="rgba(40,30,20,.35)"/>`;
+  s += track(400, W);
+  const y = 401;
+  s += car(-150, y, 176, 64, 10, c, 'coach') + car(32, y, 176, 64, 10, c, 'coach') + car(214, y, 176, 64, 10, { ...c, body: '#7a2a26' }, 'coach');
+  s += loco(396, y, 210, 70, 10, c, 'box');
+  s += rect(0, 430, W, 90, '#6d5a33');
+  for (let i = 0; i < 90; i++) { const x = rnd() * W, h = 8 + rnd() * 22; s += `<path d="M${x} 520 q2 ${-h} ${4 + rnd() * 6} ${-h - 6}" stroke="#5b4a28" stroke-width="2" fill="none"/>`; }
+  s += rect(780, 432, 6, 40, '#e9e6df') + rect(772, 428, 22, 14, '#e9e6df') + `<text x="783" y="439" font-size="10" text-anchor="middle" fill="#222">3 412</text>`;
+  s += lab(600, 236, 560, 150, 'дальний хребет — реальные высоты в 20–60 км от линии', 'end');
+  s += lab(500, 330, 700, 200, 'локомотив на трети кадра, едет вправо');
+  s += lab(1060, 470, 1020, 380, 'мир сдвигается справа налево', 'end');
+  s += `<path d="M1150 395 h-120" stroke="#fff" stroke-width="3"/><path d="M1030 389 l-14 6 l14 6 z" fill="#fff"/>`;
+  $('hero').innerHTML = s;
+}
+
+// ---- map schematic in real coordinates ----
+{
+  const W = 640, H = 380, X = lon => 20 + (lon / 140) * (W - 40), Y = lat => 20 + ((62 - lat) / 26) * (H - 40);
+  const C = {
+    PAR: [48.86, 2.35, 11], BER: [52.52, 13.4, 3.7], VIE: [48.21, 16.37, 1.9], WAR: [52.23, 21.01, 1.8], BRE: [52.1, 23.7, 0.34], MIN: [53.9, 27.56, 2], KYI: [50.45, 30.52, 3], IST: [41.01, 28.98, 15],
+    SPB: [59.94, 30.31, 5.4], MOS: [55.75, 37.62, 12.6], SAM: [53.2, 50.15, 1.1], KAZ: [55.79, 49.12, 1.3], EKB: [56.84, 60.6, 1.5], CHE: [55.16, 61.4, 1.2], OMS: [54.99, 73.37, 1.1],
+    AST: [51.17, 71.43, 1.3], ALA: [43.24, 76.9, 2.2], TAS: [41.3, 69.24, 2.9], NOV: [55.03, 82.92, 1.6], URU: [43.83, 87.62, 4], KRA: [56.01, 92.87, 1.2], IRK: [52.29, 104.3, 0.62],
+    ULA: [47.9, 106.9, 1.6], CHI: [52.03, 113.5, 0.35], BEI: [39.9, 116.4, 21], HAR: [45.8, 126.53, 6], SHE: [41.8, 123.43, 7], SEO: [37.57, 126.98, 9.7], KHA: [48.48, 135.08, 0.6], VLA: [43.12, 131.89, 0.6]
+  };
+  const N = { PAR: 'Париж', BER: 'Берлин', WAR: 'Варшава', BRE: 'Брест', MIN: 'Минск', MOS: 'Москва', KAZ: 'Казань', EKB: 'Екатеринбург', OMS: 'Омск', NOV: 'Новосибирск', ALA: 'Алматы', BEI: 'Пекин', VLA: 'Владивосток', IRK: 'Иркутск', SPB: 'Санкт-Петербург', IST: 'Стамбул', TAS: 'Ташкент' };
+  const E = 'PAR-BER BER-WAR BER-VIE VIE-WAR VIE-IST WAR-BRE BRE-MIN WAR-KYI KYI-MIN KYI-MOS KYI-IST MIN-MOS SPB-MOS MOS-KAZ MOS-SAM SAM-CHE KAZ-EKB EKB-CHE EKB-OMS CHE-AST OMS-AST OMS-NOV AST-ALA ALA-TAS NOV-ALA ALA-URU URU-BEI NOV-KRA KRA-IRK IRK-ULA ULA-BEI IRK-CHI CHI-HAR CHI-KHA KHA-VLA HAR-VLA HAR-SHE SHE-BEI SHE-SEO TAS-SAM'.split(' ');
+  const route = ['BER', 'WAR', 'BRE', 'MIN', 'MOS', 'KAZ', 'EKB', 'OMS', 'NOV'], stops = new Set(['BRE', 'MOS', 'EKB', 'NOV']);
+  const ink = 'currentColor';
+  let s = `<g color="var(--ink)">`;
+  for (let la = 40; la <= 60; la += 10) s += `<line x1="0" x2="${W}" y1="${Y(la)}" y2="${Y(la)}" stroke="${ink}" stroke-opacity=".15" stroke-dasharray="3 5"/><text x="${W - 4}" y="${Y(la) - 4}" font-size="12" text-anchor="end" fill="${ink}" fill-opacity=".55">${la}° с. ш.</text>`;
+  for (const e of E) { const [a, b] = e.split('-'); s += `<line x1="${X(C[a][1])}" y1="${Y(C[a][0])}" x2="${X(C[b][1])}" y2="${Y(C[b][0])}" stroke="${ink}" stroke-opacity=".35" stroke-width="1.5"/>`; }
+  s += `<polyline points="${route.map(k => `${X(C[k][1])},${Y(C[k][0])}`).join(' ')}" fill="none" stroke="#d23a26" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  for (const k in C) {
+    const [la, lo, p] = C[k], rr = 2.5 + Math.sqrt(p) * 1.6, on = route.includes(k);
+    s += on ? (stops.has(k) ? `<circle cx="${X(lo)}" cy="${Y(la)}" r="${rr + 2}" fill="#d23a26" stroke="var(--bg)" stroke-width="2"/>` : `<circle cx="${X(lo)}" cy="${Y(la)}" r="${rr + 1}" fill="var(--bg)" stroke="#d23a26" stroke-width="3"/>`)
+      : `<circle cx="${X(lo)}" cy="${Y(la)}" r="${rr}" fill="${ink}" fill-opacity=".7"/>`;
+  }
+  const lp = { BRE: [0, 22, 'middle'], WAR: [-6, -10, 'end'], MIN: [0, -14, 'middle'], BER: [-8, 18, 'end'], SPB: [6, -6, 'start'], MOS: [8, -12, 'start'], KAZ: [0, 22, 'middle'], EKB: [0, -14, 'middle'], OMS: [0, 22, 'middle'], NOV: [8, -10, 'start'], PAR: [0, 22, 'middle'], ALA: [8, 16, 'start'], BEI: [-8, 18, 'end'], VLA: [-8, 18, 'end'], IRK: [8, 16, 'start'], IST: [8, 14, 'start'], TAS: [-8, 16, 'end'] };
+  for (const k in lp) { const [dx, dy, a] = lp[k]; s += `<text x="${X(C[k][1]) + dx}" y="${Y(C[k][0]) + dy}" font-size="13" text-anchor="${a}" font-weight="${route.includes(k) ? 700 : 400}" fill="${ink}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${N[k]}</text>`; }
+  const bx = (X(C.WAR[1]) + X(C.BRE[1])) / 2, by = (Y(C.WAR[0]) + Y(C.BRE[0])) / 2;
+  s += `<rect x="${bx - 5}" y="${by - 12}" width="10" height="24" fill="var(--bg)" stroke="#d23a26" stroke-width="2"/><text x="${bx}" y="${by + 40}" font-size="12" text-anchor="middle" fill="${ink}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">граница · 1435→1520</text>`;
+  $('map').innerHTML = s + '</g>';
+}
+
+// ---- time bars ----
+{
+  const km = 9300, v = 65, rows = [[1, 'реальное'], [5, ''], [20, ''], [60, ''], [240, '']];
+  const fmt = h => h >= 48 ? `${(h / 24).toFixed(1).replace('.', ',')} дн` : h >= 1 ? `${h.toFixed(1).replace('.', ',')} ч` : `${Math.round(h * 60)} мин`;
+  const mx = Math.log(km / v * 60), mn = Math.log(km / v / 240 * 60) - 1;
+  $('bars').innerHTML = rows.map(([k]) => { const h = km / v / k; return `<div class="bar"><span>${k}×</span><i style="width:${(((Math.log(h * 60) - mn) / (mx - mn)) * 100).toFixed(1)}%"></i><em>${fmt(h)}</em></div>`; }).join('');
+}
+
+// ---- camera cross-section ----
+{
+  const W = 600, Hh = 330, g = 270;
+  let s = `<g color="var(--ink)">`;
+  s += `<line x1="0" y1="${g}" x2="${W}" y2="${g}" stroke="currentColor" stroke-width="2"/>`;
+  const tx = [190, 270, 350, 470];
+  tx.forEach((x, i) => s += `<rect x="${x - 22}" y="${g - 6}" width="44" height="6" fill="currentColor" fill-opacity="${i === 3 ? .8 : .45}"/>`);
+  s += `<rect x="${470 - 20}" y="${g - 66}" width="40" height="60" rx="5" fill="#d23a26"/><text x="470" y="${g + 22}" text-anchor="middle" font-size="13" fill="currentColor">наш поезд</text>`;
+  s += `<text x="270" y="${g + 22}" text-anchor="middle" font-size="13" fill="currentColor">пути перед поездом</text>`;
+  const cam = (cx, cy, a1, a2, col, t, ty) => {
+    const ray = a => { const k = Math.tan(a * Math.PI / 180); return [cx + (g - cy) / k, g]; };
+    const [x1] = ray(a1), [x2] = ray(a2);
+    return `<path d="M${cx} ${cy} L${Math.min(x1, 640)} ${g} L${x2} ${g} Z" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-opacity=".6"/>` +
+      `<rect x="${cx - 14}" y="${cy - 9}" width="28" height="18" rx="3" fill="${col}"/><text x="${cx}" y="${ty}" text-anchor="middle" font-size="14" font-weight="700" fill="${col}">${t}</text>`;
+  };
+  s += cam(40, 230, 4, 7, '#2f7fd1', 'перегон · низко', 213);
+  s += cam(70, 60, 24, 60, '#d23a26', 'станция · 40–50°', 40);
+  $('cam').innerHTML = s + '</g>';
+}
+
+// ---- station, camera raised ----
+{
+  const W = 1200, H = 600, c = PAL.sov;
+  let s = rect(0, 0, W, H, '#9fa7ab');
+  s += `<defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc3e4"/><stop offset="1" stop-color="#dfe9ee"/></linearGradient></defs>` + rect(0, 0, W, 120, 'url(#sk2)');
+  const tw = [[60, 60], [130, 95], [170, 70], [230, 120], [300, 85], [820, 90], [880, 140], [950, 100], [1010, 75], [1080, 110], [1140, 70]];
+  tw.forEach(([x, h]) => { s += rect(x, 120 - h, 46, h, '#7d8fa0') + rect(x, 120 - h, 14, h, '#93a4b4'); for (let yy = 124 - h; yy < 116; yy += 9) s += rect(x + 18, yy, 24, 3, 'rgba(255,255,255,.35)'); });
+  s += rect(0, 120, W, 40, '#8b9196');
+  s += rect(380, 30, 420, 112, '#d8cbb0') + rect(380, 30, 420, 14, '#bfae8c') + `<path d="M570 30 L590 -10 L610 30 Z" fill="#8f7d5c"/>` + rect(578, 0, 24, 30, '#c7b590') + `<circle cx="590" cy="64" r="16" fill="#f4efe4" stroke="#6b5c44" stroke-width="3"/><path d="M590 64 v-10 M590 64 h7" stroke="#333" stroke-width="2"/>`;
+  for (let i = 0; i < 7; i++) s += rect(400 + i * 56, 92, 30, 40, '#5b6b78', 'rx="12"');
+  const tr = [[178, 1.0], [262, 1.15], [356, 1.32], [470, 1.5], [570, 1.62]];
+  s += rect(0, 140, W, 26, '#c4c0b6') + rect(0, 196, W, 44, '#c9c5bb') + rect(0, 392, W, 54, '#c9c5bb');
+  tr.forEach(([y, k]) => s += track(y, W, k, '#827a70'));
+  s += car(-60, 182, 200, 60, 26, c, 'coach') + car(150, 182, 200, 60, 26, c, 'coach') + car(360, 182, 200, 60, 26, { ...c, body: '#7a2a26' }, 'coach') + loco(570, 182, 230, 66, 26, c, 'box');
+  s += car(-40, 576, 250, 90, 46, PAL.us, 'hopper') + car(230, 576, 250, 90, 46, PAL.us, 'hopper') + car(500, 576, 250, 90, 46, { ...PAL.us, body: '#5d6b4a' }, 'tank');
+  for (let i = 0; i < 26; i++) { const x = 40 + rnd() * 1120, y = 206 + rnd() * 26; s += `<circle cx="${x}" cy="${y - 7}" r="4" fill="#2c3036"/>` + rect(x - 4, y - 4, 8, 13, ['#c0392b', '#2c7fb8', '#e2a019', '#555'][i % 4], 'rx="3"'); }
+  for (let i = 0; i < 14; i++) { const x = 60 + rnd() * 1080, y = 404 + rnd() * 30; s += `<circle cx="${x}" cy="${y - 8}" r="5" fill="#2c3036"/>` + rect(x - 5, y - 4, 10, 16, ['#2c7fb8', '#c0392b', '#e2a019'][i % 3], 'rx="3"'); }
+  s += rect(940, 384, 150, 46, '#1b1d20', 'rx="4"') + `<text x="1015" y="404" font-size="15" text-anchor="middle" fill="#f2b705" font-family="monospace">МОСКВА 21:40</text><text x="1015" y="422" font-size="13" text-anchor="middle" fill="#f2b705" font-family="monospace">ПУТЬ 4</text>`;
+  s += rect(0, 196, W, 8, 'rgba(0,0,0,.12)');
+  s += lab(700, 120, 700, 70, 'поезд остаётся в кадре', 'start', '#fff').replace('x1="700" y1="120"', 'x1="690" y1="140"');
+  s += lab(220, 300, 300, 318, 'пути перед поездом читаются', 'start', '#fff');
+  s += lab(880, 90, 950, 40, 'высота башен — по населению', 'start', '#fff');
+  $('station').innerHTML = s;
+}
+
+// ---- junction & yard ----
+{
+  const W = 1200, H = 600, c = PAL.eu;
+  let s = rect(0, 0, W, H, '#a4ab8f') + `<defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9cbe6"/><stop offset="1" stop-color="#e6eef0"/></linearGradient></defs>` + rect(0, 0, W, 110, 'url(#sk3)');
+  s += ridge(100, 25, 0.01, W, 130, '#8aa08a', 2) + rect(0, 110, W, 30, '#93a17f');
+  s += track(170, W, 1, '#857d72');
+  const fx = 420, fy = 196;
+  for (let i = 0; i < 9; i++) {
+    const ey = 230 + i * 44, k = 0.9 + i * 0.09;
+    s += `<path d="M${fx} ${fy} C${fx + 220} ${fy} ${fx + 260} ${ey} ${fx + 420} ${ey} H${W}" stroke="#857d72" stroke-width="${22 * k}" fill="none"/>`;
+    s += `<path d="M${fx} ${fy} C${fx + 220} ${fy} ${fx + 260} ${ey} ${fx + 420} ${ey} H${W}" stroke="#d3d6d9" stroke-width="${2.5 * k}" fill="none" transform="translate(0 ${-6 * k})"/>`;
+    s += `<path d="M${fx} ${fy} C${fx + 220} ${fy} ${fx + 260} ${ey} ${fx + 420} ${ey} H${W}" stroke="#d3d6d9" stroke-width="${2.5 * k}" fill="none" transform="translate(0 ${6 * k})"/>`;
+  }
+  s += `<path d="M0 ${fy} H${fx}" stroke="#857d72" stroke-width="22"/><path d="M0 ${fy - 6} H${fx} M0 ${fy + 6} H${fx}" stroke="#d3d6d9" stroke-width="2.5"/>`;
+  s += `<path d="M120 ${fy - 2} Q260 ${fy - 50} ${fx} ${fy - 2}" stroke="#7a6f62" stroke-width="10" fill="none"/>`;
+  const cols = ['#8e3b2a', '#3f6b8f', '#5b6b3a', '#8a6d2a', '#6b4a7a'];
+  for (let i = 0; i < 8; i++) { const ey = 230 + i * 44 + 8, k = 0.9 + i * 0.09, x0 = 860 + (i % 3) * 70; s += car(x0, ey, 110 * k, 34 * k, 10 * k, { body: cols[i % 5], roof: '#777', stripe: 'rgba(0,0,0,.2)', win: '#ddd' }, 'box'); }
+  s += car(250, fy - 34, 60, 24, 6, { body: '#8e3b2a', roof: '#777', stripe: 'rgba(0,0,0,.2)', win: '#ddd' }, 'box');
+  s += car(20, 178, 170, 50, 14, c, 'coach') + car(200, 178, 170, 50, 14, c, 'coach') + loco(380, 178, 190, 54, 14, c, 'box');
+  s += rect(600, 120, 60, 50, '#c9b48a') + rect(600, 112, 60, 10, '#7d6a4a') + rect(610, 132, 40, 12, '#cfe3ef');
+  s += lab(520, 160, 560, 80, 'наш поезд идёт по главному пути', 'start', '#fff');
+  s += lab(280, 160, 160, 70, 'сортировочная горка', 'start', '#fff');
+  s += lab(700, 420, 520, 520, 'веер путей раскрывается к зрителю — камера поднята', 'start', '#fff');
+  $('yard').innerHTML = s;
+}
+
+// ---- night border & gauge change ----
+{
+  const W = 640, H = 420;
+  let s = `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffd98a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>`;
+  s += rect(0, 0, W, H, '#0e1424') + ridge(150, 20, 0.015, W, H, '#171e31', 4) + rect(0, 180, W, H - 180, '#1b2130');
+  for (let i = 0; i < 40; i++) s += `<circle cx="${rnd() * W}" cy="${rnd() * 120}" r="${rnd() * 1.4 + .3}" fill="#dfe6ff" fill-opacity="${.4 + rnd() * .5}"/>`;
+  s += rect(250, 120, 360, 150, '#2a3142') + `<path d="M240 122 L430 80 L620 122 Z" fill="#323a4d"/>` + rect(270, 150, 320, 120, '#141925');
+  s += `<ellipse cx="430" cy="200" rx="200" ry="70" fill="url(#lamp)" opacity=".5"/>`;
+  s += rect(320, 176, 4, 92, '#5a6170') + rect(520, 176, 4, 92, '#5a6170') + rect(316, 172, 12, 8, '#f2b705') + rect(516, 172, 12, 8, '#f2b705');
+  s += car(330, 236, 190, 54, 10, PAL.sov, 'coach');
+  s += rect(345, 250, 30, 10, '#2b2e33') + rect(475, 250, 30, 10, '#2b2e33');
+  s += `<g transform="translate(0 44)">${track(252, W, 0.9, '#3a3d44')}</g>`;
+  s += rect(280, 316, 330, 3, '#9aa0a8') + rect(280, 300, 330, 3, '#9aa0a8');
+  s += `<circle cx="360" cy="300" r="10" fill="#33373d" stroke="#555" /><circle cx="390" cy="300" r="10" fill="#33373d" stroke="#555"/><circle cx="470" cy="304" r="10" fill="#33373d" stroke="#555"/><circle cx="500" cy="304" r="10" fill="#33373d" stroke="#555"/>`;
+  s += rect(60, 210, 6, 90, '#9aa0a8') + `<rect x="66" y="222" width="150" height="8" fill="#e24b3a"/><rect x="96" y="222" width="22" height="8" fill="#fff"/><rect x="146" y="222" width="22" height="8" fill="#fff"/><rect x="196" y="222" width="20" height="8" fill="#fff"/>`;
+  s += rect(40, 140, 80, 50, '#d9dde3', 'rx="3"') + `<text x="80" y="170" font-size="14" text-anchor="middle" fill="#14161a" font-weight="700">ГРАНИЦА</text>`;
+  s += `<circle cx="180" cy="110" r="44" fill="url(#lamp)"/>` + rect(178, 110, 4, 200, '#4a5060') + `<circle cx="180" cy="110" r="5" fill="#fff4d0"/>`;
+  s += lab(420, 250, 630, 380, 'вагон на домкратах, меняют тележки', 'end', '#fff');
+  s += lab(300, 302, 100, 380, 'две колеи: 1520 и 1435', 'start', '#fff');
+  $('border').innerHTML = s;
+}
+
+// ---- biome chips, station sizes ----
+$('chips').innerHTML = [['тундра', '#c9d3cf'], ['тайга', '#7fa38c'], ['смешанный лес', '#9cc08a'], ['поля и равнины', '#d9cf7a'], ['степь', '#d8bf82'], ['полупустыня', '#e0c69a'], ['пустыня', '#efd3a0'], ['средиземноморье', '#c9c27d'], ['саванна', '#d6b866'], ['тропический лес', '#6fae6a'], ['муссон и рисовые террасы', '#a6cf7a'], ['высокогорье', '#b9bfcc'], ['побережье', '#9fc9e0']]
+  .map(([t, c]) => `<span style="background:${c}">${t}</span>`).join('');
+$('size').innerHTML = [['до 300 тыс.', 18, 'Вокзальчик, 2–3 пути, боковые платформы'], ['300 тыс. – 1 млн', 40, '4–6 путей, островные платформы, пешеходный мост'], ['1–5 млн', 70, 'Дебаркадер или навес, много путей, сортировочная рядом'], ['больше 5 млн', 100, 'Узел-терминал, огромный зал, силуэт небоскрёбов']]
+  .map(([p, w, t]) => `<div><b>${p}</b><span><i style="width:${w}%"></i><small>${t}</small></span></div>`).join('');
+
+// ---- themes ----
+{
+  const T = [
+    ['Советская / 1520', 'sov', 'box', 'coach', 'Широкая колея, длинные тяжёлые составы: двухсекционный электровоз, шестиосный тепловоз, плацкарт, СВ, вагон-ресторан, цистерны, полувагоны, лесовозы.'],
+    ['Европейская', 'eu', 'box', 'coach', 'Короткие чистые составы, контактная сеть почти везде: четырёхосный электровоз, двухэтажные вагоны, кушетки, автовозы, вагоны с раздвижными стенками.'],
+    ['Североамериканская', 'us', 'hood', 'flat', 'Очень длинные грузовые, гудки у каждого переезда: 2–3 тепловоза капотного типа, контейнеры в два яруса, хопперы, автовозы, кабуз.'],
+    ['Восточноазиатская', 'as', 'bullet', 'coach', 'Точные, быстрые, тихие: скоростной электропоезд с длинным носом, пригородные электрички, грузовой электровоз с платформами для контейнеров.'],
+    ['Юг · предложение', 'so', 'hood', 'coach', 'Метровая или широкая колея, яркие цвета, люди на подножках: выносливый тепловоз, старый электровоз, пар на боковых ветках.']
+  ];
+  $('themes').innerHTML = T.map(([n, p, lk, ck, t]) => {
+    const c = PAL[p];
+    const sv = `<svg viewBox="0 0 330 110" role="img" aria-label="Силуэт: ${n}">${track(88, 330, 0.6, '#8a837a')}${car(-40, 89, 150, 46, 8, c, ck)}${loco(118, 89, 170, 50, 8, c, lk)}</svg>`;
+    return `<article>${sv}<h3>${n}</h3><p>${t}</p></article>`;
+  }).join('') + (() => {
+    const c = { body: '#2a2c30', stripe: '#c9342a', roof: '#555', win: '#f2d9a0' };
+    return `<article><svg viewBox="0 0 330 110" role="img" aria-label="Силуэт паровоза">${track(88, 330, 0.6, '#8a837a')}${loco(40, 89, 250, 50, 8, c, 'steam')}</svg><h3>Паровая классика · альтернатива</h3><p>Паровозы с тендером на ветках, водокачки и угольные эстакады; дым следует за громкостью музыки.</p></article>`;
+  })();
+}
+
+// ---- line strip ----
+{
+  const st = [['Берлин', 2], ['Варшава', 1], ['Брест', 3], ['Минск', 4], ['Москва', 0], ['Казань', 0], ['Екатеринбург', 0]];
+  let s = `<line x1="44" y1="34" x2="518" y2="34" stroke="#5b6270" stroke-width="8" stroke-linecap="round"/><line x1="44" y1="34" x2="270" y2="34" stroke="#d23a26" stroke-width="8" stroke-linecap="round"/>`;
+  st.forEach(([n, k], i) => {
+    const x = 44 + i * 79;
+    s += k === 3 ? `<rect x="${x - 7}" y="24" width="14" height="20" fill="#15171a" stroke="#f2b705" stroke-width="3"/>` : `<circle cx="${x}" cy="34" r="${k === 4 ? 10 : 7}" fill="${k === 4 ? '#fff' : i < 3 ? '#d23a26' : '#15171a'}" stroke="${i < 3 ? '#d23a26' : '#fff'}" stroke-width="3"/>`;
+    s += `<text x="${x}" y="66" font-size="13" text-anchor="middle" fill="${k === 4 ? '#fff' : '#aab1bb'}" font-weight="${k === 4 ? 700 : 400}">${n}</text>`;
+  });
+  s += `<path d="M264 18 l12 0 l-6 9z" fill="#fff"/>`;
+  $('strip').innerHTML = s;
+}
+
+// ---- names ----
+$('nameList').innerHTML = [
+  ['Highball', 'Железнодорожный сленг «путь свободен, полный ход» — от старого шарового сигнала. Короткое, странное, запоминается.', 1],
+  ['Meridian', 'Поезд вдоль и поперёк глобуса; по-русски читается так же — «Меридиан».', 1],
+  ['Sleeper', 'Спальный вагон, шпалы под рельсами и обои, которые идут, пока вы спите.', 1],
+  ['Overland', 'Долгий сухопутный путь через континент.', 0],
+  ['Green Board', '«Все сигналы зелёные» на языке диспетчеров.', 0],
+  ['Milepost', 'Столбик, который проезжаешь каждый километр; тихое имя для обоев с журналом.', 0],
+  ['Through Train', 'Поезд, который идёт насквозь без пересадок.', 0],
+  ['Departures', 'Табло отправлений; немного общее.', 0],
+  ['Peregon', '«Перегон» — участок между двумя станциями; кивок советской теме.', 0]
+].map(([n, t, top]) => `<div class="${top ? 'top' : ''}"><b>${n}</b><span>${t}</span></div>`).join('');
+}
+</script>
+</body>
+</html>

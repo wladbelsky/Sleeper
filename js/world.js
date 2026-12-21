@@ -1,0 +1,251 @@
+'use strict';
+/* The real world: cities, the rail graph between them, routes. PURE: no THREE, DOM, Date or Math.random — randomness
+   comes in as a stream (see seeded() in core.js). Reads the baked data of tools/build_world.py (js/data/*.js). */
+
+const WORLD = (() => {
+  const R = 6371;
+  const RAD = Math.PI / 180;
+  const C = DATA_CITIES;
+  const N = C.name.length;
+  const cities = [];
+  for (let i = 0; i < N; i++)
+    cities.push({
+      id: i,
+      name: C.name[i],
+      nat: C.nat[i],
+      cc: C.cc[i],
+      country: C.country[i],
+      lat: C.lat[i] / 1e4,
+      lon: C.lon[i] / 1e4,
+      pop: C.pop[i],
+      cap: !!C.cap[i],
+      hemi: C.hemi[i],
+    });
+
+  /* an edge's polyline: delta-coded hundredths of a degree, [lat, lon, lat, lon, …] */
+  function decode(p) {
+    const out = [];
+    let la = 0,
+      lo = 0;
+    for (let i = 0; i < p.length; i += 2) {
+      la += p[i];
+      lo += p[i + 1];
+      out.push([la / 100, lo / 100]);
+    }
+    return out;
+  }
+  const edges = DATA_GRAPH.map((e, i) => ({ ...e, id: i, pts: decode(e.p) }));
+  const adj = cities.map(() => []);
+  for (const e of edges) {
+    adj[e.a].push(e);
+    adj[e.b].push(e);
+  }
+
+  function gcKm(la1, lo1, la2, lo2) {
+    const a = la1 * RAD,
+      b = la2 * RAD,
+      h = Math.sin((b - a) / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin(((lo2 - lo1) * RAD) / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  /* hours an edge takes (stage 0: one speed everywhere; the themes bring their own in stage 5) */
+  const SPEED = { land: 70, bridge: 60, ferry: 28 }; // km/h
+  const FERRY_LOAD = 3; // h: shunting onto the ferry and off it
+  const BORDER = 6; // h at a border post (customs; routes keep to one country where they reasonably can)
+  const hours = e => e.km / SPEED[e.kind] + (e.kind === 'ferry' ? FERRY_LOAD : 0) + e.bx.length * BORDER;
+
+  function nearest(lat, lon, hemi) {
+    let best = -1,
+      bd = Infinity;
+    for (const c of cities) {
+      if (hemi && c.hemi !== hemi) continue;
+      const d = gcKm(lat, lon, c.lat, c.lon);
+      if (d < bd) {
+        bd = d;
+        best = c.id;
+      }
+    }
+    return best;
+  }
+
+  /* Dijkstra on hours; null if b cannot be reached from a */
+  function path(a, b) {
+    const dist = new Float64Array(N).fill(Infinity),
+      via = new Array(N).fill(null),
+      done = new Uint8Array(N),
+      heap = [[0, a]];
+    dist[a] = 0;
+    const push = x => {
+      heap.push(x);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p][0] <= heap[i][0]) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0],
+        last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        for (;;) {
+          const l = 2 * i + 1,
+            r = l + 1;
+          let m = i;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === i) break;
+          [heap[m], heap[i]] = [heap[i], heap[m]];
+          i = m;
+        }
+      }
+      return top;
+    };
+    while (heap.length) {
+      const [d, u] = pop();
+      if (done[u]) continue;
+      done[u] = 1;
+      if (u === b) break;
+      for (const e of adj[u]) {
+        const v = e.a === u ? e.b : e.a,
+          nd = d + hours(e);
+        if (nd < dist[v]) {
+          dist[v] = nd;
+          via[v] = e;
+          push([nd, v]);
+        }
+      }
+    }
+    if (!done[b]) return null;
+    const legs = [];
+    for (let u = b; u !== a;) {
+      const e = via[u];
+      const from = e.a === u ? e.b : e.a;
+      legs.push({ e, from, to: u });
+      u = from;
+    }
+    return legs.reverse();
+  }
+
+  /* A route: the cities in order, one polyline with the km at every point, and the events along it (cities, borders,
+     bridges and ferries) by km */
+  function route(a, b) {
+    const legs = a === b ? [] : path(a, b);
+    if (!legs) return null;
+    const pts = [[cities[a].lat, cities[a].lon]],
+      km = [0],
+      events = [{ km: 0, kind: 'city', city: a }];
+    let hoursTotal = 0;
+    for (const l of legs) {
+      const p = l.e.a === l.from ? l.e.pts : [...l.e.pts].reverse(),
+        k0 = km[km.length - 1];
+      let k = k0;
+      for (let i = 1; i < p.length; i++) {
+        k += gcKm(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]);
+        pts.push(p[i]);
+        km.push(k);
+      }
+      // the drawn polyline is simplified: scale it to the edge's true length, so km are honest
+      const s = (l.e.km || k - k0) / Math.max(1e-6, k - k0);
+      for (let i = km.length - p.length + 1; i < km.length; i++) km[i] = k0 + (km[i] - k0) * s;
+      const end = km[km.length - 1],
+        span = end - k0;
+      if (l.e.kind !== 'land') events.push({ km: k0 + span * 0.5, kind: l.e.kind, water: l.e.water, edge: l.e.id });
+      const fwd = l.e.a === l.from;
+      for (const [bk, ca, cb] of l.e.bx) {
+        const at = fwd ? bk : l.e.km - bk;
+        events.push({
+          km: k0 + (at / Math.max(1e-6, l.e.km)) * span,
+          kind: 'border',
+          from: fwd ? ca : cb,
+          to: fwd ? cb : ca,
+        });
+      }
+      events.push({ km: end, kind: 'city', city: l.to });
+      hoursTotal += hours(l.e);
+    }
+    events.sort((x, y) => x.km - y.km);
+    return {
+      from: a,
+      to: b,
+      cities: [a, ...legs.map(l => l.to)],
+      legs,
+      pts,
+      km,
+      events,
+      length: km[km.length - 1],
+      hours: hoursTotal,
+    };
+  }
+
+  /* which cities on a route the train stops at: always the destination; the others by chance, likelier the bigger the
+     city (150k ≈ 10 %, 5M and more ≈ 70 %), never within STOP_GAP km of the last stop */
+  const STOP_GAP = 150;
+  function pickStops(r, rnd) {
+    const stops = new Set([r.to]);
+    let last = 0;
+    for (const ev of r.events) {
+      if (ev.kind !== 'city' || ev.km === 0 || ev.city === r.to) continue;
+      const pop = cities[ev.city].pop,
+        p = 0.1 + 0.6 * Math.min(1, Math.max(0, Math.log10(pop / 150000) / Math.log10(5e6 / 150000)));
+      if (ev.km - last >= STOP_GAP && r.length - ev.km >= STOP_GAP && rnd() < p) {
+        stops.add(ev.city);
+        last = ev.km;
+      }
+    }
+    return stops;
+  }
+
+  /* where the train is, km along a route: position, heading (degrees, 0 = north) and the leg */
+  function along(r, k) {
+    const km = r.km,
+      pts = r.pts;
+    if (k <= 0 || pts.length < 2) return { lat: pts[0][0], lon: pts[0][1], heading: 0, i: 0 };
+    let lo = 0,
+      hi = km.length - 1;
+    if (k >= km[hi]) return { lat: pts[hi][0], lon: pts[hi][1], heading: 0, i: hi - 1 };
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (km[m] <= k) lo = m;
+      else hi = m;
+    }
+    const t = (k - km[lo]) / Math.max(1e-9, km[hi] - km[lo]),
+      a = pts[lo],
+      b = pts[hi];
+    const heading = (Math.atan2((b[1] - a[1]) * Math.cos(a[0] * RAD), b[0] - a[0]) / RAD + 360) % 360;
+    return { lat: a[0] + (b[0] - a[0]) * t, lon: a[1] + (b[1] - a[1]) * t, heading, i: lo };
+  }
+
+  /* the country under a point of a route: the last border passed, or the start city's */
+  function countryAt(r, k) {
+    let c = cities[r.from].country;
+    for (const ev of r.events) {
+      if (ev.km > k) break;
+      if (ev.kind === 'border') c = ev.to;
+      if (ev.kind === 'city') c = cities[ev.city].country;
+    }
+    return c;
+  }
+
+  const byName = (name, cc) => cities.find(c => c.name === name && (!cc || c.cc === cc));
+
+  return {
+    cities,
+    edges,
+    adj,
+    countries: DATA_COUNTRIES,
+    gcKm,
+    nearest,
+    path,
+    route,
+    pickStops,
+    along,
+    countryAt,
+    byName,
+    hours,
+    STOP_GAP,
+  };
+})();

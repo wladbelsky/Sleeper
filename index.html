@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sleeper</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="map"></canvas>
+
+<div id="hud">
+  <div class="trip"><b id="trip"></b><span id="phase"></span></div>
+  <div class="next"><span id="next"></span><span id="left"></span></div>
+  <div class="btns"><button data-act="hemi" id="hemi" title="Hemisphere"></button><button data-act="scale" id="scale" title="Time scale"></button></div>
+</div>
+
+<div id="ask" hidden>
+  <div class="t"></div>
+  <div class="s"></div>
+  <div class="b"><button data-act="go">Go there</button><button data-act="no" class="no">Cancel</button></div>
+</div>
+
+<div id="splash"><div class="t">SLEEPER</div><div class="s">ALL ABOARD…</div></div>
+
+<script src="js/data/countries.js?v=1"></script>
+<script src="js/data/cities.js?v=1"></script>
+<script src="js/data/graph.js?v=1"></script>
+<script src="js/data/outlines.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/core.js?v=1"></script>
+<script src="js/journey.js?v=1"></script>
+<script src="js/map.js?v=1"></script>
+<script src="js/main.js?v=1"></script>
+<script src="js/properties.js?v=1"></script>
+</body>
+</html>

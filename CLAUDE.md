@@ -1,0 +1,152 @@
+# Sleeper — Wallpaper Engine web wallpaper
+
+A train crosses the real world, city to city, left to right, forever. The user picks any point of their hemisphere;
+the train routes over a graph of the world's cities (≥ 100k people), stops on the way, crosses borders and seas (train
+ferries), and arrives — in real time by default. The scenery (from stage 1) is generated on the fly but belongs to where
+the train really is. Design: `CONCEPT.md` (the full concept; this file is what is true now + the plan).
+Reply to the user in Russian; code, docs and commits stay English.
+
+## Decisions (user, 2026-12-21)
+- Name **Sleeper**. Five rolling-stock themes: Soviet/1520, European, North American, East Asian, **Indian**.
+- The train **always runs**: time while the wallpaper is closed / hidden / asleep is made up on return, capped by the
+  `maxaway` property (default 8 h).
+- **Train ferries** for long sea gaps, bridges / tunnels for short ones; **no Bering link** (two separate hemispheres).
+- Border posts show **country flags** (drawn in code, stage 5).
+- Station signs: **local script with Latin beside it**, as real stations do (fonts drawn into textures).
+- **Full rolling-stock editor**: passenger and freight cars, mixed freely; the stations the train calls at follow the
+  consist (passenger stations, freight terminals by cargo, both for a mixed train).
+- Late stage, to be estimated first: **landmarks for the biggest cities** (≥ 1M people).
+- Game layer like Fishy: no money or management — a log, an atlas of cities, awards that unlock liveries.
+
+## Stack & layout
+- Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
+  no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
+- `index.html` loads scripts in dependency order:
+  `data/countries → data/cities → data/graph → data/outlines → world → core → journey → map → main → properties`
+  (`main.js` calls `init()` at its end).
+- From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
+  sibling projects (`tools/build_three.sh`, `three-entry.js`).
+
+| File | Contents |
+|---|---|
+| `js/data/*.js` | **generated** by `tools/build_world.py` — never edit: `DATA_CITIES` (columns: name, native name, country, lat/lon ×1e4, population, capital, hemisphere), `DATA_GRAPH` (edges: `a b kind km water p bx top`), `DATA_COUNTRIES`, `DATA_OUTLINES` (map polygons) |
+| `js/world.js` | **pure** `WORLD`: cities, edges (decoded polylines), `nearest`, `path` (Dijkstra on hours), `route` (polyline + km + events: city / border / bridge / ferry), `pickStops`, `along`, `countryAt` |
+| `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
+| `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, save / load per hemisphere, `advance` (time away) |
+| `js/map.js` | `MAP`: hemisphere map on a 2D canvas (Kavrayskiy VII), base layer cached, route / train / hover drawn over it; click → `#ask` card → `JOURNEY.go` |
+| `js/main.js` | WE property listener (+ cache: WE sends properties once), stage-0 HUD, `step(dt)`, frame loop, `init()` |
+| `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` |
+| `tools/build_world.py` / `.ps1` | the world bake (sources → `data_src/`, git-ignored; runs in Docker `python:3.12-slim`) |
+| `tools/test.ps1`, `tools/format.ps1`, `tools/serve.py` | tests in Docker, Prettier in Docker, no-cache preview server |
+| `tests/` | Playwright Test (see "Testing") |
+
+## Rules / conventions
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
+  (WE's CEF caches aggressively). Current: `v=1`.
+- **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
+  Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
+  20–29 train, 30–39 interface, 40–49 graphics.
+- **Pure files** (`world.js`, later the route / log / award logic): no THREE, DOM, `Date`, `Math.random`; randomness
+  comes in as a `seeded()` stream, one stream per kind of thing drawn (a new feature never shifts an old one).
+  `tests/world.spec.js` runs `world.js` in a bare VM where `Math.random` throws.
+- Sim time `T` advances only in `step(dt)`; real time is `RT()`; wall-clock time (`Date.now()`) only for saves.
+- **Clicks only, the cursor steers nothing**; no wheel, no keys in WE: long content gets paged click targets.
+- localStorage keys are prefixed `sleeper.` (`STORE`); every access may fail.
+- Never add a runtime file load in a way a disk-opened page refuses: data ships as classic scripts (`js/data/*.js`).
+  (WE itself lets a wallpaper `fetch` its own folder — Fishy measured it — so big binary data may later move to files
+  read in WE, keeping a script copy as the fallback.)
+- Code style: Prettier (120 columns, single quotes; `tools/format.ps1`); a comment on its own line or at the very end
+  of a line, never mid-line before code (a test looks for it); every threshold named where it is set.
+- Original designs only: no real marques, logos or operators. Real geography and country flags are fine.
+
+## The world data (`tools/build_world.py`)
+- Sources (downloaded once into `data_src/`): GeoNames `cities15000`, `countryInfo`, `admin1` (CC BY 4.0 — credit in
+  the README); Natural Earth 1:50m admin-0 countries, lakes, rivers (public domain); terrain tiles, terrarium z4
+  (AWS open data). Run: `powershell -ExecutionPolicy Bypass -File tools/build_world.ps1`; the land routing of each
+  hemisphere is cached in `data_src/cache_<E|W>.pkl` (deleted when its parameters change).
+- Grids at 0.1°: country index (largest first, enclaves drawn over), lakes, elevation (terrarium → equirectangular).
+- Cities ≥ 100k, sections of cities (`PPLX`…) dropped, suburbs merged into any bigger city whose radius they are in
+  (8 km + 6 km per decade of millions, +6 km past 5M; not only the nearest one kept — Kawaguchi, by Saitama, is Tokyo's). Native name: the
+  first GeoNames alternate name in the country's script (India: by state — Tamil, Telugu, Bengali…); empty for Latin
+  countries (local Latin names need language-tagged data: later).
+- A city's country is GeoNames' (`cc` → Natural Earth index); the grid only where there is no match (a city on a
+  border river falls in either country's cell: Blagoveshchensk on the Amur once counted as Chinese).
+- Graph per hemisphere (`SPLIT_LON` −30°): Gabriel graph over the cities (convex hull of unit vectors = spherical
+  Delaunay) **plus a Gabriel graph within each country** (nearest neighbours across a border — Chinese cities between
+  Chita and Blagoveshchensk — must not leave a country without its own line). Each edge is routed by A* over land
+  (cost: slope, altitude; a domestic edge pays `ABROAD` × for cells of another country), dropped if longer than
+  `LAND_MAX_KM` or a detour beyond `DETOUR_MAX` × and `DETOUR_ADD` km (round Baikal); a Gabriel edge over ≤
+  `SHORT_WATER_KM` of water becomes a bridge. The landmasses still apart are joined by the cheapest crossings (Kruskal
+  on water + ¼ distance): over land if A* finds a way (Perth, Darwin), else ≤ `BRIDGE_KM` of water a bridge / tunnel,
+  more a **ferry**.
+- Border crossings along a path: a stretch abroad shorter than `BORDER_HUG` (40 km) between two stretches of one
+  country is a line hugging the border, not two border posts.
+- Edge record: `kind` land / bridge / ferry, `km`, `water` (km of water crossed), `p` (delta-coded polyline,
+  0.01°), `bx` (border crossings `[km, from, to]` — country indices into `DATA_COUNTRIES`), `top` (highest point, m).
+
+## Journey (stage 0 state; the two clocks proper come in stage 3)
+- Geographic progress: km at the edge's speed (land 70, bridge 60, ferry 28 km/h; themes bring their own in stage 5)
+  × `CFG.timeScale` (property `timescale`: 1, 5, 20, 60, 240). Routes are shortest in hours (border posts +6 h, so
+  routes keep to one country where they reasonably can; ferry loading +3 h).
+- Stops: the destination always; on the way by chance (`pickStops`: 150k ≈ 10 %, 5M+ ≈ 70 %, ≥ `STOP_GAP` 150 km
+  apart), seeded per trip. Dwell (visible time): 2 / 5 / 10 / 20 min by population, ÷ √timeScale, at least 60 s.
+- After arriving, the autopilot picks the next city after 60 s (unvisited first, 800–6000 km, bigger likelier).
+- Saved every 10 s, on pagehide / hidden / WE pause, one journey per hemisphere (`sleeper.journey.E|W`). On load, and
+  after a frame gap > 30 s, the time away is made up (`JOURNEY.advance`), at most `CFG.maxAway` hours.
+
+## Testing
+- Playwright Test in Docker: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]`
+  (`$env:SEED = N` for another seed). The first run writes `package-lock.json`.
+- `tests/support/harness.js`: seeded `Math.random`, a fixed clock (`__t.clock(ms)` moves it, survives a reload), no
+  `requestAnimationFrame` (`__t.sim(sec)` = `step(0.05)` per tick), storage cleared on the first load, any page error
+  fails the test.
+- `world.spec.js` (pure world over the baked data), `journey.spec.js` (map, click, running, time away, hemispheres),
+  `repo.spec.js` (cache-buster, load order line above, properties, labels, comments, formatting).
+- Review sheets: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (git-ignored).
+- Preview: `python tools/serve.py 8779` (no-store: `python -m http.server` lets the browser keep old scripts), open
+  `http://localhost:8779/`. URL params: `?hemi=W`, `?ts=60`, `?seed=N`.
+- **Read the pictures**: after a visual change, screenshot it and look; a passing test says nothing about the look.
+
+## Lessons carried over from the sibling wallpapers (keep them)
+- WE sends its properties once; a reloaded page gets none → cache and replay them (`main.js`).
+- Never an `OrthographicCamera` in the scene pass (it rebuilt every shader on the first view change); use a perspective
+  camera (or Fishy's `IsoCamera`).
+- Warm every shader under the splash, then 4 settle frames; anything that appears later must exist (hidden) at warm-up.
+- A mesh removed for good: dispose the geometry **and** `forget()` its render objects (three keeps a record per object
+  drawn until its material is disposed — Fishy leaked 5 MB/h).
+- ≤ 8 vertex buffers per pipeline on WebGPU; no `DynamicDrawUsage`; lamps are not lights (emissive / sprites / baked);
+  a NaN guard before bloom; a fallback chain when frames come out black (no bloom → WebGL 2).
+- In a standard TSL material: `normalize(d)` / `inverseSqrt`, never a vector over its own length (an Adreno driver
+  refused the pipeline and WebGPU dropped the whole pass).
+- Pools, no geometry per spawn; time accumulators, not per-frame counts; scratch vectors never passed to a function
+  that writes them too; DOM written only when a value changes.
+- Music is mood, not a visualiser: `floor + (1 − floor) · music`, fast attack, slow release; a beat only picks the
+  moment of what was coming anyway; lightning ≥ 5 s apart.
+- A zero-size window keeps the last good size (one made every layout NaN).
+
+## Plan (stages)
+**Stop rule**: after each stage, stop — send the user screenshots (where there is something to see), a short summary of
+what was done, and what comes next — and wait for their word before the next stage. Commit at the end of each stage
+(local repository; the user adds the remote).
+
+0. **World data + map + routing** ✅ — `build_world.py`, the graph, `WORLD`, `JOURNEY` (stops, autopilot, time away),
+   the hemisphere map with click-to-go, tests.
+1. **Corridor & camera** — three.js r187 bundle, the 1D corridor of seeded segments built ahead / dropped behind
+   (generator jobs, `forget()`, floating origin), track bed, one biome, sky and sun from the train's lat/lon and UTC;
+   the camera: cruise view and the rise at stations / junctions; the map becomes a panel; settings drawer.
+2. **Train & consist editor** — kit, one theme's locomotive + passenger and freight cars (coach, sleeper, boxcar,
+   hopper, tank, flat/container), motion on the track (bogies, couplers, slack), `models.html` showroom; the depot
+   panel: add / remove / reorder cars, mix passenger and freight, presets, car count.
+3. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
+   both), stops, dwell, loading and unloading, split-flap board with local script + Latin, the line strip; visible vs
+   geographic progress, stretch compression at high time scales.
+4. **The land** — all biomes from Köppen + elevation (bake the climate grid), region dressing, real far ridges, rivers
+   and bridges at real crossings, lakes and coasts, seasons by hemisphere, weather by climate.
+5. **Themes & borders** — the five themes (Soviet, European, North American, East Asian, Indian), `auto` theme by
+   region, border posts with flags, gauge breaks (bogie exchange), locomotive changes (catenary ends), marshalling
+   yards, **train ferries** (the train rolls onto a ferry deck) and long bridges.
+6. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE
+   audio); browser-only sound.
+7. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
+8. **Landmarks** (estimate first) — recognisable silhouettes for the ≥ 1M cities in the skyline / station view.
+9. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.

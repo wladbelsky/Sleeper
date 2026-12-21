@@ -1,0 +1,820 @@
+#!/usr/bin/env python3
+"""Bake the real world into js/data/*.js (stage 0): cities, the rail graph, countries, map outlines.
+
+Run it in Docker (tools/build_world.ps1): needs numpy, scipy, pillow, pyshp. Sources are downloaded once into
+data_src/ (git-ignored):
+  - GeoNames cities15000 + countryInfo + admin1 (CC BY 4.0)
+  - Natural Earth 1:50m admin-0 countries, lakes, rivers (public domain)
+  - Terrain tiles, terrarium encoding, zoom 4 (AWS open data; SRTM, ETOPO, GMTED and others)
+
+The graph: cities >= 100k (suburbs merged into the big city they touch), a Gabriel graph over them per hemisphere,
+each edge routed over land with A* on a 0.1 degree grid (slope and altitude cost); the islands and continents it
+leaves apart are joined by the cheapest crossings: a bridge / tunnel up to BRIDGE_KM of water, a train ferry beyond.
+Nothing joins the hemispheres (no Bering link)."""
+import heapq, io, json, math, os, pickle, sys, urllib.request, zipfile
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import shapefile
+from PIL import Image, ImageDraw
+from scipy.spatial import ConvexHull, cKDTree
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'data_src')
+OUT = os.path.join(ROOT, 'js', 'data')
+RES = 10  # grid cells per degree
+W, H = 360 * RES, 180 * RES
+R_EARTH = 6371.0
+
+MIN_POP = 100_000
+SPLIT_LON = -30.0  # west of it: the Americas
+LAND_MAX_KM = 1400  # longest land edge kept
+DETOUR_MAX = 1.8  # A* length / great circle: beyond it the edge is dropped (the graph goes round through cities)
+BRIDGE_KM = 60  # water crossed: up to it a bridge or tunnel, beyond a train ferry
+SHORT_WATER_KM = 25  # a Gabriel edge over this little water is kept as a bridge even inside one landmass
+DETOUR_ADD = 250  # … or up to this many km longer (round a lake: Irkutsk – Ulan-Ude)
+BORDER_HUG = 40  # km abroad between two stretches of one country: the line hugs the border, no border post
+ABROAD = 3  # cost of a domestic line's step through another country
+COUNTRY_OF = {}  # city id -> country index (set in build_graph)
+SKIP_CODES = {'PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH'}
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def fetch(url, name):
+    path = os.path.join(SRC, name)
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        log('  fetch', url)
+        req = urllib.request.Request(url, headers={'User-Agent': 'sleeper-world-build'})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = r.read()
+        with open(path + '.part', 'wb') as f:
+            f.write(data)
+        os.replace(path + '.part', path)
+    return path
+
+
+def fetch_all():
+    log('sources')
+    g = 'https://download.geonames.org/export/dump/'
+    for n in ['cities15000.zip', 'countryInfo.txt', 'admin1CodesASCII.txt']:
+        fetch(g + n, 'geonames/' + n)
+    ne = 'https://naciscdn.org/naturalearth/50m/'
+    for kind, n in [
+        ('cultural', 'ne_50m_admin_0_countries'),
+        ('physical', 'ne_50m_lakes'),
+        ('physical', 'ne_50m_rivers_lake_centerlines'),
+    ]:
+        fetch(f'{ne}{kind}/{n}.zip', f'ne/{n}.zip')
+    tiles = [(x, y) for x in range(16) for y in range(16)]
+    with ThreadPoolExecutor(8) as ex:
+        list(
+            ex.map(
+                lambda t: fetch(
+                    f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/4/{t[0]}/{t[1]}.png',
+                    f'terrarium/4_{t[0]}_{t[1]}.png',
+                ),
+                tiles,
+            )
+        )
+
+
+# ---------- grids ----------
+def to_px(lon, lat):
+    return (lon + 180) * RES, (90 - lat) * RES
+
+
+def cell_of(lat, lon):
+    return min(H - 1, max(0, int((90 - lat) * RES))), min(W - 1, max(0, int((lon + 180) * RES)))
+
+
+def cell_ll(r, c):
+    return 90 - (r + 0.5) / RES, (c + 0.5) / RES - 180
+
+
+def read_shp(name):
+    z = zipfile.ZipFile(os.path.join(SRC, 'ne', name + '.zip'))
+    base = [n for n in z.namelist() if n.endswith('.shp')][0][:-4]
+    return shapefile.Reader(
+        shp=io.BytesIO(z.read(base + '.shp')),
+        dbf=io.BytesIO(z.read(base + '.dbf')),
+        shx=io.BytesIO(z.read(base + '.shx')),
+        encoding='utf-8',
+    )
+
+
+def rings(shape):
+    pts, parts = shape.points, list(shape.parts) + [len(shape.points)]
+    for i in range(len(parts) - 1):
+        yield pts[parts[i] : parts[i + 1]]
+
+
+def signed_area(ring):
+    return sum(ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1] for i in range(len(ring) - 1)) / 2
+
+
+def countries_grid():
+    log('countries')
+    sf = read_shp('ne_50m_admin_0_countries')
+    fields = [f[0] for f in sf.fields[1:]]
+    recs = []
+    for sr in sf.iterShapeRecords():
+        d = dict(zip(fields, sr.record))
+        iso = d.get('ISO_A2_EH') or '-99'
+        if iso == '-99':
+            iso = d.get('ISO_A2') or '-99'
+        if iso == '-99':
+            iso = d['ADM0_A3']
+        area = sum(abs(signed_area(r)) for r in rings(sr.shape))
+        recs.append((area, iso, d['NAME'], d['CONTINENT'], sr.shape))
+    recs.sort(key=lambda r: -r[0])  # big first: enclaves are drawn over the country round them
+    img = Image.new('I', (W, H), 0)
+    dr = ImageDraw.Draw(img)
+    meta = []
+    for i, (_, iso, name, cont, shp) in enumerate(recs):
+        idx = i + 1
+        for ring in rings(shp):
+            if signed_area(ring) < 0:  # clockwise: an outer ring
+                dr.polygon([to_px(x, y) for x, y in ring], fill=idx)
+        for ring in rings(shp):
+            if signed_area(ring) > 0:
+                dr.polygon([to_px(x, y) for x, y in ring], fill=0)
+        meta.append({'iso': iso, 'name': name, 'cont': cont, 'shape': shp})
+    grid = np.array(img, dtype=np.int32)
+    log('  ', len(meta), 'countries')
+    return grid, meta
+
+
+def lakes_mask():
+    sf = read_shp('ne_50m_lakes')
+    img = Image.new('L', (W, H), 0)
+    dr = ImageDraw.Draw(img)
+    for shp in sf.shapes():
+        for ring in rings(shp):
+            if signed_area(ring) < 0:
+                dr.polygon([to_px(x, y) for x, y in ring], fill=1)
+    return np.array(img, dtype=bool)
+
+
+def elevation_grid():
+    log('elevation')
+    N = 16 * 256
+    merc = np.zeros((N, N), dtype=np.float32)
+    for x in range(16):
+        for y in range(16):
+            a = np.asarray(Image.open(os.path.join(SRC, 'terrarium', f'4_{x}_{y}.png')).convert('RGB'), dtype=np.float32)
+            merc[y * 256 : (y + 1) * 256, x * 256 : (x + 1) * 256] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+    lat = 90 - (np.arange(H) + 0.5) / RES
+    lat = np.clip(lat, -85.05, 85.05)
+    phi = np.radians(lat)
+    py = ((1 - np.log(np.tan(phi) + 1 / np.cos(phi)) / math.pi) / 2 * N).astype(int).clip(0, N - 1)
+    lon = (np.arange(W) + 0.5) / RES - 180
+    px = ((lon + 180) / 360 * N).astype(int).clip(0, N - 1)
+    return merc[py][:, px]
+
+
+# ---------- cities ----------
+SCRIPTS = {
+    'cyr': [(0x0400, 0x04FF)],
+    'han': [(0x4E00, 0x9FFF), (0x3040, 0x30FF)],
+    'hangul': [(0xAC00, 0xD7AF)],
+    'greek': [(0x0370, 0x03FF)],
+    'hebrew': [(0x0590, 0x05FF)],
+    'arabic': [(0x0600, 0x06FF), (0x0750, 0x077F)],
+    'thai': [(0x0E00, 0x0E7F)],
+    'lao': [(0x0E80, 0x0EFF)],
+    'khmer': [(0x1780, 0x17FF)],
+    'myanmar': [(0x1000, 0x109F)],
+    'georgian': [(0x10A0, 0x10FF)],
+    'armenian': [(0x0530, 0x058F)],
+    'ethiopic': [(0x1200, 0x137F)],
+    'deva': [(0x0900, 0x097F)],
+    'beng': [(0x0980, 0x09FF)],
+    'guru': [(0x0A00, 0x0A7F)],
+    'gujr': [(0x0A80, 0x0AFF)],
+    'orya': [(0x0B00, 0x0B7F)],
+    'taml': [(0x0B80, 0x0BFF)],
+    'telu': [(0x0C00, 0x0C7F)],
+    'knda': [(0x0C80, 0x0CFF)],
+    'mlym': [(0x0D00, 0x0D7F)],
+    'sinh': [(0x0D80, 0x0DFF)],
+}
+COUNTRY_SCRIPT = {
+    **{c: 'cyr' for c in 'RU BY UA KZ KG BG RS MK MN TJ'.split()},
+    **{c: 'han' for c in 'CN TW HK MO JP'.split()},
+    **{c: 'hangul' for c in 'KR KP'.split()},
+    **{c: 'arabic' for c in 'SA AE EG IQ SY JO LB YE OM KW QA BH LY DZ MA TN SD IR AF PK'.split()},
+    'GR': 'greek', 'CY': 'greek', 'IL': 'hebrew', 'TH': 'thai', 'LA': 'lao', 'KH': 'khmer', 'MM': 'myanmar',
+    'GE': 'georgian', 'AM': 'armenian', 'ET': 'ethiopic', 'ER': 'ethiopic', 'BD': 'beng', 'LK': 'sinh',
+    'NP': 'deva', 'IN': 'deva',
+}
+INDIA_STATE_SCRIPT = {  # GeoNames admin1 codes of India
+    '25': 'taml', '13': 'mlym', '19': 'knda', '02': 'telu', '40': 'telu', '28': 'beng', '09': 'gujr',
+    '23': 'guru', '21': 'orya', '26': 'beng',
+}
+
+
+def in_script(s, sc):
+    rngs = SCRIPTS[sc]
+    letters = [ch for ch in s if ch.isalpha()]
+    return letters and all(any(a <= ord(ch) <= b for a, b in rngs) for ch in letters)
+
+
+# Cyrillic names come in several languages (Russian, Ukrainian, Belarusian, Kazakh, Tajik, Serbian…): letters only
+# another language has rule a candidate out, then the one closest to the English name wins
+CYR_NOT = {
+    'RU': set('іїєґўқғңөұүһәҷӣӯјљњћђџ'),
+    'BY': set('їєґқғңөұүһәҷӣӯјљњћђџ'),
+    'UA': set('ыэўёъқғңөұүһәҷӣӯјљњћђџ'),
+    'KZ': set('іїєґўҷӣӯјљњћђџ'),
+    'KG': set('іїєґўқғұһәҷӣӯјљњћђџ'),
+    'TJ': set('іїєґўқңөұүһәјљњћђџ'),
+    'BG': set('ыэёіїєґўқғңөұүһәҷӣӯјљњћђџ'),
+    'RS': set('ыэёйщъьюяіїєґўқғңөұүһәҷӣӯ'),
+    'MK': set('ыэёйщъьюяіїєґўқғңөұүһәҷӣӯ'),
+    'MN': set('іїєґўқғңұһәҷӣӯјљњћђџ'),
+}
+TRANSLIT = dict(zip('абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґўқғңөұүһәҷӣӯ',
+    'a b v g d e e zh z i y k l m n o p r s t u f kh ts ch sh shch - y - e yu ya i yi ye g u q g n o u u h a j i u'.split()))
+
+
+def translit(s):
+    return ''.join(TRANSLIT.get(ch, ch) for ch in s.lower()).replace('-', '')
+
+
+def edit(a, b):
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def native_name(alt, cc, adm1, ascii_name):
+    sc = COUNTRY_SCRIPT.get(cc)
+    if cc == 'IN':
+        sc = INDIA_STATE_SCRIPT.get(adm1, 'deva')
+    if not sc:
+        return ''
+    cands = []
+    for a in alt.split(','):
+        a = a.strip()
+        if a and in_script(a, sc) and not any(0x0300 <= ord(ch) <= 0x036F or ch in '()' for ch in a):
+            cands.append(a)
+    if not cands:
+        return ''
+    if sc == 'cyr':
+        bad = CYR_NOT.get(cc, set())
+        ok = [a for a in cands if not (set(a.lower()) & bad)] or cands
+        target = ascii_name.lower()
+        return min(ok, key=lambda a: (edit(translit(a), target) / max(1, len(target)), ok.index(a)))
+    if sc == 'han':
+        # simplified Chinese for mainland China, the traditional forms (Japanese kanji) elsewhere: Tokyo is 東京, not 东京
+        simp = lambda a: any(ch in SIMPLIFIED for ch in a)
+        kana = lambda a: any(0x3040 <= ord(ch) <= 0x30FF for ch in a)
+        if cc == 'CN':
+            return next((a for a in cands if simp(a)), cands[0])
+        ok = [a for a in cands if not simp(a)] or cands
+        if cc == 'JP':
+            ok.sort(key=lambda a: (kana(a), len(a)))  # the kanji name first, the kana reading only if nothing else
+        return ok[0]
+    return cands[0]
+
+
+# common characters that exist only in simplified Chinese (enough to tell the forms of a city name apart)
+SIMPLIFIED = set(
+    '东门马广长阳岛冈汉宁庆鲁苏兴云厦齐乌济贵张邓连铁关辽龙沈滨锦营抚顺辆车县乡镇华湾陆杨扬泽阴顶峡丰义乐儿亚'
+    '伟传伤争严间问闻阀阁阔开闭闸韩须顾颜风飞饭馆驻骑鱼鸟鸡鹤齿宾实'
+)
+
+
+def load_cities():
+    log('cities')
+    z = zipfile.ZipFile(os.path.join(SRC, 'geonames', 'cities15000.zip'))
+    rows = []
+    for line in z.read('cities15000.txt').decode('utf-8').splitlines():
+        f = line.split('\t')
+        pop = int(f[14] or 0)
+        if pop < MIN_POP or f[7] in SKIP_CODES:
+            continue
+        rows.append(
+            {
+                'gid': int(f[0]),
+                'name': f[1],
+                'ascii': f[2],
+                'lat': float(f[4]),
+                'lon': float(f[5]),
+                'cc': f[8],
+                'adm1': f[10],
+                'pop': pop,
+                'cap': f[7] == 'PPLC',
+                'nat': native_name(f[3], f[8], f[10], f[2]),
+            }
+        )
+    rows.sort(key=lambda c: -c['pop'])
+    kept, vec, rad = [], [], []
+    for c in rows:
+        v = unit(c['lat'], c['lon'])
+        if kept:
+            # a suburb: inside the merge radius of any bigger city already kept (not only the nearest one: Kawaguchi is
+            # nearer Saitama, but inside Tokyo's)
+            d = 2 * R_EARTH * np.arcsin(np.minimum(1.0, np.linalg.norm(np.array(vec) - v, axis=1) / 2))
+            if (d < np.array(rad)).any():
+                continue
+        kept.append(c)
+        vec.append(v)
+        rad.append(8 + 6 * math.log10(max(1.0, c['pop'] / 1e6)) + (6 if c['pop'] > 5e6 else 0))
+    log('  ', len(rows), '>= 100k,', len(kept), 'after merging suburbs')
+    return kept
+
+
+def unit(lat, lon):
+    la, lo = math.radians(lat), math.radians(lon)
+    return np.array([math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la)])
+
+
+def chord_km(a, b):
+    return 2 * R_EARTH * math.asin(min(1.0, np.linalg.norm(a - b) / 2))
+
+
+def tree_query(vec, v):
+    # (few thousand points: a linear nearest is fine here)
+    arr = np.array(vec)
+    i = int(np.argmin(((arr - v) ** 2).sum(1)))
+    return i
+
+
+def gc_km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * R_EARTH * math.asin(min(1.0, math.sqrt(h)))
+
+
+def gc_points(a, b, step_km=5):
+    va, vb = unit(*a), unit(*b)
+    ang = math.acos(max(-1.0, min(1.0, float(va @ vb))))
+    n = max(2, int(ang * R_EARTH / step_km))
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        if ang < 1e-9:
+            v = va
+        else:
+            v = (math.sin((1 - t) * ang) * va + math.sin(t * ang) * vb) / math.sin(ang)
+        out.append((math.degrees(math.asin(max(-1, min(1, v[2])))), math.degrees(math.atan2(v[1], v[0]))))
+    return out
+
+
+# ---------- routing ----------
+class Grid:
+    def __init__(self, country, lake, elev):
+        self.country = country
+        self.land = (country > 0) & ~lake
+        self.elev = np.where(self.land, np.maximum(elev, 0), 0).astype(np.float32)
+        self.cosl = np.cos(np.radians(90 - (np.arange(H) + 0.5) / RES))
+
+    def snap(self, lat, lon):
+        r, c = cell_of(lat, lon)
+        if self.land[r, c]:
+            return r, c
+        best = None
+        for d in range(1, 6):
+            for dr in range(-d, d + 1):
+                for dc in range(-d, d + 1):
+                    rr, cc = r + dr, c + dc
+                    if 0 <= rr < H and 0 <= cc < W and self.land[rr, cc]:
+                        k = dr * dr + dc * dc
+                        if best is None or k < best[0]:
+                            best = (k, rr, cc)
+            if best:
+                return best[1], best[2]
+        return None
+
+    def water_km(self, a, b):
+        """total water and longest water run along the great circle a→b (km)"""
+        pts = gc_points(a, b, 2)
+        tot = run = best = 0.0
+        step = gc_km(a, b) / max(1, len(pts) - 1)
+        for la, lo in pts[1:-1]:
+            r, c = cell_of(la, lo)
+            if self.land[r, c]:
+                run = 0
+            else:
+                tot += step
+                run += step
+                best = max(best, run)
+        return tot, best
+
+    def astar(self, s, t, pad, home=-1):
+        (r0, c0), (r1, c1) = s, t
+        if abs(c1 - c0) > W / 2:
+            return None
+        rmin, rmax = max(0, min(r0, r1) - pad), min(H - 1, max(r0, r1) + pad)
+        cmin, cmax = max(0, min(c0, c1) - pad), min(W - 1, max(c0, c1) + pad)
+        land, elev, cosl, country = self.land, self.elev, self.cosl, self.country
+        ky = 111.2 / RES
+
+        def hfun(r, c):
+            dx = (c - c1) * ky * cosl[(r + r1) // 2]
+            dy = (r - r1) * ky
+            return math.sqrt(dx * dx + dy * dy)
+
+        g = {s: 0.0}
+        prev = {s: None}
+        pq = [(hfun(*s), 0.0, s)]
+        nb = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+        while pq:
+            f, gc, u = heapq.heappop(pq)
+            if u == t:
+                break
+            if gc > g.get(u, 1e18):
+                continue
+            r, c = u
+            hu = elev[r, c]
+            for dr, dc in nb:
+                rr, cc = r + dr, c + dc
+                if rr < rmin or rr > rmax or cc < cmin or cc > cmax or not land[rr, cc]:
+                    continue
+                dx, dy = dc * ky * cosl[r], dr * ky
+                d = math.sqrt(dx * dx + dy * dy)
+                hv = elev[rr, cc]
+                slope = abs(hv - hu) / (d * 1000)
+                w = d * (1 + 60 * slope + max(0.0, hv - 1200) / 1500)
+                if home >= 0 and country[rr, cc] != home + 1:
+                    w *= ABROAD  # a domestic line keeps to its own country where it can
+                ng = gc + w
+                v = (rr, cc)
+                if ng < g.get(v, 1e18):
+                    g[v] = ng
+                    prev[v] = u
+                    heapq.heappush(pq, (ng + hfun(rr, cc), ng, v))
+        if t not in prev:
+            return None
+        path = []
+        u = t
+        while u is not None:
+            path.append(u)
+            u = prev[u]
+        return path[::-1]
+
+
+def path_km(pts):
+    return sum(gc_km(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+
+
+def rdp(pts, eps):
+    if len(pts) < 3:
+        return pts
+    a, b = np.array(pts[0]), np.array(pts[-1])
+    ab = b - a
+    n = np.linalg.norm(ab)
+    best, idx = -1, 0
+    for i in range(1, len(pts) - 1):
+        p = np.array(pts[i])
+        d = np.linalg.norm(p - a) if n == 0 else abs(ab[0] * (a[1] - p[1]) - ab[1] * (a[0] - p[0])) / n
+        if d > best:
+            best, idx = d, i
+    if best <= eps:
+        return [pts[0], pts[-1]]
+    return rdp(pts[: idx + 1], eps)[:-1] + rdp(pts[idx:], eps)
+
+
+def borders_along(grid, cells, pts, ends=None):
+    """[km, from country, to country] wherever the path changes country; flickers along a border are dropped"""
+    ids = [int(grid.country[r, c]) for r, c in cells]
+    km = [0.0]
+    for i in range(1, len(pts)):
+        km.append(km[-1] + gc_km(pts[i - 1], pts[i]))
+    runs = []
+    for i, k in enumerate(ids):
+        if k == 0:
+            continue
+        if runs and runs[-1][0] == k:
+            runs[-1][2] = km[i]
+        else:
+            runs.append([k, km[i], km[i]])
+    # a run shorter than BORDER_HUG km between two runs of one country is a border hugged, not crossed
+    changed = True
+    while changed:
+        changed = False
+        for i in range(1, len(runs) - 1):
+            if runs[i][2] - runs[i][1] < BORDER_HUG and runs[i - 1][0] == runs[i + 1][0]:
+                runs[i - 1][2] = runs[i + 1][2]
+                del runs[i : i + 2]
+                changed = True
+                break
+    # nor is a short stub at either end in another country than the city's own: its cell fell across the border (a
+    # city on a border river: Blagoveshchensk on the Amur); a city right by the border keeps its border (Manzhouli)
+    if ends:
+        ca, cb = ends[0] + 1, ends[1] + 1
+        if len(runs) > 1 and runs[0][0] != ca and runs[0][2] - runs[0][1] < BORDER_HUG:
+            runs.pop(0)
+        if len(runs) > 1 and runs[-1][0] != cb and runs[-1][2] - runs[-1][1] < BORDER_HUG:
+            runs.pop()
+    clean = runs
+    return [[round((clean[i - 1][2] + clean[i][1]) / 2, 1), clean[i - 1][0] - 1, clean[i][0] - 1] for i in range(1, len(clean))]
+
+
+def gabriel_2d(pts):
+    """Gabriel edges of a few points on a local plane (lon scaled by the cosine of the mean latitude)"""
+    n = len(pts)
+    if n < 4:
+        return [(i, j) for i in range(n) for j in range(i + 1, n)]
+    from scipy.spatial import Delaunay
+
+    k = math.cos(math.radians(sum(p[0] for p in pts) / n))
+    P = np.array([(p[1] * k, p[0]) for p in pts])
+    try:
+        tri = Delaunay(P)
+    except Exception:
+        return [(i, i + 1) for i in range(n - 1)]
+    nbr = {i: set() for i in range(n)}
+    for sx in tri.simplices:
+        for a in sx:
+            for b in sx:
+                if a != b:
+                    nbr[a].add(b)
+    out = []
+    for a in range(n):
+        for b in nbr[a]:
+            if a < b:
+                m, r2 = (P[a] + P[b]) / 2, ((P[a] - P[b]) ** 2).sum() / 4
+                if all(((P[c] - m) ** 2).sum() >= r2 for c in (nbr[a] | nbr[b]) - {a, b}):
+                    out.append((a, b))
+    return out
+
+
+def build_graph(cities, grid, meta):
+    log('graph')
+    iso_index = {m['iso']: k for k, m in enumerate(meta)}
+    for i, c in enumerate(cities):
+        c['id'] = i
+        c['hemi'] = 'W' if c['lon'] < SPLIT_LON else 'E'
+        c['cell'] = grid.snap(c['lat'], c['lon'])
+        r, cc = c['cell'] if c['cell'] else cell_of(c['lat'], c['lon'])
+        # the country GeoNames gives; the grid only where it has no match (a city on a border river falls either side
+        # of a 0.1 degree cell: Blagoveshchensk on the Amur)
+        c['country'] = iso_index.get(c['cc'], int(grid.country[r, cc]) - 1)
+        COUNTRY_OF[i] = c['country']
+    edges = []
+    for hemi in 'EW':
+        ids = [c['id'] for c in cities if c['hemi'] == hemi and c['cell']]
+        V = np.array([unit(cities[i]['lat'], cities[i]['lon']) for i in ids])
+        hull = ConvexHull(V)
+        nbr = {k: set() for k in range(len(ids))}
+        for s in hull.simplices:
+            for a in range(3):
+                for b in range(3):
+                    if a != b:
+                        nbr[s[a]].add(s[b])
+        cand = set()
+        for a in nbr:
+            for b in nbr[a]:
+                if a < b:
+                    m, r = (V[a] + V[b]) / 2, np.linalg.norm(V[a] - V[b]) / 2
+                    if all(np.linalg.norm(V[c] - m) >= r for c in (nbr[a] | nbr[b]) - {a, b}):
+                        cand.add((a, b))
+        n_glob = len(cand)
+        # the same within each country: a border in the way of the nearest neighbours (Chinese cities between Chita
+        # and Blagoveshchensk) must not leave a country without its own line
+        home_of = {}
+        bycountry = {}
+        for k, i in enumerate(ids):
+            bycountry.setdefault(cities[i]['country'], []).append(k)
+        for ci, ks in bycountry.items():
+            if len(ks) < 2:
+                continue
+            pairs = gabriel_2d([(cities[ids[k]]['lat'], cities[ids[k]]['lon']) for k in ks])
+            for x, y in pairs:
+                a, b = sorted((ks[x], ks[y]))
+                if (a, b) not in cand:
+                    cand.add((a, b))
+                    home_of[(a, b)] = ci
+        log(f'  {hemi}: {len(ids)} cities, {n_glob} Gabriel edges + {len(cand) - n_glob} domestic')
+        cache = os.path.join(SRC, f'cache_{hemi}.pkl')
+        key = (2, len(ids), LAND_MAX_KM, DETOUR_MAX, DETOUR_ADD, ABROAD, SHORT_WATER_KM, MIN_POP, len(cand))
+        land_edges, short_water = [], []
+        if os.path.exists(cache):
+            with open(cache, 'rb') as f:
+                ck, land_edges, short_water = pickle.load(f)
+            if ck == key:
+                log('  (land routes from the cache)')
+                cand = []
+        if cand:
+            land_edges, short_water = [], []
+        done = 0
+        for a, b in sorted(cand):
+            A, B = cities[ids[a]], cities[ids[b]]
+            pa, pb = (A['lat'], A['lon']), (B['lat'], B['lon'])
+            d = gc_km(pa, pb)
+            if d > LAND_MAX_KM:
+                continue
+            span = max(abs(A['cell'][0] - B['cell'][0]), abs(A['cell'][1] - B['cell'][1]))
+            home = home_of.get((a, b), A['country'] if A['country'] == B['country'] else -1)
+            path = grid.astar(A['cell'], B['cell'], max(8, int(span * 0.3)), home)
+            done += 1
+            if done % 500 == 0:
+                log('   ', done)
+            if path:
+                pts = [cell_ll(r, c) for r, c in path]
+                pts[0], pts[-1] = pa, pb
+                km = path_km(pts)
+                if km <= max(DETOUR_MAX * d + 15, d + DETOUR_ADD):
+                    land_edges.append((A['id'], B['id'], km, path, pts))
+                    continue
+            wt, wrun = grid.water_km(pa, pb)
+            if wt <= SHORT_WATER_KM and d < 300:
+                short_water.append((A['id'], B['id'], d, wt))
+        if cand:
+            with open(cache, 'wb') as f:
+                pickle.dump((key, land_edges, short_water), f)
+        for e in land_edges:
+            edges.append(edge_record(e[0], e[1], 'land', e[2], 0, grid, e[3], e[4]))
+        for a, b, d, wt in short_water:
+            edges.append(sea_record(cities, a, b, 'bridge', d, wt, grid))
+        # join what the land leaves apart: Kruskal over components, cheapest water first
+        comp = components(len(cities), [(e['a'], e['b']) for e in edges], [c['id'] for c in cities if c['hemi'] == hemi and c['cell']])
+        groups = {}
+        for i in ids:
+            groups.setdefault(comp[i], []).append(i)
+        log(f'  {hemi}: {len(groups)} landmasses to join')
+        if len(groups) > 1:
+            gl = list(groups.items())
+            trees = {k: (cKDTree(np.array([unit(cities[i]['lat'], cities[i]['lon']) for i in v])), v) for k, v in gl}
+            near = {}  # (landmass, landmass) -> the closest few city pairs between them
+            for k, v in gl:
+                for i in v:
+                    vi = unit(cities[i]['lat'], cities[i]['lon'])
+                    for k2, (tr, v2) in trees.items():
+                        if k2 <= k:
+                            continue
+                        dd, jj = tr.query(vi, k=1)
+                        d = 2 * R_EARTH * math.asin(min(1.0, float(dd) / 2))
+                        if d <= 4500:
+                            lst = near.setdefault((k, k2), [])
+                            lst.append((d, i, v2[int(jj)]))
+                            if len(lst) > 12:
+                                lst.sort()
+                                del lst[6:]
+            links = []
+            for lst in near.values():
+                lst.sort()
+                for d, i, j in lst[:4]:
+                    pa, pb = (cities[i]['lat'], cities[i]['lon']), (cities[j]['lat'], cities[j]['lon'])
+                    wt, _ = grid.water_km(pa, pb)
+                    links.append((wt + 0.25 * d, i, j, d, wt))
+            links.sort()
+            parent = {k: k for k in groups}
+
+            def find(x):
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+
+            for cost, i, j, d, wt in links:
+                ra, rb = find(comp[i]), find(comp[j])
+                if ra == rb:
+                    continue
+                parent[ra] = rb
+                if wt <= BRIDGE_KM:
+                    # little water on the straight line: maybe only the edge length kept them apart (Perth, Darwin)
+                    A, B = cities[i], cities[j]
+                    span = max(abs(A['cell'][0] - B['cell'][0]), abs(A['cell'][1] - B['cell'][1]))
+                    path = grid.astar(A['cell'], B['cell'], max(8, int(span * 0.3)))
+                    if path:
+                        pts = [cell_ll(r, c) for r, c in path]
+                        pts[0], pts[-1] = (A['lat'], A['lon']), (B['lat'], B['lon'])
+                        edges.append(edge_record(i, j, 'land', path_km(pts), 0, grid, path, pts))
+                        continue
+                edges.append(sea_record(cities, i, j, 'bridge' if wt <= BRIDGE_KM else 'ferry', d, wt, grid))
+    log('  ', len(edges), 'edges,', sum(e['kind'] == 'ferry' for e in edges), 'ferries,', sum(e['kind'] == 'bridge' for e in edges), 'bridges')
+    return edges
+
+
+def components(n, pairs, members):
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, b in pairs:
+        parent[find(a)] = find(b)
+    return {m: find(m) for m in members}
+
+
+def enc(pts):
+    out, pl, po = [], 0, 0
+    for la, lo in pts:
+        a, o = round(la * 100), round(lo * 100)
+        out += [a - pl, o - po]
+        pl, po = a, o
+    return out
+
+
+def edge_record(a, b, kind, km, water, grid, cells, pts):
+    simple = rdp(pts, 0.04)
+    return {
+        'a': a,
+        'b': b,
+        'kind': kind,
+        'km': round(km, 1),
+        'water': round(water, 1),
+        'p': enc(simple),
+        'bx': borders_along(grid, cells, pts, (COUNTRY_OF.get(a, -1), COUNTRY_OF.get(b, -1))),
+        'top': int(max(grid.elev[r, c] for r, c in cells)),
+    }
+
+
+def sea_record(cities, a, b, kind, d, wt, grid):
+    pa, pb = (cities[a]['lat'], cities[a]['lon']), (cities[b]['lat'], cities[b]['lon'])
+    pts = gc_points(pa, pb, 5)
+    cells = [cell_of(*p) for p in pts]
+    rec = edge_record(a, b, kind, d, wt, grid, cells, pts)
+    rec['p'] = enc(rdp(pts, 0.04))
+    return rec
+
+
+# ---------- outlines for the map ----------
+def outlines(meta):
+    log('outlines')
+    out = []
+    for m in meta:
+        polys = []
+        for ring in rings(m['shape']):
+            if signed_area(ring) >= 0 or abs(signed_area(ring)) < 0.02:
+                continue
+            s = rdp([(y, x) for x, y in ring], 0.06)
+            if len(s) >= 4:
+                polys.append(enc(s))
+        out.append(polys)
+    return out
+
+
+def write_js(name, var, obj):
+    os.makedirs(OUT, exist_ok=True)
+    s = json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
+    with open(os.path.join(OUT, name), 'w', encoding='utf-8') as f:
+        f.write("'use strict';\n/* Generated by tools/build_world.py — do not edit by hand */\n")
+        f.write(f'const {var} = {s};\n')
+    log(f'  {name}: {len(s) // 1024} KB')
+
+
+def main():
+    fetch_all()
+    country, meta = countries_grid()
+    grid = Grid(country, lakes_mask(), elevation_grid())
+    cities = load_cities()
+    edges = build_graph(cities, grid, meta)
+    log('write')
+    info = {}
+    for line in open(os.path.join(SRC, 'geonames', 'countryInfo.txt'), encoding='utf-8'):
+        if line.startswith('#'):
+            continue
+        f = line.rstrip('\n').split('\t')
+        info[f[0]] = f[4]
+    used = [c for c in cities if c['cell']]
+    remap = {c['id']: i for i, c in enumerate(used)}
+    write_js(
+        'cities.js',
+        'DATA_CITIES',
+        {
+            'name': [c['name'] for c in used],
+            'nat': [c['nat'] for c in used],
+            'cc': [c['cc'] for c in used],
+            'country': [c['country'] for c in used],
+            'lat': [round(c['lat'] * 1e4) for c in used],
+            'lon': [round(c['lon'] * 1e4) for c in used],
+            'pop': [c['pop'] for c in used],
+            'cap': [1 if c['cap'] else 0 for c in used],
+            'hemi': ''.join(c['hemi'] for c in used),
+        },
+    )
+    write_js(
+        'graph.js',
+        'DATA_GRAPH',
+        [
+            {**e, 'a': remap[e['a']], 'b': remap[e['b']]}
+            for e in edges
+            if e['a'] in remap and e['b'] in remap
+        ],
+    )
+    write_js(
+        'countries.js',
+        'DATA_COUNTRIES',
+        [{'iso': m['iso'], 'name': info.get(m['iso'], m['name']), 'cont': m['cont']} for m in meta],
+    )
+    write_js('outlines.js', 'DATA_OUTLINES', outlines(meta))
+    log('done')
+
+
+if __name__ == '__main__':
+    main()

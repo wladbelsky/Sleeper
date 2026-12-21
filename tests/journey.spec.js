@@ -1,0 +1,105 @@
+// The journey and the map in the page (stage 0): it boots, the map is drawn, a click sends the train, it runs, stops,
+// arrives, and makes up the time it was closed (capped)
+const { test, expect } = require('./support/harness');
+
+test('boots onto the map: Moscow, waiting for a destination', async ({ wp }) => {
+  await wp.boot();
+  const s = await wp.eval(() => ({
+    at: WORLD.cities[JOURNEY.st.to].name,
+    phase: JOURNEY.st.phase,
+    hud: document.getElementById('left').textContent,
+  }));
+  expect(s.at).toBe('Moscow');
+  expect(s.hud).toBe('Click a city on the map');
+  // the map is drawn: the canvas is not one colour
+  const spread = await wp.eval(() => {
+    MAP.draw();
+    const c = document.getElementById('map'),
+      g = c.getContext('2d'),
+      d = g.getImageData(0, 0, c.width, c.height).data,
+      seen = new Set();
+    for (let i = 0; i < d.length; i += 4 * 97) seen.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]);
+    return seen.size;
+  });
+  expect(spread).toBeGreaterThan(3);
+});
+
+test('a click on a city asks, and Go sends the train there', async ({ wp }) => {
+  await wp.boot();
+  const [x, y] = await wp.eval(() => MAP.cityScreen(WORLD.byName('Saint Petersburg', 'RU').id));
+  await wp.page.mouse.click(x, y);
+  await expect(wp.page.locator('#ask')).toBeVisible();
+  await expect(wp.page.locator('#ask .t')).toContainText('Saint Petersburg');
+  await wp.page.locator('#ask [data-act=go]').click();
+  const r = await wp.eval(() => ({ to: WORLD.cities[JOURNEY.route.to].name, phase: JOURNEY.st.phase }));
+  expect(r).toEqual({ to: 'Saint Petersburg', phase: 'run' });
+});
+
+test('the train runs at the time scale, stops on the way, arrives, and the autopilot picks the next city', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'ts=240' });
+  const out = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Novosibirsk', 'RU').id);
+    const r = JOURNEY.route,
+      phases = new Set();
+    let km0 = JOURNEY.st.km;
+    __t.sim(60);
+    const per = JOURNEY.st.km - km0; // a minute at 240×: about 4 hours of travel
+    for (let i = 0; i < 400 && JOURNEY.st.phase !== 'arrived'; i++) {
+      __t.sim(30);
+      phases.add(JOURNEY.st.phase);
+    }
+    const arrived = JOURNEY.st.phase,
+      at = WORLD.cities[JOURNEY.st.to].name,
+      stops = JOURNEY.st.stops.length;
+    __t.sim(65);
+    return { per, arrived, at, phases: [...phases], stops, next: JOURNEY.route.to !== r.to, len: r.length };
+  });
+  // (the first minute may end at a stop)
+  expect(out.per).toBeGreaterThan(140);
+  expect(out.per).toBeLessThanOrEqual(281);
+  expect(out.arrived).toBe('arrived');
+  expect(out.at).toBe('Novosibirsk');
+  if (out.stops > 1) expect(out.phases).toContain('dwell');
+  expect(out.next).toBe(true);
+});
+
+test('a closed wallpaper is caught up on its return, no more than the cap', async ({ wp }) => {
+  await wp.boot();
+  await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Vladivostok', 'RU').id);
+    JOURNEY.save();
+    JOURNEY.save = () => {}; // (the reload's pagehide would save again, at the moved clock)
+  });
+  // two hours away (cap 8 h): about 140 km on
+  await wp.eval(() => __t.clock(2 * 3600e3));
+  await wp.page.reload();
+  await wp.page.waitForFunction(() => typeof JOURNEY !== 'undefined' && JOURNEY.route);
+  const km2 = await wp.eval(() => JOURNEY.st.km);
+  expect(km2).toBeGreaterThan(100);
+  expect(km2).toBeLessThan(160);
+  // three days away: only the 8 hours count
+  await wp.eval(() => {
+    JOURNEY.save();
+    JOURNEY.save = () => {};
+    __t.clock(72 * 3600e3);
+  });
+  await wp.page.reload();
+  await wp.page.waitForFunction(() => typeof JOURNEY !== 'undefined' && JOURNEY.route);
+  const km3 = await wp.eval(() => JOURNEY.st.km);
+  expect(km3 - km2).toBeGreaterThan(8 * 50);
+  expect(km3 - km2).toBeLessThan(8 * 75);
+});
+
+test('the hemisphere switch keeps a journey for each', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Kazan', 'RU').id);
+    __t.props({ hemisphere: 'W' });
+    const w = WORLD.cities[JOURNEY.st.to].name;
+    __t.props({ hemisphere: 'E' });
+    return { w, e: WORLD.cities[JOURNEY.route.to].name };
+  });
+  expect(r).toEqual({ w: 'Chicago', e: 'Kazan' });
+});

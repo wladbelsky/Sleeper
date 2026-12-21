@@ -1,0 +1,86 @@
+'use strict';
+/* Generated from project.json by tools/gen_properties.py — do not edit by hand */
+const WE_PROPERTIES = {
+ "schemecolor": {
+  "order": 0,
+  "text": "ui_browse_properties_scheme_color",
+  "type": "color",
+  "value": "0.06 0.13 0.2"
+ },
+ "hemisphere": {
+  "order": 1,
+  "text": "Hemisphere",
+  "type": "combo",
+  "value": "E",
+  "options": [
+   {
+    "label": "East (Eurasia)",
+    "value": "E"
+   },
+   {
+    "label": "West (Americas)",
+    "value": "W"
+   }
+  ]
+ },
+ "timescale": {
+  "order": 2,
+  "text": "Journey speed",
+  "type": "combo",
+  "value": "1",
+  "options": [
+   {
+    "label": "Real time",
+    "value": "1"
+   },
+   {
+    "label": "5× faster",
+    "value": "5"
+   },
+   {
+    "label": "20× faster",
+    "value": "20"
+   },
+   {
+    "label": "60× faster",
+    "value": "60"
+   },
+   {
+    "label": "240× faster",
+    "value": "240"
+   }
+  ]
+ },
+ "maxaway": {
+  "order": 3,
+  "text": "Runs while closed, up to",
+  "type": "combo",
+  "value": "8",
+  "options": [
+   {
+    "label": "Not at all",
+    "value": "0"
+   },
+   {
+    "label": "30 minutes",
+    "value": "0.5"
+   },
+   {
+    "label": "2 hours",
+    "value": "2"
+   },
+   {
+    "label": "8 hours",
+    "value": "8"
+   },
+   {
+    "label": "1 day",
+    "value": "24"
+   },
+   {
+    "label": "3 days",
+    "value": "72"
+   }
+  ]
+ }
+};

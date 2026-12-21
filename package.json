@@ -1,0 +1,14 @@
+{
+  "name": "sleeper-tests",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "description": "Automated tests and tooling for the Sleeper wallpaper (the wallpaper itself has no build step)",
+  "scripts": {
+    "test": "playwright test",
+    "format": "prettier --write --log-level=warn \"js/**/*.js\" \"tests/**/*.js\" \"tools/**/*.js\" playwright.config.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "prettier": "3.10.3"
+  }
+}
