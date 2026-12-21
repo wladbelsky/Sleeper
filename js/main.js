@@ -26,6 +26,10 @@ const PROP = {
   maxaway: v => {
     CFG.maxAway = Math.max(0, +v || 0);
   },
+  timemode: v => {
+    CFG.timeMode = v === 'pc' ? 'pc' : 'local';
+    sunAt = -1;
+  },
   zoom: v => {
     CFG.zoom = clamp(+v || 100, 50, 200);
   },
@@ -92,13 +96,15 @@ const HUD = (() => {
       left = r.legs.length
         ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
         : 'Click a city on the map',
-      s = [trip, phase, cn && cn.name, next, left].join('|');
+      clock = clockText(),
+      s = [trip, phase, cn && cn.name, next, left, clock].join('|');
     if (!force && s === last) return;
     last = s;
     set('trip', trip);
     set('phase', phase + (cn ? ' · ' + cn.name : ''));
     set('next', next);
     set('left', left);
+    set('clock', clock);
   }
   /* mini (or hidden, by the property) over the scene; full to choose where to go. 'back': from full to the setting */
   function mapView(v) {
@@ -217,11 +223,35 @@ function rebase() {
 }
 
 /* ---------- simulation ---------- */
-/* the time the sky shows: now; ?hour=H puts the sun where it stands at H o'clock local solar time where the train is */
+/* the time the sky shows (property `timemode`):
+   - local: now, where the train is — the sun as it really stands there;
+   - pc: the hour of the PC's clock, wherever the train is (evening on the desk, evening on the line);
+   ?hour=H: H o'clock local solar time where the train is (review sheets, tests) */
 function skyMs(lon) {
-  if (!URLQ.has('hour')) return Date.now();
+  const h = URLQ.has('hour') ? +URLQ.get('hour') : CFG.timeMode === 'pc' ? pcHour() : null;
+  if (h === null) return Date.now();
   const d = new Date();
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + (+URLQ.get('hour') - lon / 15) * 3600e3;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + (h - lon / 15) * 3600e3;
+}
+function pcHour() {
+  const d = new Date();
+  return d.getHours() + d.getMinutes() / 60;
+}
+/* the clock in the HUD: the time in the zone of the last city passed, or the PC's */
+const HM = { hour: '2-digit', minute: '2-digit' };
+function clockText() {
+  const d = new Date(),
+    r = JOURNEY.route;
+  if (CFG.timeMode === 'pc' || !r) return d.toLocaleTimeString('en-GB', HM) + ' your time';
+  const c = WORLD.cities[WORLD.lastCity(r, JOURNEY.st.km)];
+  try {
+    return d.toLocaleTimeString('en-GB', { ...HM, timeZone: c.tz }) + ' local time';
+  } catch (e) {
+    // (a zone the browser does not know: the sun's own time there)
+    const h = (d.getUTCHours() + d.getUTCMinutes() / 60 + c.lon / 15 + 24) % 24,
+      m = Math.floor((h % 1) * 60);
+    return String(Math.floor(h)).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ' local time';
+  }
 }
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;

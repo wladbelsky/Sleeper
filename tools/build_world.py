@@ -314,6 +314,7 @@ def load_cities():
                 'pop': pop,
                 'cap': f[7] == 'PPLC',
                 'nat': native_name(f[3], f[8], f[10], f[2]),
+                'tz': f[17],
             }
         )
     rows.sort(key=lambda c: -c['pop'])
@@ -796,6 +797,9 @@ def main():
             'pop': [c['pop'] for c in used],
             'cap': [1 if c['cap'] else 0 for c in used],
             'hemi': ''.join(c['hemi'] for c in used),
+            # the city's time zone (IANA), for the clock: an index into `tzs`
+            'tzs': (tzs := sorted({c['tz'] for c in used})),
+            'tz': [tzs.index(c['tz']) for c in used],
         },
     )
     write_js(

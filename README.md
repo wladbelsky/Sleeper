@@ -6,8 +6,8 @@ Pick any point on your hemisphere and the train finds its way to the nearest cit
 cities of 100,000 people and more — stopping on the way now and then, crossing borders, and crossing the seas by
 train ferry. By default it travels in real time (Moscow to Vladivostok takes about six days); it can go faster.
 
-**Status: stage 0** — the world data, the rail network and the hemisphere map. The train itself and its scenery come
-in the next stages (see `CLAUDE.md`, "Plan").
+**Status: stage 1** — the world data, the rail network, the map, the endless line with its sky and camera. The real
+trains and the rest of the scenery come in the next stages (see `CLAUDE.md`, "Plan").
 
 ## Properties
 
@@ -15,9 +15,12 @@ in the next stages (see `CLAUDE.md`, "Plan").
 |---|---|
 | Hemisphere | East (Eurasia, Africa, Oceania) or West (the Americas); each keeps its own journey |
 | Journey speed | Real time, or 5× / 20× / 60× / 240× faster |
+| Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My PC's clock*: your own hour, wherever the train is |
+| Zoom | The camera's distance |
+| Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Runs while closed, up to | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
 
-In a browser: `?hemi=W`, `?ts=60` (time scale), `?seed=N`.
+In a browser: the ⚙ drawer, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?seed=N`.
 
 ## Running it
 

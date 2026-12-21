@@ -48,7 +48,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=3`.
+  (WE's CEF caches aggressively). Current: `v=4`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -103,7 +103,10 @@ Reply to the user in Russian; code, docs and commits stay English.
   `ONCOMING` (train.js): one pooled stand-in consist shown while it passes, every 70–220 s, 55–100 km/h; stage 7 brings
   the real traffic. `STANDIN` builds the box consists of stage 1 (replaced by the models stage).
 - Floating origin: `ORIGIN.x` moves by whole `STEP`s (2000 m) when the train passes; `LAND.rebase` / `CAM.rebase`.
-- Sky time: `Date.now()` at the train's position; `?hour=H` = H o'clock local solar time there (review, tests).
+- Sky time (property `timemode`): **local** — now, at the train's position (the sun as it really stands there);
+  **pc** — the PC clock's hour as local solar time wherever the train is. `?hour=H` forces H o'clock local solar time
+  there (review, tests). The HUD clock shows the time in the IANA zone of the last city passed (GeoNames' zone, baked
+  per city), or the PC's time in `pc` mode.
 - Camera: `?cam=cruise|high` forces a pose. Stage 1 rises while the train stands (dwell / arrived); stage 4 rises ahead
   of stations, junctions and borders.
 - Tests run the WebGL 2 backend with `?noloop` (no frame loop; `__t.sim` steps, `__t.render` draws a frame).

@@ -66,8 +66,12 @@ body[data-map='hidden'] #map {
 #hud span {
   color: #aebdca;
 }
-#hud .btns {
+#hud .clock {
   margin-left: auto;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+#hud .btns {
   display: flex;
   gap: 8px;
   pointer-events: auto;

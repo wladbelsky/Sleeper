@@ -20,6 +20,7 @@ const WORLD = (() => {
       pop: C.pop[i],
       cap: !!C.cap[i],
       hemi: C.hemi[i],
+      tz: C.tzs[C.tz[i]],
     });
 
   /* an edge's polyline: delta-coded hundredths of a degree, [lat, lon, lat, lon, …] */
@@ -230,6 +231,16 @@ const WORLD = (() => {
     return c;
   }
 
+  /* the last city passed at km k of a route (or the start) */
+  function lastCity(r, k) {
+    let c = r.from;
+    for (const ev of r.events) {
+      if (ev.km > k) break;
+      if (ev.kind === 'city') c = ev.city;
+    }
+    return c;
+  }
+
   const byName = (name, cc) => cities.find(c => c.name === name && (!cc || c.cc === cc));
 
   return {
@@ -244,6 +255,7 @@ const WORLD = (() => {
     pickStops,
     along,
     countryAt,
+    lastCity,
     byName,
     hours,
     STOP_GAP,

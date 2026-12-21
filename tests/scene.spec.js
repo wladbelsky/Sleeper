@@ -107,3 +107,26 @@ test('a train comes the other way now and then, on the far track, and is gone ag
   expect(r.passed).toBeGreaterThanOrEqual(2);
   expect(r.ours).toBeGreaterThan(0);
 });
+
+test('the time of day: where the train is, or the PC clock’s hour; the clock in the city’s own zone', async ({
+  wp,
+}) => {
+  // (the tests' clock: 21 June 2026, 12:00 UTC; the browser's zone is UTC)
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const vla = WORLD.byName('Vladivostok', 'RU'),
+      el = () => SUN.at(skyMs(vla.lon), vla.lat, vla.lon).el;
+    HUD.update(true);
+    const o = { local: el(), clock: document.getElementById('clock').textContent };
+    __t.props({ timemode: 'pc' });
+    HUD.update(true);
+    Object.assign(o, { pc: el(), pcClock: document.getElementById('clock').textContent });
+    return o;
+  });
+  // 22:00 in Vladivostok: night there; by the PC's noon, day
+  expect(r.local).toBeLessThan(0);
+  expect(r.pc).toBeGreaterThan(40);
+  // Moscow is UTC+3
+  expect(r.clock).toBe('15:00 local time');
+  expect(r.pcClock).toBe('12:00 your time');
+});

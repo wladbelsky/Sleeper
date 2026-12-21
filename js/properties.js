@@ -108,5 +108,21 @@ const WE_PROPERTIES = {
     "value": "hidden"
    }
   ]
+ },
+ "timemode": {
+  "order": 5,
+  "text": "Time of day",
+  "type": "combo",
+  "value": "local",
+  "options": [
+   {
+    "label": "Where the train is",
+    "value": "local"
+   },
+   {
+    "label": "My PC's clock",
+    "value": "pc"
+   }
+  ]
  }
 };
