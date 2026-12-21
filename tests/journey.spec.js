@@ -24,8 +24,11 @@ test('boots onto the map: Moscow, waiting for a destination', async ({ wp }) => 
   expect(spread).toBeGreaterThan(3);
 });
 
-test('a click on a city asks, and Go sends the train there', async ({ wp }) => {
+test('the mini map opens the full map; a click on a city asks, and Go sends the train there', async ({ wp }) => {
   await wp.boot();
+  expect(await wp.eval(() => document.body.dataset.map)).toBe('mini');
+  await wp.page.locator('#map').click();
+  expect(await wp.eval(() => document.body.dataset.map)).toBe('full');
   const [x, y] = await wp.eval(() => MAP.cityScreen(WORLD.byName('Saint Petersburg', 'RU').id));
   await wp.page.mouse.click(x, y);
   await expect(wp.page.locator('#ask')).toBeVisible();
@@ -33,6 +36,8 @@ test('a click on a city asks, and Go sends the train there', async ({ wp }) => {
   await wp.page.locator('#ask [data-act=go]').click();
   const r = await wp.eval(() => ({ to: WORLD.cities[JOURNEY.route.to].name, phase: JOURNEY.st.phase }));
   expect(r).toEqual({ to: 'Saint Petersburg', phase: 'run' });
+  // and the map goes back to its corner
+  expect(await wp.eval(() => document.body.dataset.map)).toBe('mini');
 });
 
 test('the train runs at the time scale, stops on the way, arrives, and the autopilot picks the next city', async ({
@@ -75,7 +80,7 @@ test('a closed wallpaper is caught up on its return, no more than the cap', asyn
   // two hours away (cap 8 h): about 140 km on
   await wp.eval(() => __t.clock(2 * 3600e3));
   await wp.page.reload();
-  await wp.page.waitForFunction(() => typeof JOURNEY !== 'undefined' && JOURNEY.route);
+  await wp.page.waitForFunction(() => typeof shadersReady !== 'undefined' && shadersReady, null, { timeout: 120000 });
   const km2 = await wp.eval(() => JOURNEY.st.km);
   expect(km2).toBeGreaterThan(100);
   expect(km2).toBeLessThan(160);
@@ -86,7 +91,7 @@ test('a closed wallpaper is caught up on its return, no more than the cap', asyn
     __t.clock(72 * 3600e3);
   });
   await wp.page.reload();
-  await wp.page.waitForFunction(() => typeof JOURNEY !== 'undefined' && JOURNEY.route);
+  await wp.page.waitForFunction(() => typeof shadersReady !== 'undefined' && shadersReady, null, { timeout: 120000 });
   const km3 = await wp.eval(() => JOURNEY.st.km);
   expect(km3 - km2).toBeGreaterThan(8 * 50);
   expect(km3 - km2).toBeLessThan(8 * 75);

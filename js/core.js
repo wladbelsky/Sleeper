@@ -31,6 +31,8 @@ const CFG = {
   timeScale: 1, // geographic progress × this
   maxAway: 8, // hours: how much of a closed or hidden wallpaper's time the train makes up at most
   seed: 1,
+  zoom: 100, // % (the camera's distance)
+  mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
 };
 if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';
 if (URLQ.has('ts')) CFG.timeScale = Math.max(0.1, +URLQ.get('ts') || 1);

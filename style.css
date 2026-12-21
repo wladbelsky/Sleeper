@@ -8,16 +8,41 @@ body {
   font: 14px/1.4 'Segoe UI', system-ui, sans-serif;
   user-select: none;
 }
-#map {
+#c {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+}
+#map {
+  position: fixed;
+  right: 16px;
+  top: 72px;
+  width: min(30vw, 340px);
+  height: min(28vh, 220px);
+  display: block;
   cursor: crosshair;
+  border: 1px solid #36536b;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px #0008;
+}
+body[data-map='mini'] #map {
+  cursor: pointer;
+}
+body[data-map='full'] #map {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+body[data-map='hidden'] #map {
+  display: none;
 }
 #hud {
   position: fixed;
+  z-index: 2;
   left: 0;
   right: 0;
   top: 0;
@@ -123,4 +148,43 @@ button:hover {
     opacity: 0;
     pointer-events: none;
   }
+}
+#gear {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  min-width: 44px;
+  z-index: 3;
+}
+#settings {
+  position: fixed;
+  left: 16px;
+  bottom: 68px;
+  z-index: 3;
+  width: 300px;
+  max-height: 70vh;
+  overflow: auto;
+  background: #0b1724f2;
+  border: 1px solid #36536b;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+#settings .h {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+#settings label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+#settings select,
+#settings input {
+  font: inherit;
+  max-width: 150px;
+}
+#ask {
+  z-index: 4;
 }

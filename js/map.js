@@ -1,7 +1,9 @@
 'use strict';
-/* The hemisphere map (2D canvas): land and borders, the rail graph, cities by size, the route, the train. A click picks
-   the city nearest to it (in this hemisphere) and asks before the train goes there. Stage 0 shows it full screen; later
-   it is a panel over the scene. Kavrayskiy VII projection round the hemisphere's own central meridian. */
+/* The map (2D canvas): land and borders, the rail graph, cities by size, the route, the train. Kavrayskiy VII.
+   - mini (`body[data-map=mini]`): a small map in a corner, centred on the train (`MINI_SPAN` degrees across), redrawn
+     as the train moves on; a click opens the full map;
+   - full: the whole hemisphere round its own central meridian; a click picks the city nearest to it (the biggest within
+     `PICK` px) and asks before the train goes there. */
 
 const MAP = (() => {
   const VIEW = {
@@ -31,7 +33,11 @@ const MAP = (() => {
     dpr = 1;
   let sx = 1,
     ox = 0,
-    oy = 0;
+    oy = 0,
+    L0 = 0,
+    at = [0, 0];
+  const MINI_SPAN = 26; // degrees across the mini map
+  const isFull = () => document.body.dataset.map === 'full';
   let hover = -1,
     ask = null,
     dirty = true;
@@ -48,11 +54,24 @@ const MAP = (() => {
 
   const V = () => VIEW[CFG.hemi];
   const toScreen = (lat, lon) => {
-    const [x, y] = kav(lat, lon, V().lon0);
+    const [x, y] = kav(lat, lon, L0);
     return [ox + x * sx, oy - y * sx];
   };
 
   function fit() {
+    proj.length = 0;
+    if (!isFull()) {
+      // centred on the train
+      const p = JOURNEY.where() || { lat: 50, lon: V().lon0 };
+      at = [p.lat, p.lon];
+      L0 = p.lon;
+      sx = W / MINI_SPAN;
+      ox = W / 2;
+      oy = H / 2 + p.lat * sx;
+      for (const c of WORLD.cities) proj.push(toScreen(c.lat, c.lon));
+      return;
+    }
+    L0 = V().lon0;
     const [lo1, la1, lo2, la2] = V().box;
     let x1 = Infinity,
       x2 = -Infinity;
@@ -66,7 +85,6 @@ const MAP = (() => {
     sx = Math.min((W * (1 - 2 * pad)) / (x2 - x1), (H * (1 - 2 * pad) - 60 * dpr) / (la2 - la1));
     ox = W / 2 - ((x1 + x2) / 2) * sx;
     oy = H / 2 + 20 * dpr + ((la1 + la2) / 2) * sx;
-    proj.length = 0;
     for (const c of WORLD.cities) proj.push(toScreen(c.lat, c.lon));
   }
 
@@ -88,17 +106,21 @@ const MAP = (() => {
       DATA_OUTLINES.forEach((country, ci) => {
         for (const p of country) {
           if (mine(ci, p) !== pass) continue;
+          // a ring across the projection's seam would fill a band over the whole map: it is left out (it lies on the
+          // far side of the world from this view)
+          const xy = [];
           let la = 0,
             lo = 0,
-            px = 0;
+            torn = false;
           for (let i = 0; i < p.length; i += 2) {
             la += p[i];
             lo += p[i + 1];
-            const [x, y] = toScreen(la / 100, lo / 100);
-            if (!i || Math.abs(x - px) > W * 0.5) b.moveTo(x, y);
-            else b.lineTo(x, y);
-            px = x;
+            const q = toScreen(la / 100, lo / 100);
+            if (xy.length && Math.abs(q[0] - xy[xy.length - 1][0]) > W * 0.5) torn = true;
+            xy.push(q);
           }
+          if (torn) continue;
+          xy.forEach(([x, y], i) => (i ? b.lineTo(x, y) : b.moveTo(x, y)));
           b.closePath();
         }
       });
@@ -140,7 +162,8 @@ const MAP = (() => {
     b.fillStyle = 'rgba(220,230,240,.75)';
     b.textAlign = 'left';
     const placed = [];
-    for (const c of [...WORLD.cities].filter(c => c.hemi === CFG.hemi && c.pop >= 3e6).sort((p, q) => q.pop - p.pop)) {
+    const big = isFull() ? 3e6 : 4e5;
+    for (const c of [...WORLD.cities].filter(c => c.hemi === CFG.hemi && c.pop >= big).sort((p, q) => q.pop - p.pop)) {
       const [x, y] = proj[c.id],
         w = b.measureText(c.name).width;
       const box = [x + 5 * dpr, y - 12 * dpr, w, 14 * dpr];
@@ -207,6 +230,18 @@ const MAP = (() => {
 
   function draw() {
     if (!W) return;
+    if (!isFull()) {
+      // the train has moved on: centre the mini map on it again
+      const p = JOURNEY.where();
+      if (
+        p &&
+        (Math.abs(p.lon - at[1]) * Math.cos((p.lat * Math.PI) / 180) > MINI_SPAN * 0.12 ||
+          Math.abs(p.lat - at[0]) > MINI_SPAN * 0.08)
+      ) {
+        fit();
+        drawBase();
+      }
+    }
     g.drawImage(base, 0, 0);
     const r = JOURNEY.route,
       st = JOURNEY.st;
@@ -246,7 +281,7 @@ const MAP = (() => {
       g.strokeStyle = '#111';
       g.stroke();
     }
-    if (hover >= 0 && !ask) {
+    if (hover >= 0 && !ask && isFull()) {
       const [x, y] = proj[hover];
       g.beginPath();
       g.arc(x, y, 6 * dpr, 0, Math.PI * 2);
@@ -303,6 +338,7 @@ const MAP = (() => {
     g = cv.getContext('2d');
     base = document.createElement('canvas');
     cv.addEventListener('mousemove', e => {
+      if (!isFull()) return;
       const id = cityAt(e);
       if (id !== hover) {
         hover = id;
@@ -313,7 +349,7 @@ const MAP = (() => {
       hover = -1;
       dirty = true;
     });
-    cv.addEventListener('click', e => showAsk(cityAt(e)));
+    cv.addEventListener('click', e => (isFull() ? showAsk(cityAt(e)) : HUD.mapView('full')));
     document.getElementById('ask').addEventListener('click', e => {
       const act = e.target.dataset.act;
       if (act === 'go' && ask != null) JOURNEY.go(ask);
@@ -322,6 +358,8 @@ const MAP = (() => {
         document.getElementById('ask').hidden = true;
         JOURNEY.save();
         dirty = true;
+        // the destination is set: back to the scene
+        if (act === 'go') HUD.mapView('back');
       }
     });
     new ResizeObserver(resize).observe(cv);
@@ -339,6 +377,10 @@ const MAP = (() => {
     set dirty(v) {
       dirty = v;
     },
-    cityScreen: id => proj[id].map(v => v / dpr),
+    /* a city's place on the page, CSS pixels (tests click it) */
+    cityScreen: id => {
+      const rc = cv.getBoundingClientRect();
+      return [rc.left + proj[id][0] / dpr, rc.top + proj[id][1] / dpr];
+    },
   };
 })();

@@ -22,8 +22,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → core → journey → map → main → properties`
-  (`main.js` calls `init()` at its end).
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → train → camera → map → properties → settings → main`
+  (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
 
@@ -31,10 +31,16 @@ Reply to the user in Russian; code, docs and commits stay English.
 |---|---|
 | `js/data/*.js` | **generated** by `tools/build_world.py` — never edit: `DATA_CITIES` (columns: name, native name, country, lat/lon ×1e4, population, capital, hemisphere), `DATA_GRAPH` (edges: `a b kind km water p bx top`), `DATA_COUNTRIES`, `DATA_OUTLINES` (map polygons) |
 | `js/world.js` | **pure** `WORLD`: cities, edges (decoded polylines), `nearest`, `path` (Dijkstra on hours), `route` (polyline + km + events: city / border / bridge / ferry), `pickStops`, `along`, `countryAt` |
+| `js/sun.js` | **pure** `SUN.at(ms, lat, lon)` → elevation / azimuth; `SUN.dir(s, heading)` → the sun in the scene's axes |
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, save / load per hemisphere, `advance` (time away) |
-| `js/map.js` | `MAP`: hemisphere map on a 2D canvas (Kavrayskiy VII), base layer cached, route / train / hover drawn over it; click → `#ask` card → `JOURNEY.go` |
-| `js/main.js` | WE property listener (+ cache: WE sends properties once), stage-0 HUD, `step(dt)`, frame loop, `init()` |
+| `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
+| `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry |
+| `js/train.js` | `STANDIN` (box consists of stage 1), `TRAIN` (the visible train, its speed following the journey, ≤ 120 km/h on screen), `ONCOMING` (a train the other way now and then) |
+| `js/camera.js` | `CAM`: perspective 22°, cruise and high poses on a critically damped spring, the locomotive a third in from the left |
+| `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
+| `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
+| `js/main.js` | WE property listener (+ cache: WE sends properties once), HUD, the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` |
 | `tools/build_world.py` / `.ps1` | the world bake (sources → `data_src/`, git-ignored; runs in Docker `python:3.12-slim`) |
 | `tools/test.ps1`, `tools/format.ps1`, `tools/serve.py` | tests in Docker, Prettier in Docker, no-cache preview server |
@@ -42,7 +48,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=1`.
+  (WE's CEF caches aggressively). Current: `v=3`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -84,6 +90,24 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Edge record: `kind` land / bridge / ferry, `km`, `water` (km of water crossed), `p` (delta-coded polyline,
   0.01°), `bx` (border crossings `[km, from, to]` — country indices into `DATA_COUNTRIES`), `top` (highest point, m).
 
+## The scene (stage 1)
+- Axes: +X the way the train runs (always left to right on screen), +Y up, +Z the train's right-hand side where the
+  camera is; the track at z = 0, rail top `LAND.RAIL_Y`. The sun's direction is turned into these axes by the route's
+  heading (`SUN.dir`), so going north at noon the sun is behind the camera.
+- `LAND` bands: near (z −320…140, 100 m segments, 4 m grid, trees, track, shadows), mid (−2600…−300, 500 m, 20–25 m),
+  far (−16000…−2500, 2500 m, 100–160 m). A band covers what the camera sees at its far edge (`need`), nearest first,
+  ≤ 1 segment built per step after start-up. Slots are a fixed pool: geometry rewritten in place (`needsUpdate`), tree
+  instances rewritten; `STATS.built` counts builds. Nothing tall on the camera's side (z > 0): it would hide the train.
+- **Double track**: `LAND.TRACKS` — our train keeps right on the camera's side (`ours` +2.05), what comes the other
+  way runs on the far track (`other` −2.05); left-hand running (Japan, India, Britain…) swaps them in stage 6.
+  `ONCOMING` (train.js): one pooled stand-in consist shown while it passes, every 70–220 s, 55–100 km/h; stage 7 brings
+  the real traffic. `STANDIN` builds the box consists of stage 1 (replaced by the models stage).
+- Floating origin: `ORIGIN.x` moves by whole `STEP`s (2000 m) when the train passes; `LAND.rebase` / `CAM.rebase`.
+- Sky time: `Date.now()` at the train's position; `?hour=H` = H o'clock local solar time there (review, tests).
+- Camera: `?cam=cruise|high` forces a pose. Stage 1 rises while the train stands (dwell / arrived); stage 4 rises ahead
+  of stations, junctions and borders.
+- Tests run the WebGL 2 backend with `?noloop` (no frame loop; `__t.sim` steps, `__t.render` draws a frame).
+
 ## Journey (stage 0 state; the two clocks proper come in stage 3)
 - Geographic progress: km at the edge's speed (land 70, bridge 60, ferry 28 km/h; themes bring their own in stage 5)
   × `CFG.timeScale` (property `timescale`: 1, 5, 20, 60, 240). Routes are shortest in hours (border posts +6 h, so
@@ -104,7 +128,7 @@ Reply to the user in Russian; code, docs and commits stay English.
   `repo.spec.js` (cache-buster, load order line above, properties, labels, comments, formatting).
 - Review sheets: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (git-ignored).
 - Preview: `python tools/serve.py 8779` (no-store: `python -m http.server` lets the browser keep old scripts), open
-  `http://localhost:8779/`. URL params: `?hemi=W`, `?ts=60`, `?seed=N`.
+  `http://localhost:8779/`. URL params: `?hemi=W`, `?ts=60`, `?seed=N`, `?hour=14`, `?cam=high`, `?gl=webgl2`, `?noloop`.
 - **Read the pictures**: after a visual change, screenshot it and look; a passing test says nothing about the look.
 
 ## Lessons carried over from the sibling wallpapers (keep them)
@@ -131,22 +155,23 @@ what was done, and what comes next — and wait for their word before the next s
 
 0. **World data + map + routing** ✅ — `build_world.py`, the graph, `WORLD`, `JOURNEY` (stops, autopilot, time away),
    the hemisphere map with click-to-go, tests.
-1. **Corridor & camera** — three.js r187 bundle, the 1D corridor of seeded segments built ahead / dropped behind
-   (generator jobs, `forget()`, floating origin), track bed, one biome, sky and sun from the train's lat/lon and UTC;
-   the camera: cruise view and the rise at stations / junctions; the map becomes a panel; settings drawer.
-2. **Train & consist editor** — kit, one theme's locomotive + passenger and freight cars (coach, sleeper, boxcar,
-   hopper, tank, flat/container), motion on the track (bogies, couplers, slack), `models.html` showroom; the depot
-   panel: add / remove / reorder cars, mix passenger and freight, presets, car count.
-3. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
-   both), stops, dwell, loading and unloading, split-flap board with local script + Latin, the line strip; visible vs
-   geographic progress, stretch compression at high time scales.
-4. **The land** — all biomes from Köppen + elevation (bake the climate grid), region dressing, real far ridges, rivers
+1. **Corridor & camera** ✅ — three.js r187 bundle, the corridor of pooled segments in three bands built ahead / let
+   go behind (floating origin), track, one biome (temperate fields and woods), sky and sun from the train's lat/lon and
+   UTC, the camera's cruise view and its rise while the train stands, the mini map + full map, settings drawer.
+2. **Models** — every model the wallpaper needs, built in code: the brief is **`MODELS.md`** (conventions, budgets,
+   the catalogue: five themes of rolling stock, railway infrastructure, stations, the land kit, the showroom). The user
+   runs this stage on a stronger model for quality; it has sub-stages of its own, each stopped for review.
+3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
+   the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
+4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
+   both), braking into a stop and the camera rising ahead of it, dwell, loading and unloading, split-flap board (local
+   script + Latin), the line strip; visible vs geographic progress, stretch compression at high time scales.
+5. **The land** — all biomes from Köppen + elevation (bake the climate grid), region dressing, real far ridges, rivers
    and bridges at real crossings, lakes and coasts, seasons by hemisphere, weather by climate.
-5. **Themes & borders** — the five themes (Soviet, European, North American, East Asian, Indian), `auto` theme by
-   region, border posts with flags, gauge breaks (bogie exchange), locomotive changes (catenary ends), marshalling
-   yards, **train ferries** (the train rolls onto a ferry deck) and long bridges.
-6. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE
+6. **Themes & borders** — `auto` theme by region, border posts with flags, gauge breaks (bogie exchange), locomotive
+   changes (catenary ends), marshalling yards, train ferries and long bridges, junctions with the switch fan.
+7. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE
    audio); browser-only sound.
-7. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
-8. **Landmarks** (estimate first) — recognisable silhouettes for the ≥ 1M cities in the skyline / station view.
-9. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
+8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
+9. **Landmarks** (estimate first) — recognisable silhouettes for the ≥ 1M cities in the skyline / station view.
+10. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.

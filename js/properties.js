@@ -82,5 +82,31 @@ const WE_PROPERTIES = {
     "value": "72"
    }
   ]
+ },
+ "zoom": {
+  "order": 4,
+  "text": "Zoom",
+  "type": "slider",
+  "value": 100,
+  "min": 50,
+  "max": 200,
+  "step": 5,
+  "fraction": false
+ },
+ "mapview": {
+  "order": 30,
+  "text": "Mini map",
+  "type": "combo",
+  "value": "mini",
+  "options": [
+   {
+    "label": "Shown",
+    "value": "mini"
+   },
+   {
+    "label": "Hidden",
+    "value": "hidden"
+   }
+  ]
  }
 };

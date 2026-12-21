@@ -1,8 +1,11 @@
 'use strict';
-/* Start-up, Wallpaper Engine properties, the frame loop, the stage-0 HUD. */
+/* Start-up, Wallpaper Engine properties, the renderer and its warm-up, the frame loop, the HUD. */
 
 let T = 0; // sim time, advanced only in step()
 let paused = false;
+let ready = false,
+  shadersReady = false;
+let renderer, scene;
 let lastSave = 0;
 
 const START = { E: ['Moscow', 'RU'], W: ['Chicago', 'US'] };
@@ -23,10 +26,17 @@ const PROP = {
   maxaway: v => {
     CFG.maxAway = Math.max(0, +v || 0);
   },
+  zoom: v => {
+    CFG.zoom = clamp(+v || 100, 50, 200);
+  },
+  mapview: v => {
+    CFG.mapView = v === 'hidden' ? 'hidden' : 'mini';
+    if (ready && document.body.dataset.map !== 'full') HUD.mapView(CFG.mapView);
+  },
 };
 function applyUserProperties(p) {
   for (const k in p) if (PROP[k] && p[k] && 'value' in p[k]) PROP[k](p[k].value);
-  HUD.update(true);
+  if (ready) HUD.update(true);
 }
 /* WE hands its properties over once: a reloaded page gets none, so the last ones are kept and replayed at start */
 window.wallpaperPropertyListener = {
@@ -34,13 +44,19 @@ window.wallpaperPropertyListener = {
     const keep = STORE.get('we') || {};
     for (const k in p) if (p[k] && 'value' in p[k]) keep[k] = { value: p[k].value };
     STORE.set('we', keep);
-    if (ready) applyUserProperties(p);
+    applyUserProperties(p);
+  },
+  applyGeneralProperties(p) {
+    if (p.fps) FRAME.fps = p.fps;
+  },
+  setPaused(p) {
+    paused = p;
+    if (p) JOURNEY.save();
   },
 };
-let ready = false;
 
 function setHemi(h) {
-  if (h === CFG.hemi && ready) return;
+  if (h === CFG.hemi) return;
   if (ready) JOURNEY.save();
   CFG.hemi = h;
   if (ready) {
@@ -49,11 +65,9 @@ function setHemi(h) {
   }
 }
 
-/* ---------- HUD (stage 0: a strip over the map) ---------- */
+/* ---------- HUD (a strip over the scene) ---------- */
 const HUD = (() => {
-  const SCALES = [1, 5, 20, 60, 240];
-  let el,
-    last = '';
+  let last = '';
   const set = (id, t) => {
     const n = document.getElementById(id);
     if (n && n.textContent !== t) n.textContent = t;
@@ -64,66 +78,175 @@ const HUD = (() => {
     if (!r) return;
     const C = WORLD.cities,
       cn = WORLD.countries[WORLD.countryAt(r, st.km)],
-      ns = JOURNEY.nextStop;
-    const trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`;
-    const phase = {
-      run: 'Under way',
-      dwell: 'Stopped at ' + C[JOURNEY.origin()].name,
-      arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
-      idle: 'Waiting',
-    }[st.phase];
-    const s = [trip, phase, cn ? cn.name : '', ns ? `Next stop ${C[ns.city].name} · ${fmtKm(ns.km - st.km)}` : ''].join(
-      '|'
-    );
+      ns = JOURNEY.nextStop,
+      trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`,
+      phase = {
+        run: 'Under way',
+        dwell: 'Stopped at ' + C[JOURNEY.origin()].name,
+        arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
+        idle: 'Waiting',
+      }[st.phase],
+      next = ns
+        ? `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
+        : '',
+      left = r.legs.length
+        ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
+        : 'Click a city on the map',
+      s = [trip, phase, cn && cn.name, next, left].join('|');
     if (!force && s === last) return;
     last = s;
     set('trip', trip);
     set('phase', phase + (cn ? ' · ' + cn.name : ''));
-    set(
-      'next',
-      ns ? `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}` : ''
-    );
-    set(
-      'left',
-      r.legs.length
-        ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
-        : 'Click a city on the map'
-    );
-    set('hemi', CFG.hemi === 'E' ? 'East' : 'West');
-    set('scale', CFG.timeScale + '×');
+    set('next', next);
+    set('left', left);
+  }
+  /* mini (or hidden, by the property) over the scene; full to choose where to go. 'back': from full to the setting */
+  function mapView(v) {
+    if (v === 'back') v = CFG.mapView;
+    if (document.body.dataset.map === v) return;
+    document.body.dataset.map = v;
+    document.getElementById('mapbtn').textContent = v === 'full' ? 'Close map' : 'Map';
+    MAP.rebuild();
   }
   function init() {
-    el = document.getElementById('hud');
-    el.addEventListener('click', e => {
-      const act = e.target.dataset.act;
-      if (act === 'hemi') {
-        setHemi(CFG.hemi === 'E' ? 'W' : 'E');
-        STORE.set('ui', { hemi: CFG.hemi, ts: CFG.timeScale });
-      }
-      if (act === 'scale') {
-        CFG.timeScale = SCALES[(SCALES.indexOf(CFG.timeScale) + 1) % SCALES.length];
-        STORE.set('ui', { hemi: CFG.hemi, ts: CFG.timeScale });
-      }
-      update(true);
-      MAP.dirty = true;
-    });
+    document
+      .getElementById('mapbtn')
+      .addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
+    mapView(CFG.mapView);
   }
-  return { init, update };
+  return { init, update, mapView };
 })();
 
+/* ---------- the renderer ---------- */
+const GL = URLQ.get('gl');
+function initRenderer() {
+  const canvas = document.getElementById('c');
+  renderer = new THREE.WebGPURenderer({
+    canvas,
+    antialias: false,
+    powerPreference: 'high-performance',
+    forceWebGL: GL === 'webgl2',
+  });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#000000');
+}
+
+/* the scene pass (multisampled), then a guard against a pixel that is not a number (bloom, later, would spread it) */
+const PIPE = { rp: null, scene: null };
+function initPipeline() {
+  const { Fn, vec4, uint, floatBitsToUint, select, min, max } = THREE.TSL;
+  PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: 4 });
+  PIPE.rp = new THREE.RenderPipeline(renderer);
+  const pass = PIPE.scene,
+    INF = 0x7f800000;
+  PIPE.rp.outputNode = Fn(() => {
+    const c = pass.rgb.toVar(),
+      bad = floatBitsToUint(c.r.add(c.g).add(c.b)).bitAnd(uint(INF)).equal(uint(INF));
+    return vec4(select(bad, SKY.U.hor, min(max(c, 0), 1000)), 1);
+  })();
+}
+
+/* the only place a frame is drawn (the tests' harness uses it too) */
+function renderFrame() {
+  PIPE.scene.camera = CAM.view;
+  SKY.place(CAM.view, CAM.target);
+  PIPE.rp.render();
+}
+
+/* a mesh that is gone for good: three keeps a record of every object it ever drew until its material is disposed
+   (Fishy: 5 MB an hour). The land reuses its slots, so nothing calls this yet; whatever drops a mesh for good must. */
+function forget(mesh) {
+  const all = renderer._objects && renderer._objects._renderObjects;
+  if (all) for (const r of all) if (r.object === mesh) r.dispose();
+}
+
+/* Every shader before the splash goes: hidden objects shown, empty instanced meshes given one, culling off, compile,
+   one whole frame — then put back. Anything that appears later must exist, hidden, by now. */
+async function warm() {
+  const H = [],
+    C = [],
+    F = [];
+  scene.traverse(o => {
+    if (!o.visible) (H.push(o), (o.visible = true));
+    if (o.isInstancedMesh && o.count === 0) (C.push(o), (o.count = 1));
+    if (o.frustumCulled) (F.push(o), (o.frustumCulled = false));
+  });
+  try {
+    await PIPE.scene.compileAsync(renderer);
+    renderFrame();
+  } catch (e) {
+    console.warn('shader warm-up failed', e);
+  } finally {
+    for (const o of H) o.visible = false;
+    for (const o of C) o.count = 0;
+    for (const o of F) o.frustumCulled = true;
+  }
+}
+/* a few more frames, each waited for (WebGPU only): the card catches up before the picture shows */
+async function settle() {
+  const d = renderer.backend.device;
+  if (!d) return;
+  for (let i = 0; i < 4; i++) {
+    renderFrame();
+    await d.queue.onSubmittedWorkDone();
+  }
+}
+
+function resize() {
+  const de = document.documentElement,
+    w = de.clientWidth || innerWidth,
+    h = de.clientHeight || innerHeight;
+  // a window of no size: the last good one is kept
+  if (!(w > 0 && h > 0)) return;
+  renderer.setSize(w, h, false);
+  CAM.resize(w, h);
+}
+
+/* the floating origin: the scene moved back under the train by whole steps; everything with a place in it is told */
+function rebase() {
+  const dx = Math.floor((TRAIN.st.x - ORIGIN.x) / ORIGIN.STEP) * ORIGIN.STEP;
+  if (!dx) return;
+  ORIGIN.x += dx;
+  LAND.rebase(dx);
+  CAM.rebase(dx);
+  ONCOMING.rebase();
+}
+
 /* ---------- simulation ---------- */
+/* the time the sky shows: now; ?hour=H puts the sun where it stands at H o'clock local solar time where the train is */
+function skyMs(lon) {
+  if (!URLQ.has('hour')) return Date.now();
+  const d = new Date();
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + (+URLQ.get('hour') - lon / 15) * 3600e3;
+}
+const SUN_EVERY = 1; // s between sun updates
+let sunAt = -1;
 function step(dt) {
   T += dt;
   JOURNEY.step(dt);
+  TRAIN.update(dt);
+  rebase();
+  CAM.update(dt);
+  ONCOMING.update(dt, CAM.view);
+  LAND.update(CAM.view, 1);
+  if (T - sunAt >= SUN_EVERY || sunAt < 0) {
+    sunAt = T;
+    const p = JOURNEY.where();
+    if (p) SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
+  }
 }
 
-let lastFrame = 0,
-  lastDraw = 0;
+const FRAME = { fps: 0, last: 0, due: 0, map: 0 };
 function frame() {
-  requestAnimationFrame(frame);
   const now = RT();
-  let dt = now - lastFrame;
-  lastFrame = now;
+  if (FRAME.fps > 0 && now < FRAME.due) return;
+  FRAME.due = Math.max(FRAME.due + 1 / FRAME.fps, now - 0.1);
+  let dt = now - FRAME.last;
+  FRAME.last = now;
   if (paused) return;
   // a long gap (hidden, asleep, paused by WE) is made up at once, capped
   if (dt > 30) {
@@ -136,40 +259,59 @@ function frame() {
     lastSave = now;
     JOURNEY.save();
   }
-  if (MAP.dirty || now - lastDraw > 0.25) {
-    lastDraw = now;
-    MAP.draw();
+  renderFrame();
+  if (MAP.dirty || now - FRAME.map > 0.25) {
+    FRAME.map = now;
+    if (document.body.dataset.map !== 'hidden') MAP.draw();
     HUD.update();
   }
 }
 
 function init() {
-  const ui = STORE.get('ui');
-  if (ui && !CFG.we) {
-    if (!URLQ.has('hemi')) CFG.hemi = ui.hemi === 'W' ? 'W' : 'E';
-    if (!URLQ.has('ts')) CFG.timeScale = ui.ts || 1;
-  }
   const we = STORE.get('we');
-  if (we) applyWeCached(we);
+  if (we) for (const k in we) if (PROP[k] && k !== 'hemisphere') PROP[k](we[k].value);
+  if (we && we.hemisphere) CFG.hemi = we.hemisphere.value === 'W' ? 'W' : 'E';
+  SETTINGS.preload();
   const away = JOURNEY.load(startCity());
+  initRenderer();
+  SKY.init(scene);
+  LAND.init(scene);
+  TRAIN.init(scene);
+  ONCOMING.init(scene);
+  CAM.init();
   MAP.init();
   HUD.init();
+  SETTINGS.init();
+  resize();
+  TRAIN.update(0);
+  CAM.update(0, true);
+  const p = JOURNEY.where();
+  if (p) SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
+  LAND.update(CAM.view, Infinity);
+  initPipeline();
   ready = true;
   HUD.update(true);
-  document.getElementById('splash').classList.add('off');
+  addEventListener('resize', resize);
   addEventListener('pagehide', () => JOURNEY.save());
   document.addEventListener('visibilitychange', () => document.hidden && JOURNEY.save());
-  window.wallpaperPropertyListener.setPaused = p => {
-    paused = p;
-    if (p) JOURNEY.save();
-  };
   if (away > 30) console.info('made up', Math.round(away), 's away');
-  lastFrame = RT();
-  if (!URLQ.has('noloop')) requestAnimationFrame(frame);
-}
-function applyWeCached(p) {
-  for (const k in p) if (PROP[k] && k !== 'hemisphere') PROP[k](p[k].value);
-  if (p.hemisphere) CFG.hemi = p.hemisphere.value === 'W' ? 'W' : 'E';
+  renderer
+    .init()
+    .then(warm)
+    .then(settle)
+    .then(
+      () => {
+        shadersReady = true;
+        document.getElementById('splash').classList.add('off');
+        FRAME.last = RT();
+        // (?noloop: the tests draw their own frames)
+        if (!URLQ.has('noloop')) renderer.setAnimationLoop(frame);
+      },
+      e => {
+        console.error('renderer could not start', e);
+        document.querySelector('#splash .s').textContent = 'NO WEBGPU / WEBGL 2 — CANNOT RENDER';
+      }
+    );
 }
 
 init();
