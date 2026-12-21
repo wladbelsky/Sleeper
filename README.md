@@ -6,8 +6,9 @@ Pick any point on your hemisphere and the train finds its way to the nearest cit
 cities of 100,000 people and more — stopping on the way now and then, crossing borders, and crossing the seas by
 train ferry. By default it travels in real time (Moscow to Vladivostok takes about six days); it can go faster.
 
-**Status: stage 1** — the world data, the rail network, the map, the endless line with its sky and camera. The real
-trains and the rest of the scenery come in the next stages (see `CLAUDE.md`, "Plan").
+**Status: stage 2, the models** — the world data, the rail network, the map, the endless line with its sky and
+camera, and the first real rolling stock (a Soviet-style electric, sleepers, gondolas, flat wagons with their loads).
+More trains, stations and the rest of the scenery come in the next stages (see `CLAUDE.md`, "Plan").
 
 ## Properties
 
