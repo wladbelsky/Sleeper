@@ -17,12 +17,13 @@ Reply to the user in Russian; code, docs and commits stay English.
   consist (passenger stations, freight terminals by cargo, both for a mixed train).
 - Late stage, to be estimated first: **landmarks for the biggest cities** (≥ 1M people).
 - Game layer like Fishy: no money or management — a log, an atlas of cities, awards that unlock liveries.
+- **No steam locomotives** (2026-12-22): electric and diesel only, in every theme.
 
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → stock-soviet → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → stock-soviet → stock-soviet-pass → stock-soviet-freight → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -38,7 +39,9 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry |
 | `js/kit.js` | `KIT`: the one writer of model geometry and the one material — templates (welded, without paint), liveries as colour slots, bones (rigid parts moved in the vertex shader), kinds (`KIND`, `GLASS`, `LAMP`, `RIB`) — see "The models" |
 | `js/stock.js` | `PARTS` (wheelsets, bogies, coupler, buffers, tanks, ladders, pantograph) and `STOCK`: `def` / `make` / `consist` |
-| `js/stock-soviet.js` | the Soviet theme's vehicles (stage 2.1: passenger electric, open sleeper, gondola, flat wagon with its loads) |
+| `js/stock-soviet.js` | the Soviet theme: `SOV` (what its locomotives share: `body` with a cab, `headlight`, `frontGear`, `gangway`) and its locomotives — passenger electric, freight electric and freight diesel (two sections each), shunter |
+| `js/stock-soviet-pass.js` | its passenger cars, one `coach` builder: open sleeper, compartment sleeper, first-class sleeper, dining car, baggage and mail car |
+| `js/stock-soviet-freight.js` | its freight wagons: gondola (heaps), flat wagon (eight loads), boxcar, covered hopper, tank wagon, timber wagon, car carrier |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise and high poses on a critically damped spring, the locomotive a third in from the left |
@@ -52,7 +55,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=5`.
+  (WE's CEF caches aggressively). Current: `v=6`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -193,8 +196,8 @@ what was done, and what comes next — and wait for their word before the next s
 2. **Models** — every model the wallpaper needs, built in code: the brief is **`MODELS.md`** (conventions, budgets,
    the catalogue: five themes of rolling stock, railway infrastructure, stations, the land kit, the showroom). The user
    runs this stage on a stronger model for quality; it has sub-stages of its own (`MODELS.md` §8), each stopped for
-   review: **2.1 kit & showroom ✅** (+ the first four Soviet vehicles, running in the wallpaper), 2.2 the rest of the
-   Soviet theme, 2.3 the other four themes, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
+   review: **2.1 kit & showroom ✅**, **2.2 the Soviet theme ✅** (4 locomotives, 5 passenger cars, 7 freight wagons,
+   running in the wallpaper), 2.3 the other four themes, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

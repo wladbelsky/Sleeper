@@ -52,8 +52,9 @@ const SHOW = (() => {
   function parse(spec) {
     const out = [];
     let names = spec.split(',').filter(Boolean);
-    if (spec === 'all') names = STOCK.names();
-    else if (spec.startsWith('theme:')) names = STOCK.names().filter(n => STOCK.DEFS[n].theme === spec.slice(6));
+    if (spec === 'all') names = STOCK.names().filter(n => !STOCK.DEFS[n].part);
+    else if (spec.startsWith('theme:'))
+      names = STOCK.names().filter(n => STOCK.DEFS[n].theme === spec.slice(6) && !STOCK.DEFS[n].part);
     for (let n of names) {
       const flip = n.endsWith('~');
       if (flip) n = n.slice(0, -1);

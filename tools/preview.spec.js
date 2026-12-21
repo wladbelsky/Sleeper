@@ -53,6 +53,28 @@ const MODELS = [
   },
   { name: 'models-flat-loads', q: 'm=sov-flat:*&az=76&el=13&d=178&look=0,3,2&hour=15' },
   {
+    name: 'models-locos',
+    q: 'm=sov-freight-electric,sov-freight-diesel,sov-shunter&az=62&el=10&d=120&look=0,3,2&hour=10',
+  },
+  { name: 'models-cab', q: 'm=sov-freight-electric&az=32&el=8&d=24&look=14,2.8,2&hour=9' },
+  {
+    name: 'models-coaches',
+    q: 'm=sov-baggage,sov-diner,sov-first,sov-compartment,sov-sleeper&az=80&el=8&d=200&look=0,3,2&hour=11',
+  },
+  {
+    name: 'models-coaches-night',
+    q: 'm=sov-baggage,sov-diner,sov-first,sov-compartment&az=80&el=6&d=150&look=0,3,2&hour=22.6',
+  },
+  { name: 'models-diner', q: 'm=sov-diner,sov-baggage~&az=68&el=8&d=52&look=6,2.8,2&hour=15&doors=1' },
+  {
+    name: 'models-wagons',
+    q: 'm=sov-boxcar,sov-hopper,sov-tank,sov-timber,sov-carrier&az=70&el=11&d=118&look=0,3,2&hour=14&doors=1',
+  },
+  {
+    name: 'models-wagons-close',
+    q: 'm=sov-hopper@yellow,sov-tank@grey,sov-carrier@blue&az=64&el=9&d=60&look=-2,2.8,2&hour=15',
+  },
+  {
     name: 'models-liveries',
     q: 'm=sov-electric@green,sov-electric@blue,sov-electric@red,sov-electric@grey&az=70&el=10&d=92&look=0,3,2&hour=13',
   },

@@ -24,8 +24,8 @@ const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5 };
 /* what a pane of glass is (kit.b): a saloon window (lit by night, each by its own chance, people and seats inside), a
    cab (dark by night but for the glow of its desk), frosted (a lavatory), dark (an engine room), a doorway (what is
    seen when a door is open: dark by day; by night the vestibule under its one lamp, not a lit panel), a vestibule's
-   window (in the door: dimly lit by night) */
-const GLASS = { saloon: 0, cab: 1, frosted: 2, dark: 3, doorway: 4, vestibule: 5 };
+   window (in the door: dimly lit by night), bright (a saloon that is always lit by night: a dining car) */
+const GLASS = { saloon: 0, cab: 1, frosted: 2, dark: 3, doorway: 4, vestibule: 5, bright: 6 };
 /* what switches a lamp (kit.a): the night, or one of the vehicle's own — white and red at its front end (fw, fr), white
    and red at its rear end (rw, rr): a locomotive shows white ahead and a train red behind, whichever way a vehicle is
    turned in it */
@@ -451,6 +451,7 @@ const KIT = (() => {
     /* what cell j of a skin over this ring is: the k-th band of a side (from the bottom), the roof or the floor */
     const ns = hs.length - 1,
       nr = ring.length;
+    ring.sides = ns;
     ring.zone = j => (j < ns ? j : j === nr - 1 ? 'floor' : j >= nr - 1 - ns ? nr - 2 - j : 'roof');
     /* the roof's height over z */
     ring.roofY = z =>
@@ -793,7 +794,7 @@ const KIT = (() => {
       doorway = gIs(GLASS.doorway),
       vestibule = gIs(GLASS.vestibule),
       curtain = step(0.8, fract(gr.mul(7.31))).mul(saloon),
-      litS = step(gr, U.lit).mul(saloon),
+      litS = max(step(gr, U.lit).mul(saloon), gIs(GLASS.bright)),
       V = normalize(cameraPosition.sub(positionWorld)),
       R = reflect(V.negate(), normalWorldGeometry),
       sky = mix(U.skyLow, U.skyUp, ss(-0.05, 0.5, R.y)),
@@ -867,12 +868,13 @@ const KIT = (() => {
     m.metalnessNode = isMetal.mul(0.35).add(isWheel.mul(0.3).mul(ss(0.86, 0.9, wl)));
     m.emissiveNode = Fn(() => {
       const e = vec3(0).toVar();
-      // the sky in the glass (not in a frosted pane)
+      // the sky in the glass (not in a frosted pane, not in an open doorway)
       e.addAssign(
         sky
           .mul(fres)
           .mul(isGlass)
           .mul(one(frosted))
+          .mul(one(doorway))
           .mul(one(curtain.mul(0.6)))
       );
       /* a lit saloon window: warm light, the seats' backs along its foot, a head here and there, a paler pane where

@@ -120,16 +120,19 @@ const PARTS = {
     });
     return K;
   },
-  /* a locomotive's three-axle bogie: a heavy outside frame, axleboxes in horn guides under leaf springs, sandboxes at
-     its corners, the motors' bulk between the wheels. `wb`: between neighbouring axles; r: the wheels' radius */
-  bogieLoco3(K, x, g, o = {}) {
+  /* a locomotive's bogie of two or three axles (o.axles): a heavy outside frame, axleboxes in horn guides under leaf
+     springs, sandboxes at its corners, the motors' bulk between the wheels. `wb`: between neighbouring axles; r: the
+     wheels' radius; o.motors === false: a bogie that only carries */
+  bogieLoco(K, x, g, o = {}) {
     const r = o.r ?? 0.625,
       wb = o.wb ?? 2.25,
+      AX = (o.axles ?? 3) === 2 ? [-wb / 2, wb / 2] : [-wb, 0, wb],
+      MID = AX.slice(1).map((a, i) => (a + AX[i]) / 2),
       z0 = g / 2 + 0.18,
       z1 = z0 + 0.16,
-      e = wb + 1.05;
+      e = AX[AX.length - 1] + 1.05;
     K.at([x, 0, 0], () => {
-      for (const ax of [-wb, 0, wb]) PARTS.wheelset(K, ax, r, g, o.spokes || 0);
+      for (const ax of AX) PARTS.wheelset(K, ax, r, g, o.spokes || 0);
       K.sym(() => {
         K.ink(PARTS.IRON);
         K.plate(
@@ -144,7 +147,7 @@ const PARTS = {
           z0,
           z1
         );
-        for (const ax of [-wb, 0, wb]) {
+        for (const ax of AX) {
           K.ink(PARTS.IRON);
           K.slab(ax - 0.3, ax - 0.2, 0.3, 0.66, z0, z1);
           K.slab(ax + 0.2, ax + 0.3, 0.3, 0.66, z0, z1);
@@ -156,24 +159,23 @@ const PARTS = {
         }
         // coil springs between the axles, brake cylinders, sandboxes and their pipes
         K.ink(0x5b554e, KIND.metal);
-        for (const sx of [-wb / 2, wb / 2]) K.cyl([sx, 0.66, z1 + 0.03], [sx, 0.92, z1 + 0.03], 0.1, 0.1, 8, false);
+        for (const sx of MID) K.cyl([sx, 0.66, z1 + 0.03], [sx, 0.92, z1 + 0.03], 0.1, 0.1, 8, false);
         K.ink(0x3c3a38);
-        for (const sx of [-wb / 2, wb / 2])
-          K.cyl([sx - 0.3, 1.12, z1 - 0.02], [sx + 0.3, 1.12, z1 - 0.02], 0.12, 0.12, 8);
+        for (const sx of MID) K.cyl([sx - 0.3, 1.12, z1 - 0.02], [sx + 0.3, 1.12, z1 - 0.02], 0.12, 0.12, 8);
         for (const s of [-1, 1]) {
           K.ink(0x423f3c).slab(s * e - 0.2, s * e + 0.2, 0.82, 1.22, z0 - 0.1, z1 + 0.06, { t: [0.04, 0.02] });
           K.ink(0x544e49, KIND.metal).tube(
             [
               [s * e, 0.82, z0 - 0.02],
-              [s * (wb + 0.72), 0.3, g / 2 + 0.05],
-              [s * (wb + 0.62), 0.12, g / 2 + 0.05],
+              [s * (e - 0.33), 0.3, g / 2 + 0.05],
+              [s * (e - 0.43), 0.12, g / 2 + 0.05],
             ],
             0.025,
             4
           );
         }
         K.ink(0x323131);
-        for (const ax of [-wb, 0, wb])
+        for (const ax of AX)
           K.slab(ax + r - 0.02, ax + r + 0.1, 0.34, 0.8, g / 2 - 0.04, g / 2 + 0.1).slab(
             ax - r - 0.1,
             ax - r + 0.02,
@@ -185,7 +187,7 @@ const PARTS = {
       });
       // the motors, the frame's cross beams
       K.ink(0x2c2b2b);
-      for (const ax of [-wb, 0, wb]) K.slab(ax - 0.1, ax + 1.0, 0.24, 0.98, -g / 2 + 0.16, g / 2 - 0.16);
+      if (o.motors !== false) for (const ax of AX) K.slab(ax - 0.1, ax + 1.0, 0.24, 0.98, -g / 2 + 0.16, g / 2 - 0.16);
       K.ink(PARTS.IRON).slab(-e, -e + 0.2, 0.72, 1.02, -z0, z0);
       K.slab(e - 0.2, e, 0.72, 1.02, -z0, z0);
     });
@@ -484,9 +486,19 @@ const STOCK = (() => {
     const group = new THREE.Group(),
       vehicles = [];
     let off = 0;
-    list.forEach((it, i) => {
+    /* a locomotive of several vehicles (two sections back to back) is one name in the list: its definition's `unit`
+       says what stands for it — [{ name?, flip? }, …], front first */
+    const all = [];
+    for (const it of list) {
       const q = typeof it === 'string' ? { name: it } : it,
-        v = make(q.name, { livery: q.livery ?? o.livery, cargo: q.cargo, seed: (o.seed || 0) + i * 0.37 + 0.11 });
+        u = DEFS[q.name].unit;
+      if (!u) all.push(q);
+      else
+        for (const p of q.flip ? [...u].reverse() : u)
+          all.push({ ...q, name: p.name || q.name, flip: !!p.flip !== !!q.flip, livery: q.livery });
+    }
+    all.forEach((q, i) => {
+      const v = make(q.name, { livery: q.livery ?? o.livery, cargo: q.cargo, seed: (o.seed || 0) + i * 0.37 + 0.11 });
       v.flip = !!q.flip;
       v.load = q.load;
       // its front coupler (or, turned round, its rear one) at −off

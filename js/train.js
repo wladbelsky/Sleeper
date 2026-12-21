@@ -1,6 +1,6 @@
 'use strict';
 /* The visible train, and what comes the other way: consists of the models (js/stock.js). Stage 3 brings the consist
-   editor and the themes by region; until then one passenger train and one freight, both of the Soviet theme.
+   editor and the themes by region; until then one passenger train and one mixed freight, both of the Soviet theme.
    `x` is the locomotive's nose in world metres along the line (float64); in the scene it is x − ORIGIN.x. The visible
    speed follows the journey: under way the geographic speed, kept believable (≤ VMAX); at a stop it brakes to a stand. */
 
@@ -13,7 +13,21 @@ const TRAIN = (() => {
   let train;
 
   function init(scene) {
-    train = STOCK.consist(['sov-electric', ...Array(9).fill('sov-sleeper')], { seed: CFG.seed });
+    train = STOCK.consist(
+      [
+        'sov-electric',
+        'sov-baggage',
+        'sov-sleeper',
+        'sov-sleeper',
+        'sov-sleeper',
+        'sov-diner',
+        'sov-compartment',
+        'sov-compartment',
+        'sov-first',
+        'sov-sleeper',
+      ],
+      { seed: CFG.seed }
+    );
     scene.add(train.group);
   }
 
@@ -49,18 +63,19 @@ const ONCOMING = (() => {
 
   function init(scene) {
     rnd = seeded(CFG.seed * 7717 + 3);
-    // a mixed freight: gondolas of coal and ore, flats with whatever was lashed to them
+    // a mixed freight behind two sections of electric or diesel: whatever the yard had, in the order it came
     const cars = [],
-      flats = STOCK.DEFS['sov-flat'].cargo.filter(c => c !== 'none'),
-      heaps = ['coal', 'coal', 'ore', 'gravel', 'sand'],
-      colours = Object.keys(STOCK.DEFS['sov-gondola'].liveries);
-    for (let i = 0; i < 18; i++) {
-      if (rnd() < 0.55) {
-        const cargo = heaps[Math.floor(rnd() * heaps.length)];
-        cars.push({ name: 'sov-gondola', cargo, livery: colours[Math.floor(rnd() * colours.length)] });
-      } else cars.push({ name: 'sov-flat', cargo: flats[Math.floor(rnd() * flats.length)] });
+      D = STOCK.DEFS,
+      pick = list => list[Math.floor(rnd() * list.length)],
+      kinds = Object.keys(D).filter(n => D[n].theme === 'soviet' && D[n].kind === 'freight');
+    for (let i = 0; i < 20; i++) {
+      const name = pick(kinds),
+        cargo = D[name].cargo ? pick(D[name].cargo) : undefined;
+      // (wagons of a kind often travel in twos and threes)
+      for (let k = rnd() < 0.45 ? 2 : 1; k > 0 && cars.length < 20; k--)
+        cars.push({ name, cargo, livery: pick(Object.keys(D[name].liveries)) });
     }
-    train = STOCK.consist([{ name: 'sov-electric', livery: 'blue' }, ...cars], { seed: CFG.seed + 50 });
+    train = STOCK.consist([pick(['sov-freight-electric', 'sov-freight-diesel']), ...cars], { seed: CFG.seed + 50 });
     group = train.group;
     // it runs the other way: the group turned round, the nose at its origin facing −X
     group.rotation.y = Math.PI;

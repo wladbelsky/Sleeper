@@ -128,7 +128,7 @@ change aspect as the train passes; level crossings with barriers and waiting car
 - **Gauge breaks** (1520 ↔ 1435, 1668 Iberia, 1676 India, 1067 Japan / southern Africa, 1000 SE Asia / East Africa):
   a bogie-exchange shed — the cars are lifted on jacks, bogies rolled out and in; a variable-gauge passenger set
   runs through a gauge changer slowly instead.
-- **Depots & servicing**: water towers and coaling for steam, fuel racks for diesel; electric → diesel loco change
+- **Depots & servicing**: fuel racks for diesel (no steam: decided 2026-12-22); electric → diesel loco change
   where the catenary ends.
 - **Junctions**: where the route leaves the line it came on, the switch fan is shown and the train diverges.
 
@@ -157,11 +157,11 @@ All fictional, built from one kit (Fishy `kit`: parts, two-sided material, decal
 
 | Theme | Feel | Locomotives | Cars |
 |---|---|---|---|
-| **Soviet / 1520** | broad gauge, long, heavy, green-and-red | twin-section electric, six-axle diesel, P36-like steam (heritage) | coaches with roof vents, sleeper, diner, tank, hopper, box, log flat |
+| **Soviet / 1520** | broad gauge, long, heavy, green-and-red | twin-section electric, six-axle diesel | coaches with roof vents, sleeper, diner, tank, hopper, box, log flat |
 | **European** | short, clean, catenary everywhere | Bo-Bo electric, cab-control push-pull, diesel shunter | double-deck coaches, couchettes, car-carrier, sliding-wall vans |
 | **North American** | very long freight, horns at crossings | six-axle road diesel ×2–3 (lashup), cab unit for passenger | double-stack containers, coal hoppers, autoracks, tanks, caboose, bilevel coaches |
 | **East Asian** | precise, fast, quiet | high-speed EMU (long nose), commuter EMU, freight electric | EMU sets (no separate cars), container flats |
-| **Indian** | broad gauge, colourful, crowded, long | rugged six-axle diesel, WAP-like electric, steam on hill lines | packed coaches with people at the doors, sleeper and AC coaches, goods vans, container flats |
+| **Indian** | broad gauge, colourful, crowded, long | rugged six-axle diesel, WAP-like electric | packed coaches with people at the doors, sleeper and AC coaches, goods vans, container flats |
 
 - Settings: theme `auto` (follows the region: locomotive changes at borders; consist changes at gauge breaks) or a
   fixed theme; livery.
@@ -175,7 +175,7 @@ All fictional, built from one kit (Fishy `kit`: parts, two-sided material, decal
   freight stations (container crane, grain silo chute, coal tipple, oil rack, sawmill) and unloading at the next.
 - **Motion**: train position `s` along the sampled track (Pit Wall `RACE` / `TRACK_DS`), each bogie placed on the
   rails, cars hung between bogies; coupler slack running through the train on start and braking; speed profile
-  with limits, grades and braking curves (Code 3 `Way`); sway; steam and exhaust.
+  with limits, grades and braking curves (Code 3 `Way`); sway; exhaust.
 
 ## 7. Life on the line
 
@@ -188,8 +188,8 @@ train at night. Lit windows at night: houses, the train's own carriages (passeng
 ## 8. Music & sound
 
 - **Wallpaper Engine audio** (Fishy `MOOD`: every parameter `floor + (1 − floor) · music`, fast attack 0.1, slow
-  release 0.55, soft knee): bass → carriage sway and rumble, mid → steam / exhaust plume, highs → pantograph
-  sparks, brake sparks, glints; loudness → wind, grass, smoke drift. Tempo: rail-joint clicks and steam chuffs lock
+  release 0.55, soft knee): bass → carriage sway and rumble, mid → exhaust plume, highs → pantograph
+  sparks, brake sparks, glints; loudness → wind, grass, smoke drift. Tempo: rail-joint clicks lock
   to the beat when within ~10 % of a multiple (never change the train's speed for it). A strong beat may pick the
   moment for the horn at a crossing or the lightning in a storm (≥ 5 s apart, never a strobe).
 - **Browser-only own sound** (Fishy `.mp3.js` packing, limiter, nothing until the first click): wheels and joints,

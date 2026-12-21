@@ -79,11 +79,11 @@ Every theme has its gauge (car widths follow it), 2–4 locomotives, a passenger
 
 **Locomotives** (each: cab(s) with windows, headlights, marker lights; roof equipment; bogies with wheelsets visible
 through the frame; a driver silhouette in the cab; animated: wheels, pantograph up/down where electric, exhaust
-emitter anchor where diesel / steam):
+emitter anchor where diesel). **No steam locomotives** (the user, 2026-12-22): not as heritage, not on hill lines:
 
 - Soviet: twin-section freight electric (two cabs back to back, 2 × Bo-Bo, ribbed sides, two pantographs); passenger
   electric (Co-Co, rounded cab, one body); twin-section freight diesel (Co-Co + Co-Co, big radiator roof); centre-cab
-  shunter; heritage streamlined steam 4-8-4 with tender (side rods animated, smoke).
+  shunter.
 - European: universal Bo-Bo electric (flat sloped cab); push-pull commuter set's driving trailer; Co-Co freight diesel
   ("66"-like box); small shunter.
 - North American: six-axle road diesel with wide cab and long hood (built to be coupled 2–3 in a row, one reversed);
@@ -92,7 +92,7 @@ emitter anchor where diesel / steam):
   articulated or not); commuter EMU (stainless, 4 doors a side); twin-unit freight electric; heavy Chinese-style
   freight electric (Co-Co / 2 × Bo-Bo).
 - Indian: Co-Co passenger electric (sloped cab, broad gauge); long-hood Co-Co diesel (Alco-like profile, cab at one
-  end); optional hill-line narrow-gauge steam (tiny 0-4-0 tank engine) for later.
+  end).
 
 **Passenger cars** (windows as emissive rows; doors that open at stations; interior silhouettes — seats, people —
 seen through lit windows at night; diaphragms between cars):
@@ -155,7 +155,7 @@ Per region style where the real world differs (Soviet, European, North American,
   elevator with a loading spout, coal loader / tipple, oil loading rack (gantry with arms), sawmill with log piles,
   car loading ramp, goods shed.
 - **Railway facilities**: marshalling yard (hump, retarders, control tower, floodlight masts), locomotive depot (shed,
-  fuel rack, sand tower; turntable for heritage steam), water tower and coaling stage, crew buildings.
+  fuel rack, sand tower), an old water tower, crew buildings.
 - **Border post**: customs building, inspection canopy over the track, barrier, **flags on masts** (a flag texture per
   country drawn in code; the user wants flags), a sign with the country names.
 - **Gauge-change shed**: a long hall with **lifting jacks** (animated: cars rise, bogies roll out and in) and both
@@ -187,7 +187,7 @@ camera's distance, not copied blind.
 
 ## 7. Showroom, review, tests
 
-- `models.html`: every builder on a turntable / in a row, a camera like the wallpaper's (and a free orbit), switches
+- `models.html`: every builder in a row on the wallpaper's track, a camera like the wallpaper's (and a free orbit), switches
   for day / night, theme, livery, load, doors, pantograph; `?m=<name>&...` to show one (Fishy's `show.js` pattern).
 - Review sheets (`tools/preview.config.js`, `-g models`): one sheet per theme (all its vehicles side by side, day and
   night), one per region (stations, infrastructure, houses), one for the land kit. **Read the pictures** — a passing
@@ -203,9 +203,10 @@ camera's distance, not copied blind.
    `consist`), `models.html` + `js/show.js`, `tests/models.spec.js`, review sheets (`-g models`). Proved on the first
    four Soviet vehicles (`js/stock-soviet.js`): the passenger electric, the open sleeper, the gondola (coal / ore /
    gravel / sand / empty), the flat wagon (eight loads / empty) — and they run in the wallpaper (`js/train.js`).
-2. **Soviet theme**, the rest: twin-section freight electric, twin-section freight diesel, centre-cab shunter, the
-   streamlined steam 4-8-4 and its tender; compartment sleeper, first-class sleeper, dining car, baggage / mail car;
-   boxcar, covered hopper, tank car, log car, car carrier — sets the bar for the others.
+2. **Soviet theme**, the rest ✅ — the freight electric and the freight diesel (each two sections back to back: a
+   definition's `unit`), the shunter; the compartment sleeper, the first-class sleeper, the dining car, the baggage and
+   mail car (one `coach` builder, `js/stock-soviet-pass.js`); the boxcar, the covered hopper, the tank wagon, the
+   timber wagon, the car carrier (`js/stock-soviet-freight.js`). The theme is the bar for the others.
 3. **European**, **North American**, **East Asian**, **Indian** themes (their couplers, bogies, pantographs join
    `PARTS`).
 4. **Railway infrastructure** (§4).
