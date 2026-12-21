@@ -78,6 +78,32 @@ const MODELS = [
     name: 'models-liveries',
     q: 'm=sov-electric@green,sov-electric@blue,sov-electric@red,sov-electric@grey&az=70&el=10&d=92&look=0,3,2&hour=13',
   },
+  // the European theme: -g eur
+  { name: 'eur-locos', q: 'm=eur-electric,eur-diesel,eur-shunter&az=60&el=10&d=100&look=0,2.8,2&hour=10' },
+  { name: 'eur-cab', q: 'm=eur-electric@blue&az=34&el=8&d=24&look=3,2.6,2&hour=10' },
+  { name: 'eur-train', q: 'm=eur-electric,eur-coach,eur-bistro,eur-couchette&az=72&el=8&d=150&look=6,3,2&hour=11' },
+  { name: 'eur-coach', q: 'm=eur-coach,eur-bistro&az=62&el=8&d=58&look=6,2.6,2&hour=14&doors=1' },
+  { name: 'eur-pushpull', q: 'm=eur-control,eur-double,eur-electric~&az=52&el=9&d=84&look=6,2.8,2&hour=10' },
+  {
+    name: 'eur-night',
+    q: 'm=eur-control,eur-double,eur-coach,eur-bistro&az=80&el=6&d=160&look=0,3,2&hour=22.6&doors=1',
+  },
+  {
+    name: 'eur-wagons-a',
+    q: 'm=eur-van,eur-open,eur-hopper@yellow,eur-tank&az=64&el=11&d=92&look=0,2.6,2&hour=14&doors=1',
+  },
+  {
+    name: 'eur-wagons-b',
+    q: 'm=eur-flat:c20x3,eur-flat:c40c20@brown,eur-flat:tanks@grey,eur-flat:swap@green&az=70&el=12&d=130&look=0,2.6,2&hour=14',
+  },
+  {
+    name: 'eur-wagons-c',
+    q: 'm=eur-coil@blue,eur-timber,eur-carrier@red&az=66&el=12&d=96&look=0,2.6,2&hour=14&doors=1',
+  },
+  {
+    name: 'eur-liveries',
+    q: 'm=eur-electric@red,eur-coach@white,eur-coach@blue,eur-coach@red,eur-coach@green,eur-coach@two&az=76&el=9&d=230&look=0,3,2&hour=13',
+  },
 ];
 for (const s of MODELS)
   test(s.name, async ({ wp }) => {

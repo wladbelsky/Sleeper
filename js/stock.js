@@ -153,9 +153,23 @@ const PARTS = {
           K.slab(ax + 0.2, ax + 0.3, 0.3, 0.66, z0, z1);
           K.ink(0x494541).slab(ax - 0.19, ax + 0.19, r - 0.18, r + 0.2, z1 - 0.04, z1 + 0.08);
           K.ink(0x5a544e, KIND.metal).at([0, 0, z1 + 0.08], () => K.circ(ax, r, 0.12, 0.004, 9));
-          // the leaf spring over the box
-          K.ink(0x58524e, KIND.metal).slab(ax - 0.62, ax + 0.62, 0.9, 0.97, z1, z1 + 0.09);
-          K.slab(ax - 0.42, ax + 0.42, 0.83, 0.9, z1, z1 + 0.09);
+          // the leaf spring over the box (o.leaf === false: a coil spring each side of it and a damper instead)
+          if (o.leaf !== false) {
+            K.ink(0x58524e, KIND.metal).slab(ax - 0.62, ax + 0.62, 0.9, 0.97, z1, z1 + 0.09);
+            K.slab(ax - 0.42, ax + 0.42, 0.83, 0.9, z1, z1 + 0.09);
+          } else {
+            K.ink(0x5b554e, KIND.metal);
+            for (const sx of [-0.36, 0.36])
+              K.cyl([ax + sx, 0.5, z1 + 0.04], [ax + sx, 0.74, z1 + 0.04], 0.085, 0.085, 7, false);
+            K.ink(0x8a7a3a, KIND.metal).cyl(
+              [ax + 0.5, 0.42, z1 + 0.1],
+              [ax + 0.62, 0.98, z1 + 0.04],
+              0.035,
+              0.035,
+              5,
+              true
+            );
+          }
         }
         // coil springs between the axles, brake cylinders, sandboxes and their pipes
         K.ink(0x5b554e, KIND.metal);
@@ -193,6 +207,354 @@ const PARTS = {
     });
     return K;
   },
+  /* A body with a cab at its front (and at its rear, o.both): the nose turns in over a quarter circle of radius R in
+     plan from x = XF, and above `wy` leans back as it turns (o.rake degrees). `ring` from K.section; `screen` the
+     ring's band that is the windscreen; paint(zone, where) sets the ink of a band ('side' | 'nose' | 'end'). The rear
+     without a cab is a flat wall at −XR. o.cols: where the front is cut across (the windscreen's panes are the odd
+     strips). Returns the nose's reach. */
+  body(K, o) {
+    const { ring, hw, XF, R, wy, screen, paint } = o,
+      NK = 5,
+      XR = o.XR ?? XF,
+      RAKE = Math.tan(((o.rake ?? 12) * Math.PI) / 180),
+      cols = o.cols || [0, 0.05, 0.47, 0.53, 0.95, 1],
+      nose = (s, k) => {
+        const th = ((k / NK) * Math.PI) / 2,
+          zs = (hw - R * (1 - Math.cos(th))) / hw;
+        return ring.map(([y, z]) => [
+          s * (XF + R * Math.sin(th) - Math.max(0, y - wy) * RAKE * Math.sin(th)),
+          y,
+          z * zs,
+        ]);
+      },
+      flat = ring.map(([y, z]) => [-XR, y, z]),
+      st = [],
+      half = ring.length / 2 - 1;
+    if (o.both) for (let k = NK; k >= 0; k--) st.push({ pts: nose(-1, k) });
+    else st.push({ pts: flat });
+    for (let k = 0; k <= NK; k++) st.push({ pts: nose(1, k) });
+    const first = st.length - NK - 1;
+    K.loft(st, {
+      crease: 32,
+      cell(i, j) {
+        const z = ring.zone(j),
+          // how far round a nose this cell is (the windscreen runs round the corner's outer three fifths)
+          c = i >= first ? i - first : o.both ? NK - 1 - i : -1;
+        if (z === screen && c >= (o.wrap ?? 2)) K.glass(GLASS.cab, wy);
+        else paint(z, c >= 0 ? 'nose' : 'side');
+      },
+    });
+    const front = s =>
+      K.capSym(nose(s, NK), [s, 0, 0], cols, {
+        cell(k, c) {
+          const z = k < half && k < ring.sides ? ring.zone(k) : 'roof';
+          if (z === screen && c % 2 === 1) K.glass(GLASS.cab, wy);
+          else paint(z, 'nose');
+        },
+      });
+    front(1);
+    if (o.both) front(-1);
+    else
+      K.capSym(flat, [-1, 0, 0], [0, 1], { cell: k => (paint(k < ring.sides ? ring.zone(k) : 'roof', 'end'), true) });
+    return XF + R;
+  },
+  /* a hood, a cab, a van's body: a ring drawn out from x0 to x1 and closed at both ends; ink(zone, end) sets the ink
+     of a band (end: true on the end walls) */
+  hood(K, ring, x0, x1, ink) {
+    K.loft(
+      [
+        { x: x0, ring },
+        { x: x1, ring },
+      ],
+      { crease: 30, cell: (i, j) => (ink(ring.zone(j), false), true) }
+    );
+    for (const [x, d] of [
+      [x0, -1],
+      [x1, 1],
+    ])
+      K.capSym(
+        ring.map(([y, z]) => [x, y, z]),
+        [d, 0, 0],
+        [0, 1],
+        { cell: k => (ink(k < ring.sides ? ring.zone(k) : 'roof', true), true) }
+      );
+    return K;
+  },
+  /* a handrail along a walkway: a rail h above (y, z) from x = a to b, a stanchion every metre and a half */
+  handrail(K, a, b, y, z, h = 1.0) {
+    K.tube(
+      [
+        [a, y + h, z],
+        [b, y + h, z],
+      ],
+      0.02,
+      4
+    );
+    const n = Math.max(1, Math.round((b - a) / 1.5));
+    for (let i = 0; i <= n; i++) {
+      const x = a + ((b - a) * i) / n;
+      K.tube(
+        [
+          [x, y, z],
+          [x, y + h, z],
+        ],
+        0.018,
+        4
+      );
+    }
+    return K;
+  },
+  /* the European freight bogie: a welded frame, two pairs of coil springs outside each axlebox; 1.8 m between axles */
+  bogieY25(K, x, g) {
+    const r = 0.46,
+      wb = 0.9,
+      z0 = g / 2 + 0.19,
+      z1 = z0 + 0.13;
+    K.at([x, 0, 0], () => {
+      PARTS.wheelset(K, -wb, r, g);
+      PARTS.wheelset(K, wb, r, g);
+      K.sym(() => {
+        K.ink(PARTS.IRON);
+        K.plate(
+          [
+            [-1.5, 0.56],
+            [-0.5, 0.56],
+            [-0.34, 0.38],
+            [0.34, 0.38],
+            [0.5, 0.56],
+            [1.5, 0.56],
+            [1.5, 0.74],
+            [-1.5, 0.74],
+          ],
+          z0,
+          z1
+        );
+        for (const ax of [-wb, wb]) {
+          K.ink(0x49443f).slab(ax - 0.14, ax + 0.14, 0.3, 0.58, z1 - 0.02, z1 + 0.09);
+          K.ink(0x5a544e, KIND.metal).at([0, 0, z1 + 0.09], () => K.circ(ax, r, 0.09, 0.004, 8));
+          K.ink(0x49443f).slab(ax - 0.36, ax + 0.36, 0.28, 0.34, z1 - 0.01, z1 + 0.08);
+          K.ink(0x5b554e, KIND.metal);
+          for (const sx of [-0.27, 0.27])
+            K.cyl([ax + sx, 0.34, z1 + 0.035], [ax + sx, 0.56, z1 + 0.035], 0.065, 0.065, 7, false);
+        }
+        K.ink(0x323131);
+        for (const bx of [-wb + 0.52, wb - 0.52]) K.slab(bx - 0.06, bx + 0.06, 0.3, 0.6, g / 2 - 0.04, g / 2 + 0.1);
+      });
+      K.ink(PARTS.IRON).slab(-0.24, 0.24, 0.5, 0.76, -z0, z0);
+      K.slab(-1.46, -1.34, 0.58, 0.74, -z0, z0);
+      K.slab(1.34, 1.46, 0.58, 0.74, -z0, z0);
+    });
+    return K;
+  },
+  /* a modern coach's bogie: a low frame, an air spring each side, a long damper out to the body, the track brake's
+     bar between the wheels; o.wb between axles (2.5), o.r the wheels' radius */
+  bogieCoach(K, x, g, o = {}) {
+    const r = o.r ?? 0.46,
+      wb = (o.wb ?? 2.5) / 2,
+      z0 = g / 2 + 0.2,
+      z1 = z0 + 0.13;
+    K.at([x, 0, 0], () => {
+      PARTS.wheelset(K, -wb, r, g);
+      PARTS.wheelset(K, wb, r, g);
+      K.sym(() => {
+        K.ink(PARTS.IRON);
+        K.plate(
+          [
+            [-wb - 0.5, 0.52],
+            [-0.62, 0.52],
+            [-0.46, 0.36],
+            [0.46, 0.36],
+            [0.62, 0.52],
+            [wb + 0.5, 0.52],
+            [wb + 0.5, 0.68],
+            [-wb - 0.5, 0.68],
+          ],
+          z0,
+          z1
+        );
+        for (const ax of [-wb, wb]) {
+          K.ink(0x49443f).slab(ax - 0.16, ax + 0.16, 0.3, 0.6, z1 - 0.02, z1 + 0.1);
+          K.ink(0x6a645d, KIND.metal).at([0, 0, z1 + 0.1], () => K.circ(ax, r, 0.1, 0.004, 9));
+          K.ink(0x5b554e, KIND.metal).cyl([ax, 0.6, z1 + 0.04], [ax, 0.8, z1 + 0.04], 0.085, 0.085, 7, false);
+          K.ink(0x8a7a3a, KIND.metal).cyl(
+            [ax + 0.26, 0.42, z1 + 0.1],
+            [ax + 0.3, 0.78, z1 + 0.06],
+            0.03,
+            0.03,
+            5,
+            true
+          );
+        }
+        // the air spring, the yaw damper, the track brake
+        K.ink(0x1a1a1b, KIND.dark).cyl([0, 0.68, z1 - 0.02], [0, 0.94, z1 - 0.02], 0.25, 0.22, 10, false);
+        K.ink(0x9a9da0, KIND.metal).cyl([-0.2, 0.8, z1 + 0.2], [1.35, 0.86, z1 + 0.2], 0.04, 0.04, 6, true);
+        K.ink(0x5a2a24).slab(-wb + r + 0.08, wb - r - 0.08, 0.1, 0.22, g / 2 - 0.02, g / 2 + 0.12);
+      });
+      K.ink(PARTS.IRON).slab(-0.2, 0.2, 0.46, 0.7, -z0, z0);
+    });
+    return K;
+  },
+  /* a single axle under a wagon: its guards, the axlebox, a leaf spring on its hangers */
+  axle(K, x, g, r = 0.46) {
+    const z0 = g / 2 + 0.19,
+      z1 = z0 + 0.05;
+    PARTS.wheelset(K, x, r, g);
+    K.sym(() => {
+      K.ink(PARTS.IRON).plate(
+        [
+          [x - 0.42, 1.0],
+          [x - 0.14, 0.28],
+          [x + 0.14, 0.28],
+          [x + 0.42, 1.0],
+        ],
+        z0,
+        z1
+      );
+      K.ink(0x49443f).slab(x - 0.15, x + 0.15, 0.3, 0.6, z1, z1 + 0.1);
+      K.ink(0x5a544e, KIND.metal).at([0, 0, z1 + 0.1], () => K.circ(x, r, 0.09, 0.004, 8));
+      K.ink(0x58524e, KIND.metal);
+      K.slab(x - 0.72, x + 0.72, 0.64, 0.7, z1, z1 + 0.09).slab(x - 0.5, x + 0.5, 0.7, 0.76, z1, z1 + 0.09);
+      K.ink(PARTS.IRON);
+      for (const sx of [-0.74, 0.74]) K.slab(x + sx - 0.04, x + sx + 0.04, 0.6, 1.0, z1, z1 + 0.08);
+    });
+    return K;
+  },
+  /* the European coupling at an end: the hook on the beam at s · X with its screw link hanging, the brake hoses */
+  couplerScrew(K, s, X, y = 1.04) {
+    K.at(K.frame(s * X, y, 0, s > 0 ? 0 : Math.PI), () => {
+      K.ink(0x2b2928).slab(-0.05, 0.26, -0.09, 0.08, -0.05, 0.05);
+      K.slab(0.18, 0.26, -0.16, -0.05, -0.05, 0.05);
+      K.ink(0x3a3735, KIND.metal).tube(
+        [
+          [0.14, 0.0, 0.075],
+          [0.26, -0.3, 0.075],
+          [0.4, -0.36, 0],
+          [0.26, -0.3, -0.075],
+          [0.14, 0.0, -0.075],
+        ],
+        0.024,
+        4
+      );
+      K.ink(0x161616, KIND.dark);
+      for (const z of [-0.42, 0.42])
+        K.tube(
+          [
+            [0, -0.05, z],
+            [0.16, -0.42, z],
+            [0.34, -0.36, z * 0.9],
+          ],
+          0.026,
+          4
+        );
+    });
+    return K;
+  },
+  /* a single-arm pantograph on its insulators at (x, y): a lower arm hinged on the base, an upper arm hinged on its
+     end, the head. d = 1: the knee toward −x. Written risen; set(bones, q) folds it: 0 down … 1 at the wire. Written
+     in a frame that is not turned. */
+  pantoArm(K, x, y, d = 1, col = 'panto') {
+    const L1 = 1.45,
+      L2 = 1.6,
+      C = 0.15,
+      yp = 0.3,
+      deg = Math.PI / 180,
+      A_REF = 28 * deg,
+      A_MIN = 3 * deg,
+      A_MAX = 36 * deg,
+      beta = a => Math.acos((C + L1 * Math.cos(a)) / L2),
+      top = a => yp + L1 * Math.sin(a) + L2 * Math.sin(beta(a)),
+      kx = -d * L1 * Math.cos(A_REF),
+      ky = yp + L1 * Math.sin(A_REF),
+      hx = d * C,
+      hy = top(A_REF),
+      B = {};
+    K.at([x, y, 0], () => {
+      K.ribs(0xb9b4a6, 0.06, RIB.y, 1);
+      for (const ix of [-0.35, 0.35])
+        for (const iz of [-0.42, 0.42]) K.cyl([ix, 0, iz], [ix, yp - 0.07, iz], 0.07, 0.05, 7, true);
+      K.ink(col);
+      K.sym(() => K.slab(-0.48, 0.48, yp - 0.08, yp - 0.02, 0.38, 0.46));
+      for (const ix of [-0.35, 0.35]) K.slab(ix - 0.03, ix + 0.03, yp - 0.08, yp - 0.02, -0.42, 0.42);
+      B.lower = K.bone('panto lower', [0, yp, 0]);
+      B.upper = K.bone('panto upper', [kx, ky, 0], B.lower);
+      B.head = K.bone('panto head', [hx, hy, 0]);
+      K.rig(B.lower, () => {
+        K.ink(col).tube(
+          [
+            [0, yp, 0],
+            [kx, ky, 0],
+          ],
+          0.05,
+          6
+        );
+        K.tube(
+          [
+            [d * 0.3, yp - 0.04, 0.14],
+            [kx + d * 0.25, ky - 0.12, 0.14],
+          ],
+          0.02,
+          4
+        );
+        K.tube(
+          [
+            [kx, ky, -0.16],
+            [kx, ky, 0.16],
+          ],
+          0.04,
+          5
+        );
+      });
+      K.rig(B.upper, () => {
+        K.ink(col);
+        K.sym(() =>
+          K.tube(
+            [
+              [kx, ky, 0.12],
+              [hx, hy, 0.3],
+            ],
+            0.03,
+            5
+          )
+        );
+      });
+      K.rig(B.head, () => {
+        K.ink(col).tube(
+          [
+            [hx, hy, -0.32],
+            [hx, hy, 0.32],
+          ],
+          0.03,
+          5
+        );
+        K.sym(() => {
+          for (const sx of [-0.15, 0.15]) {
+            K.ink(0x1c1c1d, KIND.dark).slab(hx + sx - 0.03, hx + sx + 0.03, hy + 0.04, hy + 0.09, 0, 0.6);
+            K.ink(col).tube(
+              [
+                [hx + sx, hy + 0.06, 0.6],
+                [hx + sx, hy + 0.0, 0.76],
+                [hx + sx, hy - 0.16, 0.9],
+              ],
+              0.02,
+              4
+            );
+          }
+          K.ink(col).slab(hx - 0.18, hx + 0.18, hy, hy + 0.04, 0.26, 0.3);
+        });
+      });
+    });
+    return {
+      bones: B,
+      set(bones, q) {
+        const a = A_MIN + (A_MAX - A_MIN) * clamp(q, 0, 1),
+          da = a - A_REF,
+          db = beta(a) - beta(A_REF);
+        bones[B.lower].rz = d > 0 ? -da : da;
+        bones[B.upper].rz = d > 0 ? db + da : -db - da;
+        bones[B.head].y = top(a) - top(A_REF);
+      },
+    };
+  },
   /* the Russian automatic coupler at an end (s = 1 the front): its pulling face at x = s · X, the big tooth reaching
      past it into the neighbour's jaw; the air hoses beside it */
   couplerSA3(K, s, X, y = 1.06) {
@@ -217,12 +579,14 @@ const PARTS = {
     });
     return K;
   },
-  /* a sprung side buffer at an end: its face at x = s · (X0 + len) */
-  buffer(K, s, X0, z, y = 1.06, len = 0.47) {
+  /* a sprung side buffer at an end: its face at x = s · (X0 + len); `wide`: an oblong head */
+  buffer(K, s, X0, z, y = 1.06, len = 0.47, wide = false) {
     K.at(K.frame(s * X0, y, z, s > 0 ? 0 : Math.PI), () => {
       K.ink(0x3e3b3a).cyl([0, 0, 0], [len - 0.2, 0, 0], 0.11, 0.09, 8, false);
       K.ink(0x544f4c, KIND.metal).cyl([len - 0.2, 0, 0], [len - 0.05, 0, 0], 0.075, 0.075, 6, false);
-      K.ink(0x4b4744).cyl([len - 0.05, 0, 0], [len, 0, 0], 0.22, 0.22, 10, true);
+      // (a wide head: the modern European buffer, an oblong plate)
+      if (wide) K.ink(0x4b4744).slab(len - 0.05, len, -0.17, 0.17, -0.31, 0.31);
+      else K.ink(0x4b4744).cyl([len - 0.05, 0, 0], [len, 0, 0], 0.22, 0.22, 10, true);
     });
     return K;
   },
@@ -517,7 +881,7 @@ const STOCK = (() => {
         const n = vehicles.length,
           night = st.night || 0;
         vehicles.forEach((v, i) => {
-          const head = i === 0 && v.def.kind === 'loco' ? 1 : 0,
+          const head = i === 0 && (v.def.kind === 'loco' || v.def.cab) ? 1 : 0,
             tail = i === n - 1 ? 1 : 0,
             L = v.flip ? { rw: head, fr: tail } : { fw: head, rr: tail };
           L.cab = head * night;

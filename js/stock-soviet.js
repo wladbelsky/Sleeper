@@ -244,56 +244,6 @@ const SOV = { G: 1.52 };
   });
 
   /* ---------- what the theme's locomotives share ---------- */
-  /* A body with a cab at its front (and at its rear, o.both): the nose turns in over a quarter circle of radius R in
-     plan from x = XF, and above `wy` leans back as it turns. `ring` from K.section; `screen` the ring's band that is
-     the windscreen; paint(zone, where) sets the ink of a band ('side' | 'nose' | 'end'). The rear without a cab is a
-     flat wall at −XR. Returns the nose's reach. */
-  SOV.body = (K, o) => {
-    const { ring, hw, XF, R, wy, screen, paint } = o,
-      NK = 5,
-      XR = o.XR ?? XF,
-      RAKE = Math.tan(((o.rake ?? 12) * Math.PI) / 180),
-      cols = o.cols || [0, 0.05, 0.47, 0.53, 0.95, 1],
-      nose = (s, k) => {
-        const th = ((k / NK) * Math.PI) / 2,
-          zs = (hw - R * (1 - Math.cos(th))) / hw;
-        return ring.map(([y, z]) => [
-          s * (XF + R * Math.sin(th) - Math.max(0, y - wy) * RAKE * Math.sin(th)),
-          y,
-          z * zs,
-        ]);
-      },
-      flat = ring.map(([y, z]) => [-XR, y, z]),
-      st = [],
-      half = ring.length / 2 - 1;
-    if (o.both) for (let k = NK; k >= 0; k--) st.push({ pts: nose(-1, k) });
-    else st.push({ pts: flat });
-    for (let k = 0; k <= NK; k++) st.push({ pts: nose(1, k) });
-    const first = st.length - NK - 1;
-    K.loft(st, {
-      crease: 32,
-      cell(i, j) {
-        const z = ring.zone(j),
-          // how far round a nose this cell is (the windscreen runs round the corner's outer three fifths)
-          c = i >= first ? i - first : o.both ? NK - 1 - i : -1;
-        if (z === screen && c >= 2) K.glass(GLASS.cab, wy);
-        else paint(z, c >= 0 ? 'nose' : 'side');
-      },
-    });
-    const front = s =>
-      K.capSym(nose(s, NK), [s, 0, 0], cols, {
-        cell(k, c) {
-          const z = k < half && k < ring.sides ? ring.zone(k) : 'roof';
-          if (z === screen && c % 2 === 1) K.glass(GLASS.cab, wy);
-          else paint(z, 'nose');
-        },
-      });
-    front(1);
-    if (o.both) front(-1);
-    else
-      K.capSym(flat, [-1, 0, 0], [0, 1], { cell: k => (paint(k < ring.sides ? ring.zone(k) : 'roof', 'end'), true) });
-    return XF + R;
-  };
   /* a headlight in its housing, looking along +x from (x, y) in the frame on top */
   SOV.headlight = (K, x, y, channel, col = 'body', r = 0.2) =>
     K.at([x, y, 0], () => {
@@ -423,7 +373,7 @@ const SOV = { G: 1.52 };
         CP = 8.21,
         Y = { f: 1.25, sole: 1.5, r1: 2.42, b1: 2.52, w1: 3.4, cant: 3.78, top: 4.26 },
         ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.r1, Y.b1, Y.w1], n: 5, pow: 2.2 }),
-        XN = SOV.body(K, {
+        XN = PARTS.body(K, {
           ring,
           hw,
           XF,
@@ -534,7 +484,7 @@ const SOV = { G: 1.52 };
         CP = 9.12,
         Y = { f: 1.3, sole: 1.55, r1: 2.56, b1: 2.68, w1: 3.56, cant: 4.02, top: 4.42 },
         ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.r1, Y.b1, Y.w1], n: 4, pow: 2.6 }),
-        XN = SOV.body(K, {
+        XN = PARTS.body(K, {
           ring,
           hw,
           XF,

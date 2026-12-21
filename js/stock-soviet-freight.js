@@ -4,7 +4,6 @@
   const G = SOV.G;
 
   /* ---------- the gondola: an open wagon of eight panels a side, hatches in its floor ---------- */
-  const HEAP = { coal: 0x151517, ore: 0x6d3f2c, gravel: 0x8e8c85, sand: 0xb89d68 };
   STOCK.def('sov-gondola', {
     theme: 'soviet',
     kind: 'freight',
@@ -90,7 +89,7 @@
             ]);
           }
         }
-        K.rig(b, () => K.ink(HEAP[o.cargo]).surf(grid, { out: [0, 1, 0], crease: 55 }));
+        K.rig(b, () => K.ink(CARGO.HEAP[o.cargo]).surf(grid, { out: [0, 1, 0], crease: 55 }));
         pose = (bones, st) => (bones[b].sy = Math.max(0.0001, st.load));
       }
       PARTS.bogieFreight(K, -4.33, G);
@@ -100,77 +99,6 @@
   });
 
   /* ---------- the flat wagon: a deck with drop sides, and what is lashed to it ---------- */
-  const BOXES = [0x9c3b2e, 0x2c5d8a, 0x2f6b4f, 0xb9b6ad, 0xc8742c, 0x7a2d3a, 0xd8d4c6, 0x1f3f66, 0x3a7f8a];
-  const TRACTORS = [0xb23b2a, 0x2d5f9e, 0xc9772a, 0x3d7a48, 0xc7a52a];
-  /* a shipping container standing on y = 0, from x0 to x1 */
-  function container(K, x0, x1, col) {
-    const h = 2.59,
-      w = 1.22;
-    K.ribs(col, 0.27, RIB.x, 1).slab(x0 + 0.02, x1 - 0.02, 0.02, h - 0.02, -w + 0.02, w - 0.02);
-    // its frame: posts at the corners, rails along the edges
-    K.ink(KIT.shade(col, 0.82));
-    for (const x of [x0 + 0.07, x1 - 0.07]) for (const z of [-w + 0.07, w - 0.07]) K.box(x, h / 2, z, 0.14, h, 0.14);
-    for (const y of [0.07, h - 0.07]) K.sym(() => K.box((x0 + x1) / 2, y, w - 0.06, x1 - x0, 0.14, 0.12));
-    for (const y of [0.07, h - 0.07]) for (const x of [x0 + 0.06, x1 - 0.06]) K.box(x, y, 0, 0.12, 0.14, 2 * w);
-    // the doors at one end, their four bars
-    K.at(K.frame(x1, 0, 0, Math.PI / 2), () => {
-      K.ink(KIT.shade(col, 0.92))
-        .rect(-1.08, 0.16, -0.01, h - 0.16, 0.012)
-        .rect(0.01, 0.16, 1.08, h - 0.16, 0.012);
-      K.ink(0xb9bdbd, KIND.metal);
-      for (const x of [-0.82, -0.3, 0.3, 0.82])
-        K.tube(
-          [
-            [x, 0.14, 0.04],
-            [x, h - 0.14, 0.04],
-          ],
-          0.02,
-          4
-        );
-    });
-    // lettering too small to read
-    K.sym(s => {
-      K.ink(0xe8e6dc).at([0, 0, w], () => {
-        K.greek(s > 0 ? x1 - 2.0 : x0 + 0.5, 1.6, 1.5, 0.62, 3, 0.012);
-        K.greek(s > 0 ? x0 + 0.5 : x1 - 1.4, 0.4, 0.9, 0.4, 3, 0.012);
-      });
-    });
-  }
-  /* a log from x0 to x1: bark, the pale wood at its ends */
-  function log(K, x0, x1, y, z, r, n = 7) {
-    K.ink(0x55402f).cyl([x0, y, z], [x1, y, z], r, r * 0.94, n, false);
-    K.ink(0xc7a068);
-    for (const [x, d, rr] of [
-      [x0, -1, r],
-      [x1, 1, r * 0.94],
-    ]) {
-      const pts = [];
-      for (let i = 0; i < n; i++)
-        pts.push([x, y + rr * Math.cos((i / n) * 6.2832), z + rr * Math.sin((i / n) * 6.2832)]);
-      K.cap(pts, [d, 0, 0]);
-    }
-  }
-  /* a farm tractor, its front toward +x, standing on y = 0 */
-  function tractor(K, col) {
-    const tyre = (x, r, z0, z1, hub) => {
-      K.sym(() => {
-        K.ink(0x17181a, KIND.dark).cyl([x, r, z0], [x, r, z1], r, r, 12, true);
-        K.ink(hub).at([0, 0, z1], () => K.circ(x, r, r * 0.52, 0.006, 10));
-      });
-    };
-    tyre(-0.8, 0.74, 0.56, 0.98, 0xd9c23c);
-    tyre(1.22, 0.42, 0.56, 0.8, 0xd9c23c);
-    K.ink(0x222324).slab(-0.9, 1.45, 0.42, 0.82, -0.24, 0.24);
-    K.ink(col).slab(0.05, 1.72, 0.82, 1.42, -0.3, 0.3, { t: [0.05, 0.03] });
-    K.ink(0x161718, KIND.dark).at(K.frame(1.72, 0, 0, Math.PI / 2), () => K.rect(-0.24, 0.86, 0.24, 1.36, 0.008));
-    K.sym(() => K.ink(col).slab(-1.5, -0.1, 1.42, 1.5, 0.5, 1.02));
-    // the cab: glass between four posts under a pale roof
-    K.glass(GLASS.dark, 1.5).slab(-1.18, -0.02, 1.5, 2.36, -0.56, 0.56);
-    K.ink(col);
-    for (const x of [-1.2, 0]) for (const z of [-0.57, 0.57]) K.box(x, 1.93, z, 0.07, 0.9, 0.07);
-    K.ink(0xdedcd2).slab(-1.3, 0.1, 2.36, 2.45, -0.64, 0.64);
-    K.ink(0x1b1b1c, KIND.metal).cyl([1.0, 1.4, 0.2], [1.0, 2.2, 0.2], 0.04, 0.04, 5, true);
-  }
   STOCK.def('sov-flat', {
     theme: 'soviet',
     kind: 'freight',
@@ -256,10 +184,10 @@
       let turn = 0;
       const pick = list => list[(first + turn++ * 2) % list.length];
       if (cargo === 'c20x2') {
-        piece(0, () => container(K, -6.1, -0.04, pick(BOXES)));
-        piece(0.5, () => container(K, 0.04, 6.1, pick(BOXES)));
+        piece(0, () => CARGO.container(K, -6.1, -0.04, pick(CARGO.BOXES)));
+        piece(0.5, () => CARGO.container(K, 0.04, 6.1, pick(CARGO.BOXES)));
       } else if (cargo === 'c40') {
-        piece(0, () => container(K, -6.1, 6.09, pick(BOXES)));
+        piece(0, () => CARGO.container(K, -6.1, 6.09, pick(CARGO.BOXES)));
       } else if (cargo === 'logs') {
         for (const [e, thr] of [
           [-1, 0],
@@ -272,7 +200,7 @@
                 const r = 0.2 * (0.86 + 0.24 * K.rnd()),
                   a = e * 0.2 + (K.rnd() - 0.5) * 0.3,
                   b = e * 6.45 + (K.rnd() - 0.5) * 0.3;
-                log(K, Math.min(a, b), Math.max(a, b), 0.2 + row * 0.36, (k - (n - 1) / 2) * 0.42, r);
+                CARGO.log(K, Math.min(a, b), Math.max(a, b), 0.2 + row * 0.36, (k - (n - 1) / 2) * 0.42, r);
               }
             }
           });
@@ -347,7 +275,7 @@
       } else if (cargo === 'tractors') {
         for (let k = 0; k < 3; k++)
           piece(k / 3, () => {
-            K.at([(k - 1) * 4.3 - 0.2, 0, 0], () => tractor(K, pick(TRACTORS)));
+            K.at([(k - 1) * 4.3 - 0.2, 0, 0], () => CARGO.tractor(K, pick(CARGO.TRACTORS)));
             K.ink(0x8a6f48);
             for (const x of [-1.75, 1.85])
               K.slab((k - 1) * 4.3 + x - 0.12, (k - 1) * 4.3 + x + 0.12, 0, 0.16, -1.0, 1.0);
@@ -411,12 +339,6 @@
     },
   });
 
-  /* the brake's reservoir and cylinder under a wagon, about x */
-  function brakes(K, x = 0) {
-    K.ink(0x2a2a2a);
-    PARTS.tank(K, x - 1.3, x - 0.2, 0.84, 0.55, 0.19);
-    K.cyl([x + 0.2, 0.84, -0.5], [x + 0.9, 0.84, -0.5], 0.14, 0.14, 8, true);
-  }
   const FREIGHT = {
     brown: { body: 0x7a3f2e, frame: 0x262525, stencil: 0xdcd6c8, roof: 0x6c6a66 },
     green: { body: 0x3f5d48, frame: 0x262525, stencil: 0xdcd6c8, roof: 0x6c6a66 },
@@ -506,7 +428,7 @@
         });
       });
       K.ink('frame').slab(-X, X, 0.92, Y.f, -0.2, 0.2);
-      brakes(K);
+      CARGO.brakes(K);
       PARTS.bogieFreight(K, -5.0, G);
       PARTS.bogieFreight(K, 5.0, G);
       return {
@@ -615,7 +537,7 @@
       }
       K.ink(0x2a2a2a).at(K.frame(XD + 0.12, 0, 0, Math.PI / 2), () => K.circ(0.8, 1.9, 0.24, 0.02, 10));
       K.ink('frame').slab(-XD, XD, 0.92, 1.24, -0.2, 0.2);
-      brakes(K, 5.2);
+      CARGO.brakes(K, 5.2);
       PARTS.bogieFreight(K, -5.2, G);
       PARTS.bogieFreight(K, 5.2, G);
       return { couplers: [-CP, CP], bogies: [-5.2, 5.2] };
@@ -728,7 +650,7 @@
         );
         PARTS.couplerSA3(K, s, CP);
       }
-      brakes(K, 1.6);
+      CARGO.brakes(K, 1.6);
       PARTS.bogieFreight(K, -3.9, G);
       PARTS.bogieFreight(K, 3.9, G);
       return { couplers: [-CP, CP], bogies: [-3.9, 3.9] };
@@ -803,12 +725,12 @@
                 const r = 0.2 * (0.86 + 0.24 * K.rnd()),
                   a = e * 0.15 + (K.rnd() - 0.5) * 0.2,
                   c = e * 6.7 + (K.rnd() - 0.5) * 0.2;
-                log(K, Math.min(a, c), Math.max(a, c), D + 0.2 + row * 0.36, (k - (n - 1) / 2) * 0.42, r, 6);
+                CARGO.log(K, Math.min(a, c), Math.max(a, c), D + 0.2 + row * 0.36, (k - (n - 1) / 2) * 0.42, r, 6);
               }
             }
           });
         }
-      brakes(K);
+      CARGO.brakes(K);
       PARTS.bogieFreight(K, -5.0, G);
       PARTS.bogieFreight(K, 5.0, G);
       return {
@@ -824,15 +746,6 @@
   });
 
   /* ---------- the car carrier: two decks of new cars behind louvred sides ---------- */
-  const CARS = [0xb8b9b4, 0x9c2f28, 0x2d4f7c, 0xd9d6cc, 0x3a6b52, 0xc7a23a, 0x54585c, 0x7a2d3a];
-  /* a small saloon car standing on y = 0 about x, its nose toward +x */
-  function car(K, x, col) {
-    K.ink(col).slab(x - 2.0, x + 2.0, 0.28, 0.82, -0.8, 0.8, { t: [0.06, 0.04] });
-    K.glass(GLASS.dark, 0.82).slab(x - 1.15, x + 0.85, 0.82, 1.3, -0.72, 0.72, { t: [0.34, 0.08] });
-    K.ink(col).slab(x - 0.75, x + 0.45, 1.3, 1.34, -0.64, 0.64);
-    K.ink(0x151617, KIND.dark);
-    for (const wx of [-1.25, 1.3]) K.sym(() => K.cyl([x + wx, 0.3, 0.6], [x + wx, 0.3, 0.83], 0.3, 0.3, 8, true));
-  }
   STOCK.def('sov-carrier', {
     theme: 'soviet',
     kind: 'freight',
@@ -903,12 +816,12 @@
             pieces.push({ b, thr: pieces.length / 4 });
             K.rig(b, () =>
               K.at([0, deck, 0], () => {
-                for (const cx of [2.5, 7.4]) car(K, half * cx, CARS[(first + n++ * 3) % CARS.length]);
+                for (const cx of [2.5, 7.4]) CARGO.car(K, half * cx, CARGO.CARS[(first + n++ * 3) % CARGO.CARS.length]);
               })
             );
           }
       }
-      brakes(K);
+      CARGO.brakes(K);
       PARTS.bogieFreight(K, -7.6, G);
       PARTS.bogieFreight(K, 7.6, G);
       return {

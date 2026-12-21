@@ -207,8 +207,14 @@ camera's distance, not copied blind.
    definition's `unit`), the shunter; the compartment sleeper, the first-class sleeper, the dining car, the baggage and
    mail car (one `coach` builder, `js/stock-soviet-pass.js`); the boxcar, the covered hopper, the tank wagon, the
    timber wagon, the car carrier (`js/stock-soviet-freight.js`). The theme is the bar for the others.
-3. **European**, **North American**, **East Asian**, **Indian** themes (their couplers, bogies, pantographs join
-   `PARTS`).
+3. The other four themes, one at a time, each stopped for review:
+   - **European** ✅ — `js/stock-european*.js`: the universal electric (sloping cabs, two single-arm pantographs), the
+     freight diesel, the shunter; the long-distance coach, the couchette, the bistro, the double-deck coach and its
+     driving trailer (a push-pull train: `cab: true`); the sliding-wall van on two axles, the open wagon, the covered
+     hopper, the tank wagon, the container wagon (containers, tank containers, swap bodies), the coil wagon under its
+     sliding hood, the timber wagon, the open two-deck car carrier. New in `PARTS`: buffers and the screw coupling,
+     the Y25 bogie, the coach bogie, a single axle, the single-arm pantograph, `body` / `hood` / `handrail`.
+   - **North American**, **East Asian**, **Indian** — next (knuckle couplers, their bogies, the high-speed nose).
 4. **Railway infrastructure** (§4).
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).
