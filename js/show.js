@@ -11,7 +11,9 @@
           deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
           A ferry's units join too: the sea under them, the land's track cut from the slip on (the scene is moved
           so that a segment of it ends there). ?gap= m between things that do not join (3). ?mx= m the train's row
-          is moved along the line by.
+          is moved along the line by. `.name` lays a thing over the one before it (people on a platform:
+          `i=station-wide:russian,.station-people:russian`); ?crowd=0…1 how many of them, ?canopy=0 no roof over
+          the island platform.
    ?view= fit | cruise | high | close | side | front | top   (or ?az= ?el= ?d= ?look=x,y,z)
    ?hour= the sun's hour (12);  ?doors=1  ?panto=0  ?load=0.5  ?kmh=60  ?livery=N (each vehicle's N-th livery)
    Drag turns the view, the wheel zooms, the buttons do the rest. */
@@ -51,6 +53,8 @@ const SHOW = (() => {
     span: 0,
     depth: num('depth', 0),
     gap: num('gap', 3),
+    crowd: num('crowd', 1),
+    canopy: num('canopy', 1),
     pit: null,
     livery: num('livery', 0),
     hour: num('hour', 12),
@@ -109,8 +113,10 @@ const SHOW = (() => {
     if (S.ispec === 'all') names = INFRA.names();
     else if (S.ispec.startsWith('group:')) names = INFRA.names().filter(n => INFRA.DEFS[n].group === S.ispec.slice(6));
     for (let n of names) {
-      const flip = n.endsWith('~');
+      const flip = n.endsWith('~'),
+        over = n.startsWith('.');
       if (flip) n = n.slice(0, -1);
+      if (over) n = n.slice(1);
       const [a, livery] = n.split('@'),
         [name, variant] = a.split(':'),
         d = INFRA.DEFS[name];
@@ -124,7 +130,10 @@ const SHOW = (() => {
         });
         t.flip = flip;
         t.st = {};
-        list.push(t);
+        t.overs = [];
+        // (`.name`: laid over the thing before it, not after — people on a platform)
+        if (over && list.length) list[list.length - 1].overs.push(t);
+        else list.push(t);
       }
     }
     // what joins end to end (a bridge's spans and abutments, a tunnel's portal and lining) stands without a gap
@@ -179,10 +188,21 @@ const SHOW = (() => {
       [xa, xb] = [fa + (fa > -FAR ? dx : 0), fb + (fb < FAR ? dx : 0)];
       S.cut = [xa, xb];
     }
+    for (const t of list)
+      for (const o of t.overs) {
+        o.mesh.position.copy(t.mesh.position);
+        scene.add(o.mesh);
+        S.things.push(o);
+      }
     for (const s of LAND.slots) if (s.track) s.track.visible = true;
     valley(xa, xb, list);
-    // (the land's telegraph poles would stand in a station's platform)
-    if (list.some(t => t.def.group === 'station')) for (const s of LAND.slots) if (s.poles) s.poles.visible = false;
+    // (the land's telegraph poles and trees would stand in a station's platforms and tracks)
+    if (list.some(t => t.def.group === 'station'))
+      for (const s of LAND.slots)
+        if (s.poles) {
+          s.poles.visible = false;
+          for (const t of s.trees) t.visible = false;
+        }
   }
   /* with a bridge or a ship the near land gives way: water (or a dry floor) `depth` under the formation, an
      embankment up to each end of the bridge — or to the slip. The same kit and material: nothing compiles. */
@@ -399,7 +419,16 @@ const SHOW = (() => {
     st.load = toward(st.load, S.loadTo, dt, 0.4);
     S.row.tick(dt, st);
     S.openNow = toward(S.openNow ?? S.open, S.open, dt, 0.5);
-    for (const t of S.things) t.tick(dt, { aspect: S.aspect, open: S.openNow, t: T, depth: S.depthNow, ...t.st });
+    for (const t of S.things)
+      t.tick(dt, {
+        aspect: S.aspect,
+        open: S.openNow,
+        t: T,
+        depth: S.depthNow,
+        crowd: S.crowd,
+        canopy: S.canopy,
+        ...t.st,
+      });
   }
   function draw() {
     place();

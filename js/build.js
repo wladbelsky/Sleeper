@@ -473,7 +473,120 @@ const BUILD = (() => {
   const fence = (K, x0, x1, z, y, h, col, pitch = 0.22) =>
     K.ribs(col, pitch, RIB.x, 0.9).slab(x0, x1, y, y + h, z - 0.03, z + 0.03, { skip: '-y' });
 
+  /* ---------- a block of storeys, by the style's rule ---------- */
+  /* A block of `n` storeys on box b, by S.rule (see `STYLE`): its walls (the ground floor in its own dress if the
+     rule has one), a plinth, a course at every floor, a cornice, dressed corners, windows bay by bay on the faces
+     o.faces ('flr' if not said: the back is never seen), and its roof. o: { y0, faces, door(i, n) → true where the
+     ground floor's bay i of the front is a door, roof: false | a rule's roof to use instead, wall, attic: a low
+     storey more under the eaves }. Returns the eaves' height. */
+  function block(K, S, b, n, o = {}) {
+    const R = S.rule,
+      y0 = o.y0 ?? 0,
+      h0 = R.ground ?? R.storey,
+      yt = y0 + h0 + (n - 1) * R.storey + (o.attic || 0),
+      wall = o.wall ?? R.wall,
+      levels = [];
+    for (let l = 0; l < n; l++) levels.push(l ? y0 + h0 + (l - 1) * R.storey : y0);
+    walls(K, b, y0, yt, wall);
+    if (R.base) walls(K, [b[0] - 0.02, b[1] + 0.02, b[2] - 0.02, b[3] + 0.02], y0, y0 + h0, R.base);
+    band(K, b, y0, R.plinth ?? 0.6, R.plinthCol ?? R.trim, 0.06);
+    if (R.course !== false) for (let l = 1; l < n; l++) band(K, b, levels[l] - 0.1, 0.18, R.trim, 0.05);
+    band(K, b, yt - 0.24, 0.26, R.trim, R.cornice ?? 0.12);
+    if (R.quoin) corners(K, b, y0 + (R.plinth ?? 0.6), yt - 0.24, R.trim, R.quoin, 0.05);
+    for (const f of o.faces ?? 'flr')
+      face(K, b, f, wd => {
+        const m = R.margin ?? 0.5,
+          nb = Math.max(1, Math.round((wd - 2 * m) / R.bay));
+        row(-wd / 2 + m, wd / 2 - m, nb, (x, i) => {
+          for (let l = 0; l < n; l++) {
+            const w = l ? R.win : (R.winG ?? R.win);
+            if (!l && f === 'f' && o.door && o.door(i, nb))
+              door(K, x, y0, R.door?.w ?? 1.6, R.door?.h ?? 2.8, { frame: R.trim, ...(R.door?.o || {}) });
+            else win(K, x, levels[l] + w.y, w.w, w.h, w.o);
+          }
+        });
+      });
+    const rf = o.roof === undefined ? R.roof : o.roof;
+    if (rf) {
+      if (rf.flat) {
+        parapet(K, b, yt, rf.h ?? 0.6, wall, R.trim);
+        if (rf.merlons) merlons(K, b, yt + (rf.h ?? 0.6) + 0.1, R.trim, { point: true });
+      } else
+        roof(K, b, yt, rf.prof, rf.ink, {
+          ov: rf.ov ?? 0.5,
+          gable: rf.gable,
+          wall,
+          ovg: 0.03,
+          crease: rf.crease,
+          ridge: o.ridge,
+        });
+    }
+    return yt;
+  }
+  /* a square tower on box b from y0 to y1 by the style's rule, a clock on its front at o.clock, and its head:
+     'spire' (a tall tent), 'pyramid', 'dome', 'onion', 'flat' (merlons); o.head: { kind, h, ink } */
+  function tower(K, S, b, y0, y1, o = {}) {
+    const R = S.rule,
+      hd = o.head || {},
+      cx = (b[0] + b[1]) / 2,
+      cz = (b[2] + b[3]) / 2,
+      r = (b[1] - b[0]) / 2;
+    walls(K, b, y0, y1, o.wall ?? R.wall);
+    band(K, b, y1 - 0.2, 0.26, R.trim, 0.14);
+    if (o.belfry) {
+      // openings round its top
+      for (const f of 'flrb')
+        face(K, b, f, () =>
+          K.ink(0x2a2622, KIND.dark).poly(outline(0, y1 - o.belfry - 0.5, r * 0.9, o.belfry, o.arch ?? 'round'), 0.012)
+        );
+      band(K, b, y1 - o.belfry - 0.9, 0.2, R.trim, 0.1);
+    }
+    // (the clock keeps clear of the openings over it, whatever height was asked)
+    if (o.clock) {
+      const rc = r * 0.56,
+        top = o.belfry ? y1 - o.belfry - 0.9 - 0.25 : y1 - 0.45;
+      face(K, b, 'f', () => clock(K, 0, Math.min(o.clock, top - rc * 1.14), rc));
+    }
+    const k = hd.kind ?? 'pyramid',
+      h = hd.h ?? r * 2,
+      col = hd.ink ?? R.roof?.ink ?? 0x5a5d60;
+    if (k === 'flat') {
+      parapet(K, b, y1, 0.5, o.wall ?? R.wall, R.trim);
+      merlons(K, b, y1 + 0.6, R.trim, { point: true });
+    } else if (k === 'dome' || k === 'onion')
+      turned(K, cx, cz, y1 + 0.06, k === 'dome' ? P.dome(r * 0.95, h) : P.onion(r * 1.05, h), 12, col);
+    else
+      turned(
+        K,
+        cx,
+        cz,
+        y1 + 0.06,
+        k === 'spire'
+          ? [
+              [r * 1.12, 0],
+              [r * 0.5, h * 0.22],
+              [0, h],
+            ]
+          : P.cone(r * 1.3, h),
+        4,
+        col,
+        { facet: true }
+      );
+    if (hd.finial !== false)
+      K.ink(0xd8b23a, KIND.metal).cyl(
+        [cx, y1 + h - 0.05, cz],
+        [cx, y1 + h + (hd.finial ?? 0.9), cz],
+        0.06,
+        0.01,
+        4,
+        false
+      );
+    return y1 + h;
+  }
+
   return {
+    block,
+    tower,
     ink,
     face,
     walls,
@@ -630,3 +743,146 @@ const STYLE = {
   },
 };
 const STYLES = Object.keys(STYLE);
+
+/* A style's **rule**: how a block of it is built storey by storey (`BUILD.block`) — storey heights, the width of a
+   bay, the wall (and the ground floor's own dress), the trim, the windows of the ground floor and of the others,
+   the roof. Stations of a city and more are put together from such blocks; so will the towns be. Also: `canopy`,
+   the kind of roof over an island platform ('iron' | 'butterfly' | 'shed'), and `cross`, how one gets from the
+   station's side to the island ('lattice' | 'concrete' | 'covered': a footbridge of that kind; 'subway'). */
+(() => {
+  const W = 0xf0eee4,
+    D = 0x2a2c2e,
+    G = 0x3f6b52,
+    pitch = (h, ink, ov = 0.5, o = {}) => ({ prof: BUILD.P.gable(h), ink, ov, ...o }),
+    set = (k, canopy, cross, rule) => Object.assign(STYLE[k], { canopy, cross, rule });
+  let t;
+  t = 0xf6f3e8;
+  set('russian', 'iron', 'lattice', {
+    storey: 4.0,
+    ground: 4.8,
+    bay: 3.0,
+    wall: 0xe8d9a0,
+    base: [0xd9c98e, 0.5, RIB.y, 0.5],
+    trim: t,
+    quoin: 0.5,
+    win: { w: 1.3, h: 2.3, y: 0.9, o: { frame: t, fw: 0.14, bars: [2, 3], sill: t, lintel: t } },
+    winG: { w: 1.6, h: 3.2, y: 0.9, o: { arch: 'round', frame: t, fw: 0.16, bars: [2, 3] } },
+    door: { w: 1.9, h: 3.4, o: { arch: 'round', col: 0x6a4a34, fan: 1.0 } },
+    roof: pitch(2.4, [0x6f7477, 0.5, RIB.x, 0.5]),
+  });
+  t = 0xc9b790;
+  set('northern', 'iron', 'subway', {
+    storey: 3.8,
+    ground: 4.4,
+    bay: 2.8,
+    wall: [0x9a4f3a, 0.3, RIB.y, 0.35],
+    base: [0xb9a888, 0.5, RIB.y, 0.4],
+    trim: t,
+    quoin: 0.45,
+    win: { w: 1.15, h: 2.0, y: 0.9, o: { arch: 'segment', frame: t, fw: 0.13, bars: [2, 3], barCol: W, sill: t } },
+    winG: { w: 1.5, h: 2.9, y: 0.8, o: { arch: 'round', frame: t, fw: 0.15, bars: [2, 3], barCol: W } },
+    door: { w: 1.8, h: 3.2, o: { arch: 'round', col: 0x2f4f3f, fan: 0.9 } },
+    roof: { prof: BUILD.P.mansard(2.4, 1.2), ink: [0x3f434a, 0.36, RIB.y, 0.45], ov: 0.3 },
+  });
+  t = 0xf4ead6;
+  set('mediterranean', 'butterfly', 'subway', {
+    storey: 3.9,
+    ground: 4.3,
+    bay: 3.0,
+    wall: 0xe8b98a,
+    trim: t,
+    win: { w: 1.1, h: 2.0, y: 1.0, o: { frame: t, fw: 0.1, shutters: G, sill: t } },
+    winG: { w: 1.3, h: 2.7, y: 0.5, o: { arch: 'round', frame: t, fw: 0.12 } },
+    door: { w: 1.6, h: 3.0, o: { arch: 'round', col: 0x5a4634, fan: 0.8 } },
+    roof: pitch(1.7, [0xb5563a, 0.32, RIB.x, 0.75], 0.8),
+  });
+  t = 0xd6ccb4;
+  set('american', 'shed', 'subway', {
+    storey: 4.2,
+    ground: 5.0,
+    bay: 3.3,
+    wall: [0x8f5240, 0.28, RIB.y, 0.35],
+    base: [0xb4a890, 0.6, RIB.y, 0.4],
+    trim: t,
+    win: { w: 1.4, h: 2.4, y: 0.9, o: { frame: t, fw: 0.12, bars: [2, 2], barCol: 0x2f4f3f, sill: t, lintel: t } },
+    winG: { w: 2.0, h: 3.8, y: 0.7, o: { arch: 'round', frame: t, fw: 0.16, bars: [3, 3], barCol: 0x2f4f3f } },
+    door: { w: 2.0, h: 3.4, o: { arch: 'round', col: 0x3a2f28, fan: 1.0 } },
+    roof: { prof: BUILD.P.bell(2.8, 0.3), ink: [0x5a3f35, 0.3, RIB.y, 0.5], ov: 1.2 },
+  });
+  t = 0xf6f2e6;
+  set('latin', 'shed', 'subway', {
+    storey: 4.0,
+    ground: 4.4,
+    bay: 3.0,
+    wall: 0xe0a93f,
+    trim: t,
+    win: { w: 1.1, h: 2.3, y: 0.6, o: { frame: t, fw: 0.12, bars: [2, 4], barCol: D, lintel: t } },
+    winG: { w: 1.3, h: 2.8, y: 0.3, o: { arch: 'round', frame: t, fw: 0.12, bars: [2, 4], barCol: D } },
+    door: { w: 1.6, h: 3.2, o: { arch: 'round', col: 0x5a3a2a } },
+    roof: { flat: true, h: 0.7 },
+  });
+  t = 0xa8322a;
+  set('chinese', 'butterfly', 'concrete', {
+    storey: 3.6,
+    ground: 4.2,
+    bay: 3.2,
+    wall: 0xdedad0,
+    base: [0x8a8c88, 0.22, RIB.y, 0.3],
+    trim: 0xc9c5ba,
+    win: { w: 2.0, h: 1.5, y: 1.0, o: { frame: t, fw: 0.08, bars: [4, 2], barCol: t } },
+    winG: { w: 2.0, h: 2.3, y: 0.8, o: { frame: t, fw: 0.08, bars: [4, 3], barCol: t } },
+    door: { w: 2.2, h: 3.0, o: { col: t, frame: 0x6a1f1a } },
+    roof: { prof: BUILD.P.sweep(2.4), ink: [0x4f5f5c, 0.3, RIB.x, 0.85], ov: 1.3, crease: 30 },
+  });
+  t = 0x5a5d60;
+  set('japanese', 'butterfly', 'covered', {
+    storey: 3.3,
+    ground: 3.8,
+    bay: 3.0,
+    wall: [0xe4dfd0, 0.3, RIB.y, 0.15],
+    trim: 0xc9c5ba,
+    plinthCol: 0x8f8f8b,
+    course: false,
+    win: { w: 2.2, h: 1.3, y: 1.0, o: { frame: t, fw: 0.06, bars: [3, 1], barCol: t } },
+    winG: { w: 2.4, h: 2.4, y: 0.3, o: { frame: t, fw: 0.06, bars: [3, 2], barCol: t } },
+    door: { w: 2.4, h: 2.6, o: { col: 0x3a4a55, frame: t } },
+    roof: { flat: true, h: 0.4 },
+  });
+  t = 0x7a2f2a;
+  set('indian', 'iron', 'lattice', {
+    storey: 4.2,
+    ground: 4.6,
+    bay: 3.0,
+    wall: 0xead4a8,
+    trim: t,
+    plinth: 1.0,
+    win: { w: 1.1, h: 2.3, y: 0.9, o: { arch: 'pointed', frame: t, fw: 0.1, shutters: G } },
+    door: { w: 1.5, h: 3.0, o: { arch: 'pointed', col: G } },
+    roof: { flat: true, h: 0.6 },
+  });
+  t = 0xf2ede0;
+  set('arabian', 'butterfly', 'concrete', {
+    storey: 4.0,
+    ground: 4.4,
+    bay: 3.2,
+    wall: 0xdcc7a0,
+    trim: t,
+    plinthCol: 0xb4a88e,
+    course: false,
+    win: { w: 0.9, h: 2.3, y: 1.0, o: { arch: 'pointed', frame: t, fw: 0.1, bars: [3, 5], barCol: 0x6a4a34 } },
+    door: { w: 1.5, h: 3.0, o: { arch: 'pointed', col: 0x5a3a2a } },
+    roof: { flat: true, h: 0.5, merlons: true },
+  });
+  set('african', 'shed', 'subway', {
+    storey: 3.6,
+    ground: 3.8,
+    bay: 3.0,
+    wall: 0xe6dcc0,
+    trim: W,
+    plinthCol: 0x9a8a72,
+    course: false,
+    win: { w: 1.0, h: 1.8, y: 1.0, o: { frame: W, fw: 0.1, shutters: G } },
+    door: { w: 1.6, h: 2.7, o: { col: G } },
+    roof: pitch(2.6, [0x9a4a3a, 0.2, RIB.x, 0.9]),
+  });
+})();

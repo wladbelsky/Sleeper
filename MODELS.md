@@ -338,8 +338,11 @@ so that thousands of unique buildings need not be modelled. What was found:
    yard, depot, border post, gauge-change shed). In parts, each stopped for review:
    - **part 1** ✅ — `js/build.js` (the building kit `BUILD`, the ten `STYLE`s), `js/station.js`: the platforms and
      the station of a town (< 300k) in all ten styles; a room's window in the kit's glass;
-   - part 2 — the city station (300k–1M): a bigger building, an island platform, a footbridge or a subway's
-     stairs, canopies; platform furniture (shelters, clocks, the departure board), people;
+   - **part 2** ✅ — `js/station-city.js`: the station of a city (300k–1M) in all ten styles, its building put
+     together by the style's rule (`BUILD.block`, `BUILD.tower`); an island platform and two more tracks, canopies
+     of three kinds, footbridges of three kinds and subways, the departure board and a clock, people waiting
+     (`station-people`, laid over a platform). Left for stage 4, which runs the stations: the board's flaps and
+     its text, people walking and boarding, trains standing on tracks 3 and 4;
    - part 3 — the big station and the hub (train sheds, long canopies, a concourse, many tracks);
    - part 4 — the railway places: freight terminals, the yard, the depot, the border post, the gauge-change shed.
 6. **Cities** (§6, "Cities"): the houses, blocks, shop fronts, landmarks and towers of every style, and the

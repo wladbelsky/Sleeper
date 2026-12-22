@@ -342,6 +342,7 @@ test('nothing that stands on the line stands in a train’s way; every style has
       styles: STYLES,
       small: INFRA.DEFS['station-small'].variants,
       plat: INFRA.DEFS['station-platform'].variants,
+      city: ['station-city', 'station-wide', 'station-cross', 'station-people'].map(n => INFRA.DEFS[n].variants),
       rooms: STYLES.map(k => {
         // a station's windows are rooms: lit by night by their own chance
         const t = INFRA.template('station-small', k),
@@ -357,6 +358,44 @@ test('nothing that stands on the line stands in a train’s way; every style has
   expect(r.styles.length).toBe(10);
   expect(r.small).toEqual(r.styles);
   expect(r.plat).toEqual(r.styles);
+  for (const v of r.city) expect(v).toEqual(r.styles);
   // (at least three windows a station)
   for (const n of r.rooms) expect(n).toBeGreaterThanOrEqual(12);
+});
+
+test('a city’s station: its units join, people are laid over a platform and come and go, the canopy can be taken away', async ({
+  wp,
+}) => {
+  await wp.boot({
+    page: 'models.html',
+    query:
+      'm=none&i=station-cross:northern,station-city:northern,station-wide:northern,.station-people:northern&hour=12',
+  });
+  const r = await wp.eval(() => {
+    const [cross, city, wide, people] = SHOW.things,
+      bones = (t, re) =>
+        t.mesh.userData.tpl.bones
+          .map((b, i) => (re.test(b.name) ? t.mesh.userData.bones[i].sx : null))
+          .filter(v => v !== null),
+      at = (crowd, canopy) => {
+        SHOW.crowd = crowd;
+        SHOW.canopy = canopy;
+        __t.sim(0.1);
+        return { people: bones(people, /^people/), roof: bones(wide, /^canopy/).concat(bones(city, /^canopy/)) };
+      };
+    __t.sim(0.1);
+    return {
+      x: [cross, city, wide, people].map(t => t.mesh.position.x),
+      lens: [cross, city, wide].map(t => t.len),
+      full: at(1, 1),
+      few: at(0.2, 1),
+      none: at(0, 0),
+    };
+  });
+  for (let i = 0; i < 2; i++) expect(r.x[i + 1] - r.x[i]).toBeCloseTo((r.lens[i] + r.lens[i + 1]) / 2, 5);
+  // the people stand where the platform unit before them does
+  expect(r.x[3]).toBe(r.x[2]);
+  expect(r.full).toEqual({ people: [1, 1, 1], roof: [1, 1] });
+  expect(r.few.people).toEqual([1, 0, 0]);
+  expect(r.none).toEqual({ people: [0, 0, 0], roof: [0, 0] });
 });

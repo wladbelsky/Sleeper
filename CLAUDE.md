@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -64,7 +64,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/infra-tunnel.js` | `tunnel-portal` (stone / brick / concrete / box / hood; looks toward −X, its back at +len / 2) and `tunnel-lining` (the tunnel cut open for the camera — far wall and vault — in 50 m units: stone / concrete / box; its lamps burn by day) |
 | `js/infra-ferry.js` | the train ferry — a double-ended ship with an open rail deck (a railing, not a wall, on the camera's side; the houses along the far side; the bridge across on legs over the trains), built of joined units: `ferry-end` (stern / bow: the hull's end, king posts, the ramp on a bone), `ferry-deck` (house / open, 25 m), `ferry-bridge` (30 m: wheelhouse, funnels, mast, the radar turning) — one livery for all (`hull`, `boot`, `super`, `funnel`, `band`) — and `ferry-slip` (the quay's head, the link span on its hinge, the gantry, the berth); `st.open` 1 = ramps and span down |
 | `js/build.js` | `BUILD`: the building kit — a wall's own frame (`face`), `walls`, `band`, `corners`, openings (`outline`: square / round / pointed / segment heads; `win`, `door` with surrounds, bars, sills, pediments, shutters), every pitched roof from one function (`roof` through a profile `P`: gable, bell-cast, mansard, sweeping; hip or gable ends), round roofs (`turned`: dome, onion, cone, tent), `parapet`, `merlons`, `canopy`, `arcade`, `columns`, `kiosk`, `tank`, `chimney`, and what stands about (`lamp` of five kinds, `bench`, `nameSign`, `fence`, `clock`, `board`) — and `STYLE` / `STYLES`: the ten region styles (palette, platform height and surface, lamp, name board) |
-| `js/station.js` | stations as rows of `place: 'line'` units of one style (the variant): `station-platform` (25 m of both platforms) and `station-small` (50 m: the platforms and a town's station building, ten of them — `SMALL`) |
+| `js/station.js` | stations as rows of `place: 'line'` units of one style (the variant): `station-platform` (25 m of both platforms) and `station-small` (50 m: the platforms and a town's station building, ten of them — `SMALL`); `STATION`: what the bigger stations share (`platform`, `lampAt`, `base`, the platforms' places) |
+| `js/station-city.js` | the station of a city (300k–1M): near platform · the line's two tracks · an island platform · tracks 3 and 4 (the station's own rails) · the side platform · the building. Units: `station-city` (75 m: all of that and the building put together from blocks by the style's rule — `CITY` — the island's canopy, the departure board), `station-wide` (25 m of platforms and tracks; `st.canopy: 0` no roof), `station-cross` (the way across: a footbridge from the station's side to the island, or a subway's stair wells; to the near platform a subway or boards, never a bridge), `station-people` (people waiting, laid over a platform unit; `st.crowd` 0–1) |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
@@ -79,7 +80,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=14`.
+  (WE's CEF caches aggressively). Current: `v=15`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -192,8 +193,14 @@ Reply to the user in Russian; code, docs and commits stay English.
   - **A station** is `[station-platform × n, station-small, station-platform × n]` of one style; a platform's edge
     is 1.9 m from its track's middle (a test keeps everything on the line out of a vehicle's room: 1.75 m each way,
     4.8 m up). A building is written in its own frame (y = 0 the platform, its front toward +z) from `BUILD`'s
-    parts and its `STYLE`; a window of a building is `GLASS.room` (lit by night by its own chance, nobody in it —
+    parts and its `STYLE` — from a town's station up, **by the style's rule** (`STYLE[k].rule`: storeys, bays, the
+    wall and the ground floor's dress, windows, roof) through `BUILD.block`, with `BUILD.tower` and what marks the
+    style added by hand; the towns will be built from the same blocks. A window of a building is `GLASS.room` (lit by night by its own chance, nobody in it —
     the saloon's glass draws passengers). A new look of roof is a profile for `BUILD.roof`, not a new function.
+  - **The land gives way to a station** (the user, 2026-12: trees stood in a station in a review sheet): where a
+    station, its further tracks and its building stand, the wallpaper's land has no trees, poles or anything else
+    of its own, and is level (stage 4 places stations: clear the footprint — a city's station reaches 40 m behind
+    the line). The showroom hides the near land's trees and poles when a station is shown.
   - **Bone turns** are Euler angles about the model's axes: about x, +z goes **down** for a positive angle (y' =
     −z · sin a) — the plates of `cross-manned` were first written the other way.
   - The user: signals look at the train, so the camera sees them edge on — **a glow is to be added to them later**
@@ -264,7 +271,9 @@ what was done, and what comes next — and wait for their word before the next s
    (level crossings, bridges, tunnel portals and the cut-open tunnel), **part 3 ✅** (the train ferry and its slip) —
    2.4 done —, 2.5 **ten region styles** (the user's wish and choice, 2026-12; the list in `MODELS.md` §5) as kits of parts and the stations put together from them, 2.6 **cities by size and style** (village /
    town / city / big city / metropolis round the station; `MODELS.md` §6), 2.7 the land kit; then the landmark trial
-   (`MODELS.md` §6). 2.5 **part 1 ✅**: the building kit, the ten styles, the station of a town in each.
+   (`MODELS.md` §6). 2.5 **part 1 ✅**: the building kit, the ten styles, the station of a town in each; **part 2 ✅**: the styles' rules and
+   the block generator, the station of a city in each (three platforms, four tracks, canopies, footbridges and
+   subways, people).
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

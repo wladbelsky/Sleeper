@@ -8,7 +8,7 @@
      one in the region's style, the name boards, benches.
    A platform's edge stands 1.9 m from its track's middle; its height over the rail is the style's (`plat`).
    The buildings are written in their own frame: y = 0 the platform, z = 0 its back edge, the front toward +z. */
-(() => {
+const STATION = (() => {
   const { RT, TZ, bar, lattice } = INFRA,
     B = BUILD,
     { face, walls, band, corners, row, win, door, roof, P } = B,
@@ -18,16 +18,19 @@
     WHITE = 0xf0eee4,
     DARK = 0x2a2c2e;
 
-  /* both platforms from x0 to x1: a wall, the paving on it, a coping along the track and the line behind it */
-  function platforms(K, S, x0, x1) {
-    const y = RT + S.plat;
-    for (const [z0, z1, t] of [
-      [-PB, -PE, 1],
-      [PE, PN, -1],
+  /* a platform from x0 to x1 between z0 and z1: a wall, the paving on it, and along every side that has a track
+     (`tr`: 1 toward +z, −1 toward −z, 0 both) a coping and the line one keeps behind */
+  function platform(K, S, x0, x1, z0, z1, tr) {
+    const y = RT + S.plat,
+      e0 = tr <= 0 ? z0 - 0.1 : z0,
+      e1 = tr >= 0 ? z1 + 0.1 : z1;
+    K.ink(KIT.shade(S.edge, 0.7)).slab(x0, x1, 0, y - 0.12, z0, z1, { skip: '-y+y' });
+    K.ink(S.pave).slab(x0, x1, y - 0.12, y, e0, e1);
+    for (const [e, t] of [
+      [e1, 1],
+      [e0, -1],
     ]) {
-      const e = t > 0 ? z1 + 0.1 : z0 - 0.1;
-      K.ink(KIT.shade(S.edge, 0.7)).slab(x0, x1, 0, y - 0.12, z0, z1, { skip: '-y+y' });
-      K.ink(S.pave).slab(x0, x1, y - 0.12, y, Math.min(z0, e), Math.max(z1, e));
+      if (tr && tr !== t) continue;
       K.ink(S.edge).quadO(
         [x0, y + 0.02, e],
         [x1, y + 0.02, e],
@@ -44,6 +47,11 @@
       );
     }
     return y;
+  }
+  /* the two platforms of a small station: the far one (the station's side) and the near one */
+  function platforms(K, S, x0, x1) {
+    platform(K, S, x0, x1, -PB, -PE, 1);
+    return platform(K, S, x0, x1, PE, PN, -1);
   }
   /* a lamp of the style's kind at (x, z) on the platform, its arm toward the track */
   const lampAt = (K, S, x, z) =>
@@ -638,4 +646,6 @@
       return { len: 25 };
     },
   });
+  /* what the bigger stations (js/station-city.js) share with these */
+  return { platform, lampAt, base, verge, brick, PE, PB, PN };
 })();
