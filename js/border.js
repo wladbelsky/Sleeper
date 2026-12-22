@@ -423,6 +423,11 @@ const BORDER = (() => {
   }
   const idOf = ev => 'b' + ev.from + '-' + ev.to + '@' + Math.round(ev.km * 10);
   const halfOf = ev => (ev.check ? HALF.post : HALF.open);
+  /* the post on a ferry's quay (`quay`): a part of the harbour, not a place of its own */
+  function onQuay(ev, x) {
+    const p = draft({ kind: 'border', check: true, km: ev.km, ...ev.sea.cross }, x);
+    return Object.assign(p, { quay: true, variant: p.variant === 'halt' ? 'house' : p.variant });
+  }
   function draft(ev, x) {
     const w = what(ev);
     return {
@@ -530,11 +535,12 @@ const BORDER = (() => {
     if (!p.units) return;
     if (p.set) p.set.mesh.position.x = p.x - ORIGIN.x;
     if (!p.stops) return p.units[0].tick(dt, { t: T });
-    fence(p, dt);
+    // (on a ferry's quay it has fences of its own: js/strait.js)
+    if (!p.quay) fence(p, dt);
     const nose = TRAIN.st.x - p.x,
       tail = nose - TRAIN.length(),
       ours = o.coming
-        ? o.standing && JOURNEY.st.phase === 'dwell' && JOURNEY.st.wait < READY
+        ? o.standing && (o.go ?? (JOURNEY.st.phase === 'dwell' && JOURNEY.st.wait < READY))
         : nose > -500 && tail < BOOM + 4,
       q = ONCOMING.st,
       other = q.on && q.x - p.x < BOOM + 420 && q.x + ONCOMING.length() - p.x > BOOM - 4,
@@ -557,12 +563,13 @@ const BORDER = (() => {
     let ahead = null,
       behind = null;
     for (const p of LINE.places) {
-      if (!p.border || p.gauge) continue;
+      if (!p.border || p.gauge || (p.sea && !p.sea.cross)) continue;
       if (x > p.x && p.border.km > km - 1e-6 && (!ahead || p.x > ahead.x)) ahead = p;
       if (x < p.x && p.border.km <= km && p.x > TRAIN.st.x && (!behind || p.x < behind.x)) behind = p;
     }
-    if (ahead) c = ahead.border.to;
-    else if (behind) c = behind.border.from;
+    // (over the sea: the shore one leaves is still the one country's, the other the other's)
+    if (ahead) c = ahead.sea ? ahead.sea.cross.to : ahead.border.to;
+    else if (behind) c = behind.sea ? behind.sea.cross.from : behind.border.from;
     return c;
   }
 
@@ -594,6 +601,8 @@ const BORDER = (() => {
     idOf,
     halfOf,
     draft,
+    onQuay,
+    READY,
     prepare,
     claim,
     leave,

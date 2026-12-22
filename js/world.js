@@ -312,6 +312,16 @@ const WORLD = (() => {
           land: l.e.kind === 'land',
         });
       }
+      // (a ferry over a border: the train is looked at on the quays, on its way out and on its way in — js/strait.js)
+      if (l.e.kind === 'ferry')
+        for (const s of seas.filter(s => s.edge === l.e.id)) {
+          const over = (fwd ? l.e.bx : [...l.e.bx].reverse()).filter(b => b[1] !== b[2]);
+          if (!over.length) continue;
+          const [a, b] = [over[0], over[over.length - 1]],
+            from = fwd ? a[1] : a[2],
+            to = fwd ? b[2] : b[1];
+          if (from !== to && borderKind(from, to) !== 'open') s.cross = { from, to };
+        }
       const rv = DATA_WATER.r[l.e.id] || [];
       for (let i = 0; i < rv.length; i += 2) {
         const at = k0 + ((fwd ? rv[i] : l.e.km - rv[i]) / Math.max(1e-6, l.e.km)) * span;

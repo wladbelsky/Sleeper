@@ -8,6 +8,10 @@
      the edge of the frame (`lean`), so that nothing changes in the picture.
    - **The bridge**: an abutment at each shore, spans of 60 m between them, a stayed one in every 1500 m; only those near
      the camera stand, the same few moved on ahead of it. The land's track and the wires run on over it.
+   - **A border at sea** (`sea.cross`; the user, 2026-12-23): the train is looked at on both quays (`p.post`, a post of
+     js/border.js in a zone of its own behind fences): before it goes aboard, and once it has come ashore. It stands
+     there first and goes on to the ship then (`p.pass`: it may), or rolls off the ship to it (`p.ashore`). The
+     journey's clock waits meanwhile.
    - **The ferry**: the slip and a harbour at each shore, the ship as long as the train (js/infra-ferry.js). The train rolls aboard
      at a walk and stops; the ramps go up, and the ship carries it (`ride`: how far the train is moved — it stands,
      its wheels still), all of them one body on the swell (`tilt`), to the slip on the other side; the ramps come
@@ -19,6 +23,8 @@ const STRAIT = (() => {
     FEW = 17, // of them at the least
     SLIP = 60, // m of the slip, before the ship begins
     BACK = 200, // m of the quay behind a harbour's shore
+    ZONE = 100, // … and as much more where there is a border
+    POST = 160, // m behind the shore: the middle of the post there
     EDGE = 22, // … and out from it: the wall to the water
     MOLE = -160, // z of the breakwater
     LOW = -3.4, // … and how much lower than the quay it is
@@ -49,12 +55,13 @@ const STRAIT = (() => {
   /* (what it takes of the line: some land, the slip, the ship's length) */
   const reach = () => SLIP + shipLen() + 30,
     idOf = ev => 's' + ev.sea.edge + ev.way + '@' + Math.round(ev.km * 10),
-    halfOf = ev => (ev.port ? (reach() + BACK) / 2 : 120),
+    backOf = ev => BACK + (ev.sea.cross ? ZONE : 0),
+    halfOf = ev => (ev.port ? (reach() + backOf(ev)) / 2 : 120),
     /* the shore's own x (the slip's or the abutment's landward end), from the place's middle x */
     shoreOf = (ev, x, h) =>
-      ev.port ? (ev.way === 'on' ? x - h + BACK : x + h - BACK) : ev.way === 'on' ? x - WALK : x + WALK,
+      ev.port ? (ev.way === 'on' ? x - h + backOf(ev) : x + h - backOf(ev)) : ev.way === 'on' ? x - WALK : x + WALK,
     middle = (ev, s, h) =>
-      ev.port ? (ev.way === 'on' ? s + h - BACK : s - h + BACK) : ev.way === 'on' ? s + WALK : s - WALK,
+      ev.port ? (ev.way === 'on' ? s + h - backOf(ev) : s - h + backOf(ev)) : ev.way === 'on' ? s + WALK : s - WALK,
     of = ev => list.find(L => L.sea === ev.sea);
   /* where the nose stands, from the place's middle */
   function noseAt(ev, p) {
@@ -62,6 +69,9 @@ const STRAIT = (() => {
     const h = p ? p.half : halfOf(ev),
       s = p ? p.shore : shoreOf(ev, 0, h),
       stern = ev.way === 'on' ? s + SLIP : s - SLIP - shipLen();
+    // (at the post on the quay: on its way out till it may go aboard, on its way in once it is ashore)
+    if (ev.sea.cross && (ev.way === 'on' ? !(p && p.pass) : p && p.ashore))
+      return s + (ev.way === 'on' ? -POST : POST) + BORDER.NOSE - (p ? p.x : 0);
     return stern + berth() - (p ? p.x : 0);
   }
   /* a slip begins on the hundreds (the land's track and the wires end there), a bridge has whole spans */
@@ -99,13 +109,30 @@ const STRAIT = (() => {
         chunks: new Map(),
         fars: new Map(),
       };
+    if (p.port && ev.sea.cross) {
+      const q = (p.post = BORDER.onQuay(ev, p.shore + (ev.way === 'on' ? -POST : POST)));
+      // (its ground lies on the quay's)
+      q.group.position.set(q.x - p.x, 0.03, 0);
+      p.group.add(q.group);
+      Object.assign(p, { look: 0, pass: false, ashore: false });
+    }
     return p;
   }
   /* the level land it wants */
   const zoneOf = p =>
     p.way === 'on'
-      ? { x0: p.shore - (p.port ? BACK + 20 : 190), x1: p.shore + 10, depth: p.port ? 150 : 24, poles: !p.port }
-      : { x0: p.shore - 10, x1: p.shore + (p.port ? BACK + 20 : 190), depth: p.port ? 150 : 24, poles: !p.port };
+      ? {
+          x0: p.shore - (p.port ? backOf(p.border) + 20 : 190),
+          x1: p.shore + 10,
+          depth: p.port ? 150 : 24,
+          poles: !p.port,
+        }
+      : {
+          x0: p.shore - 10,
+          x1: p.shore + (p.port ? backOf(p.border) + 20 : 190),
+          depth: p.port ? 150 : 24,
+          poles: !p.port,
+        };
   const SHIP = ['ferry-end|stern', 'ferry-end|bow', 'ferry-deck|house', 'ferry-deck|open', 'ferry-bridge|'],
     // (what else is on the quay is made as it is set out: `buildPort`)
     HARBOUR = ['ferry-slip|', 'quay-apron|yard', 'quay-apron|sea', 'port-terminal|', 'port-crane|'],
@@ -171,7 +198,8 @@ const STRAIT = (() => {
       // (a harbour's quay is straight, as far as it goes)
       smoothstep(L.kind === 'ferry' ? 135 : 60, 330, f) * (LAND.noise(z / 190, L.seed + k, 91) - 0.5) * 130 +
       smoothstep(300, 2600, f) * (LAND.noise(z / 1500, L.seed + k, 92) - 0.5) * 1100 +
-      Math.max(0, 0.42 * f - d + 350)
+      // (laid near the train all the same — a journey taken up beside it —: the harbour's water is there)
+      Math.max(0, 0.42 * f - Math.max(d, 500) + 350)
     );
   }
   function cut(x, z, h) {
@@ -277,6 +305,8 @@ const STRAIT = (() => {
       d = on ? 1 : -1,
       rnd = seeded(p.sea.edge * 13 + (on ? 1 : 2)),
       any = l => l[Math.floor(rnd() * l.length)],
+      cross = !!p.post,
+      back = backOf(p.border),
       put = (name, variant, x, z, o = {}) =>
         p.todo.push(() => {
           const lv = Object.keys(INFRA.DEFS[name].liveries || {}),
@@ -295,14 +325,14 @@ const STRAIT = (() => {
     p.todo = [];
     put('ferry-slip', '', SLIP / 2, 0, { way: true, st: { open: 0 } });
     put('quay-apron', 'sea', EDGE / 2, 0, { way: true });
-    for (let x = -50; x > -BACK; x -= 100) put('quay-apron', 'yard', x, 0);
+    for (let x = -50; x > -back; x -= 100) put('quay-apron', 'yard', x, 0);
 
     // --- beyond the line: the passengers' hall, the warehouses, the cranes over a ship at the quay
     put('port-terminal', '', -52, -29);
-    put('works-warehouse', any(['brick', 'steel']), -135, -32);
+    put('works-warehouse', any(['brick', 'steel']), cross ? -240 : -135, cross ? -42 : -32);
     put('works-warehouse', any(['brick', 'steel']), -64, -88);
-    put('works-warehouse', any(['brick', 'steel']), -150, -94);
-    for (const x of [-14, -96, -178]) put('yard-mast', any(['pole', 'lattice']), x, -24);
+    put('works-warehouse', any(['brick', 'steel']), cross ? -245 : -150, -94);
+    for (const x of [-14, -96, cross ? -222 : -178]) put('yard-mast', any(['pole', 'lattice']), x, -24);
     // (the cranes at the water's edge, their jibs out over it)
     for (const z of [-42, -76, -108])
       put('port-crane', '', EDGE - 4, z, { ry: (d * Math.PI) / 2, st: { phase: rnd() * 6 } });
@@ -320,17 +350,21 @@ const STRAIT = (() => {
       x -= 10 + rnd() * 9;
     }
     for (let k = 0; k < 5; k++)
-      put(any(['car-sedan', 'car-hatch', 'car-van']), '', -20 - k * 33 - rnd() * 12, -18.4, { way: true, y: 0.12 });
+      put(any(['car-sedan', 'car-hatch', 'car-van']), '', -20 - k * (cross ? 16 : 33) - rnd() * 12, -18.4, {
+        way: true,
+        y: 0.12,
+      });
     put('port-stuff', 'anchor', -98, 34, { y: 0.1 });
     put('port-stuff', 'nets', 2, 36, { y: 0.1 });
     put('port-stuff', 'boat', -16, 42, { y: 0.1 });
     put('port-stuff', any(['crates', 'cable']), -34, 34, { y: 0.1 });
     put('port-stuff', 'drums', -1, 62, { y: 0.1 });
-    put('front-yard', 'parking', -142, 68, { y: 0.1 });
+    const park = cross ? -245 : -142;
+    put('front-yard', 'parking', park, 68, { y: 0.1 });
     for (const z of [-32.6, -27.4, -12.6, -7.4])
       for (let i = 0; i < 18; i++)
         if (rnd() < 0.3)
-          put(any(['car-sedan', 'car-hatch', 'car-wagon', 'car-suv']), '', -142 + d * (-22.1 + i * 2.6), 68 + z, {
+          put(any(['car-sedan', 'car-hatch', 'car-wagon', 'car-suv']), '', park + d * (-22.1 + i * 2.6), 68 + z, {
             y: 0.19,
             ry: (any([-1, 1]) * Math.PI) / 2,
           });
@@ -343,6 +377,28 @@ const STRAIT = (() => {
     put('port-stuff', 'nets', 6, 84, { y: 0.1 });
     put('port-stuff', any(['drums', 'cable']), -8, 112, { y: 0.1 });
     put(any(['car-van', 'car-truck']), '', 1, 49, { way: true, y: 0.12 });
+
+    // --- a border: the zone's fences from the post out to both sides, the cars' own control on the road, who keeps watch
+    if (cross) {
+      const x = -POST;
+      for (const z of [41, 66, 91, 113]) put('side-fence', 'mesh', x, z, { y: 0.1, ry: Math.PI / 2 });
+      for (const z of [-47, -72, -97, -113]) put('side-fence', 'mesh', x, z, { y: 0.1, ry: Math.PI / 2 });
+      put('port-control', on ? 'out' : 'in', x, 24.7, { y: 0.1 });
+      put('car-suv', '', x + 22, 36, { way: true, y: 0.12, lv: 'white' });
+      put('car-van', '', x + 30, 40, { way: true, y: 0.12, lv: 'white' });
+      put('car-truck', '', x - 16, 26.4, { way: true, y: 0.12 });
+      put('car-truck', '', x - 27, 26.4, { way: true, y: 0.12 });
+      // (looked through: lorries in a row and their boxes; not yet: more of them, waiting)
+      for (let k = 0; k < 6; k++)
+        if (rnd() < 0.8) put('car-truck', '', x + 17 + k * 5, 52, { y: 0.12, ry: Math.PI / 2 });
+      put('front-boxes', any(['a', 'b']), x + 28, 78, { y: 0.1 });
+      put('port-stuff', 'crates', x + 9, 68, { y: 0.1 });
+      for (let k = 0; k < 7; k++)
+        if (rnd() < 0.75)
+          put(any(['car-truck', 'car-truck', 'car-van']), '', x - 11 - k * 5, 46, { y: 0.12, ry: Math.PI / 2 });
+      put('front-piles', '', x - 24, 72, { y: 0.1 });
+      put('port-patrol', '', EDGE + 74, 30, { way: true, sea: 0.9 });
+    }
 
     // --- on the water: the landing stage and its boats, the breakwater behind the ship, what is moored in its lee
     put('port-pontoon', '', EDGE + 24, 40, { way: true, sea: 0.25 });
@@ -366,9 +422,29 @@ const STRAIT = (() => {
   function leave(p) {
     for (const u of p.units || []) lose(u.mesh);
     p.units = p.todo = null;
+    if (p.post) BORDER.leave(p.post);
   }
-  function update(p, dt) {
+  /* the look taken at the train on a quay: `look` s of it so far; it begins once the train stands there */
+  const looking = p => !!p && !!p.post && !p.pass && (p.way === 'on' || p.ashore);
+  function check(p, dt, o) {
+    const here = o.standing && looking(p),
+      all = JOURNEY.checkTime();
+    if (here) {
+      p.look += dt;
+      // (the journey's clock is for the ship)
+      if (JOURNEY.st.phase === 'dwell') JOURNEY.st.wait += dt;
+    }
+    BORDER.update(p.post, dt, { coming: !p.pass, standing: here, go: p.look > all - BORDER.READY });
+    if (!here || p.look < all || p.post.lift < 1) return;
+    p.pass = true;
+    if (p.way === 'on') {
+      JOURNEY.st.wait = Math.max(JOURNEY.st.wait, 40);
+      LINE.restop(p);
+    } else JOURNEY.st.wait = Math.min(JOURNEY.st.wait, 0.5);
+  }
+  function update(p, dt, o = {}) {
     if (!p.port) return;
+    if (p.post) check(p, dt, o);
     const cx = CAM.view.position.x + ORIGIN.x,
       far = Math.abs(cx - p.shore);
     if (far < 1700 && !p.units) buildPort(p);
@@ -466,9 +542,15 @@ const STRAIT = (() => {
     }
     const L = list.find(L => L.sea === ship.sea);
     if (!L) return scrap();
-    if (ship.at === 'a' && stands && JOURNEY.port && JOURNEY.port.sea === ship.sea) ship.on = true;
+    if (ship.at === 'a' && stands && JOURNEY.port && JOURNEY.port.sea === ship.sea && !looking(L.a)) ship.on = true;
     if (ship.at === 'sea' && js.phase === 'run' && js.km > ship.sea.km1 - 1e-6)
       Object.assign(ship, { at: 'b', on: false });
+    // (looked at on the quay: it rolls ashore to the post while the journey stands)
+    if (ship.at === 'sea' && js.phase === 'dwell' && stands && ship.open >= 1 && L.b && L.b.post && !L.b.ashore) {
+      Object.assign(ship, { at: 'b', on: false });
+      L.b.ashore = true;
+      LINE.restop(L.b);
+    }
     const on = ship.on;
     if (on) ship.x = TRAIN.st.x - berth();
     else ship.x = ship.at === 'a' ? L.x0 + SLIP : L.x1 - SLIP - ship.len;
@@ -576,16 +658,31 @@ const STRAIT = (() => {
   /* is the train at it, or on it: the camera shows the ship */
   function shown() {
     if (!ship) return false;
-    const x = TRAIN.st.x;
+    const x = TRAIN.st.x,
+      // (a border's zone reaches further back)
+      far = ship.sea.cross ? POST + 60 : 0;
     return (
-      aboard() || (ship.at === 'a' ? x > ship.x - SLIP - 160 : ship.at === 'b' && x < ship.x + ship.len + SLIP + 40)
+      aboard() ||
+      (ship.at === 'a'
+        ? x > ship.x - SLIP - 160 - (far && 90)
+        : ship.at === 'b' && x < ship.x + ship.len + SLIP + 40 + far)
     );
+  }
+  /* is it at a port whose guards have still to look at it */
+  function checking() {
+    const ev = JOURNEY.port,
+      L = ev && of(ev);
+    return !!L && looking(ev.way === 'on' ? L.a : L.b);
   }
   /* what the train is doing there, in words, or '' */
   function text() {
     const js = JOURNEY.st,
       ev = JOURNEY.port,
       s = JOURNEY.route && js.phase === 'run' ? WORLD.seaAt(JOURNEY.route, js.km) : null;
+    if (checking()) {
+      const name = c => WORLD.countries[c].name;
+      return `Border control: ${name(ev.sea.cross.from)} → ${name(ev.sea.cross.to)}`;
+    }
     if (ev)
       return ev.way === 'on'
         ? 'Boarding the ferry'
@@ -646,6 +743,7 @@ const STRAIT = (() => {
     lit,
     aboard,
     shown,
+    checking,
     text,
     decks,
     shipLen,

@@ -283,18 +283,49 @@
           K.ink(0x6f5a3c).cyl([x, 0.4, z], [x, 0.42, z], r * 0.4, r * 0.4, 9, true);
         }
       } else if (v === 'boat') {
-        // a boat laid up on its trestles, its keel to be painted
+        // a yacht laid up on her keel between props, her bottom red: the bow raked, the mast standing (the user,
+        // 2026-12-23: a launch on trestles looked like a narrow pick-up)
+        const n = 9,
+          rows = [0, 0.38, 0.72, 1], // from the gunwale down: how far in the side is there
+          ring = i => {
+            const u = i / n,
+              w = 1.35 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * u)), 0.62) * (u > 0.97 ? 0.12 : 1),
+              top = 2.35 + 0.55 * u * u + 0.12 * (1 - u) * (1 - u),
+              bot =
+                1.0 +
+                1.35 * Math.pow(Math.max(0, u - 0.45) / 0.55, 2.2) +
+                0.5 * Math.pow(Math.max(0, 0.25 - u) / 0.25, 1.5);
+            return rows.map(q => [-4.2 + 8.6 * u, lerp(top, bot, q), w * Math.sqrt(1 - Math.pow(q, 2.6))]);
+          },
+          R = Array.from({ length: n + 1 }, (_, i) => ring(i)),
+          at = ([x, y, z], s) => [x, y, -2.5 + s * z];
+        for (const s of [-1, 1])
+          for (let i = 0; i < n; i++)
+            for (let k = 0; k < 3; k++) {
+              K.ink([0xf0ede4, 0x8f2a24, 0x7f2620][k]);
+              const [a, b, c, d] = [R[i][k], R[i + 1][k], R[i + 1][k + 1], R[i][k + 1]].map(p => at(p, s));
+              K.quadO(a, b, c, d, [0, k ? -0.4 : 0, s]);
+            }
+        for (let i = 0; i < n; i++)
+          K.ink(0xa8865a).quadO(at(R[i][0], -1), at(R[i + 1][0], -1), at(R[i + 1][0], 1), at(R[i][0], 1), [0, 1, 0]);
+        K.ink(0xf0ede4).quadO(at(R[0][0], -1), at(R[0][0], 1), at(R[0][2], 1), at(R[0][2], -1), [-1, 0, 0]);
+        K.ink(0x7f2620).slab(-0.9, 1, 0.12, 1.1, -2.62, -2.38, { t: [0.25, 0] });
+        K.slab(-3.7, -3.1, 0.7, 1.7, -2.55, -2.45);
+        K.ink(WHITE).slab(-1.6, 1.3, 2.45, 3.0, -3.2, -1.8, { t: [0.4, 0.15], skip: '-y' });
+        K.glass(GLASS.dark, 2.6).slab(-1.25, 0.95, 2.62, 2.84, -3.13, -1.87, { t: [0.12, 0.05], skip: '-y+y' });
+        K.ink(0xc9c5ba, KIND.metal).cyl([0.9, 2.5, -2.5], [0.9, 10.6, -2.5], 0.07, 0.05, 5, true);
+        bar(K, [0.9, 3.6, -2.5], [-3.2, 3.45, -2.5], 0.09, 0.09);
+        K.ink(0x2f5a94).slab(-3, 0.7, 3.55, 3.8, -2.62, -2.38);
+        for (const [a, b] of [
+          [4.3, 2.95],
+          [-4.1, 2.5],
+        ])
+          K.ink(DARK, KIND.metal).cyl([0.9, 10.5, -2.5], [a, b, -2.5], 0.02, 0.02, 3, false);
+        // the props, the blocks under her keel, a ladder, the pots of paint
         K.ink(0x6f5a3c);
-        for (const x of [-2.6, 2]) {
-          K.slab(x - 0.12, x + 0.12, 0.7, 0.85, -3.6, -1.4);
-          for (const z of [-3.3, -1.7])
-            for (const e of [-1, 1]) bar(K, [x, 0.75, z], [x + e * 0.4, 0.06, z], 0.09, 0.09);
-        }
-        K.at([0, 1.35, -2.5], () => {
-          WORKS.hull(K, 8, 1.2, 0.5, 0.75, 0x2f5a94, 0.4, 0.12);
-          K.ink(WHITE).slab(-1.8, 0.8, 0.75, 1.75, -0.8, 0.8, { t: [0.25, 0.12] });
-          K.glass(GLASS.dark, 1.1).slab(-1.5, 0.65, 1.1, 1.5, -0.8, 0.8, { t: [0.2, 0.1], skip: '-y+y' });
-        });
+        for (const x of [-2.4, 0, 2.2])
+          for (const s of [-1, 1]) bar(K, [x, 0.06, -2.5 + s * 1.9], [x, 1.75, -2.5 + s * 1.12], 0.1, 0.1);
+        K.slab(-0.9, -0.5, 0, 0.14, -2.9, -2.1, { skip: '-y' }).slab(0.5, 0.9, 0, 0.14, -2.9, -2.1, { skip: '-y' });
         K.ink(0x9aa0a4)
           .cyl([5, 0, -2], [5, 0.35, -2], 0.18, 0.2, 7, true)
           .cyl([5.6, 0, -2.5], [5.6, 0.35, -2.5], 0.18, 0.2, 7, true);
@@ -328,6 +359,95 @@
         }
       }
       return { len: 14 };
+    },
+  });
+
+  /* ---------- a border on the quay ---------- */
+  /* the cars' control: a roof over the road's two lanes (z ±3.7, the road along x), a booth to each, a barrier; the
+     zone's fence goes on from its ends. `out` / `in`: which lane is let through */
+  port('port-control', {
+    title: 'Passport control on the road',
+    variants: ['out', 'in'],
+    budget: 900,
+    len: 14,
+    build(K, o) {
+      K.ink(WHITE).slab(-5, 5, 3.9, 4.35, -5.6, 5.4);
+      K.ink(0x24527f).slab(-5.06, 5.06, 4.02, 4.2, -5.66, 5.46);
+      K.lampInk(0xffe9c0, LAMP.night, 1.6);
+      for (const x of [-3, 3])
+        for (const z of [-1.9, 1.7]) K.slab(x - 0.9, x + 0.9, 3.84, 3.9, z - 0.15, z + 0.15, { skip: '+y' });
+      K.ink(STEEL);
+      for (const x of [-4.2, 4.2]) for (const z of [-5.2, 5]) K.cyl([x, 0, z], [x, 3.9, z], 0.14, 0.14, 6, false);
+      // the islands: a booth on each side of the road
+      for (const [z, s] of [
+        [-4.6, 1],
+        [4.4, -1],
+      ]) {
+        K.ink(COPE).slab(-3, 3, 0, 0.18, z - 0.8, z + 0.8, { skip: '-y' });
+        K.ink(0xe2ddd0).slab(-1.4, 1.4, 0.18, 1.1, z - 0.65, z + 0.65, { skip: '-y' });
+        K.glass(GLASS.room, 1.1).slab(-1.38, 1.38, 1.1, 2.25, z - 0.63, z + 0.63, { skip: '-y+y' });
+        K.ink(0x24527f).slab(-1.55, 1.55, 2.25, 2.45, z - 0.8, z + 0.8);
+        // its barrier across the lane
+        const up = (o.variant === 'out') === s < 0;
+        K.ink(DARK).slab(2.2, 2.6, 0.18, 1.15, z + s * 0.45 - 0.18, z + s * 0.45 + 0.18, { skip: '-y' });
+        for (let k = 0; k < 6; k++) {
+          const at = q =>
+            up ? [2.4, 1.05 + q * 0.62, z + s * (0.5 + q * 0.06)] : [2.4, 1.05, z + s * (0.5 + q * 0.62)];
+          K.ink(k % 2 ? WHITE : 0xc8281e);
+          bar(K, at(k), at(k + 1), 0.1, 0.1);
+        }
+        K.lampInk(up ? 0x4aff9a : 0xff4a2a, LAMP.night, 2.4).slab(-0.3, 0.3, 4.35, 4.75, z - 0.1, z + 0.1);
+      }
+      // the fence between it and the platforms, and on toward the camera
+      K.ink(0x3f6b52);
+      for (const [a, b] of [
+        [-11.5, -5.6],
+        [5.4, 9],
+      ]) {
+        const n = Math.round((b - a) / 2);
+        for (let k = 0; k <= n; k++) K.cyl([0, 0, lerp(a, b, k / n)], [0, 1.9, lerp(a, b, k / n)], 0.03, 0.03, 4, true);
+        for (let j = 0; j < 7; j++) K.cyl([0, 0.2 + j * 0.27, a], [0, 0.2 + j * 0.27, b], 0.012, 0.012, 3, false);
+      }
+      return { len: 14 };
+    },
+  });
+  port('port-patrol', {
+    title: 'Border guards’ launch',
+    budget: 700,
+    len: 19,
+    under: 1.4,
+    build(K) {
+      WORKS.hull(K, 17, 2.3, 1.2, 1.5, 0x8d979e, 0.4, 0.1, 0.9);
+      K.ink(0x55606a).slab(-7.6, 3.6, 1.48, 1.62, -2, 2);
+      // a slanting band on her bow, both sides
+      for (const s of [-1, 1])
+        for (const [i, c] of [0x24527f, 0xc8281e].entries()) {
+          const x = 1.2 - i * 1.15;
+          K.ink(c).quadO(
+            [x, 0.05, s * 2.34],
+            [x + 0.75, 0.05, s * 2.34],
+            [x + 1.35, 1.42, s * 2.34],
+            [x + 0.6, 1.42, s * 2.34],
+            [0, 0, s]
+          );
+        }
+      K.ink(WHITE).slab(-4.6, 1.6, 1.6, 2.7, -1.6, 1.6, { t: [0.15, 0.05] });
+      K.glass(GLASS.room, 2.7).slab(-3.2, 1.5, 2.7, 3.6, -1.5, 1.5, { t: [0.45, 0.12], skip: '-y+y' });
+      K.ink(WHITE).slab(-2.9, 1, 3.6, 3.75, -1.5, 1.5);
+      K.ink(DARK).cyl([-2, 3.75, 0], [-2, 6.6, 0], 0.07, 0.05, 5, true);
+      K.slab(-2.1, -1.9, 5.4, 5.6, -0.9, 0.9);
+      K.lampInk(0x4a8aff, LAMP.night, 2.4).slab(-0.3, 0.1, 3.75, 4.0, -0.4, 0.4);
+      K.ink(DARK);
+      for (const s of [-1, 1]) {
+        bar(K, [2.6, 2.5, s * 1.7], [7.4, 3.05, s * 0.5], 0.05, 0.05);
+        for (const [x, y, z] of [
+          [2.6, 1.55, 1.7],
+          [5, 1.85, 1.1],
+          [7.3, 2.2, 0.5],
+        ])
+          bar(K, [x, y, s * z], [x, y + 0.88, s * z], 0.05, 0.05);
+      }
+      return { len: 19 };
     },
   });
 

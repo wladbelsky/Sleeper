@@ -108,6 +108,7 @@ const WIRES = (() => {
     for (const p of LINE.places) {
       for (const u of p.units || []) put(u, p.x, 180);
       for (const u of JUNCTION.units(p)) put(u, p.x, 290);
+      for (const u of (p.post && p.post.units) || []) put(u, p.post.x, 60);
     }
     for (const r of WATER.rivers) for (const u of r.units) if (!/abutment/.test(u.name)) put(u, r.x, 60);
     for (const u of STRAIT.spans()) put(u, ORIGIN.x, 130);

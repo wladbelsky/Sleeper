@@ -1027,6 +1027,10 @@ const LINE = (() => {
     places,
     sizeOf,
     styleOf,
+    /* its place has another point for it to stand at now (a ferry's quay: js/strait.js) */
+    restop(p) {
+      if (stop && stop.id === p.id) stop.x = p.x + noseAt(p.border, p);
+    },
     /* where the nose is to stand (world x), or null: nothing to stop at */
     stopX: () => (stop ? stop.x : null),
     markNear,

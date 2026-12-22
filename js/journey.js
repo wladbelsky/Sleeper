@@ -245,11 +245,13 @@ const JOURNEY = (() => {
     }
     for (const ev of route.events)
       if (halts(ev) && (ev.kind !== 'city' || ev.city !== st.to) && ev.km > st.km + 1e-6 && ev.km < end - 1e-6)
-        h += waitAt(ev) / 3600;
+        h += (waitAt(ev) + (ev.kind === 'shore' && ev.sea.cross ? checkFor(CFG.timeScale) : 0)) / 3600;
     return h;
   };
 
   return {
+    /* s: how long a train is looked at at a border now */
+    checkTime: () => checkFor(CFG.timeScale),
     st,
     get route() {
       return route;

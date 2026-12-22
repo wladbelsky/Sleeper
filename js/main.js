@@ -149,7 +149,7 @@ const HUD = (() => {
     if (!force && s === last) return;
     last = s;
     set('trip', trip);
-    set('phase', phase + (cn && !JOURNEY.border ? ' · ' + cn.name : ''));
+    set('phase', phase + (cn && !JOURNEY.border && !STRAIT.checking() ? ' · ' + cn.name : ''));
     set('next', next);
     set('left', left);
     set('clock', clock);

@@ -264,6 +264,9 @@ for (const [a, b] of [
   ['Sapporo,JP', 'Sendai,JP'],
   ['Barcelona,ES', 'Palma,ES'],
   ['Matsuyama,JP', 'Kure,JP'],
+  // (over borders, with a check on both quays)
+  ['Fuzhou,CN', 'Taipei,TW'],
+  ['Geoje,KR', 'Fukuoka,JP'],
 ])
   test(`at 240× the straits are crossed one after another, in the order of the route: ${a} – ${b}`, async ({ wp }) => {
     test.setTimeout(300000);
@@ -297,3 +300,68 @@ for (const [a, b] of [
     expect(q.met).toEqual(q.seas);
     expect(q.bad).toEqual([]);
   });
+
+test('a ferry over a border: the train is looked at on both quays, once on each', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'hour=13&ts=20&from=Fuzhou,CN' });
+  const r = await wp.eval(() => {
+    const to = WORLD.byName('Hsinchu', 'TW').id,
+      over = (a, b) =>
+        WORLD.route(WORLD.byName(...a).id, WORLD.byName(...b).id).seas.map(s =>
+          s.cross ? { from: WORLD.countries[s.cross.from].iso, to: WORLD.countries[s.cross.to].iso } : null
+        ),
+      out = {
+        jp: over(['Hakodate', 'JP'], ['Aomori', 'JP']),
+        there: over(['Fuzhou', 'CN'], ['Hsinchu', 'TW']),
+        back: over(['Hsinchu', 'TW'], ['Fuzhou', 'CN']),
+        open: over(['Santa Cruz de Tenerife', 'ES'], ['Funchal', 'PT']),
+        same: WORLD.edges.filter(e => {
+          const q = e.kind === 'ferry' && WORLD.route(e.a, e.b);
+          return q && q.seas.some(s => s.cross && s.cross.from === s.cross.to);
+        }).length,
+        seen: [],
+      };
+    JOURNEY.go(to);
+    const s = JOURNEY.route.seas[0];
+    skip(((s.km0 - 5) / JOURNEY.speed()) * 3600);
+    const L = () => STRAIT.list.find(q => q.sea === s),
+      say = t => out.seen[out.seen.length - 1] !== t && out.seen.push(t);
+    let sea = null,
+      looks = [0, 0];
+    for (let n = 0; n < 9000 && !(JOURNEY.st.km > s.km1 + 1); n++) {
+      __t.sim(0.25);
+      const l = L();
+      if (l && l.a && sea === null) sea = LAND.height(l.x0 + 80, 60);
+      if (!JOURNEY.port) continue;
+      const w = JOURNEY.port.way;
+      if (STRAIT.checking()) {
+        const p = w === 'on' ? l.a : l.b;
+        if (LINE.standing()) {
+          looks[w === 'on' ? 0 : 1] += 0.25;
+          say('look ' + w);
+          out['at ' + w] = Math.round(TRAIN.st.x - p.post.x);
+          out['text ' + w] = STRAIT.text();
+          // (nothing of the train is on the ship)
+          out['off ' + w] =
+            w === 'on' ? TRAIN.st.x < l.x0 : TRAIN.st.x - TRAIN.length() > STRAIT.ship.x + STRAIT.ship.len;
+        }
+      } else if (STRAIT.aboard() && LINE.standing()) say('aboard ' + w);
+    }
+    return { ...out, looks, sea, ship: s.km1, km: JOURNEY.st.km, time: JOURNEY.checkTime(), nose: BORDER.NOSE };
+  });
+  expect(r.jp).toEqual([null]);
+  expect(r.open.filter(Boolean)).toEqual([]);
+  expect(r.there).toEqual([{ from: 'CN', to: 'TW' }]);
+  expect(r.back).toEqual([{ from: 'TW', to: 'CN' }]);
+  expect(r.same).toBe(0);
+  expect(r.seen).toEqual(['look on', 'aboard on', 'aboard off', 'look off']);
+  expect([r['at on'], r['at off']]).toEqual([r.nose, r.nose]);
+  expect(r['off on'] && r['off off']).toBe(true);
+  expect(r['text on']).toBe('Border control: China → Taiwan');
+  for (const t of r.looks) {
+    expect(t).toBeGreaterThan(r.time - 2);
+    expect(t).toBeLessThan(r.time + 15);
+  }
+  expect(r.sea).toBeLessThan(-3);
+  expect(r.km).toBeGreaterThan(r.ship);
+});

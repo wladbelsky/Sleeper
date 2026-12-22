@@ -1572,6 +1572,11 @@ for (const [name, q, a, b, stage, run] of [
   ['strait-come', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'come', 0],
   ['strait-quay', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'quay', 0],
   ['strait-quay-es', 'hour=16&ts=20&train=european:box:16', 'Barcelona,ES', 'Palma,ES', 'quay', 6],
+  ['strait-check', 'hour=13&ts=20', 'Fuzhou,CN', 'Hsinchu,TW', 'check', 20],
+  ['strait-check-in', 'hour=13&ts=20', 'Fuzhou,CN', 'Hsinchu,TW', 'checkin', 20],
+  ['strait-check-on', 'hour=13&ts=20', 'Fuzhou,CN', 'Hsinchu,TW', 'quay', 0],
+  ['strait-check-us', 'hour=15&ts=20&hemi=W&train=american:mixed:14', 'Miami,US', 'Matanzas,CU', 'check', 30],
+  ['strait-check-night', 'hour=22&ts=20', 'Fuzhou,CN', 'Hsinchu,TW', 'check', 20],
   ['strait-roll', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'roll', 0],
   ['strait-stand', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'stand', 5],
   ['strait-sail', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'sail', 45],
@@ -1596,7 +1601,10 @@ for (const [name, q, a, b, stage, run] of [
       ([b, stage, run]) => {
         JOURNEY.go(WORLD.byName(...b.split(',')).id);
         const s = JOURNEY.route.seas[0],
-          to = stage === 'mid' ? (s.km0 + s.km1) / 2 : s.km0 - (stage === 'come' || s.kind === 'ferry' ? 3 : 1.5);
+          to =
+            stage === 'mid'
+              ? (s.km0 + s.km1) / 2
+              : s.km0 - (s.cross ? 5 : stage === 'come' || s.kind === 'ferry' ? 3 : 1.5);
         for (let i = 0; i < 40000 && JOURNEY.st.km < to; i++)
           skip(Math.max(1, Math.min(600, ((to + 0.01 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
         const L = () => STRAIT.list.find(q => q.sea === s),
@@ -1604,6 +1612,8 @@ for (const [name, q, a, b, stage, run] of [
           x = () => TRAIN.st.x,
           is = {
             come: () => S() && x() > L().x0 - 60,
+            check: () => L() && L().a && LINE.standing() && x() < L().x0,
+            checkin: () => L() && L().b && L().b.ashore && LINE.standing() && x() > L().x1 + 100,
             quay: () => S() && x() > L().x0 + 20,
             roll: () => S() && x() > L().x0 + 190,
             stand: () => S() && STRAIT.aboard(),
