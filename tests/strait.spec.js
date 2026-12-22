@@ -58,7 +58,8 @@ test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, 
       hull = () => STRAIT.ship.group.children.length,
       spin = () => TRAIN.vehicles().map(v => v.mesh.userData.kitA.x);
     let x = TRAIN.st.x,
-      L = null;
+      L = null,
+      ship = null;
     for (let i = 0; i < 40000; i++) {
       const w0 = STRAIT.aboard() ? spin() : null,
         carried = STRAIT.aboard();
@@ -67,6 +68,7 @@ test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, 
         S = STRAIT.ship,
         js = JOURNEY.st;
       L = STRAIT.list[0] || L;
+      if (S) ship = S.group;
       out.jump = Math.max(out.jump, Math.abs(st.x - x));
       out.back = Math.max(out.back, x - st.x);
       x = st.x;
@@ -109,14 +111,15 @@ test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, 
     out.dryAt = LAND.height(L.x1 + 60, LAND.TRACKS.ours);
     out.end = JOURNEY.st.phase;
     // (… and on: the ship and the harbours are let go)
-    const kids = scene.children.length,
-      ship = STRAIT.ship.group;
+    const kids = scene.children.length;
     for (let i = 0; i < 8000 && STRAIT.list.some(q => q.sea === s); i++) __t.sim(0.5);
     out.gone = [!STRAIT.list.some(q => q.sea === s), !ship.parent, LINE.places.filter(p => p.sea === s).length];
     out.kids = scene.children.length - kids;
     return out;
   });
-  expect(o.states).toEqual(['-', 'a', 'a+', 'sea+', 'b']);
+  // (the ship may be let go before the train is in the town)
+  expect(o.states.slice(0, 5)).toEqual(['-', 'a', 'a+', 'sea+', 'b']);
+  expect(o.states.slice(5).filter(k => k !== '-')).toEqual([]);
   expect(o.jump).toBeLessThan(35 * 0.1);
   expect(o.back).toBeLessThan(0.02);
   expect(o.drawn).toBeLessThan(0.5);
@@ -137,6 +140,53 @@ test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, 
   expect(o.end).toBe('arrived');
   expect(o.gone).toEqual([true, true, 0]);
   expect(o.kids).toBeLessThan(20);
+});
+
+test('the quay: paved far to both sides of the line, all of it set out, nothing grows on it, the sea at its wall', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=20&from=Hakodate,JP' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Aomori', 'JP').id);
+    let p = null;
+    for (let i = 0; i < 9000 && !(p && TRAIN.st.x > p.shore - 60); i++) {
+      __t.sim(0.25);
+      p = LINE.places.find(q => q.port);
+    }
+    const dry = [],
+      wet = [];
+    for (const z of [-120, -80, -40, -20, 20, 40, 80, 120]) {
+      // (the quay's wall is 22 m out: before it there is water, behind it the land that carries it)
+      if (LAND.height(p.shore + 24, z) > WATER.LEVEL - 0.3) wet.push(z);
+      for (const x of [-190, -100, -5]) if (Math.abs(LAND.height(p.shore + x, z)) > 0.3) dry.push([x, z]);
+    }
+    const names = p.units.map(u => u.name),
+      n = k => names.filter(q => q === k).length,
+      box = p.units
+        .filter(u => u.name === 'quay-apron')
+        .map(u => u.mesh.userData.tpl)
+        .map(t => [t.min[2], t.max[2]]);
+    return {
+      todo: p.todo.length,
+      all: names.length,
+      apron: n('quay-apron'),
+      hall: n('port-terminal'),
+      mole: n('port-mole'),
+      light: n('port-light'),
+      box,
+      dry,
+      wet,
+    };
+  });
+  expect(r.todo).toBe(0);
+  expect(r.all).toBeGreaterThan(60);
+  expect(r.apron).toBe(3);
+  expect([r.hall, r.light]).toEqual([1, 1]);
+  expect(r.mole).toBeGreaterThan(5);
+  for (const [a, b] of r.box) expect([a <= -120, b >= 120]).toEqual([true, true]);
+  expect(r.dry).toEqual([]);
+  expect(r.wet).toEqual([]);
 });
 
 test('laid anew in the middle of the sea, the train is aboard, and comes ashore on the other side', async ({ wp }) => {

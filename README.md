@@ -15,7 +15,7 @@ begin, the locomotive is changed while the coaches wait.
 
 **Status: stage 6, themes and borders** — trains of five themes, cities with their stations and landmarks, the land,
 its rivers and its weather are there, at a break of gauge the cars get other bogies, and the train crosses the sea by a long bridge or aboard a ferry;
-marshalling yards, then lights and sound come next (see `CLAUDE.md`, "Plan").
+marshalling yards are at work, other lines branch off and join. Lights, life and sound come next (see `CLAUDE.md`, "Plan").
 
 ## Properties
 

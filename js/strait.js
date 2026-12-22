@@ -18,6 +18,10 @@ const STRAIT = (() => {
     STAYED = [10, 14], // which of them it takes
     FEW = 17, // of them at the least
     SLIP = 60, // m of the slip, before the ship begins
+    BACK = 200, // m of the quay behind a harbour's shore
+    EDGE = 22, // … and out from it: the wall to the water
+    MOLE = -160, // z of the breakwater
+    LOW = -3.4, // … and how much lower than the quay it is
     SEA = 1400, // m of open water at the least (at a high time scale the sea is as narrow as that)
     SLOW = 6, // m/s: on to the ship, and off it
     RAMP = 8, // s: up, or down
@@ -45,12 +49,12 @@ const STRAIT = (() => {
   /* (what it takes of the line: some land, the slip, the ship's length) */
   const reach = () => SLIP + shipLen() + 30,
     idOf = ev => 's' + ev.sea.edge + ev.way + '@' + Math.round(ev.km * 10),
-    halfOf = ev => (ev.port ? (reach() + 40) / 2 : 120),
+    halfOf = ev => (ev.port ? (reach() + BACK) / 2 : 120),
     /* the shore's own x (the slip's or the abutment's landward end), from the place's middle x */
     shoreOf = (ev, x, h) =>
-      ev.port ? (ev.way === 'on' ? x - h + 40 : x + h - 40) : ev.way === 'on' ? x - WALK : x + WALK,
+      ev.port ? (ev.way === 'on' ? x - h + BACK : x + h - BACK) : ev.way === 'on' ? x - WALK : x + WALK,
     middle = (ev, s, h) =>
-      ev.port ? (ev.way === 'on' ? s + h - 40 : s - h + 40) : ev.way === 'on' ? s + WALK : s - WALK,
+      ev.port ? (ev.way === 'on' ? s + h - BACK : s - h + BACK) : ev.way === 'on' ? s + WALK : s - WALK,
     of = ev => list.find(L => L.sea === ev.sea);
   /* where the nose stands, from the place's middle */
   function noseAt(ev, p) {
@@ -100,10 +104,11 @@ const STRAIT = (() => {
   /* the level land it wants */
   const zoneOf = p =>
     p.way === 'on'
-      ? { x0: p.shore - 190, x1: p.shore + 10, depth: p.port ? 130 : 24, poles: true }
-      : { x0: p.shore - 10, x1: p.shore + 190, depth: p.port ? 130 : 24, poles: true };
+      ? { x0: p.shore - (p.port ? BACK + 20 : 190), x1: p.shore + 10, depth: p.port ? 150 : 24, poles: !p.port }
+      : { x0: p.shore - 10, x1: p.shore + (p.port ? BACK + 20 : 190), depth: p.port ? 150 : 24, poles: !p.port };
   const SHIP = ['ferry-end|stern', 'ferry-end|bow', 'ferry-deck|house', 'ferry-deck|open', 'ferry-bridge|'],
-    HARBOUR = ['ferry-slip|', 'port-crane|', 'works-warehouse|brick', 'works-warehouse|steel', 'front-boxes|a'],
+    // (what else is on the quay is made as it is set out: `buildPort`)
+    HARBOUR = ['ferry-slip|', 'quay-apron|yard', 'quay-apron|sea', 'port-terminal|', 'port-crane|'],
     BRIDGE = ['bridge-sea|span', 'bridge-sea|stayed', 'bridge-abutment|concrete'];
   function prepare(p) {
     for (const k of p.port ? [...HARBOUR, ...SHIP] : BRIDGE) INFRA.template(...k.split('|'));
@@ -163,7 +168,8 @@ const STRAIT = (() => {
   function coast(L, z, k, d) {
     const f = Math.abs(z);
     return (
-      smoothstep(60, 300, f) * (LAND.noise(z / 190, L.seed + k, 91) - 0.5) * 130 +
+      // (a harbour's quay is straight, as far as it goes)
+      smoothstep(L.kind === 'ferry' ? 135 : 60, 330, f) * (LAND.noise(z / 190, L.seed + k, 91) - 0.5) * 130 +
       smoothstep(300, 2600, f) * (LAND.noise(z / 1500, L.seed + k, 92) - 0.5) * 1100 +
       Math.max(0, 0.42 * f - d + 350)
     );
@@ -178,7 +184,8 @@ const STRAIT = (() => {
           L.x1 === Infinity ? Infinity : L.x1 - in0 + coast(L, z, 3, L.d1) - x
         );
       if (t <= 0) continue;
-      const bank = 26 + 0.16 * Math.min(f, 500),
+      const quay = L.kind === 'ferry' ? 1 - smoothstep(128, 190, f) : 0,
+        bank = lerp(26 + 0.16 * Math.min(f, 500), 10, quay),
         u = Math.min(1, t / bank),
         L0 = WATER.LEVEL - 0.4;
       let g =
@@ -263,35 +270,102 @@ const STRAIT = (() => {
   }
 
   /* ---------- the harbour ---------- */
+  /* its things are set out a few a step, the nearest to the line first: x from the shore toward the sea, z, y
+     (0 the quay, `sea`: it floats), `way`: it looks toward the sea (else as it is, its front toward the camera) */
   function buildPort(p) {
     const on = p.way === 'on',
       d = on ? 1 : -1,
       rnd = seeded(p.sea.edge * 13 + (on ? 1 : 2)),
       any = l => l[Math.floor(rnd() * l.length)],
-      put = (name, variant, x, z, ry, st) => {
-        const lv = Object.keys(INFRA.DEFS[name].liveries || {}),
-          u = INFRA.make(name, { variant, livery: any(lv.length ? lv : ['']), seed: rnd() });
-        u.st = st || {};
-        u.set(u.st);
-        u.mesh.position.set(p.shore + d * x - p.x, 0, z);
-        u.mesh.rotation.y = ry;
-        if (name === 'ferry-slip') u.mesh.userData.kitA.y = 1.35;
-        p.group.add(u.mesh);
-        p.units.push(u);
-        return u;
-      };
+      put = (name, variant, x, z, o = {}) =>
+        p.todo.push(() => {
+          const lv = Object.keys(INFRA.DEFS[name].liveries || {}),
+            u = INFRA.make(name, { variant, livery: o.lv || any(lv.length ? lv : ['']), seed: rnd() });
+          u.st = o.st || {};
+          u.set(u.st);
+          u.y = o.sea ? WATER.LEVEL : o.y || 0;
+          u.bob = o.sea || 0;
+          u.mesh.position.set(p.shore + d * x - p.x, u.y, z);
+          u.mesh.rotation.y = (o.way && !on ? Math.PI : 0) + (o.ry || 0);
+          if (name === 'ferry-slip') u.mesh.userData.kitA.y = 1.35;
+          p.group.add(u.mesh);
+          p.units.push(u);
+        });
     p.units = [];
-    put('ferry-slip', '', SLIP / 2, 0, on ? 0 : Math.PI, { open: 0 });
+    p.todo = [];
+    put('ferry-slip', '', SLIP / 2, 0, { way: true, st: { open: 0 } });
+    put('quay-apron', 'sea', EDGE / 2, 0, { way: true });
+    for (let x = -50; x > -BACK; x -= 100) put('quay-apron', 'yard', x, 0);
+
+    // --- beyond the line: the passengers' hall, the warehouses, the cranes over a ship at the quay
+    put('port-terminal', '', -52, -29);
+    put('works-warehouse', any(['brick', 'steel']), -135, -32);
+    put('works-warehouse', any(['brick', 'steel']), -64, -88);
+    put('works-warehouse', any(['brick', 'steel']), -150, -94);
+    for (const x of [-14, -96, -178]) put('yard-mast', any(['pole', 'lattice']), x, -24);
     // (the cranes at the water's edge, their jibs out over it)
-    for (const z of [-34, -66]) put('port-crane', '', -9, z, (d * Math.PI) / 2, { phase: rnd() * 6 });
-    put('works-warehouse', any(['brick', 'steel']), -62, -30, 0);
-    put('works-warehouse', any(['brick', 'steel']), -128, -34, 0);
-    for (const x of [-34, -88]) put('front-boxes', any(['a', 'b']), x, -72 - rnd() * 14, rnd() < 0.5 ? 0 : Math.PI);
-    SKY.fresh();
+    for (const z of [-42, -76, -108])
+      put('port-crane', '', EDGE - 4, z, { ry: (d * Math.PI) / 2, st: { phase: rnd() * 6 } });
+    put('boat-ship', '', EDGE + 7.8, -82, { ry: (any([-1, 1]) * Math.PI) / 2, sea: 0.4 });
+    put('front-boxes', 'a', -14, -44);
+    put('front-boxes', 'b', -14, -70);
+    put('front-piles', '', -12, -98);
+    put('port-stuff', any(['crates', 'drums', 'cable']), -2, -24);
+
+    // --- before it, all of it low: a road with what waits to go aboard, the car park, goods in store, the fishermen's corner
+    let x = -6;
+    for (let k = 0; k < 9; k++) {
+      const v = any(['car-truck', 'car-van', 'car-truck', 'car-sedan', 'car-wagon', 'car-suv', 'car-minibus']);
+      if (rnd() < 0.82) put(v, '', x - 4, 26.4, { way: true, y: 0.12 });
+      x -= 10 + rnd() * 9;
+    }
+    for (let k = 0; k < 5; k++)
+      put(any(['car-sedan', 'car-hatch', 'car-van']), '', -20 - k * 33 - rnd() * 12, -18.4, { way: true, y: 0.12 });
+    put('port-stuff', 'anchor', -98, 34, { y: 0.1 });
+    put('port-stuff', 'nets', 2, 36, { y: 0.1 });
+    put('port-stuff', 'boat', -16, 42, { y: 0.1 });
+    put('port-stuff', any(['crates', 'cable']), -34, 34, { y: 0.1 });
+    put('port-stuff', 'drums', -1, 62, { y: 0.1 });
+    put('front-yard', 'parking', -142, 68, { y: 0.1 });
+    for (const z of [-32.6, -27.4, -12.6, -7.4])
+      for (let i = 0; i < 18; i++)
+        if (rnd() < 0.3)
+          put(any(['car-sedan', 'car-hatch', 'car-wagon', 'car-suv']), '', -142 + d * (-22.1 + i * 2.6), 68 + z, {
+            y: 0.19,
+            ry: (any([-1, 1]) * Math.PI) / 2,
+          });
+    put('front-boxes', any(['a', 'b']), -66, 62, { y: 0.1 });
+    put('front-boxes', any(['a', 'b']), -92, 74, { y: 0.1 });
+    put('front-piles', '', -36, 66, { y: 0.1 });
+    put('front-depot', '', -44, 96, { y: 0.1 });
+    put('front-heaps', '', -82, 104, { y: 0.1 });
+    put('port-stuff', any(['crates', 'cable']), -12, 88, { y: 0.1 });
+    put('port-stuff', 'nets', 6, 84, { y: 0.1 });
+    put('port-stuff', any(['drums', 'cable']), -8, 112, { y: 0.1 });
+    put(any(['car-van', 'car-truck']), '', 1, 49, { way: true, y: 0.12 });
+
+    // --- on the water: the landing stage and its boats, the breakwater behind the ship, what is moored in its lee
+    put('port-pontoon', '', EDGE + 24, 40, { way: true, sea: 0.25 });
+    put('boat-fishing', '', EDGE + 21, 45, { way: true, sea: 1 });
+    put('boat-small', 'motor', EDGE + 37, 43, { way: true, sea: 1 });
+    put('boat-fishing', '', EDGE + 32, 34.6, { sea: 1 });
+    put('boat-small', 'row', EDGE + 43.6, 42.6, { way: true, sea: 1 });
+    const n = Math.ceil((SLIP + shipLen() + 60) / 50);
+    for (let k = 0; k < n; k++) put('port-mole', '', 25 + k * 50, MOLE, { y: LOW });
+    put('port-light', on ? 'green' : 'red', n * 50, MOLE, { y: LOW });
+    put('boat-barge', 'tug', 104, MOLE + 9.5, { way: true, sea: 0.8 });
+    for (let k = 170; k < n * 50 - 20; k += 45 + rnd() * 50)
+      put(any(['boat-fishing', 'boat-small', 'boat-fishing']), any(['sail', 'motor']), k, MOLE + 10 + rnd() * 2, {
+        way: rnd() < 0.5,
+        sea: 1,
+      });
+    for (let k = 120; k < n * 50; k += 90 + rnd() * 80) put('boat-small', 'sail', k, -96 - rnd() * 30, { sea: 1.2 });
+    put('port-buoy', on ? 'red' : 'green', n * 50 + 40, 30, { sea: 1.5 });
+    put('port-buoy', on ? 'green' : 'red', n * 50 + 40, -44, { sea: 1.5 });
   }
   function leave(p) {
     for (const u of p.units || []) lose(u.mesh);
-    p.units = null;
+    p.units = p.todo = null;
   }
   function update(p, dt) {
     if (!p.port) return;
@@ -301,8 +375,18 @@ const STRAIT = (() => {
     else if (far > 2200 && p.units) leave(p);
     if (!p.units) return;
     const here = ship && (p.way === 'on' ? ship.at === 'a' : ship.at === 'b' || (ship.at === 'sea' && ship.open > 0));
-    for (const u of p.units)
-      u.tick(dt, u.name === 'ferry-slip' ? { t: T, open: here ? ship.open : 0 } : { ...u.st, t: T });
+    for (let k = 0; k < 2 && p.todo.length; k++) {
+      p.todo.shift()();
+      SKY.fresh();
+    }
+    p.units.forEach((u, i) => {
+      if (u.name === 'ferry-slip') u.tick(dt, { t: T, open: here ? ship.open : 0 });
+      else if (u.name === 'port-crane') u.tick(dt, { ...u.st, t: T });
+      else if (u.bob) {
+        u.mesh.position.y = u.y + u.bob * 0.09 * Math.sin(T * 0.9 + i * 1.7);
+        u.mesh.rotation.x = u.bob * 0.018 * Math.sin(T * 0.7 + i * 2.3);
+      }
+    });
   }
 
   /* ---------- the ship ---------- */

@@ -682,7 +682,12 @@ const COUNTRY = (() => {
       const byTown = town(i);
       if (byTown && !placeOf(i)) {
         // (before a border post the land is left alone: js/border.js)
-        for (let n = 0; n < 14; n++) bush(xa + rnd() * SEG, NEAR + 6 + Math.pow(rnd(), 1.3) * 60);
+        // (nor does anything grow out of a ferry's quay)
+        for (let n = 0; n < 14; n++) {
+          const x = xa + rnd() * SEG,
+            z = NEAR + 6 + Math.pow(rnd(), 1.3) * 60;
+          if (!LINE.places.some(p => p.port && Math.abs(s.x0 + x - p.x) < p.half + 3)) bush(x, z);
+        }
       } else if (what[i]) built(what[i], i, low, bush);
       else if (byTown || !['wild', 'meadow', 'oasis', 'camp'].includes(s.kind)) {
         // fields: up to 200 m of a crop, a low one before a high one; by a town a fence before them (no small

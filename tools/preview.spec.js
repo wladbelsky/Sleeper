@@ -1570,6 +1570,8 @@ for (const [name, q, a, b, stage, run] of [
    bridge's first spans, 'stay': its stayed one —: -g strait- */
 for (const [name, q, a, b, stage, run] of [
   ['strait-come', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'come', 0],
+  ['strait-quay', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'quay', 0],
+  ['strait-quay-es', 'hour=16&ts=20&train=european:box:16', 'Barcelona,ES', 'Palma,ES', 'quay', 6],
   ['strait-roll', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'roll', 0],
   ['strait-stand', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'stand', 5],
   ['strait-sail', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'sail', 45],
@@ -1602,6 +1604,7 @@ for (const [name, q, a, b, stage, run] of [
           x = () => TRAIN.st.x,
           is = {
             come: () => S() && x() > L().x0 - 60,
+            quay: () => S() && x() > L().x0 + 20,
             roll: () => S() && x() > L().x0 + 190,
             stand: () => S() && STRAIT.aboard(),
             sail: () => S() && S().at === 'sea',

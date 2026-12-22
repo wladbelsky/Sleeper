@@ -641,6 +641,7 @@ test('the land kit: a turbine turns, a pumpjack nods, a crane slews; vehicles, b
   expect(r.groups.fauna).toBe(10);
   expect(r.groups.sky).toBe(3);
   expect(r.groups.water).toBe(5);
+  expect(r.groups.port).toBe(7);
   // every style has its fleet
   expect(r.fleets).toEqual(r.styles);
 });
