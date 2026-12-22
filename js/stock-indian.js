@@ -1,6 +1,6 @@
 'use strict';
 /* Rolling stock of the Indian theme: broad and bright — blue coaches with a paler band, bars across every open
-   window, people standing in the doors; a cattle guard under every locomotive's nose; side buffers and a screw
+   window, doors that stand open; a cattle guard under every locomotive's nose; side buffers and a screw
    coupling on what carries people, the centre coupler on what carries goods, both on the locomotives. Original
    designs after the families that run there — no class, works or railway is copied. Gauge 1676 mm, envelope
    3.4 × 4.7 m. This file: what the theme shares, and its locomotives. */
@@ -38,26 +38,6 @@ const IND = { G: 1.676, BUF: 0.62, CPL: 0.45, CY: 1.1 };
       K.lamp(s * z, y, 0.08, 0xfff1cf, white, 0.9, 0.014);
       K.lamp(s * (z - 0.22), y, 0.065, 0xff2a1a, red, 1, 0.014);
     }
-  };
-  /* someone standing at (x, y) on a side wall, leaning out of it (in a `side` frame); `sit`: sitting on the step */
-  IND.SHIRTS = [0xd9d6cc, 0xc0392b, 0x2a7fc0, 0xe2b72c, 0x3a7a4c, 0xd97a2c, 0x8f2f6a, 0x6fa3d8];
-  IND.person = (K, x, y, col, sit = false) => {
-    const z = sit ? 0.2 : 0.14;
-    K.ink(0x2c2e36);
-    if (sit)
-      K.slab(x - 0.12, x + 0.12, y - 0.42, y + 0.02, z + 0.02, z + 0.2).slab(
-        x - 0.12,
-        x + 0.12,
-        y,
-        y + 0.14,
-        z - 0.16,
-        z + 0.2
-      );
-    else K.slab(x - 0.11, x + 0.11, y, y + 0.8, z - 0.1, z + 0.08);
-    const t = sit ? y + 0.14 : y + 0.8;
-    K.ink(col).slab(x - 0.17, x + 0.17, t, t + 0.56, z - 0.12, z + 0.1);
-    K.ink(0x8a5a3a).cyl([x, t + 0.58, z], [x, t + 0.8, z], 0.1, 0.09, 6, true);
-    K.ink(0x1c1a19).cyl([x, t + 0.74, z - 0.01], [x, t + 0.82, z - 0.01], 0.105, 0.08, 6, true);
   };
   const paint = K => z => {
     if (z === 'roof') K.ink('roof');

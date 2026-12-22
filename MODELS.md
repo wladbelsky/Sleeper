@@ -75,7 +75,7 @@ Every theme has its gauge (car widths follow it), 2–4 locomotives, a passenger
 | European | 1435 | 2.9 × 4.3 m | short, clean, **round** (roofs, fronts), white / blue / red bands, pantographs everywhere |
 | North American | 1435 | 3.3 × 6.2 m (double stack) | very long freights, big hoods, yellow / grey / black |
 | East Asian | 1435 (China, high-speed) / 1067 (Japan) | 3.4 × 4.8 m / 2.95 × 4.1 m | sleek, white with a colour band, precise |
-| Indian | 1676 | 3.4 × 4.7 m | bright (blue / red / maroon / cream), barred windows, people at the doors |
+| Indian | 1676 | 3.4 × 4.7 m | bright (blue / red / maroon / cream), barred windows, open doors (no figures in them) |
 
 **Locomotives** (each: cab(s) with windows, headlights, marker lights; roof equipment; bogies with wheelsets visible
 through the frame; a driver silhouette in the cab; animated: wheels, pantograph up/down where electric, exhaust
@@ -103,7 +103,7 @@ seen through lit windows at night; diaphragms between cars):
 - North American: double-deck long-distance coach, sleeper, diner, **sightseeing car** with glass roof, baggage car.
 - East Asian: EMU intermediate cars (from the high-speed and commuter sets); Chinese-style long-distance coach (green
   / red with a yellow band), sleeper.
-- Indian: general (crowded, people at the open doors and on the steps), sleeper class (barred windows), AC coach
+- Indian: general (its doors open; no people in them — the user, 2026-12-22), sleeper class (barred windows), AC coach
   (tinted windows, sealed), pantry car, guard / luggage van.
 
 **Freight cars** (with **visible loads** that change with `load` 0–1 — empty, loaded — and that are loaded / unloaded
@@ -233,8 +233,7 @@ camera's distance, not copied blind.
      with its row of small containers, the tank wagon, the flat wagon, the coal gondola, the boxcar, the covered
      hopper, the enclosed car carrier. Envelope 3.4 × 4.8 m.
    - **Indian** ✅ — `js/stock-indian*.js`, broad gauge: the passenger Co-Co electric, the long-hood Co-Co diesel
-     (a cattle guard under each); the general coach and the sleeper (doors open, people standing in them and on the
-     steps — a bone, so an empty train carries none —, bars across the windows), the air-conditioned coach, the pantry
+     (a cattle guard under each); the general coach and the sleeper (doors open, bars across the windows), the air-conditioned coach, the pantry
      car, the guard's and luggage van with the last vehicle's cross; the open wagon, the covered van, the tank wagon,
      the container flat, the four-wheel brake van. Passenger stock on buffers and a screw coupling, goods stock on the
      centre coupler, locomotives on both. Envelope 3.4 × 4.7 m.

@@ -1,6 +1,6 @@
 'use strict';
 /* Passenger cars of the Indian theme (see js/stock-indian.js for the theme), one builder: the general coach (its
-   doors stand open and people ride in them), the sleeper (bars across every window), the air-conditioned coach
+   doors stand open), the sleeper (bars across every window), the air-conditioned coach
    (sealed, tinted), the pantry car, the guard's and luggage van with the cross of a train's last vehicle on its end. */
 (() => {
   const G = IND.G,
@@ -17,8 +17,8 @@
     Y = { f: 1.22, sole: 1.44, b0: 2.08, b1: 2.18, w1: 3.06, cant: 3.3, top: 3.94 };
   const row = (n, pitch, w, { x = 0, ...o } = {}) =>
     Array.from({ length: n }, (_, k) => ({ x: x + (k - (n - 1) / 2) * pitch, w, ...o }));
-  /* o: win(s) → the windows [{ x, w, y0, y1, mode, bars, tint }]; open: the doors stand open and people ride in them
-     (else they are shut, and slide when asked); ends: which ends have doors; side(K, s, doors); tail: the cross of
+  /* o: win(s) → the windows [{ x, w, y0, y1, mode, bars, tint }]; open: the doors stand open (else they are shut,
+     and slide when asked); ends: which ends have doors; side(K, s, doors); tail: the cross of
      the last vehicle on the end at −X; roof(K, ring); under(K) */
   function coach(K, o) {
     const ring = K.section({
@@ -32,8 +32,7 @@
         tumble: 0.06,
         tumbleY: Y.sole,
       }),
-      doors = [],
-      people = o.open ? K.bone('people', [0, 0, 0]) : 0;
+      doors = [];
     PARTS.hood(K, ring, -X, X, (z, end) => {
       if (z === 'roof') K.ribs('roof', 0.7, RIB.x, 0.3);
       else if (z === 'floor' || z === 0) K.ink('frame');
@@ -68,19 +67,7 @@
           K.ink('trim', KIND.metal);
           PARTS.grab(K, a - 0.1, Y.sole + 0.3, Y.sole + 1.4);
           PARTS.grab(K, c + 0.1, Y.sole + 0.3, Y.sole + 1.4);
-          if (o.open) {
-            // someone in the doorway, sometimes someone on the step
-            K.rig(people, () => {
-              IND.person(
-                K,
-                a + 0.26 + 0.28 * K.rnd(),
-                Y.sole + 0.02,
-                IND.SHIRTS[Math.floor(K.rnd() * IND.SHIRTS.length)]
-              );
-              if (K.rnd() < 0.6)
-                IND.person(K, c - 0.2, 1.02, IND.SHIRTS[Math.floor(K.rnd() * IND.SHIRTS.length)], true);
-            });
-          } else {
+          if (!o.open) {
             const b = K.bone('door', [0, 0, 0]);
             doors.push({ b, dx: e > 0 ? -0.84 : 0.84, dz: s * 0.05 });
             K.rig(b, () => {
@@ -157,8 +144,6 @@
           b[d.b].z = d.dz * Math.min(1, st.doors * 4);
           b[d.b].x = d.dx * Math.max(0, (st.doors - 0.2) / 0.8);
         }
-        // (an empty train carries nobody in its doors)
-        if (people) b[people].sx = b[people].sy = b[people].sz = st.load > 0.05 ? 1 : 0;
       },
     };
   }
