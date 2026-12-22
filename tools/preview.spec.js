@@ -513,6 +513,8 @@ const MODELS = [
     name: 'town-african-high',
     q: 'm=none&i=town-african:block-low@a,town-african:block-mid@b,town-african:block-high@c,town-african:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
   },
+  { name: 'town-landmarks-a', q: 'm=none&i=town-russian:landmark@c,town-northern:landmark@a,town-mediterranean:landmark@b,town-american:landmark@a,town-latin:landmark@b&az=70&el=10&d=200&look=0,12,-16&hour=11&gap=8' },
+  { name: 'town-landmarks-b', q: 'm=none&i=town-chinese:landmark@a,town-japanese:landmark@a,town-indian:landmark@b,town-arabian:landmark@a,town-african:landmark@b&az=70&el=10&d=200&look=0,12,-16&hour=11&gap=8' },
   {
     name: 'town-night',
     q: 'm=none&i=town-russian:block-mid,town-chinese:block-high,town-american:tower,town-northern:house-c,town-latin:shop&az=66&el=10&d=300&look=0,20,-16&hour=22.6&gap=6',
