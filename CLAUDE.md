@@ -325,7 +325,9 @@ what was done, and what comes next — and wait for their word before the next s
    own seed — layers, rows along streets, the skyline, the landmark —, instanced; `models.html?city=russian:city`).
    2.7 the land kit, **part 1 ✅**: vegetation (`js/flora.js`) and a town dressed with it — trees along the
    streets and in the gardens by the style, fences and beds between houses, a side street every other segment.
-   Next: part 2 roads and road vehicles; part 3 industry, water and boats; part 4 animals, things in the sky.
+   Next: part 2 roads and road vehicles; part 3 industry, water and boats; part 4 animals, things in the sky;
+   **part 5 (the user, 2026-12-22: "put it in the plan")**: the seasons of what grows — bare and snow-laden trees
+   beside the autumn and blossom there are —, and fields as things: crops in rows, vineyards, paddies.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

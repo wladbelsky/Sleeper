@@ -376,3 +376,5 @@ so that thousands of unique buildings need not be modelled. What was found:
      Left: seasons (autumn and blossom are liveries already; bare and snow are not), crops and vineyards as
      fields, the land's own woods still drawn with js/land.js's two shapes (stage 4 swaps them);
    - part 2 — roads and road vehicles; part 3 — industry, water and boats; part 4 — animals, things in the sky.
+   - part 5 — the seasons (bare trees, trees under snow; the land's colours with them) and fields as things
+     (crops in rows, vineyards, rice paddies in water).

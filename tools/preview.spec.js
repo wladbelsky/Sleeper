@@ -575,6 +575,22 @@ const MODELS = [
     name: 'flora-trees-b',
     q: 'm=none&i=tree-spruce:b,tree-pine:b,tree-birch:b,tree-oak:b@autumn,tree-oak:a@blossom,tree-poplar:b,tree-cypress:b,tree-palm:b,tree-acacia:b,tree-bamboo:b&az=80&el=8&d=60&look=0,6,-14&hour=16&gap=2',
   },
+  {
+    name: 'cam-village',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=russian:village&s=-300,300&view=cruise&hour=13',
+  },
+  {
+    name: 'cam-village-b',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=russian:village&s=-300,300&view=cruise&mx=-60&hour=18.5',
+  },
+  {
+    name: 'cam-suburb',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=russian:city&s=1300,1900&view=cruise&hour=13&mx=1600&look=1600,12,0',
+  },
+  {
+    name: 'cam-town',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=northern:town&s=-400,400&view=cruise&hour=13&mx=-40',
+  },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {
