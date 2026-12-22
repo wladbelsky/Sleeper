@@ -68,6 +68,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/station-city.js` | the station of a city (300k–1M): near platform · the line's two tracks · an island platform · tracks 3 and 4 (the station's own rails) · the side platform · the building. Units: `station-city` (75 m: all of that and the building put together from blocks by the style's rule — `CITY` — the island's canopy, the departure board), `station-wide` (25 m of platforms and tracks; `st.canopy: 0` no roof), `station-cross` (the way across: a footbridge from the station's side to the island, or a subway's stair wells; to the near platform a subway or boards, never a bridge), `station-people` (people waiting, laid over a platform unit; `st.crowd` 0–1); `STATION.yard(K, S, x0, x1, n)`: the platforms and tracks of a station with n more pairs of tracks |
 | `js/station-big.js` | the great stations: `station-big` (1–5M: eight tracks, 100 m) and `station-hub` (> 5M: twelve, 125 m) — the platforms, their roof by `STYLE[k].shed` (`arch`: a vault of iron and glass, two over a hub; `slab`: one flat roof on tall columns; `canopies`), subways, and the building (`GRAND`: the style's blocks grown, a tower in stages, a campanile, a great dome, minarets) — and `station-big-hall` / `station-hub-hall` (25 m of platforms under the roof); `st.end` 'w' / 'e' closes a vault's end with a screen |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
+| `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf` |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of 4 / 8 / 12 / 16 tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower; on the yard's first two tracks), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
@@ -91,7 +92,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=38`.
+  (WE's CEF caches aggressively). Current: `v=39`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -361,11 +362,15 @@ what was done, and what comes next — and wait for their word before the next s
    **Part 5 ✅**: the seasons of what grows (a town's `season`: leaves turned, shed — a `bare` variant —, the
    evergreens under snow, blossom) and `field` (wheat, maize, rape, stubble, ploughed earth, a vineyard, a
    paddy, hay). **2.7 is done.** Left of stage 2: the landmark trial and the check on a real GPU.
-3. **Train & consist editor** — **part 1 ✅**: `js/consist.js` (five themes, seven presets, 2–30 cars; a list made by
-   hand is checked), `TRAIN.set` changes the train on the run without a leak, a freight gathers way and brakes
-   slower than a passenger train, the couplings' play runs out and in from the locomotive back; properties
-   `traintheme` / `trainpreset` / `traincars`; what comes the other way is of the same theme. Part 2: the depot
-   panel (add / remove / reorder by hand), theme `auto` waits for stage 6. Plan as written: the real consist on the track (bogies on the rails, couplers, slack, speed profile),
+3. **Train & consist editor** ✅ — `js/consist.js` (five themes, seven presets, 2–30 cars; a list made by hand is
+   checked), `TRAIN.set` changes the train on the run without a leak; a freight gathers way and brakes slower, the
+   couplings' play runs out and in from the locomotive back, every vehicle sways on its springs. **One's own train
+   is the user's, put together in the depot panel** (`js/depot.js`, the button "Train": the row of vehicles, a
+   selected one moved / turned / given its next cargo or paint / taken out, the catalogue by theme and by kind,
+   a whole train by a preset) — kept in `STORE` 'train'; **no Wallpaper Engine properties for it** (the user,
+   2026-12-22: "through the settings it would be too involved"), and themes may be mixed. **The traffic is the
+   country's** (`CONSIST.themeOf(iso, continent)`): what comes the other way in Europe is European whatever one's
+   own train is. Plan as written: the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
    both), braking into a stop and the camera rising ahead of it, dwell, loading and unloading, split-flap board (local

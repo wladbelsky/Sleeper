@@ -262,6 +262,20 @@ so that thousands of unique buildings need not be modelled. What was found:
   the scene — **at the end of stage 2, after all its sub-stages**; the downloads it needs (pictures, a model's
   weights) are agreed with it.
 
+- **The trial was run (the helper session on the RTX 5080, 2026-12-22)** on ten landmarks — St Isaac's, Tower
+  Bridge, the Colosseum, the Empire State, Bellas Artes, the Oriental Pearl, Osaka castle, Charminar, the mosque
+  of Muhammad Ali, KICC — in the cruise view by day, at dusk and by night:
+  - *photograph cut out*: ~62 KB a landmark; the model cut six of ten cleanly; lit as it was taken, dark by
+    night, the street's perspective, out of the style; nine of ten CC BY / BY-SA;
+  - *outline*: ~3.4 KB, 110–760 triangles; whole in the haze and known, but it inherits the cut's and the
+    perspective's faults, and its random windows light where there are none;
+  - *model on the kit*: ~2.1 KB of code, 525–7457 triangles, one draw; our light, dusk, windows and style, turned
+    any way; built from memory and published sizes — likeness to be checked against photographs.
+  Its finding about the place: behind a town's rows a landmark is hardly seen (in the high pose not at all) — it
+  needs a plot of its own in the first rows (where the style's generic landmark stands), and close by only the
+  model works. Its recommendation: models, about a hundred of the best known, the style's generic landmark for
+  the rest. **Not decided: the user's call** (the trial's files are with the helper, not in the repository).
+
 ## 7. Showroom, review, tests
 
 - `models.html`: every builder in a row on the wallpaper's track, a camera like the wallpaper's (and a free orbit), switches

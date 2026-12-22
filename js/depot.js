@@ -133,8 +133,9 @@ const DEPOT = (() => {
       )}${btn('remove', '', 'Take out', !v)}</div>` +
       `<div class="row tabs">${Object.keys(CONSIST.THEMES)
         .map(k => btn('tab', k, CONSIST.THEMES[k].title, false, k === tab ? 'on' : ''))
-        .join('')}</div>` +
-      `<div class="row presets">${CONSIST.PRESETS.map(k => btn('preset', k, CONSIST.TITLES[k])).join('')}</div>` +
+        .join('')}<span class="gap"></span><span class="t">A whole train:</span>${CONSIST.PRESETS.map(k =>
+        btn('preset', k, CONSIST.TITLES[k])
+      ).join('')}</div>` +
       `<div class="cat">${section('Locomotives and sets', S.locos)}${section('Coaches', S.pass)}${section('Wagons', S.freight)}</div>`;
   }
 

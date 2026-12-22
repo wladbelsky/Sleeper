@@ -21,6 +21,8 @@ More trains, stations and the rest of the scenery come in the next stages (see `
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Runs while closed, up to | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
 
+**Your train.** The **Train** button opens the depot: the train as a row of vehicles, a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian), and whole trains by a click (express, night train, fast train, mixed freight, coal and ore, tank train, containers). Add, take out, reorder, turn round, change the cargo or the paint — the train changes at once, under way too. The trains you meet are those of the country you are in.
+
 In a browser: the ⚙ drawer, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?seed=N`.
 
 ## Running it

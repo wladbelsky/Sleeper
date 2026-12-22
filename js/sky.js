@@ -107,19 +107,17 @@ const SKY = (() => {
     const stands = T === CAST.was,
       off = P0.copy(target).applyMatrix4(K.inv).sub(K.c);
     CAST.was = T;
-    if (
-      !(
-        stands ||
-        CAST.fresh ||
-        T - CAST.at >= SHADOW.EVERY ||
-        T < CAST.at ||
-        Math.abs(off.x) > M ||
-        Math.abs(off.y) > M ||
-        K.dir.dot(toSun) < SHADOW.JUMP ||
-        CAST.origin !== ORIGIN.x ||
-        CAST.built !== LAND.STATS.built
-      )
-    )
+    if (!(
+      stands ||
+      CAST.fresh ||
+      T - CAST.at >= SHADOW.EVERY ||
+      T < CAST.at ||
+      Math.abs(off.x) > M ||
+      Math.abs(off.y) > M ||
+      K.dir.dot(toSun) < SHADOW.JUMP ||
+      CAST.origin !== ORIGIN.x ||
+      CAST.built !== LAND.STATS.built
+    ))
       return;
     // laid ahead by half of what was travelled since the last time
     const x = target.x + ORIGIN.x,

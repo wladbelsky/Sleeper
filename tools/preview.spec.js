@@ -26,6 +26,20 @@ const SHOTS = [
     to: ['Saint Petersburg', 'RU'],
     run: 40,
   },
+  {
+    name: 'depot-panel',
+    query: 'hour=14&ts=60&train=soviet:mixed:12',
+    to: ['Saint Petersburg', 'RU'],
+    run: 40,
+    depot: 3,
+  },
+  {
+    name: 'depot-panel-west',
+    query: 'hemi=W&hour=10&ts=60&train=american:express:9',
+    to: ['Los Angeles', 'US'],
+    run: 60,
+    depot: 0,
+  },
   { name: 'high-standing', query: 'hour=12', run: 3 },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
 ];
@@ -37,6 +51,10 @@ for (const s of SHOTS)
       ([s]) => {
         if (s.to) JOURNEY.go(WORLD.byName(s.to[0], s.to[1]).id);
         __t.sim(s.run);
+        if (s.depot) {
+          DEPOT.open(true);
+          document.querySelector('#depot .car[data-arg="' + s.depot + '"]').click();
+        }
         HUD.update(true);
         MAP.draw();
         __t.render();
