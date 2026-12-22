@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → train → depot → line → camera → lens → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → terminal → train → depot → line → camera → lens → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -70,6 +70,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/line.js` | `LINE`: the towns of the route laid along the visible track — a city of the route becomes a **place** (its metres `x`, its size by its people, its style by its country: `styleOf`) when the journey says it is near; its town in stretches of 400 m (`CITY.make`, built ahead of the camera, let go behind), its station (a row of the style's units by the size), the land level under it (`LAND.zone`); `stopX()`: where the nose is to stand — the train brakes to it |
 | `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `LENS.sharp(mesh)` keeps a mesh in focus however far (a city's landmark: a layer of its own, drawn once more and laid back over the blur); `CFG.dof`, `?dof=0` |
+| `js/terminal.js` | `TERMINAL`: which freight terminal a wagon belongs to (`of`, by its cargo or its kind: container / bulk / grain / oil / timber / cars / goods), what happens to the loads there (`turn`: the loaded unloaded, or the empty loaded), a terminal's units, a yard's row of modules by a place's size and by chance (`yard`) |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf` |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
@@ -94,7 +95,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=47`.
+  (WE's CEF caches aggressively). Current: `v=48`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -388,9 +389,17 @@ what was done, and what comes next — and wait for their word before the next s
    **A city's own landmark** (280 cities, the helper session builds them: js/landmarks.js + js/landmark-*.js,
    `LANDMARKS.of(city)` → a thing's name; true size in metres, front toward +z, any width): one mesh far behind the
    town (`LINE` `buildLandmark`: 650 m … 4.5 km by its height), the style's generic one stays among the houses.
-   (`CITY` `o.landmark` can set one in the first rows instead — not used.) Left: part 2
-   — what a station is by the consist (freight terminals, yards, depots by `INFRA.deadEnds`), cargo changed at a
-   freight station, dwell with people and loading; part 3 — the split-flap board, the line strip, villages and
+   (`CITY` `o.landmark` can set one in the first rows instead — not used.) **Part 2 ✅ — a place by the train** (`LINE` `layout`): rows of units along the line — the station where the
+   coaches come to stand, the terminal of the cargo most of the wagons carry where those stand (a unit a 100 m of
+   them, three at most; a train with no coaches: the station out of its way), a yard beyond (4–16 tracks, its
+   length, a hump, a depot, a fuelling point or a throat at its end by the place's size and by chance), buffer
+   stops by `INFRA.deadEnds`; the town gives way to each (`CITY` `o.clear`). A train changed in the depot panel
+   has the places ahead laid anew (`LINE.refit`). People wait where the coaches stop and thin out while the train
+   stands. **At its terminal a wagon's cargo changes by itself** (`TERMINAL.turn`, `LINE` `work`): wagon after
+   wagon for most of the stop, the terminal at work (`st.work`), the frame's middle on the terminal
+   (`LINE.frameX`); the train's list is kept as the depot's is; a train that stood there when the wallpaper began
+   is left alone. The stop's clock runs once the train stands (at a high time scale the journey is there first).
+   Left: part 3 — the split-flap board, the line strip, villages and
    fields between towns. Plan as written:  stations by population and by consist (passenger / freight terminal by cargo /
    both), braking into a stop and the camera rising ahead of it, dwell, loading and unloading, split-flap board (local
    script + Latin), the line strip; visible vs geographic progress, stretch compression at high time scales.

@@ -106,3 +106,127 @@ test('a town round the station the train starts at; it runs to the next, brakes 
   ]);
   expect(r.sizes).toEqual(['town', 'city', 'big', 'metropolis']);
 });
+
+test('a goods train stops at the terminal of its cargo, and the cargo changes there by itself; a yard ends in buffer stops', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&ts=240&train=soviet:bulk:12&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    const out = {};
+    JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
+    __t.sim(1);
+    // (the train stood at Tver when the wallpaper began: nothing happens to its load there)
+    out.start = { job: !!LINE.places[0].job, cargo: TRAIN.vehicles().map(v => v.cargo) };
+    for (let k = 0; k < 600 && !(JOURNEY.st.phase === 'arrived' && TRAIN.st.v === 0); k++) __t.sim(2);
+    const p = LINE.places.find(q => WORLD.cities[q.city].name === 'Saint Petersburg');
+    __t.sim(1);
+    const wag = TRAIN.vehicles().filter(v => v.def.kind === 'freight'),
+      mid = TRAIN.st.x - p.x - (wag[0].mesh.position.x + wag[wag.length - 1].mesh.position.x) / -2;
+    out.at = {
+      term: p.lay.term,
+      rows: p.lay.rows.map(r => [
+        r.kind,
+        Math.round(r.x0),
+        Math.round(r.x1),
+        r.units.map(u => u.name + ':' + u.variant),
+      ]),
+      job: !!p.job,
+      ops: p.job ? p.job.ops.length : 0,
+      loads: wag.map(v => v.load),
+      // the middle of the wagons against the middle of the terminal
+      off: p.lay.term
+        ? Math.abs(
+            TRAIN.st.x -
+              p.x +
+              (wag[0].mesh.position.x + wag[wag.length - 1].mesh.position.x) / 2 -
+              (p.lay.term.x0 + p.lay.term.x1) / 2
+          )
+        : null,
+      clear: p.o.clear.length,
+      buffers: (p.units || []).filter(u => u.name === 'track-buffer').length,
+      people: (p.units || []).filter(u => u.name === 'station-people').length,
+    };
+    __t.sim(25);
+    out.mid = { loads: wag.map(v => v.load ?? 1), work: p.units.find(u => u.row === 'terminal').st.work };
+    __t.sim(30);
+    __t.render();
+    out.end = {
+      job: !!p.job,
+      loads: wag.map(v => v.load ?? 1),
+      list: TRAIN.list().map(v => v.cargo),
+      kept: ((STORE.get('train') || {}).custom || []).map(v => v.cargo),
+      err: __t.glError ? __t.glError() : 0,
+    };
+    // every place's yard: what ends there ends in a buffer stop, and nothing of a row lies over another
+    out.overlap = LINE.places.some(q =>
+      q.lay.rows.some((a, i) => q.lay.rows.some((b, j) => j > i && a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1))
+    );
+    return out;
+  });
+  expect(r.start.job).toBe(false);
+  expect(new Set(r.start.cargo.filter(Boolean)).size).toBe(1);
+  // a bulk loader where the wagons stand, a unit for every 100 m of them
+  expect(r.at.term.kind).toBe('bulk');
+  expect(r.at.term.cargo).toBe(r.start.cargo.find(Boolean));
+  expect(r.at.off).toBeLessThan(2);
+  expect(r.at.job).toBe(true);
+  expect(r.at.ops).toBe(12);
+  expect(r.at.clear).toBe(r.at.rows.length);
+  expect(r.overlap).toBe(false);
+  // half-way: the first wagons are empty, the last still full, the terminal at work
+  expect(r.mid.loads[0]).toBeLessThan(0.05);
+  expect(r.mid.loads[11]).toBe(1);
+  expect(r.mid.work).toBeGreaterThan(1);
+  // done: every wagon empty, and so the train is kept
+  expect(r.end.job).toBe(false);
+  for (const l of r.end.loads) expect(l).toBe(0);
+  expect(r.end.list.filter(c => c === 'none').length).toBe(12);
+  expect(r.end.kept).toEqual(r.end.list);
+  console.log(JSON.stringify(r.at.rows));
+});
+
+test('empty wagons are loaded at their terminal; a train changed on the way has the station ahead laid anew', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&ts=240&train=soviet:express:9&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    const out = {};
+    JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
+    __t.sim(20);
+    for (let k = 0; k < 600 && !LINE.places.some(q => WORLD.cities[q.city].name === 'Saint Petersburg'); k++)
+      __t.sim(2);
+    const p = LINE.places.find(q => WORLD.cities[q.city].name === 'Saint Petersburg');
+    out.before = { term: p.lay.term, sig: p.lay.sig };
+    // on the way: a goods train of empty flats and gondolas
+    TRAIN.set({
+      custom: [
+        { name: 'sov-freight-diesel' },
+        ...Array.from({ length: 8 }, (_, i) => ({ name: i < 6 ? 'sov-flat' : 'sov-gondola', cargo: 'none' })),
+      ],
+    });
+    out.after = {
+      term: p.lay.term && p.lay.term.kind,
+      changed: p.lay.sig !== out.before.sig,
+      geo: __t.geometries ? 0 : 0,
+    };
+    for (let k = 0; k < 600 && !(JOURNEY.st.phase === 'arrived' && TRAIN.st.v === 0); k++) __t.sim(2);
+    __t.sim(56);
+    __t.render();
+    out.end = {
+      cargo: TRAIN.vehicles()
+        .filter(v => v.def.kind === 'freight')
+        .map(v => v.cargo),
+      loads: TRAIN.vehicles().map(v => v.load ?? 1),
+      off: Math.abs(TRAIN.st.x - LINE.stopX()),
+    };
+    return out;
+  });
+  expect(r.before.term).toBe(null);
+  expect(r.after.term).toBe('container');
+  expect(r.after.changed).toBe(true);
+  expect(r.end.off).toBeLessThan(0.5);
+  // the six flats carry containers now (or what else a container terminal deals in), the gondolas are as they were
+  for (const c of r.end.cargo.slice(0, 6)) expect(c).toMatch(/^c\d/);
+  expect(r.end.cargo.slice(6)).toEqual(['none', 'none']);
+  for (const l of r.end.loads) expect(l).toBe(1);
+});

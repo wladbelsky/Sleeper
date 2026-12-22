@@ -17,7 +17,8 @@
    `CITY.make(o, i0, i1)` turns the plans of segments i0 … i1 into one group: an instanced mesh for every kind and
    colour used (`KIT.instances`: the budget is draw calls, not buildings), the streets, the ground.
    o: { style, size, seed, landmark: the city's own (a thing's name), half: its half-length if not its size's, station: { half, depth } — what the station
-   takes of the centre's first rows }.
+   takes of the centre's first rows; clear: [{ x0, x1, depth }] instead of it — what a station, a yard, a terminal
+   take, wherever they stand along the line }.
    Nothing of it is placed in the wallpaper yet (stage 4); look at it in models.html?city=russian:city. */
 const CITY = (() => {
   const SEG = 100,
@@ -179,7 +180,14 @@ const CITY = (() => {
       fade = smoothstep(0, Math.max(0.2 * hh, Math.min(300, 0.5 * hh)), hh - Math.abs((i + 0.5) * SEG));
     const R = recipe(r, layer),
       st = o.station || STATION[size],
-      atStation = Math.abs((i + 0.5) * SEG) < st.half + SEG / 2,
+      // how deep the railway's own ground reaches here: the station's — or, laid by the line (js/line.js), whatever
+      // stands along this segment: `o.clear` [{ x0, x1, depth }], metres from the station's middle
+      need = o.clear
+        ? o.clear.reduce((m, c) => (c.x1 > i * SEG && c.x0 < (i + 1) * SEG ? Math.max(m, c.depth) : m), 0)
+        : Math.abs((i + 0.5) * SEG) < st.half + SEG / 2
+          ? st.depth
+          : 0,
+      atStation = need > 0,
       liveries = Object.keys(INFRA.DEFS['town-' + o.style].liveries),
       items = [],
       streets = [],
@@ -240,8 +248,7 @@ const CITY = (() => {
       const deep = deepOf(row),
         front = zs + ROAD,
         // (the station's building and its further tracks stand where the centre's first rows would)
-        taken =
-          (atStation && zs - ROAD < st.depth + 4) || k >= Math.max(1, Math.ceil(R.rows.length * (0.2 + 0.8 * fade)));
+        taken = (atStation && zs - ROAD < need + 4) || k >= Math.max(1, Math.ceil(R.rows.length * (0.2 + 0.8 * fade)));
       if (!taken) {
         streets.push(zs);
         // the landmark: once a city, in the first segment east of the station

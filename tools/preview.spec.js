@@ -49,6 +49,35 @@ const SHOTS = [
   { name: 'line-night', query: 'hour=22.5&ts=5', to: ['Saint Petersburg', 'RU'], run: 90 },
   { name: 'line-town', query: 'hour=15&ts=1&from=Tver,RU', to: ['Saint Petersburg', 'RU'], run: 75 },
   { name: 'line-town-edge', query: 'hour=15&ts=1&from=Tver,RU', to: ['Saint Petersburg', 'RU'], run: 150 },
+  {
+    name: 'line-freight',
+    query: 'hour=14&ts=240&from=Tver,RU&train=soviet:bulk:12',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    arrive: 22,
+  },
+  {
+    name: 'line-box',
+    query: 'hour=10&ts=240&from=Tver,RU&train=european:box:10',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    arrive: 30,
+  },
+  {
+    name: 'line-mixed',
+    query: 'hour=16&ts=240&from=Tver,RU&train=soviet:mixed:14',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    arrive: 30,
+  },
+  {
+    name: 'line-yard',
+    query: 'hour=13&ts=240&from=Tver,RU',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    arrive: 4,
+    yard: 1,
+  },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
 ];
 for (const s of SHOTS)
@@ -63,6 +92,12 @@ for (const s of SHOTS)
           for (let k = 0; k < 3000 && !(JOURNEY.st.phase === 'arrived' && TRAIN.st.v === 0); k++) __t.sim(1);
           __t.sim(s.arrive);
         }
+        if (s.yard) {
+          // (the frame moved along the line to the place's yard, from high up)
+          const p = LINE.places.find(q => q.lay.rows.some(r => r.kind === 'yard')),
+            r = p && p.lay.rows.find(q => q.kind === 'yard');
+          s.yardAt = r ? p.x + (r.x0 + r.x1) / 2 - ORIGIN.x : null;
+        }
         if (s.depot) {
           DEPOT.open(true);
           document.querySelector('#depot .car[data-arg="' + s.depot + '"]').click();
@@ -70,6 +105,13 @@ for (const s of SHOTS)
         if (s.depot) __t.sim(6);
         HUD.update(true);
         MAP.draw();
+        if (s.yardAt != null) {
+          const v = CAM.view;
+          v.position.set(s.yardAt - 150, 70, 240);
+          v.lookAt(s.yardAt, 0, -45);
+          LINE.update(0, v, Infinity);
+          LAND.update(v, Infinity);
+        }
         __t.render();
       },
       [s]

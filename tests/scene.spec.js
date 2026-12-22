@@ -42,7 +42,7 @@ test('the corridor streams: built ahead, let go behind, from a fixed pool; the o
       origin: ORIGIN.x,
     };
   });
-  expect(out.run).toBeGreaterThan(10000); // ten minutes at up to 120 km/h
+  expect(out.run).toBeGreaterThan(6000); // ten minutes at up to 120 km/h, less the stops it stands at
   expect(out.built).toBeGreaterThan(80);
   expect(out.slots).toBe(0);
   // (the land's pool is fixed; a town's templates are made once a kind and kept, its own ground let go with it)
@@ -50,7 +50,7 @@ test('the corridor streams: built ahead, let go behind, from a fixed pool; the o
   expect(out.prog).toBe(0);
   expect(out.covers).toBe(true);
   expect(Math.abs(out.camX)).toBeLessThan(2 * 2000 + 500);
-  expect(out.origin).toBeGreaterThan(8000);
+  expect(out.origin).toBeGreaterThan(4000);
 });
 
 test('the camera rises while the train stands, and comes down under way', async ({ wp }) => {

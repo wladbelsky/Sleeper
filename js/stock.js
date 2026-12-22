@@ -938,6 +938,7 @@ const STOCK = (() => {
       const v = make(q.name, { livery: q.livery ?? o.livery, cargo: q.cargo, seed: (o.seed || 0) + i * 0.37 + 0.11 });
       v.flip = !!q.flip;
       v.load = q.load;
+      v.item = q.item; // (which entry of the list it stands for: js/train.js)
       // its front coupler (or, turned round, its rear one) at −off
       v.mesh.rotation.y = v.flip ? Math.PI : 0;
       v.mesh.position.x = -off - (v.flip ? -v.couplers[0] : v.couplers[1]);

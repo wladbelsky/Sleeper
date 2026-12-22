@@ -16,6 +16,7 @@ const TRAIN = (() => {
   let train,
     scene,
     kind = 'pass',
+    gen = 0,
     slack = [];
 
   /* the consist asked for (CFG.train: { theme, preset, cars } — or a list made by hand in the depot) */
@@ -24,9 +25,10 @@ const TRAIN = (() => {
     return c && c.ok ? c.list : CONSIST.list(CFG.train, CFG.seed);
   }
   function build() {
-    const list = listed();
+    const list = listed().map((q, item) => ({ ...q, item }));
     kind = CONSIST.kindOf(list);
     train = STOCK.consist(list, { seed: CFG.seed });
+    gen++;
     // every coupling stretched: a train that stands was brought to a stand under power
     slack = train.vehicles.map(() => 1);
     st.pull = 1;
@@ -45,6 +47,8 @@ const TRAIN = (() => {
     train.dispose();
     build();
     update(0);
+    // (the stations ahead are laid by what the train is: js/line.js)
+    if (typeof LINE !== 'undefined') LINE.refit();
   }
 
   /* the speed the journey asks for, in m/s on screen */
@@ -107,6 +111,9 @@ const TRAIN = (() => {
     head: () => st.x - ORIGIN.x,
     vehicles: () => train.vehicles,
     kind: () => kind,
+    /* the list it was built from (a copy), and how many times it has been built */
+    list: () => listed().map(q => ({ ...q })),
+    gen: () => gen,
     VMAX,
     brake: () => BRAKE[kind] * 0.7,
   };

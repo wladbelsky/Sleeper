@@ -49,8 +49,8 @@ const LINE = (() => {
   }
 
   /* the station of a place: a row of units of its style, by its size, long enough for the train */
-  function stationRow(size, trainLen) {
-    const n = k => Math.max(2, Math.min(k, Math.ceil((trainLen + 30) / 50)));
+  function stationRow(size, serve) {
+    const n = k => Math.max(2, Math.min(k, Math.ceil((serve + 30) / 50)));
     if (size === 'town')
       return [...Array(n(7)).fill('station-platform'), 'station-small', ...Array(n(7)).fill('station-platform')];
     if (size === 'city')
@@ -58,20 +58,169 @@ const LINE = (() => {
     const a = size === 'big' ? 'station-big' : 'station-hub';
     return [...Array(n(6)).fill(a + '-hall'), a, ...Array(n(6)).fill(a + '-hall')];
   }
-  function buildStation(p) {
-    const row = stationRow(p.size, TRAIN.length()),
-      units = row.map((name, i) => INFRA.make(name, { variant: p.style, seed: (p.city % 97) * 0.01 + i * 0.37 })),
-      total = units.reduce((a, u) => a + u.len, 0);
-    let x = -total / 2;
-    units.forEach((u, i) => {
-      u.mesh.position.set(x + u.len / 2, 0, 0);
-      x += u.len;
-      u.st = { end: (i === 0 ? 'w' : '') + (i === units.length - 1 ? 'e' : ''), crowd: 1, canopy: 1 };
-      u.set(u.st);
-      p.group.add(u.mesh);
+  /* the train as it stands: from its nose back → [{ a, b (metres), kind, term, cargo }] */
+  function standing() {
+    const list = TRAIN.list();
+    let off = 0;
+    return TRAIN.vehicles().map(v => {
+      const q = list[v.item] || v,
+        o = { a: off, b: off + v.length, kind: v.def.kind, term: TERMINAL.of(q), cargo: q.cargo ?? v.cargo };
+      off += v.length;
+      return o;
     });
+  }
+  const isHere = p => !!stop && stop.city === p.city && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - stop.x) < 1.5;
+  /* What stands along the line at a place, by its size, by chance — and, where the train stops, **by the train**
+     (the user: "a station by the consist"): rows of units, x in metres from the place's middle.
+     - the **station**: where the coaches come to stand (a train without any: out of the way of its terminal);
+     - the **terminal** of the cargo most of the wagons carry, where those wagons come to stand, a unit for every
+       100 m of them (three at most) — never over the platforms; a place run through may have one by chance;
+     - a **yard** beyond them, as `TERMINAL.yard` draws it, if there is room for it in the town.
+     → { rows: [{ kind, x0, x1, units: [{ name, variant, livery, x }] }], term, clear (for `CITY`), people, sig } */
+  function layout(p) {
+    const len = TRAIN.length(),
+      nose = isHere(p) ? TRAIN.st.x - p.x : Math.min(len, 400) / 2,
+      at = d => nose - d,
+      sp = standing(),
+      coach = p.stops ? sp.filter(v => v.kind === 'pass') : [],
+      rnd = seeded(p.o.seed * 7 + 3),
+      side = rnd() < 0.5 ? 1 : -1,
+      W = u => u.reduce((a, q) => a + TERMINAL.lenOf(q.name, q.variant), 0),
+      rows = [],
+      put = (kind, units, x0) => {
+        let x = x0;
+        const r = {
+          kind,
+          x0,
+          units: units.map(q => {
+            const l = TERMINAL.lenOf(q.name, q.variant),
+              u = { ...q, x: x + l / 2, len: l };
+            x += l;
+            return u;
+          }),
+        };
+        r.x1 = x;
+        rows.push(r);
+        return r;
+      };
+    // the terminal the train is for: the one most of its wagons belong to
+    let kind = null;
+    if (p.stops) {
+      const n = {};
+      for (const v of sp) if (v.term) n[v.term] = (n[v.term] || 0) + 1;
+      kind = Object.keys(n).sort((i, j) => n[j] - n[i])[0] || null;
+    }
+    const cs = coach.length ? [coach[0].a, coach[coach.length - 1].b] : null,
+      sUnits = stationRow(p.size, cs ? cs[1] - cs[0] : kind ? 60 : Math.min(len, 300)).map(name => ({
+        name,
+        variant: p.style,
+      })),
+      sLen = W(sUnits);
+    let sx = cs ? at((cs[0] + cs[1]) / 2) : 0,
+      term = null;
+    if (kind) {
+      const m = sp.filter(v => v.term === kind),
+        a = m[0].a,
+        b = m[m.length - 1].b,
+        heap = {};
+      for (const v of m) if (v.cargo && v.cargo !== 'none') heap[v.cargo] = (heap[v.cargo] || 0) + 1;
+      const tu = TERMINAL.units(
+          kind,
+          Math.max(1, Math.min(3, Math.round((b - a) / 100))),
+          seeded(p.o.seed * 7 + 4),
+          Object.keys(heap).sort((i, j) => heap[j] - heap[i])[0]
+        ),
+        tl = W(tu);
+      let tc = at((a + b) / 2);
+      // (never over the platforms: beyond their end, on the wagons' side; no coaches: the station out of the way)
+      if (!cs) sx = tc - side * ((tl + sLen) / 2 + 60);
+      else if (Math.abs(tc - sx) < (tl + sLen) / 2 + 20) tc = sx + (tc >= sx ? 1 : -1) * ((tl + sLen) / 2 + 20);
+      const r = put('terminal', tu, tc - tl / 2);
+      term = { kind, x0: r.x0, x1: r.x1, cargo: tu[0].livery };
+    }
+    const sRow = put('station', sUnits, sx - sLen / 2),
+      edge = () => (side > 0 ? Math.max(...rows.map(r => r.x1)) : Math.min(...rows.map(r => r.x0))),
+      lim = p.half - 60;
+    // a terminal by chance, once a city
+    if (!kind && p.size !== 'town') {
+      const r2 = seeded(p.o.seed * 7 + 5);
+      if (r2() < 0.5) {
+        const tu = TERMINAL.units(Object.keys(TERMINAL.KINDS)[Math.floor(r2() * 7)], 1, r2),
+          tl = W(tu),
+          x0 = side > 0 ? edge() + 60 : edge() - 60 - tl;
+        if (x0 > -lim && x0 + tl < lim) put('terminal', tu, x0);
+      }
+    }
+    // the yard
+    const yu = TERMINAL.yard(p.size, seeded(p.o.seed * 7 + 6), lim - Math.abs(edge()) - 50);
+    if (yu) put('yard', yu, side > 0 ? edge() + 50 : edge() - 50 - W(yu));
+    // people on the platforms: where the coaches stand (ten lots at most), a few at a station run through
+    const people = [],
+      [pa, pb] = cs ? [Math.max(sRow.x0, at(cs[1])), Math.min(sRow.x1, at(cs[0]))] : [sx - 37.5, sx + 37.5],
+      np = Math.max(1, Math.min(10, Math.floor((pb - pa) / 25)));
+    for (let i = 0; i < np; i++) people.push(pa + ((i + 0.5) * (pb - pa)) / np);
+    return {
+      rows,
+      term,
+      people,
+      clear: rows.map(r => ({
+        x0: r.x0 - 8,
+        x1: r.x1 + 8,
+        depth:
+          r.kind === 'station'
+            ? CITY.STATION[p.size].depth
+            : Math.max(...r.units.map(u => TERMINAL.depthOf(u.name, u.variant))) + 6,
+      })),
+      sig: JSON.stringify(rows.map(r => [Math.round(r.x0), ...r.units.map(u => u.name + u.variant + u.livery)])),
+    };
+  }
+  function buildStation(p) {
+    const units = [],
+      joint = [],
+      add = (u, x, z = 0) => {
+        u.mesh.position.set(x, 0, z);
+        u.st = u.st || {};
+        u.set(u.st);
+        p.group.add(u.mesh);
+        units.push(u);
+        return u;
+      };
+    p.lay.rows.forEach((r, k) =>
+      r.units.forEach((q, i) => {
+        const u = INFRA.make(q.name, {
+          variant: q.variant,
+          livery: q.livery,
+          seed: (p.city % 97) * 0.01 + i * 0.37 + k,
+        });
+        u.row = r.kind;
+        if (r.kind === 'station')
+          u.st = { end: (i === 0 ? 'w' : '') + (i === r.units.length - 1 ? 'e' : ''), crowd: p.crowd, canopy: 1 };
+        add(u, q.x);
+        const yardLike = v => v && INFRA.DEFS[v.name].join === 'yard';
+        joint.push({
+          def: u.def,
+          variant: u.variant,
+          x0: q.x - q.len / 2,
+          x1: q.x + q.len / 2,
+          joinPrev: i > 0 && yardLike(q) && yardLike(r.units[i - 1]),
+          joinNext: i < r.units.length - 1 && yardLike(q) && yardLike(r.units[i + 1]),
+        });
+      })
+    );
+    // a track that has nothing to run on into ends in a buffer stop
+    for (const e of INFRA.deadEnds(joint)) {
+      const kind = INFRA.stopKind(e),
+        b = INFRA.make('track-buffer', { variant: kind });
+      b.mesh.rotation.y = e.d > 0 ? 0 : Math.PI;
+      add(b, INFRA.stopAt(e, kind), e.z);
+    }
+    for (const x of p.lay.people) {
+      const u = INFRA.make('station-people', { variant: p.style });
+      u.row = 'people';
+      u.st = { crowd: p.crowd };
+      add(u, x);
+    }
     p.units = units;
-    p.platform = total;
     if (typeof SKY.fresh === 'function') SKY.fresh();
   }
   /* a city's own landmark (the user, 2026-12-22: "they stand far off: of middling detail, but known at a glance"):
@@ -117,9 +266,12 @@ const LINE = (() => {
         group: new THREE.Group(),
         chunks: new Map(),
         units: null,
-        platform: 0,
+        crowd: stops ? 1 : 0.34,
+        job: null,
       };
     p.o = { style: p.style, size, half, seed: 1 + (((city * 2654435761) >>> 0) % 100000) };
+    p.lay = layout(p);
+    p.o.clear = p.lay.clear;
     // the city's own landmark, if one is modelled (js/landmark-*.js: `LANDMARKS.of(city)` → a thing's name): it
     // stands far off, behind the town (`buildLandmark`) — the style's generic one stays among the houses
     const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;
@@ -169,7 +321,10 @@ const LINE = (() => {
       if (d > CITY.HALF[size] + MARGIN) break;
       // (the nose stands half a train ahead of the station's middle)
       const x = TRAIN.st.x + d - (stops ? half : 0);
-      let p = places.find(q => q.city === ev.city && Math.abs(q.x - x) < q.half + 4000);
+      // (its place, if it has one — not the one behind the train: a city come back to at a high time scale)
+      let p = places.find(
+        q => q.city === ev.city && Math.abs(q.x - x) < q.half + 4000 && (here || q.x + 250 > TRAIN.st.x)
+      );
       if (!p) {
         /* how long it may be: its size's length — but at a high time scale the metres between two cities are few
            (the stretch between them is compressed), and a town takes at most 45 % of the way to its neighbour;
@@ -197,6 +352,8 @@ const LINE = (() => {
   /* dt seconds on: plan, build what the camera comes to (at most `budget` stretches a call), let go what is behind */
   function update(dt, cam, budget = 1) {
     plan();
+    // the stop's clock runs once the train stands: at a high time scale the journey is there before the train is
+    if (stop && JOURNEY.st.phase !== 'run' && JOURNEY.st.wait > 0 && TRAIN.st.x < stop.x - 1.5) JOURNEY.st.wait += dt;
     const cx = cam.position.x + ORIGIN.x;
     for (const p of [...places]) {
       p.group.position.x = p.x - ORIGIN.x;
@@ -208,7 +365,13 @@ const LINE = (() => {
       const near = Math.abs(cx - p.x) < 1700;
       if (near && !p.units) buildStation(p);
       else if (!near && p.units && Math.abs(cx - p.x) > 2300) dropStation(p);
-      if (p.units) for (const u of p.units) u.tick(dt, { ...u.st, t: T });
+      work(p, dt);
+      if (p.units)
+        for (const u of p.units) {
+          if (u.row === 'station' || u.row === 'people') u.st.crowd = p.crowd;
+          else if (u.row === 'terminal') u.st.work = p.job ? p.job.t / 8 : undefined;
+          u.tick(dt, { ...u.st, t: T });
+        }
       // its landmark: seen from far off, built as soon as the place is in reach
       if (p.landmark && !p.mark && Math.abs(cx - p.x) < 6000) buildLandmark(p);
       // the town, in stretches
@@ -233,6 +396,65 @@ const LINE = (() => {
     }
   }
 
+  /* What happens while the train stands at a place it came to: the people on the platforms thin out as they board;
+     at the terminal the cargo changes by itself (`TERMINAL.turn`) — the wagons one after another, from the head, for
+     most of the stop, the terminal at work the while. The list is the train's from then on (kept as the depot's is).
+     A train that was standing there when the wallpaper began is left as it is. */
+  function work(p, dt) {
+    const here = isHere(p);
+    if (stop && stop.city === p.city && TRAIN.st.v > 0.5 && TRAIN.st.x < stop.x) p.came = true;
+    if (here) p.crowd = Math.max(0.34, p.crowd - dt / 30);
+    const j = p.job;
+    if (j) {
+      const gone = !here || j.gen !== TRAIN.gen();
+      j.t = gone ? j.dur : j.t + dt;
+      if (j.gen === TRAIN.gen())
+        for (const o of j.ops) {
+          const u = Math.max(0, Math.min(1, (j.t - o.t0) / j.per));
+          for (const v of TRAIN.vehicles())
+            if (v.item === o.i) v.load = o.to === 'none' ? 1 - u : u < 1 ? u : undefined;
+        }
+      if (j.t >= j.dur) p.job = null;
+      return;
+    }
+    if (!here || !p.came || p.done || !p.lay.term) return;
+    p.done = true;
+    const list = TRAIN.list(),
+      ops = TERMINAL.turn(list, p.lay.term.kind, seeded(p.o.seed + list.length), p.lay.term.cargo),
+      wait = JOURNEY.st.wait > 0 ? JOURNEY.st.wait : 55,
+      dur = Math.max(20, Math.min(120, wait - 12)),
+      per = Math.max(5, Math.min(14, (dur - 4) / Math.max(1, ops.length / 2)));
+    p.job = { t: 0, dur, per, ops, gen: 0 };
+    ops.forEach((o, k) => {
+      o.t0 = 3 + (k * Math.max(0, dur - 4 - per)) / Math.max(1, ops.length - 1);
+      list[o.i].cargo = o.to;
+      if (o.to !== 'none') list[o.i].load = 0;
+    });
+    if (ops.length) {
+      // (a wagon to be loaded is another model: the train is made anew where it stands, those wagons empty)
+      if (ops.some(o => o.to !== 'none')) TRAIN.set({ custom: list });
+      else CFG.train.custom = list;
+      for (const q of list) delete q.load;
+      STORE.set('train', { custom: list });
+    }
+    p.job.gen = TRAIN.gen();
+  }
+  /* the train is another (js/train.js): the stations ahead are laid for it anew — also the one it stands at */
+  function refit() {
+    for (const p of places) {
+      if (p.job) continue;
+      const l = layout(p);
+      if (l.sig === p.lay.sig) continue;
+      p.lay = l;
+      p.o = { ...p.o, clear: l.clear };
+      dropStation(p);
+      for (const c of p.chunks.values()) dropChunk(p, c);
+      p.chunks.clear();
+    }
+    const p = stop && places.find(q => q.city === stop.city);
+    if (p && !isHere(p)) stop.x = p.x + Math.min(TRAIN.length(), 400) / 2;
+  }
+
   function init(sc) {
     scene = sc;
     plan();
@@ -248,11 +470,19 @@ const LINE = (() => {
     init,
     update,
     reset,
+    refit,
     places,
     sizeOf,
     styleOf,
     /* where the nose is to stand (world x), or null: nothing to stop at */
     stopX: () => (stop ? stop.x : null),
+    /* what the frame is to be centred on at the stop ahead (world x), or null: the train as ever — the terminal a
+       goods train is loaded at */
+    frameX() {
+      const p = stop && places.find(q => q.city === stop.city),
+        t = p && p.lay.term;
+      return t ? p.x + (t.x0 + t.x1) / 2 : null;
+    },
     stats: () => ({
       places: places.length,
       chunks: places.reduce((a, p) => a + p.chunks.size, 0),

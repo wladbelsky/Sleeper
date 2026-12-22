@@ -93,7 +93,13 @@ const CAM = (() => {
       vs = TRAIN.vehicles();
     if (focused != null && focused >= vs.length) focused = null;
     // (a vehicle looked at stands in the frame's middle: the frame is moved back along the train to it)
-    const shift = focused ? vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE) : 0,
+    // (at a goods train's stop the frame's middle is its terminal's: that is where the work is — js/line.js)
+    const fx = mode === 'high' ? LINE.frameX() : null,
+      shift = focused
+        ? vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE)
+        : fx != null
+          ? fx - TRAIN.st.x - p.dist * z * tanH * (1 - 2 * NOSE)
+          : 0,
       low = lowered ? 0.047 * p.dist * z : 0;
     if (snap)
       Object.assign(cur, { pitch: p.pitch, dist: p.dist * z, y: p.y, shift, low, vp: 0, vd: 0, vy: 0, vs: 0, vl: 0 });
