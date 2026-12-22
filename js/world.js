@@ -138,7 +138,8 @@ const WORLD = (() => {
     if (!legs) return null;
     const pts = [[cities[a].lat, cities[a].lon]],
       km = [0],
-      events = [{ km: 0, kind: 'city', city: a }];
+      events = [{ km: 0, kind: 'city', city: a }],
+      rivers = []; // what the line crosses: { km, river (a number in DATA_WATER) }
     let hoursTotal = 0;
     for (const l of legs) {
       const p = l.e.a === l.from ? l.e.pts : [...l.e.pts].reverse(),
@@ -165,10 +166,17 @@ const WORLD = (() => {
           to: fwd ? cb : ca,
         });
       }
+      const rv = DATA_WATER.r[l.e.id] || [];
+      for (let i = 0; i < rv.length; i += 2)
+        rivers.push({
+          km: k0 + ((fwd ? rv[i] : l.e.km - rv[i]) / Math.max(1e-6, l.e.km)) * span,
+          river: rv[i + 1],
+        });
       events.push({ km: end, kind: 'city', city: l.to });
       hoursTotal += hours(l.e);
     }
     events.sort((x, y) => x.km - y.km);
+    rivers.sort((x, y) => x.km - y.km);
     return {
       from: a,
       to: b,
@@ -177,6 +185,7 @@ const WORLD = (() => {
       pts,
       km,
       events,
+      rivers,
       length: km[km.length - 1],
       hours: hoursTotal,
     };

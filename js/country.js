@@ -77,22 +77,26 @@ const COUNTRY = (() => {
       P = CLIME.at((k + 0.5) * LEN),
       few = Math.min(1, P.farm * 2.5),
       r = rnd(),
+      // (a river runs through it: js/water.js; along a shore more of it is left wild: the water comes near)
+      river = !!WATER.over(k * LEN - 10, (k + 1) * LEN + 10),
       kind =
-        farmed < 1 - P.farm
-          ? r < 1 - 0.28 * few
-            ? 'wild'
-            : r < 1 - 0.1 * few
-              ? 'meadow'
-              : 'village'
-          : r < 0.5
-            ? 'farm'
-            : r < 0.68
-              ? 'meadow'
-              : r < 0.86
-                ? 'village'
-                : r < 0.92
-                  ? 'wind'
-                  : 'wild';
+        river || (P.wet > 0.2 && u01(k >> 1, salt + 4) < 0.6)
+          ? 'wild'
+          : farmed < 1 - P.farm
+            ? r < 1 - 0.28 * few
+              ? 'wild'
+              : r < 1 - 0.1 * few
+                ? 'meadow'
+                : 'village'
+            : r < 0.5
+              ? 'farm'
+              : r < 0.68
+                ? 'meadow'
+                : r < 0.86
+                  ? 'village'
+                  : r < 0.92
+                    ? 'wind'
+                    : 'wild';
     const s = {
       k,
       x0: k * LEN,
@@ -101,7 +105,8 @@ const COUNTRY = (() => {
       P,
       seed: hash(k, salt + 2),
       // (the road beside the line comes and goes by the kilometre)
-      road: u01(Math.floor(k / 4), salt + 3) < 0.25 + 0.5 * few,
+      road: !river && u01(Math.floor(k / 4), salt + 3) < 0.25 + 0.5 * few,
+      river,
       zones: [],
       made: null,
       sig: '',
@@ -141,7 +146,7 @@ const COUNTRY = (() => {
   }
   const roadAt = k => {
     const s = stretches.get(k);
-    return !!s && (s.road || free(s).some(f => !f));
+    return !!s && !s.river && (s.road || free(s).some(f => !f));
   };
 
   /* ---------- built: what stands in it ---------- */
@@ -311,7 +316,7 @@ const COUNTRY = (() => {
       hedge(0, -(NEAR + 300), LEN, -(NEAR + 300), 0.9);
     } else if (s.kind === 'wild') {
       // a grove before the land's own woods: thick here, open there
-      const lone = Math.max(clamp(P.wood * 1.7, 0, 1), wilds.includes('cactus') ? 0.35 : 0),
+      const lone = Math.max(clamp(P.wood * 1.7, 0, 1), wilds.includes('cactus') ? 0.35 : 0) * WATER.open(P),
         deep = P.wood > 0.7 ? 0.45 : 0,
         rocks = P.bare > 0.3 || P.near > 500;
       for (let i = 0; i < 110 + 110 * smoothstep(0.4, 0.9, P.wood); i++) {
@@ -614,6 +619,8 @@ const COUNTRY = (() => {
       P = plan(s, fr),
       out = { group, meshes, units: [], village: null, cross: null, queue: [], draws: 0 };
     for (const it of P.items) {
+      // (nothing grows in the water)
+      if (LAND.height(s.x0 + it.x, it.z) < -2.5) continue;
       const key = it.name + '|' + it.variant + '|' + it.livery;
       if (!by.has(key)) by.set(key, []);
       by.get(key).push(it);
@@ -636,6 +643,7 @@ const COUNTRY = (() => {
       meshes.push(m);
     }
     for (const q of P.singles) {
+      if (!q.cross && LAND.height(s.x0 + q.x, q.z) < -2.5) continue;
       const u = INFRA.make(q.name, { variant: q.variant, seed: (s.seed % 97) / 97 });
       u.mesh.position.set(q.x, q.cross ? 0 : LAND.height(s.x0 + q.x, q.z) - 0.3, q.z);
       u.st = q.cross ? { open: 1, t: 0 } : { t: q.t };
@@ -811,6 +819,10 @@ const COUNTRY = (() => {
     scene = sc;
     makeCars();
   }
+  /* what is laid between x0 and x1 is laid again (a river has come through it: js/water.js) */
+  function relay(x0, x1) {
+    for (const s of [...stretches.values()]) if (s.x0 < x1 && s.x0 + LEN > x0) drop(s);
+  }
   function reset() {
     for (const s of [...stretches.values()]) drop(s);
     if (cars) for (const c of cars) ((c.on = false), (c.u.mesh.visible = false));
@@ -822,6 +834,7 @@ const COUNTRY = (() => {
     init,
     update,
     reset,
+    relay,
     stretches,
     roadAt,
     get cars() {

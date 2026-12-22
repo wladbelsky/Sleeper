@@ -122,6 +122,13 @@ const LAND = (() => {
     }
     return q;
   }
+  /* the land between x0 and x1 is another: what stands there is built again, a few a frame */
+  function relay(x0, x1) {
+    for (const s of slots) {
+      const a = s.seg === null ? NaN : s.seg * s.band.len;
+      if (a < x1 && a + s.band.len > x0 && s.band.key !== 'far') s.stale = true;
+    }
+  }
   /* the land is another: every segment is built again, a few a frame, the nearest first */
   function renew() {
     for (const s of slots) if (s.seg !== null) s.stale = true;
@@ -158,7 +165,8 @@ const LAND = (() => {
     // the camera's side stays low: it must never stand between the camera and the train
     if (z > 0) h = Math.min(h, 2 + (z - FLAT) * 0.04) * rise;
     // the formation a little lower than the land round it where that rises (a cutting), never above it
-    return Math.max(h, -6);
+    // … but where water lies (js/water.js)
+    return WATER.cut(x, z, Math.max(h, -6), P);
   }
   const forest = (x, z) => fbm(x / 340 + 50, z / 340, 3, 3);
   /* the metres above the sea a point stands for: what is drawn far off is drawn smaller */
@@ -219,6 +227,8 @@ const LAND = (() => {
         tint(out, TWIGS, w * S.bare * 0.4);
       }
     }
+    // where the land goes down to the water: sand, mud
+    if (h < -6) tint(out, P.soil, 0.75 * smoothstep(-6.1, -7.4, h));
     // stones: where it is steep, and on the heights where nothing grows
     tint(out, P.rock, Math.max(smoothstep(0.3, 0.7, slope), 0.8 * smoothstep(0, 900, up - S.trees + n * 300)));
     // snow: on the ground in winter (less of it in a wood), and above the snow line — not where it is too steep to lie
@@ -575,8 +585,9 @@ const LAND = (() => {
               : edge
                 ? 0.22 * P.field + 0.05 * P.shrub
                 : 0.01 + 0.06 * P.shrub * (b.key === 'mid' ? 0.4 : 1);
-          if (hash(Math.floor(x), Math.floor(z), 41) > p) continue;
-          if (up > P.S.trees + 100) continue;
+          if (hash(Math.floor(x), Math.floor(z), 41) > p * (P.wet > 0 && z > -WATER.shoreAt(x, P) ? WATER.open(P) : 1))
+            continue;
+          if (up > P.S.trees + 100 || h < -5) continue;
           const u = hash(Math.floor(x), Math.floor(z), 43),
             [kind, f, shape] = shapeOf(P, u, hash(Math.floor(x), Math.floor(z), 44)),
             t = s.trees[kind];
@@ -614,7 +625,9 @@ const LAND = (() => {
     // (no telegraph poles through a station's platforms)
     if (s.poles) {
       const mx = x0 + b.len / 2;
-      s.poles.visible = !zones.some(q => !q.soft && !q.poles && mx > q.x0 - 100 && mx < q.x1 + 100);
+      s.poles.visible =
+        !zones.some(q => !q.soft && !q.poles && mx > q.x0 - 100 && mx < q.x1 + 100) &&
+        !WATER.over(x0 + 20, x0 + b.len - 20);
     }
     s.seg = seg;
     s.stale = false;
@@ -691,6 +704,8 @@ const LAND = (() => {
     update,
     rebase,
     renew,
+    relay,
+    noise: vnoise,
     reseed,
     height,
     zone,

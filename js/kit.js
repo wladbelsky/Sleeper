@@ -809,6 +809,7 @@ const KIT = (() => {
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
     U.time = uniform(0); // s: what sways, sways by it
     U.wind = uniform(1); // how hard it blows (0: nothing sways)
+    U.run = uniform(0); // m the land goes past in a sixtieth of a second
     U.sun = uniform(new THREE.Vector3(0.3, 0.8, 0.5)); // toward the light that casts the shadows
     // open ironwork: how far the dither of its edge reaches — a sample's worth with four samples a pixel; 1 where
     // there is no multisampling (a low preset: the holes are then dithered whole)
@@ -994,8 +995,12 @@ const KIT = (() => {
         foot = max(fwidth(P.x), 1e-4),
         footZ = max(fwidth(P.z), 1e-4),
         // (the tufts' texture: 8 texels a metre across the rows, 4 along them)
-        lod = max(log2(max(foot.mul(8), footZ.mul(2))), 0),
-        rowsOn = one(ss(0.25, 0.6, foot.div(max(K.y, 0.05)))).mul(step(0.01, K.y));
+        lod = max(log2(max(max(foot, U.run.mul(0.6)).mul(8), footZ.mul(2))), 0),
+        // (rows that go past by half their distance a frame would seem to stand, or to run backwards: they are
+        // blurred by the speed, as an eye sees them)
+        rowsOn = one(ss(0.25, 0.6, foot.div(max(K.y, 0.05))))
+          .mul(one(ss(0.2, 0.5, U.run.div(max(K.y, 0.05))).mul(0.85)))
+          .mul(step(0.01, K.y));
       If(isCrop.greaterThan(0.5), () => {
         const pitch = max(K.y, 0.05),
           deep = max(K.z, 0.02),
@@ -1046,7 +1051,7 @@ const KIT = (() => {
           c.mulAssign(mix(float(1), lit, 0.6));
           // (ears and leaves: fine grain on what the ray met, gone where a pixel is wider)
           const ears = texture(NOISE, vec2(p.x.mul(0.31), p.y.mul(0.17))).level(
-            max(log2(max(foot.mul(20), footZ.mul(5))), 0)
+            max(log2(max(max(foot, U.run.mul(0.6)).mul(20), footZ.mul(5))), 0)
           ).r;
           c.mulAssign(ears.sub(0.5).mul(0.55).mul(K.w).add(1));
           // (dark between the rows, light on the crowns)

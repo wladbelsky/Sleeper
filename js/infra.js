@@ -48,15 +48,36 @@ const INFRA = (() => {
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
     return h >>> 0;
   }
+  /* what needs many templates that may not be there yet, a template a step: `staged(fn)` runs fn and gives back what
+     it does — or null, when it asked for a second one that has to be made: then it is to be run again the next step
+     (fn: changes nothing until it is done). A template takes 5 – 40 ms: a town's station all at once is a hitch */
+  const LATER = {};
+  let left = Infinity;
+  function staged(fn) {
+    left = 1;
+    try {
+      return fn();
+    } catch (e) {
+      if (e !== LATER) throw e;
+      return null;
+    } finally {
+      left = Infinity;
+    }
+  }
   function template(name, variant = '', fresh = false) {
     const key = name + '|' + variant;
     let t = TPL.get(key);
     if (t && !fresh) return t;
+    if (left <= 0) throw LATER;
+    // (what a builder itself asks for is part of it)
+    const was = left;
+    left = Infinity;
     const d = DEFS[name];
     if (!d) throw new Error('no such thing: ' + name);
     const K = KIT.open(seedOf(key)),
       meta = d.build(K, { variant }) || {};
     t = KIT.close();
+    left = was - 1;
     t.meta = meta;
     if (!fresh) TPL.set(key, t);
     return t;
@@ -213,6 +234,7 @@ const INFRA = (() => {
     stopKind,
     stopAt,
     template,
+    staged,
     release,
     DEFS,
     TPL,

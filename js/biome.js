@@ -172,6 +172,12 @@ const BIOME = (() => {
     const c = s.charCodeAt(i);
     return c - (c > 92 ? 36 : 35);
   };
+  /* the open water beside it (js/data/water.js): `wet` 0 … 1 how much of the country that side is water, `shut` 1:
+     another shore in sight */
+  function shore(e, j) {
+    const c = (DATA_WATER.w[e.id] || '').charCodeAt(j);
+    return c > 96 ? { wet: (c - 96) / 9, shut: 1 } : c > 48 ? { wet: (c - 48) / 9, shut: 0 } : { wet: 0, shut: 0 };
+  }
   /* sample j of an edge; `rev`: counted from its other end */
   function sample(e, j, rev) {
     const s = DATA_LAND.e[e.id],
@@ -182,6 +188,7 @@ const BIOME = (() => {
       elev: code(s, q + 1) * 60,
       near: code(s, q + 2) * DATA_LAND.ring[0],
       far: code(s, q + 3) * DATA_LAND.ring[1],
+      ...shore(e, q / 4),
       n,
     };
   }
@@ -222,6 +229,9 @@ const BIOME = (() => {
         elev: mixN(A.elev, B.elev, t),
         near: mixN(A.near, B.near, t),
         far: mixN(A.far, B.far, t),
+        wet: mixN(A.wet, B.wet, t),
+        // (no water there: as its neighbour)
+        shut: A.wet && B.wet ? mixN(A.shut, B.shut, t) : Math.max(A.shut, B.shut),
       };
     if (span > 16) {
       const w = Math.min(4, Math.floor(span / 16));
@@ -253,6 +263,8 @@ const BIOME = (() => {
     elev: 200,
     near: 90,
     far: 300,
+    wet: 0,
+    shut: 0,
     ...o,
   });
 
@@ -269,7 +281,8 @@ const BIOME = (() => {
   const TREES = [[0, 3900], [30, 3800], [43, 2800], [47, 2100], [60, 900], [69, 250], [75, 0]];
   /* The season of a climate on a day of the year (1 … 365): `name` (summer, autumn, winter: under snow, leafless: a
      winter without it, spring), snow 0 … 1 on the ground at the line, turn: how far the leaves have turned, bare: how
-     many trees stand without them, dry: how parched the grass is, line: the snow line (m) */
+     many trees stand without them, dry: how parched the grass is, frost: how far rivers and lakes are frozen (a dry
+     winter lays little snow and thick ice), line: the snow line (m) */
   function season(k, lat, day) {
     const K = KOPPEN[k],
       al = Math.abs(lat),
@@ -298,6 +311,7 @@ const BIOME = (() => {
       // (leaves turn and fall weeks before the snow stays where winters are long)
       early = K[0] === 'D' ? 0.2 : 0,
       snow = much * (1 - step01(th - 0.1, th + 0.1, c)),
+      frost = K[0] === 'D' || K[0] === 'E' || (K[0] === 'B' && al > 44) ? 1 - step01(th - 0.25, th - 0.05, c) : 0,
       bare = sheds * (1 - step01(cold - 0.02 + early, cold + 0.2 + early, c)),
       turn = sheds && falling ? (1 - step01(cold + 0.35 + early, cold + 0.75 + early, c)) * (1 - 0.6 * bare) : 0;
     let dry = 0;
@@ -317,6 +331,7 @@ const BIOME = (() => {
     return {
       name,
       snow,
+      frost,
       turn,
       bare,
       dry,
@@ -348,9 +363,9 @@ const BIOME = (() => {
     const N = t < 0.5 ? P : Q,
       // (which of the two rows a thing is taken from: four of them, passing into each other by the nearer node's)
       out = { ...N, S: { ...N.S } };
-    for (const n of [...NUM, 'elev', 'near', 'far', 'lat', 'dune']) out[n] = mixN(P[n], Q[n], t);
+    for (const n of [...NUM, 'elev', 'near', 'far', 'lat', 'dune', 'wet', 'shut']) out[n] = mixN(P[n], Q[n], t);
     for (const c of COLS) out[c] = mix3(P[c], Q[c], t);
-    for (const n of ['snow', 'turn', 'bare', 'dry', 'line', 'trees']) out.S[n] = mixN(P.S[n], Q.S[n], t);
+    for (const n of ['snow', 'frost', 'turn', 'bare', 'dry', 'line', 'trees']) out.S[n] = mixN(P.S[n], Q.S[n], t);
     return out;
   }
   /* the row a thing is taken from, by its own chance u */

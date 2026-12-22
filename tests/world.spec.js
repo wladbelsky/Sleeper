@@ -7,7 +7,7 @@ const { test, expect } = require('@playwright/test');
 const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const SRC = read('js/world.js');
-const DATA = ['countries', 'cities', 'graph', 'outlines'].map(n => read(`js/data/${n}.js`)).join('\n');
+const DATA = ['countries', 'cities', 'graph', 'water', 'outlines'].map(n => read(`js/data/${n}.js`)).join('\n');
 
 /* js/world.js alone, with nothing of a browser: no THREE, no DOM, no Date; Math.random throws */
 function pureWorld() {

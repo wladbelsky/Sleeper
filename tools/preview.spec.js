@@ -97,6 +97,78 @@ const SHOTS = [
   { name: 'land-paris-leafless', query: 'hour=12&from=Lyon,FR&ts=1&month=1', to: ['Paris', 'FR'], run: 60, wild: 1 },
   { name: 'land-lhasa', query: 'hour=12&from=Lhasa,CN&ts=1&month=7', to: ['Xining', 'CN'], run: 60, wild: 1 },
   { name: 'land-norilsk', query: 'hour=12&from=Norilsk,RU&ts=1&month=7', to: ['Moscow', 'RU'], run: 60, wild: 1 },
+  // the water: -g water-
+  {
+    name: 'water-stream',
+    query: 'hour=11&from=Tver,RU&ts=1&month=6',
+    to: ['Saint Petersburg', 'RU'],
+    run: 60,
+    river: '',
+  },
+  { name: 'water-volga', query: 'hour=17&from=Balakovo,RU&ts=1&month=6', to: ['Syzran', 'RU'], run: 5, river: 'Volga' },
+  {
+    name: 'water-volga-winter',
+    query: 'hour=12&from=Balakovo,RU&ts=1&month=1',
+    to: ['Syzran', 'RU'],
+    run: 5,
+    river: 'Volga',
+  },
+  {
+    name: 'water-rhine',
+    query: 'hour=10&from=Karlsruhe,DE&ts=1&month=9',
+    to: ['Strasbourg', 'FR'],
+    run: 5,
+    river: 'Rhine',
+  },
+  { name: 'water-nile', query: 'hour=16&from=Omdurman,SD&ts=1&month=3', to: ['Ad-Damir', 'SD'], run: 5, river: 'Nile' },
+  {
+    name: 'water-riviera',
+    query: 'hour=16&from=Nice,FR&ts=1&month=6',
+    to: ['Toulon', 'FR'],
+    run: 60,
+    skip: 34,
+    wild: 1,
+  },
+  {
+    name: 'water-riviera-dusk',
+    query: 'hour=19.2&from=Nice,FR&ts=1&month=6',
+    to: ['Toulon', 'FR'],
+    run: 60,
+    skip: 34,
+    wild: 1,
+  },
+  {
+    name: 'water-baikal',
+    query: 'hour=9&from=Irkutsk,RU&ts=1&month=7',
+    to: ['Ulan-Ude', 'RU'],
+    run: 60,
+    skip: 120,
+    wild: 1,
+  },
+  {
+    name: 'water-baikal-ice',
+    query: 'hour=11&from=Irkutsk,RU&ts=1&month=2',
+    to: ['Ulan-Ude', 'RU'],
+    run: 60,
+    skip: 120,
+    wild: 1,
+  },
+  {
+    name: 'water-danube-night',
+    query: 'hour=22.5&from=Pécs,HU&ts=1&month=8',
+    to: ['Subotica', 'RS'],
+    run: 5,
+    river: 'Danube',
+  },
+  {
+    name: 'water-chicago',
+    query: 'hour=8&from=Chicago,US&ts=1&month=8&hemi=W',
+    to: ['South Bend', 'US'],
+    run: 60,
+    skip: 30,
+    wild: 1,
+  },
+  { name: 'water-naples', query: 'hour=16&from=Naples,IT&ts=1&month=5', to: ['Salerno', 'IT'], run: 60, wild: 1 },
   { name: 'throat-moscow', query: 'hour=12&from=Moscow,RU', run: 3, yard: 'throat' },
   { name: 'throat-tver', query: 'hour=12&from=Tver,RU', run: 3, yard: 'throat' },
   { name: 'throat-tver-stand', query: 'hour=12&from=Tver,RU', run: 3 },
@@ -203,6 +275,21 @@ for (const s of SHOTS)
             const cx = CAM.view.position.x + ORIGIN.x;
             if (!LINE.places.some(p => Math.abs(p.x - cx) < p.half + 1300)) break;
             __t.sim(1);
+          }
+        }
+        if (s.skip) {
+          JOURNEY.advance((s.skip / JOURNEY.speed()) * 3600);
+          __t.sim(60);
+        }
+        if (s.river != null) {
+          // (on till that river — '': a stream — is in the frame's middle: a jump to 9 km before it first)
+          const r = JOURNEY.route,
+            q = s.river && r.rivers.find(q => DATA_WATER.names[q.river] === s.river);
+          if (q && q.km > 14) JOURNEY.advance(((q.km - 9 - JOURNEY.st.km) / JOURNEY.speed()) * 3600);
+          for (let k = 0; k < 3000; k++) {
+            __t.sim(0.5);
+            const cx = CAM.view.position.x + ORIGIN.x;
+            if (WATER.rivers.some(w => w.name === s.river && Math.abs(cx - w.x - (s.off || 0)) < 20)) break;
           }
         }
         if (s.country) {

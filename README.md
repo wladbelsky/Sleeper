@@ -45,7 +45,7 @@ writes `js/data/*.js`.
 
 - City data: [GeoNames](https://www.geonames.org/), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (filtered, merged and re-encoded).
-- Countries, lakes, rivers: [Natural Earth](https://www.naturalearthdata.com/) (public domain).
+- Countries, coasts, lakes, rivers and where the lines cross them: [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 - Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS Open Data (SRTM, ETOPO1, GMTED and
   other sources; see the dataset's attribution).
 - Climate: Köppen-Geiger map 1991–2020 by Beck, H. E., McVicar, T. R., Vergopolan, N. et al., *High-resolution (1 km)

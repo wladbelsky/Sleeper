@@ -74,6 +74,7 @@ function setHemi(h) {
   if (ready) {
     JOURNEY.load(startCity());
     CLIME.reset();
+    WATER.reset();
     LAND.renew();
     LINE.reset();
     COUNTRY.reset();
@@ -97,7 +98,7 @@ const HUD = (() => {
       ns = JOURNEY.nextStop,
       trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`,
       phase = {
-        run: 'Under way',
+        run: WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way',
         dwell: 'Stopped at ' + C[JOURNEY.origin()].name,
         arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
         idle: 'Waiting',
@@ -297,13 +298,18 @@ function step(dt) {
   KIT.U.time.value = T;
   JOURNEY.step(dt);
   TRAIN.update(dt);
+  KIT.U.run.value = Math.abs(TRAIN.st.v) / 60;
   rebase();
   // (the train is somewhere else than the land shows: the land is laid anew)
   if (CLIME.update(dt)) {
+    WATER.reset();
     LAND.renew();
+    // (the town it was in is far behind)
+    if (JOURNEY.st.phase === 'run') LINE.reset();
     COUNTRY.reset();
   }
   CAM.update(dt);
+  WATER.update(dt, CAM.view);
   // (one stretch built a step: a town's first, the country's when no town wants one)
   COUNTRY.update(dt, CAM.view, LINE.update(dt, CAM.view));
   BOARD.update(dt);
@@ -356,6 +362,7 @@ function init() {
   initRenderer();
   SKY.init(scene);
   LAND.init(scene);
+  WATER.init(scene);
   TRAIN.init(scene);
   ONCOMING.init(scene);
   LINE.init(scene);

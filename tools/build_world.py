@@ -523,6 +523,9 @@ class Grid:
         self.country = country
         self.land = (country > 0) & ~lake
         self.elev = np.where(self.land, np.maximum(elev, 0), 0).astype(np.float32)
+        # the land at the water's edge: a line runs along it on the level, whatever stands behind (Baikal, the Riviera)
+        sea = np.pad(~self.land, 1, mode='edge')
+        self.shore = self.land & np.any([np.roll(sea, s, (0, 1))[1:-1, 1:-1] for s in ((1, 0), (-1, 0), (0, 1), (0, -1))], axis=0)
         self.cosl = np.cos(np.radians(90 - (np.arange(H) + 0.5) / RES))
 
     def snap(self, lat, lon):
@@ -563,7 +566,7 @@ class Grid:
             return None
         rmin, rmax = max(0, min(r0, r1) - pad), min(H - 1, max(r0, r1) + pad)
         cmin, cmax = max(0, min(c0, c1) - pad), min(W - 1, max(c0, c1) + pad)
-        land, elev, cosl, country = self.land, self.elev, self.cosl, self.country
+        land, elev, cosl, country, shore = self.land, self.elev, self.cosl, self.country, self.shore
         ky = 111.2 / RES
 
         def hfun(r, c):
@@ -591,6 +594,9 @@ class Grid:
                 d = math.sqrt(dx * dx + dy * dy)
                 hv = elev[rr, cc]
                 slope = abs(hv - hu) / (d * 1000)
+                if shore[r, c] and shore[rr, cc]:
+                    slope *= 0.25
+                    hv = min(hv, 1200)
                 w = d * (1 + 60 * slope + max(0.0, hv - 1200) / 1500)
                 if home >= 0 and country[rr, cc] != home + 1:
                     w *= ABROAD  # a domestic line keeps to its own country where it can
@@ -744,7 +750,7 @@ def build_graph(cities, grid, meta):
                     home_of[(a, b)] = ci
         log(f'  {hemi}: {len(ids)} cities, {n_glob} Gabriel edges + {len(cand) - n_glob} domestic')
         cache = os.path.join(SRC, f'cache_{hemi}.pkl')
-        key = (2, len(ids), LAND_MAX_KM, DETOUR_MAX, DETOUR_ADD, ABROAD, SHORT_WATER_KM, MIN_POP, len(cand))
+        key = (3, len(ids), LAND_MAX_KM, DETOUR_MAX, DETOUR_ADD, ABROAD, SHORT_WATER_KM, MIN_POP, len(cand))
         land_edges, short_water = [], []
         if os.path.exists(cache):
             with open(cache, 'rb') as f:
@@ -972,6 +978,171 @@ def land_along(edges, grid):
     return {'step': LAND_KM, 'ring': RING_M, 'e': out}
 
 
+# ---------- the water along the lines ----------
+FINE = 40  # cells per degree of the mask the shores are looked up in
+SHORE_KM = (14, 45)  # km: how near water counts as beside the line; how far off its other shore is looked for
+# m across, as it is drawn (by Natural Earth's rank; the great ones by hand: 600 m is twenty seconds of the train)
+RIVER_M = {1: 420, 2: 380, 3: 280, 4: 200, 5: 140, 6: 90, 7: 70}
+RIVER_BIG = {
+    'Volga': 560, 'Amazon': 600, 'Amazonas': 600, 'Yangtze': 520, 'Congo': 540, 'Mississippi': 460, 'Dnipro': 460,
+    'Danube': 340, 'Rhine': 260, 'Nile': 380, 'Ob': 480, 'Yenisey': 500, 'Lena': 540, 'Amur': 480, 'Ganges': 440,
+    'Brahmaputra': 520, 'Mekong': 420, 'Paraná': 480, 'Thames': 120, 'Seine': 130, 'Elbe': 180, 'Yellow River': 420,
+}  # fmt: skip
+
+
+def rivers():
+    """[(name, width, [(lon, lat), …])]: the named rivers (not the lines drawn through lakes); the arms and the
+    parts of one river under one name"""
+    out = []
+    for sr in read_shp('ne_50m_rivers_lake_centerlines').iterShapeRecords():
+        d = sr.record.as_dict()
+        if not d['featurecla'].startswith('River'):
+            continue
+        name = (d['name_en'] or d['name'] or '').strip()
+        for w in (' River', ' river'):
+            # (the Yellow River, the Red River: a colour is no name by itself)
+            if name.endswith(w) and name.split(' ')[0] not in ('Yellow', 'Red', 'Orange', 'White', 'Black', 'Pearl', 'Blue'):
+                name = name[: -len(w)]
+        if name in ('Yellow', 'Red', 'Orange', 'White', 'Black', 'Pearl', 'Blue'):
+            name += ' River'
+        name = {'Grande': 'Rio Grande', 'Yenisei': 'Yenisey', 'Dnieper': 'Dnipro'}.get(name, name)
+        w = RIVER_BIG.get(name, RIVER_M.get(int(d['scalerank']), 80))
+        for ring in rings(sr.shape):
+            out.append((name, w, ring))
+    return out
+
+
+def crossings(edges):
+    """by edge: [[km, river], …] where a line over land crosses a river. Both lines are simplified: one that runs
+    along a river weaves over it — a river crossed again within WEAVE km is not crossed at all, or once"""
+    WEAVE = 60
+    names, width, cell = [], [], {}
+    for name, w, pts in rivers():
+        if not name:
+            continue
+        if name not in names:
+            names.append(name)
+            width.append(w)
+        k = names.index(name)
+        width[k] = max(width[k], w)
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if abs(x1 - x0) > 90:
+                continue
+            for cx in range(math.floor(min(x0, x1)), math.floor(max(x0, x1)) + 1):
+                for cy in range(math.floor(min(y0, y1)), math.floor(max(y0, y1)) + 1):
+                    cell.setdefault((cx, cy), []).append((x0, y0, x1, y1, k))
+    out = {}
+    n = 0
+    for i, e in enumerate(edges):
+        if e['kind'] != 'land':
+            continue
+        pts, hits, km = edge_points(e['p']), {}, 0.0
+        for (la, lo), (lb, lp) in zip(pts, pts[1:]):
+            step = gc_km((la, lo), (lb, lp))
+            for cx in range(math.floor(min(lo, lp)), math.floor(max(lo, lp)) + 1):
+                for cy in range(math.floor(min(la, lb)), math.floor(max(la, lb)) + 1):
+                    for x0, y0, x1, y1, k in cell.get((cx, cy), ()):
+                        d = (lp - lo) * (y1 - y0) - (lb - la) * (x1 - x0)
+                        if abs(d) < 1e-12:
+                            continue
+                        s = ((x0 - lo) * (y1 - y0) - (y0 - la) * (x1 - x0)) / d
+                        u = ((x0 - lo) * (lb - la) - (y0 - la) * (lp - lo)) / d
+                        if 0 <= s < 1 and 0 <= u < 1:
+                            hits.setdefault(k, set()).add(round(km + s * step, 1))
+            km += step
+        got = []
+        for k, at in hits.items():
+            run = []
+            for q in sorted(at) + [1e9]:
+                if run and q - run[-1] > WEAVE:
+                    if len(run) % 2:
+                        got.append([run[len(run) // 2], k])
+                    run = []
+                run.append(q)
+        if got:
+            f = e['km'] / max(1e-6, km)
+            out[i] = [v for q, k in sorted(got) for v in (round(q * f, 1), k)]
+            n += len(got)
+    log(f'  {n} rivers crossed on {len(out)} edges, {len(names)} rivers')
+    return names, width, out
+
+
+def water_along(edges, meta):
+    """The rivers a line crosses, and for every sample of the land (LAND_KM) the open water beside it: `.` none; 1–9
+    how much of the half of the country round it that looks to the water is water, the horizon free; a–i the same,
+    another shore in sight (a lake, a fjord, a strait)"""
+    log('water')
+    fw, fh = 360 * FINE, 180 * FINE
+    px = lambda ring: [((x + 180) * FINE, (90 - y) * FINE) for x, y in ring]
+    img = Image.new('L', (fw, fh), 1)
+    dr = ImageDraw.Draw(img)
+    for m in sorted(meta, key=lambda m: -sum(abs(signed_area(r)) for r in rings(m['shape']))):
+        for ring in rings(m['shape']):
+            if signed_area(ring) < 0:
+                dr.polygon(px(ring), fill=0)
+    for shp in read_shp('ne_50m_lakes').shapes():
+        for ring in rings(shp):
+            dr.polygon(px(ring), fill=1 if signed_area(ring) < 0 else 0)
+    wet = np.asarray(img)
+    ky = 111.2 / FINE
+    out = []
+    n = 0
+    for e in edges:
+        pts = edge_points(e['p'])
+        if len(pts) < 2:
+            pts = pts * 2
+        km = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            km.append(km[-1] + gc_km(a, b))
+        m = max(1, int(round(e['km'] / LAND_KM)))
+        s, j = '', 0
+        for i in range(m + 1):
+            k = km[-1] * i / m
+            while j < len(km) - 2 and km[j + 1] < k:
+                j += 1
+            t = (k - km[j]) / max(1e-9, km[j + 1] - km[j])
+            la = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t
+            lo = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t
+            ck = max(0.15, math.cos(math.radians(la)))
+            r, c = int((90 - la) * FINE), int((lo + 180) * FINE)
+            R = SHORE_KM[1]
+            dr_, dc = int(R / ky) + 1, int(R / (ky * ck)) + 1
+            # (every third cell is enough for the outer ring)
+            near = None
+            for (r0, r1), st in (((0, SHORE_KM[0]), 1), (SHORE_KM, 3)):
+                a, b = int(r1 / ky) + 1, int(r1 / (ky * ck)) + 1
+                rr = np.arange(r - a, r + a + 1, st)
+                cc = np.arange(c - b, c + b + 1, st)
+                box = wet[np.ix_(np.clip(rr, 0, fh - 1), cc % fw)]
+                y = (r - rr)[:, None] * ky
+                x = (cc - c)[None, :] * ky * ck
+                d = np.hypot(x, y)
+                ok = (d >= r0) & (d < r1)
+                if near is None:
+                    if not (box[ok] > 0).any():
+                        break
+                    best = (0, 0)
+                    for h in range(12):
+                        q = math.radians(h * 30)
+                        half = ok & (x * math.cos(q) + y * math.sin(q) > 0)
+                        best = max(best, (float(box[half].mean()), h))
+                    near = best
+                else:
+                    q = math.radians(near[1] * 30)
+                    cone = ok & (x * math.cos(q) + y * math.sin(q) > 0.87 * d)
+                    free = float(box[cone].mean())
+            if near is None or near[0] < 0.12:
+                s += '.'
+            else:
+                g = min(9, max(1, int(round(near[0] * 9))))
+                s += str(g) if free > 0.72 else 'abcdefghi'[g - 1]
+                n += 1
+        out.append(s)
+    log(f'  {n} samples by the water')
+    names, width, by = crossings(edges)
+    return {'names': names, 'width': width, 'r': by, 'w': out}
+
+
 # ---------- outlines for the map ----------
 def outlines(meta):
     log('outlines')
@@ -1033,6 +1204,7 @@ def main():
     kept = [{**e, 'a': remap[e['a']], 'b': remap[e['b']]} for e in edges if e['a'] in remap and e['b'] in remap]
     write_js('graph.js', 'DATA_GRAPH', kept)
     write_js('land.js', 'DATA_LAND', land_along(kept, grid))
+    write_js('water.js', 'DATA_WATER', water_along(kept, meta))
     write_js(
         'countries.js',
         'DATA_COUNTRIES',

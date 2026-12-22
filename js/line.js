@@ -473,8 +473,8 @@ const LINE = (() => {
     p.units = null;
   }
 
-  /* a place for the city of a route's event, its station's middle at world x */
-  function add(city, x, stops, half) {
+  /* a place for the city of a route's event, its station's middle at world x: what it will be — nothing is laid yet */
+  function draft(city, x, stops, half) {
     const c = WORLD.cities[city],
       cn = WORLD.countries[c.country] || {},
       size = sizeOf(c.pop),
@@ -495,15 +495,28 @@ const LINE = (() => {
     p.o = { style: p.style, size, half, seed: 1 + (((city * 2654435761) >>> 0) % 100000) };
     p.lay = layout(p);
     p.o.clear = p.lay.clear;
+    const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;
+    // the city's own landmark, if one is modelled (js/landmark-*.js: `LANDMARKS.of(city)` → a thing's name): it
+    // stands far off, behind the town (`buildLandmark`) — the style's generic one stays among the houses
+    p.landmark = lm && INFRA.DEFS[lm] ? lm : null;
+    return p;
+  }
+  /* all it will ask for once it is built (run by `INFRA.staged`, a template a step) */
+  function prepare(p) {
+    for (const r of p.lay.rows) for (const u of r.units) INFRA.template(u.name, TERMINAL.variantOf(u.name, u.variant));
+    for (const v of ['mound', 'frame']) INFRA.template('track-buffer', v);
+    INFRA.template('station-people', p.style);
+    for (const v of INFRA.DEFS['town-' + p.style].variants) INFRA.template('town-' + p.style, v);
+    if (p.landmark) INFRA.template(p.landmark);
+    return p;
+  }
+  function add(city, x, stops, half) {
+    const p = draft(city, x, stops, half);
     // (the season it stands in, and its grass)
     const land = CLIME.at(x);
     p.o.season = land.S.name;
     p.o.turf = CLIME.turf(land);
     p.o.trees = land.t < 0.5 ? land.A.town : land.B.town;
-    // the city's own landmark, if one is modelled (js/landmark-*.js: `LANDMARKS.of(city)` → a thing's name): it
-    // stands far off, behind the town (`buildLandmark`) — the style's generic one stays among the houses
-    const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;
-    p.landmark = lm && INFRA.DEFS[lm] ? lm : null;
     // the land under it: level and bare as deep as the town reaches
     sight(p);
     p.zone = LAND.zone({ x0: x - p.half - 100, x1: x + p.half + 100, depth: Math.max(900, CITY.depthOf(p.o) + 80) });
@@ -528,6 +541,28 @@ const LINE = (() => {
     c.dispose();
   }
 
+  /* the metres of the scene that `dk` km of the route take: at the speed shown, for as long as the journey takes */
+  function metres(dk) {
+    const kmh = JOURNEY.speed() || 70 * CFG.timeScale;
+    return (Math.min(TRAIN.VMAX, kmh / 3.6) * dk * 3600) / kmh;
+  }
+  /* the towns there are and will be within `m` metres ahead: [{ x, half }] (js/water.js keeps clear of them) */
+  function towns(m) {
+    const out = places.map(p => ({ x: p.x, half: p.half, city: p.city })),
+      r = JOURNEY.route;
+    if (!r) return out;
+    for (const ev of r.events) {
+      const dk = ev.km - JOURNEY.st.km;
+      if (ev.kind !== 'city' || dk < 1e-6) continue;
+      const x = TRAIN.st.x + metres(dk);
+      if (metres(dk) > m + CITY.HALF.metropolis) break;
+      if (out.some(q => q.city === ev.city)) continue;
+      let h = CITY.HALF[sizeOf(WORLD.cities[ev.city].pop)];
+      for (const q of out) h = Math.min(h, Math.abs(x - q.x) * 0.45);
+      out.push({ x, half: Math.max(h, 600), city: ev.city });
+    }
+    return out;
+  }
   /* the cities of the route that are near enough are given their metres */
   function plan() {
     const r = JOURNEY.route,
@@ -556,6 +591,8 @@ const LINE = (() => {
         q => q.city === ev.city && Math.abs(q.x - x) < q.half + 4000 && (here || q.x + 250 > TRAIN.st.x)
       );
       if (!p) {
+        // (while its edge is still ahead: what it is made of comes first, a template a step)
+        if (d > CITY.HALF[size] && !INFRA.staged(() => prepare(draft(ev.city, x, stops, CITY.HALF[size])))) break;
         /* how long it may be: its size's length — but at a high time scale the metres between two cities are few
            (the stretch between them is compressed), and a town takes at most 45 % of the way to its neighbour;
            one that is already laid gives way too. A town left with no room and no stop is run past unseen */
@@ -563,7 +600,14 @@ const LINE = (() => {
         for (const q of places) h = Math.min(h, Math.abs(x - q.x) * 0.45);
         if (h < 250 && !stops) continue;
         // (where the train stops there is a town to stop in: 600 m each way at the least)
-        h = Math.max(h, stops ? 600 : 250);
+        const least = stops ? 600 : 250;
+        // (a river laid before it: the town ends at its bank — or, where it has no room, there is no river)
+        for (const q of [...WATER.rivers]) {
+          const gap = Math.abs(x - q.x) - q.L / 2 - 130;
+          if (gap < least) WATER.drop(q);
+          else h = Math.min(h, gap);
+        }
+        h = Math.max(h, least);
         for (const q of places) {
           const room = Math.max(250, Math.abs(x - q.x) - h - 50);
           if (q.half > room) {
@@ -741,6 +785,8 @@ const LINE = (() => {
     update,
     reset,
     refit,
+    metres,
+    towns,
     places,
     sizeOf,
     styleOf,
