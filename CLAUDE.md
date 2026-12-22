@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → front → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → road → works → front → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -99,7 +99,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=50`.
+  (WE's CEF caches aggressively). Current: `v=51`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -124,8 +124,10 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Grids at 0.1°: country index (largest first, enclaves drawn over), lakes, elevation (terrarium → equirectangular).
 - Cities ≥ 100k, sections of cities (`PPLX`…) dropped, suburbs merged into any bigger city whose radius they are in
   (8 km + 6 km per decade of millions, +6 km past 5M; not only the nearest one kept — Kawaguchi, by Saitama, is Tokyo's). Native name: the
-  first GeoNames alternate name in the country's script (India: by state — Tamil, Telugu, Bengali…); empty for Latin
-  countries (local Latin names need language-tagged data: later).
+  preferred one in the country's first language (`alternateNamesV2`, tagged by language; India by state, Switzerland
+  and Belgium by canton / region), without a "city of" at its end (北京市 → 北京); where none is tagged, the untagged
+  one closest to the English name in the country's script. In Latin letters too (Munich — München); empty if it is the
+  name we have.
 - A city's country is GeoNames' (`cc` → Natural Earth index); the grid only where there is no match (a city on a
   border river falls in either country's cell: Blagoveshchensk on the Amur once counted as Chinese).
 - Graph per hemisphere (`SPLIT_LON` −30°): Gabriel graph over the cities (convex hull of unit vectors = spherical
