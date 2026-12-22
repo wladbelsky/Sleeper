@@ -791,34 +791,55 @@
     },
   });
 
-  /* the Canadian Museum for Human Rights, Winnipeg: a mountain of pale limestone on four roots, wrapped in front
-     by a cloud of glass, the Tower of Hope — a glass spire — rising out of it to 100 m; some 115 m wide */
+  /* the Canadian Museum for Human Rights, Winnipeg (Antoine Predock): the "mountain" of pale Tyndall limestone in
+     great angular blocks on four roots; before it the "cloud" — sheets of curved glass that overlap like a dove's
+     folded wings, some 50 m high —, and the Tower of Hope, a tapering spire of glass in white ribs, its top cut on
+     a slant, rising out of it to 100 m. Some 130 m across; the blocks and the wings are placed from photographs */
   LMK.def('winnipeg', {
     city: 'Winnipeg|CA',
     title: 'the Canadian Museum for Human Rights',
     h: 100,
-    w: 116,
+    w: 132,
     build: K => {
-      const TY = 0xd6c7a0, TS = 0xbfb08a, TINT = 0x2c3e4c, N = 32;
-      // the roots and the mountain
-      for (const [x, z, w, d] of [[-40, 14, 36, 30], [40, 14, 36, 30], [-30, -26, 40, 26], [30, -26, 40, 26]]) mass(K, box(x, z, w, d), 0, 9, TS, { t: [5, 5] });
-      LMK.hill(K, 0, -12, 50, 34, [[1, 0], [0.95, 18], [0.78, 34], [0.5, 49], [0.46, 49.2]], TY, { n: 9, rough: 0.12, crease: 8 });
-      // the cloud: bands of glass that lean out and close in again, about the mountain's front
-      const R0 = [[0, 39, 25], [10, 43, 29], [24, 44, 30], [38, 39, 26], [49, 29, 18], [55, 17, 10]],
-        R = Array.from({ length: 12 }, (_, i) => {
-          const y = (55 * i) / 11, k = Math.min(4, R0.findIndex(q => q[0] > y) - 1 < 0 ? 4 : R0.findIndex(q => q[0] > y) - 1), [y0, a0, c0] = R0[k], [y1, a1, c1] = R0[k + 1], u = (y - y0) / (y1 - y0);
-          return [y, a0 + (a1 - a0) * u, c0 + (c1 - c0) * u];
-        });
-      K.loft(R.map(([y, rx, rz]) => ({ pts: Array.from({ length: N }, (_, j) => { const a = ((j + 0.5) / N) * TAU; return [rx * Math.cos(a), y, 12 + rz * Math.sin(a)]; }) })), {
-        caps: 'front',
-        crease: 12,
-        cell: (i, j) => { if (j < N / 2) K.glass(GLASS.room, R[i][0], TINT); else K.ink(TS); },
-      });
-      for (const [y, rx, rz] of R0.slice(1, 5)) K.ink(0xe6e6e2).loft([[y - 0.4, 0.3], [y + 0.4, 0.3]].map(([yy, g]) => ({ pts: Array.from({ length: N }, (_, j) => { const a = ((j + 0.5) / N) * TAU; return [(rx + g) * Math.cos(a), yy, 12 + (rz + g) * Math.sin(a)]; }) })), { crease: 12 });
-      // the Tower of Hope
-      const T = [[50, 8.6], [57, 7.9], [64, 7.2], [71, 6.5], [78, 5.85], [85, 5.2]];
-      K.loft([...T.map(([y, h]) => ({ pts: [[-h, y, 2 - h], [h, y, 2 - h], [h, y, 2 + h], [-h, y, 2 + h]] })), { pts: [[-4.6, 88, -2.6], [4.6, 93, -2.6], [4.6, 100, 6.6], [-4.6, 94, 6.6]] }], { caps: 'front', crease: 1, cell: i => void K.glass(i % 2 ? GLASS.bright : GLASS.room, T[Math.min(i, 5)][0], 0x3a5060) });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.ink(0xe6e6e2).cyl([sx * 8.6, 50, 2 + sz * 8.6], [sx * 5.2, 85, 2 + sz * 5.2], 0.35, 0.3, 4, false);
+      const TY = [0xddd2b6, 2.2, RIB.y, 0.12], TS = [0xc9bc9c, 2.2, RIB.y, 0.12], WH = 0xeef0ee, IN = 0xa9b6bd, CX = -10, CZ = 6, RX = 40, RZ = 30, D = Math.PI / 180;
+      const blk = (x, z, ry, w, d, h, col, t) => K.at([x, 0, z, ry], () => mass(K, box(0, 0, w, d), 0, h, col, { t }));
+      // the roots, low and long, and the mountain's blocks behind and beside the cloud
+      blk(-42, 40, 0.5, 46, 12, 8, TS, [3, 3]); blk(26, 44, -0.32, 52, 12, 9, TS, [3, 3]); blk(48, -34, -0.7, 32, 14, 10, TS, [3, 3]); blk(-50, -26, 0.9, 30, 12, 8, TS, [3, 3]);
+      blk(-4, -30, 0.12, 66, 40, 46, TY, [7, 8]); blk(30, -20, -0.36, 38, 44, 40, TS, [5, 6]); blk(50, -6, 0.26, 22, 28, 24, TY, [4, 5]); blk(-44, -26, 0.4, 36, 34, 31, TS, [5, 5]); blk(-2, -12, -0.2, 30, 26, 60, TS, [4, 4]);
+      // what the cloud is wrapped about
+      K.ink(0xc4baa2).loft([[0.74, 0], [0.74, 30], [0.5, 44], [0.3, 50]].map(([k, y]) => ({ pts: Array.from({ length: 14 }, (_, j) => [CX + RX * k * Math.cos((j / 14) * TAU), y, CZ + RZ * k * Math.sin((j / 14) * TAU)]) })), { caps: 'front', crease: 30 });
+      /* a wing of the cloud: a sheet of glass 1.8 m thick round (CX, CZ) from the angle a0 to a1 (degrees; the
+         front is 90), its foot at y0 … y1 and its upper edge at t0 … t1 (it rises and falls along the wing), k
+         its share of the cloud's radius; it swells out by `sw` half-way up and its head leans by `lean`. By night the
+         cloud glows: four panes in five are always lit */
+      const wing = (a0, a1, y0, y1, t0, t1, k, tint, sw = 0.14, lean = 0) => {
+        const N = 10, M = 5, TH = 1.8,
+          p = (v, u, th) => {
+            const a = (a0 + (a1 - a0) * v) * D, yb = y0 + (y1 - y0) * v, yt = t0 + (t1 - t0) * v + 3 * Math.sin(Math.PI * v), r = k * (1 + sw * Math.sin(Math.PI * (0.08 + 0.8 * u)) + lean * u);
+            return [CX + (RX * r - th) * Math.cos(a), yb + (yt - yb) * u, CZ + (RZ * r - th) * Math.sin(a)];
+          },
+          st = Array.from({ length: N + 1 }, (_, i) => ({ pts: [...Array.from({ length: M + 1 }, (_, j) => p(i / N, j / M, 0)), ...Array.from({ length: M + 1 }, (_, j) => p(i / N, 1 - j / M, TH))] }));
+        K.loft(st, { crease: 24, cell: (i, j) => { if (j < M) K.glass((i * 2 + j) % 5 ? GLASS.bright : GLASS.room, st[i].pts[j][1], tint); else K.ink(j === M || j === 2 * M + 1 ? WH : IN); } });
+        K.ink(WH);
+        for (const [s, e] of [[st[0].pts, -1], [st[N].pts, 1]]) for (let j = 0; j < M; j++) K.quadO(s[j], s[j + 1], s[2 * M - j], s[2 * M + 1 - j], [-e * Math.sin((e < 0 ? a0 : a1) * D), 0, e * Math.cos((e < 0 ? a0 : a1) * D)]);
+        // its mullions: a white grid drawn 0.35 m before the glass
+        K.lattice(WH, 5, 0.08, LATTICE.grid);
+        for (let i = 0; i < N; i++)
+          for (let j = 0; j < M; j++) {
+            const a = (a0 + ((a1 - a0) * (i + 0.5)) / N) * D;
+            K.quadO(p(i / N, j / M, -0.35), p((i + 1) / N, j / M, -0.35), p((i + 1) / N, (j + 1) / M, -0.35), p(i / N, (j + 1) / M, -0.35), [Math.cos(a), 0, Math.sin(a)]);
+          }
+      };
+      wing(40, 140, 26, 24, 57, 52, 0.8, 0x4d6a7e, 0.1, -0.16);
+      wing(80, 172, 0, 0, 49, 36, 1, 0x587688);
+      wing(4, 100, 0, 0, 34, 46, 1.1, 0x3f5c70, 0.16);
+      wing(150, 232, 0, 0, 30, 20, 1.11, 0x44627a, 0.12);
+      wing(-42, 26, 0, 0, 20, 29, 1.34, 0x587688, 0.08);
+      // the Tower of Hope: six sides of glass that taper, a lattice of white ribs on them, the top cut on a slant
+      const TX = -6, TZ = -2, hex = (r, y) => Array.from({ length: 6 }, (_, j) => { const a = (j / 6) * TAU + Math.PI / 6; return [TX + r * Math.cos(a), typeof y === 'function' ? y(a) : y, TZ + r * Math.sin(a)]; }),
+        cut = a => 93.4 - 6.6 * Math.cos(a - 0.6), R = y => 8 - (y - 44) * 0.07, YS = [44, 53, 62, 71, 80];
+      K.loft([...YS.map(y => ({ pts: hex(R(y), y) })), { pts: hex(4.9, cut) }, { pts: hex(0.3, a => 93.4 - 0.4 * Math.cos(a - 0.6)) }], { crease: 1, cell: (i, j) => { if (i < 5) K.glass((i + j) % 2 ? GLASS.bright : GLASS.room, YS[i], 0x3f5b70); else K.ink(WH); } });
+      LMK.frame(K, [...YS.map(y => hex(R(y) + 0.4, y)), hex(5.3, cut)], WH, { pitch: 5.2, bar: 0.07, mode: LATTICE.rails, chord: 0.3 });
     },
   });
 })();

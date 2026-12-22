@@ -692,30 +692,56 @@
     },
   });
 
-  /* the Museum of Islamic Art, Doha: cream limestone; cubes stacked and turned, each smaller than the one under
-     it, up to a tower 49 m high whose faces carry two windows under an arched lid — its "eyes"; the causeway to
-     its door */
+  /* the Museum of Islamic Art, Doha (I. M. Pei): cream limestone on a terrace, 49 m to the top of its tower. A
+     body some 70 m a side, its corners stepped in, a bastion at each; over it an eight-sided storey, a square one,
+     a square one turned 45° and the tower, 20 m a side, set straight again — its faces carry two narrow windows
+     under an arched lid, the "eyes"; a tall arched porch, the causeway to it between two rows of palms; to the
+     east the lower wing behind the arcade of its court. The storeys' sizes are judged from photographs */
   LMK.def('doha', {
     city: 'Doha|QA',
     title: 'the Museum of Islamic Art',
     h: 49,
-    w: 78,
+    w: 146,
     build: K => {
-      const C = 0xe9dfc8, C2 = 0xdbd0b6, SH = 0x8f8672, t = box(0, 0, 19, 19);
-      LMK.mass(K, box(0, 0, 78, 68), 0, 12, C); LMK.mass(K, box(0, 0, 60, 54), 12, 21, C2);
-      for (const s of [-1, 1]) { LMK.mass(K, box(s * 30, 26, 15, 15), 12, 17.5, C); LMK.mass(K, box(s * 31.5, -2, 12, 30), 12, 16, C2); }
-      B.turned(K, 0, 0, 21, [[27, 0], [27, 8.5]], 8, C, { facet: true, caps: 'front' });
-      B.turned(K, 0, 0, 29.5, [[19.5, 0], [19.5, 7.5]], 4, C2, { facet: true, turn: 0, caps: 'front' });
-      LMK.mass(K, t, 37, 49, C);
-      for (const s of 'flr')
-        B.face(K, t, s, () => {
-          K.ink(SH).poly([[-7.4, 41.6], [7.4, 41.6], ...Array.from({ length: 7 }, (_, i) => [7.4 * Math.cos(((i + 1) * Math.PI) / 8), 41.6 + 5 * Math.sin(((i + 1) * Math.PI) / 8)])], 0.15);
-          for (const u of [-1, 1]) K.glass(GLASS.room, 42).rect(u * 3.4 - 2, 42.2, u * 3.4 + 2, 44.3, 0.3);
-        });
-      // the door in its tall recess, the causeway
-      B.face(K, box(0, 0, 78, 68), 'f', () => { K.ink(C2).slab(-9, 9, 0, 15.5, 0, 3, { skip: '-y' }); LMK.hole(K, 0, 0, 7, 12.5, null, 3.15, SH); K.glass(GLASS.room, 1).rect(-2.6, 0.6, 2.6, 9, 3.3); });
-      LMK.mass(K, [-6, 6, 37, 84], 0, 1.4, C2);
-      for (const s of [-1, 1]) K.ink(C).slab(s * 9 - 1.3, s * 9 + 1.3, 0, 13, 44, 46.6, { skip: '-y' });
+      const C = 0xeee4cc, C2 = 0xdfd2b4, C3 = 0xcfc1a2, SH = 0x8f846d, DK = 0x4b4439, GR = 0x4f7d3e, TR = 0x8c7659, A8 = Math.cos(Math.PI / 8), t = box(0, 0, 20, 20);
+      // (the museum's middle stands 24 m west of the model's: the wing reaches out to the east)
+      K.at([-24, 0, 0], () => {
+        // the terrace, the causeway and its palms
+        LMK.mass(K, [-49, 49, -45, 45], 0, 3, C3); LMK.mass(K, [-12, 12, 45, 113], 0, 2.6, C3);
+        for (const s of [-1, 1])
+          B.row(51, 112, 8, z => {
+            K.ink(TR).cyl([s * 10, 2.6, z], [s * 10, 11.4, z], 0.5, 0.32, 5, false);
+            B.turned(K, s * 10, z, 10.2, [[3.7, 0], [2.9, 1.5], [0.02, 2.8]], 6, GR, { facet: true });
+          });
+        // the body: a square with its corners stepped in, a bastion at each corner, low blocks before the front
+        LMK.mass(K, [-42, 42, -27, 27], 0, 12, C); LMK.mass(K, [-27, 27, -42, 42], 0, 13.5, C); LMK.mass(K, box(0, 0, 70, 70), 0, 16, C);
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) LMK.mass(K, box(sx * 31, sz * 31, 14, 14), 0, 20.5, C2);
+          LMK.mass(K, box(sx * 17.5, 40, 11, 8), 0, 17, C2); LMK.mass(K, box(sx * 38, 0, 12, 22), 0, 15, C2);
+        }
+        // the storeys over it, each turned against the one under it
+        B.turned(K, 0, 0, 16, [[30 / A8, 0], [30 / A8, 7]], 8, C, { facet: true, caps: 'front' });
+        LMK.mass(K, box(0, 0, 42, 42), 23, 30, C);
+        B.turned(K, 0, 0, 30, [[20.5, 0], [20.5, 7]], 4, C2, { facet: true, turn: 0, caps: 'front' });
+        LMK.mass(K, t, 37, 49, C);
+        // the eyes: a lid's arch of shade, two narrow windows under it and the pier between them
+        for (const s of 'flr')
+          B.face(K, t, s, () => {
+            K.ink(SH).poly([[-8.3, 42], [8.3, 42], ...Array.from({ length: 9 }, (_, i) => [8.3 * Math.cos(((i + 1) * Math.PI) / 10), 42 + 5.2 * Math.sin(((i + 1) * Math.PI) / 10)])], 0.15);
+            for (const u of [-1, 1]) K.glass(GLASS.room, 42).rect(u * 4 - 2.8, 42.5, u * 4 + 2.8, 44.3, 0.3);
+          });
+        // the porch: two piers, an arch between them, the shade and the door behind it
+        for (const s of [-1, 1]) K.ink(C).slab(s * 7.8 - 2.4, s * 7.8 + 2.4, 0, 22, 42, 48, { skip: '-y' });
+        LMK.archway(K, -5.4, 5.4, 42, 48, 13.5, 18.9, 22, C);
+        K.ink(DK).quadO([-5.4, 2.6, 42.2], [5.4, 2.6, 42.2], [5.4, 18.9, 42.2], [-5.4, 18.9, 42.2], [0, 0, 1]);
+        K.glass(GLASS.room, 3).quadO([-3, 2.6, 42.5], [3, 2.6, 42.5], [3, 9.6, 42.5], [-3, 9.6, 42.5], [0, 0, 1]);
+        // the wing east of it: its terrace, the block, the arcade before its court
+        const ar = [47, 94, 26, 32];
+        LMK.mass(K, [47, 97, -40, 36], 0, 3, C3); LMK.mass(K, [56, 94, -36, 14], 0, 13, C); LMK.mass(K, [63, 89, -30, 8], 13, 17.5, C2);
+        LMK.mass(K, ar, 0, 12, C);
+        B.face(K, ar, 'f', W => B.row(-W / 2 + 2.5, W / 2 - 2.5, 7, x => LMK.hole(K, x, 3.3, 4.2, 7, 'round', 0.15, DK)));
+        K.ink(C2).slab(90, 94, 0, 12, 14, 26, { skip: '-y' });
+      });
     },
   });
 
