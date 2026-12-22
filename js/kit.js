@@ -21,7 +21,7 @@
    Frame of a model: metres, +Y up; vehicles +X the front, origin at the centre on the rail top. Faces are wound
    outward (the material is one-sided; a test checks). No Math.random. */
 
-const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5 };
+const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5, lattice: 6 };
 /* what a pane of glass is (kit.b): a saloon window (lit by night, each by its own chance, people and seats inside), a
    cab (dark by night but for the glow of its desk), frosted (a lavatory), dark (an engine room), a doorway (what is
    seen when a door is open: dark by day; by night the vestibule under its one lamp, not a lit panel), a vestibule's
@@ -35,6 +35,10 @@ const GLASS = { saloon: 0, cab: 1, frosted: 2, dark: 3, doorway: 4, vestibule: 5
 const LAMP = { night: 0, fw: 1, fr: 2, rw: 3, rr: 4 };
 /* which way a ribbed face's ribs repeat (kit.b; kit.a their pitch in metres, kit.c how deep they look) */
 const RIB = { y: 0, x: 1, z: 2 };
+/* what a face of open ironwork is drawn with (kit.b; kit.a the panels' size in metres, kit.c a bar's width as a share
+   of it): crossed diagonals alone, with rails across, with rails and posts (a truss's panels), or rails and posts
+   alone (a frame) */
+const LATTICE = { x: 0, rails: 1, panel: 2, grid: 3 };
 
 const KIT = (() => {
   const NB = 16; // bones a mesh
@@ -83,6 +87,7 @@ const KIT = (() => {
       bone: 0,
       col: { slot: 0, rgb: [255, 255, 255], shade: 1 },
       k: [0, 0, 0, 0],
+      cut: false,
       rnd: seeded(seed),
     };
     return API;
@@ -110,6 +115,7 @@ const KIT = (() => {
     }
     W.col = { slot, rgb: k.rgb, shade: k.shade };
     W.k = [kind, a, b, c];
+    if (kind === KIND.lattice) W.cut = true;
     return API;
   }
   /* a colour of its own, darker or lighter */
@@ -120,11 +126,19 @@ const KIT = (() => {
   /* the kind alone (the colour stays) */
   function kind(kind, a = 0, b = 0, c = 0) {
     W.k = [kind, a, b, c];
+    if (kind === KIND.lattice) W.cut = true;
     return API;
   }
   /* painted, ribbed: ribs `pitch` m apart repeating along `axis` (RIB), `depth` 0–1 */
   function ribs(col, pitch, axis = RIB.y, depth = 0.6) {
     return ink(col, KIND.paint, pitch, axis, depth);
+  }
+  /* open ironwork (a lattice tower, a truss, a gasholder's frame) drawn on a plain face: bars in the colour, nothing
+     between them — one sees through. Panels `pitch` m a side, laid out in the model's own frame (across a wall and
+     up it; on a deck along x and z), a bar `bar` of a panel wide, `mode` a LATTICE. A model with such a face is
+     drawn with the kit's second material (the same one, with holes): see `material` */
+  function lattice(col, pitch, bar = 0.12, mode = LATTICE.x) {
+    return ink(col, KIND.lattice, pitch, mode, bar);
   }
   /* a roadway along the model's x, `hw` its half-width about z = 0: paint that traffic keeps clear — snow stays on
      it only along its edges and in patches (kit.c = hw / 16, with no ribs) */
@@ -616,6 +630,7 @@ const KIT = (() => {
       shade,
       slots: W.slots,
       bones: W.bones,
+      cut: W.cut,
       tris: n / 3,
       verts: m,
       min,
@@ -653,9 +668,12 @@ const KIT = (() => {
     t.geos.set(key, g);
     return g;
   }
-  let MAT = null;
+  let MAT = null,
+    MATC = null;
+  /* a template's material: the one — or, for a model with open ironwork, the one with holes */
+  const matOf = t => (t.cut ? (MATC ||= material({ cut: true })) : (MAT ||= material()));
   function mesh(t, livery, seed = 0) {
-    const m = new THREE.Mesh(geometry(t, livery), (MAT ||= material()));
+    const m = new THREE.Mesh(geometry(t, livery), matOf(t));
     m.castShadow = m.receiveShadow = true;
     m.userData.kitA = new THREE.Vector4(0, 0, 0, seed);
     m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
@@ -669,7 +687,7 @@ const KIT = (() => {
      set its matrices; every instance lights its own windows (the shader adds the instance's number to the seed).
      No bones move in it, and its ribs are shaded as if it were not turned */
   function instances(t, livery, n, seed = 0) {
-    const m = new THREE.InstancedMesh(geometry(t, livery), (MAT ||= material()), n);
+    const m = new THREE.InstancedMesh(geometry(t, livery), matOf(t), n);
     m.castShadow = m.receiveShadow = true;
     m.userData.kitA = new THREE.Vector4(0, 0, 1, seed);
     m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
@@ -784,9 +802,15 @@ const KIT = (() => {
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
     U.time = uniform(0); // s: what sways, sways by it
     U.wind = uniform(1); // how hard it blows (0: nothing sways)
+    // open ironwork: how far the dither of its edge reaches — a sample's worth with four samples a pixel; 1 where
+    // there is no multisampling (a low preset: the holes are then dithered whole)
+    U.cut = uniform(0.25);
   }
   uniforms();
-  /* o.dust: [y0, y1] — below y0 a model is as dusty as it gets, above y1 clean (vehicles: the running gear) */
+  /* o.dust: [y0, y1] — below y0 a model is as dusty as it gets, above y1 clean (vehicles: the running gear);
+     o.cut: the material of a model with open ironwork (KIND.lattice) — the same, but a pixel between the bars is not
+     drawn: alpha to coverage, so that far away, where a pixel holds many bars, the ironwork thins out into a veil
+     instead of closing up or flickering. A second pipeline; nothing else pays for it */
   function material(o = {}) {
     const {
       Fn,
@@ -1073,6 +1097,46 @@ const KIT = (() => {
       e.addAssign(C.mul(lampLevel()).mul(K.w).mul(5).mul(isLamp));
       return e;
     })();
+    if (o.cut) {
+      const { screenCoordinate, cross, dFdx, dFdy } = THREE.TSL;
+      m.alphaToCoverage = true;
+      m.opacityNode = Fn(() => {
+        /* the panels' frame: across a wall (x, or z on a wall that looks along x) and up it; on what looks up or
+           down, x and z */
+        // (the face's own normal, from the pixel's neighbours: a smoothed vertex normal would turn the frame
+        // half-way across a face)
+        const fn = cross(dFdx(P), dFdy(P)),
+          f2 = fn.mul(fn),
+          flat = step(f2.x.add(f2.y).add(f2.z).mul(0.64), f2.y),
+          // (x unless the wall clearly looks along x: a wall at 45° must not waver between the two)
+          h = mix(mix(P.x, P.z, step(f2.z.mul(1.2), f2.x)), P.x, flat),
+          v = mix(P.y, P.z, flat),
+          q = vec2(h, v).div(max(K.y, 0.01)),
+          mode = floor(K.z.add(0.5)),
+          w = K.w;
+        /* how much of a pixel a family of bars covers: bars `bw` wide where `t` is whole, averaged over the pixel's
+           width in `t` — so it is exact near and the bars' mean share far away */
+        const bars = (t, bw) => {
+          const f = max(fwidth(t), 1e-4),
+            I = x => floor(x).mul(bw).add(min(fract(x), bw)),
+            c = t.add(bw.mul(0.5));
+          return I(c.add(f.mul(0.5)))
+            .sub(I(c.sub(f.mul(0.5))))
+            .div(f);
+        };
+        const diag = one(step(2.5, mode)),
+          rails = step(0.5, mode),
+          posts = step(1.5, mode),
+          open = one(bars(q.x.add(q.y), w.mul(1.414)).mul(diag))
+            .mul(one(bars(q.x.sub(q.y), w.mul(1.414)).mul(diag)))
+            .mul(one(bars(q.y, w).mul(rails)))
+            .mul(one(bars(q.x, w).mul(posts))),
+          ign = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189)),
+          a = mix(float(1), one(open).add(ign.sub(0.5).mul(U.cut)), is(KIND.lattice)).toVar();
+        a.lessThan(U.cut.mul(0.5)).discard();
+        return min(a, 1);
+      })();
+    }
     return m;
   }
   /* the hour → the material: `night` 0–1, the sky's two colours for the glass */
@@ -1093,6 +1157,7 @@ const KIT = (() => {
     ribs,
     ties,
     road,
+    lattice,
     leaf,
     glass,
     lampInk,
