@@ -1,7 +1,7 @@
 'use strict';
 /* Passenger trains of the East Asian theme (see js/stock-asian.js for the theme): the high-speed set (an end car with
    its long nose, a car, a car with the pantograph — a train is end car, cars, end car turned round), the narrow-gauge
-   commuter set (end car, car), and the mainland's long-distance coach in three kinds. */
+   commuter set (end car, car), and the narrow gauge's night train: sleeper, seating car, dining car, van. */
 (() => {
   const GASKET = 0x1c1d1f;
   const row = (n, pitch, w, { x = 0, ...o } = {}) =>
@@ -178,26 +178,28 @@
         NR = ring.length - 1 - 2 * NS,
         ink = hsInk(K),
         doors = [],
-        /* the nose, ring by ring (u: 0 where it leaves the body … 1 its tip): its top comes down in one long curve,
-           its width holds and then closes round, its underside drops to an apron once it is past the bogie */
-        low = u => Y.f - 0.5 * smoothstep(0.34, 0.5, u) + 0.06 * u * u * u,
-        top = u => 1.3 + (Y.top - 1.3) * Math.pow(Math.cos((u * Math.PI) / 2), 1.3),
+        /* the nose, ring by ring (u: 0 where it leaves the body … 1 its tip): the roof falls to the nose's own line
+           down a steep windscreen, and that line comes on down to the tip in one long curve; the width holds and then
+           closes round; the underside drops to an apron once it is past the bogie, which stands well forward */
+        low = u => Y.f - 0.5 * smoothstep(0.64, 0.76, u) + 0.06 * u * u * u,
+        line = u => 1.3 + 1.42 * Math.pow(Math.cos((clamp((u - 0.2) / 0.8, 0, 1) * Math.PI) / 2), 1.1),
+        top = u => line(u) + (Y.top - line(u)) * (1 - smoothstep(0.12, 0.3, u)),
         wide = u => Math.pow(Math.cos((u * Math.PI) / 2), 0.5),
         at = u =>
           ring.map(([y, z]) => [X0 + LN * u, low(u) + ((y - Y.f) / (Y.top - Y.f)) * (top(u) - low(u)), z * wide(u)]),
-        US = [0, 0.1, 0.22, 0.34, 0.46, 0.58, 0.7, 0.83, 0.875, 0.905, 0.95, 0.985],
+        US = [0, 0.05, 0.12, 0.21, 0.3, 0.42, 0.54, 0.66, 0.76, 0.83, 0.875, 0.905, 0.95, 0.985],
         st = [{ pts: ring.map(([y, z]) => [-XR, y, z]) }, ...US.map(u => ({ pts: at(u) }))];
       K.loft(st, {
         crease: 36,
         cell(i, j) {
           const z = ring.zone(j),
             e = z === 'roof' ? Math.min(j - NS, NR - 1 - (j - NS)) : -1;
-          // (i: 0 the body; then the nose's strips — the windscreen in the top of the third and fourth, a window in
-          // the side of the second, the lamps in the side by the tip: white, and red ahead of it)
+          // (i: 0 the body; then the nose's strips — the windscreen is the top of the third and fourth, a window the
+          // side of the second, the lamps the side by the tip: white, and red ahead of it)
           if ((i === 3 || i === 4) && e >= 1) K.glass(GLASS.cab, Y.cant);
           else if (i === 2 && z === 3) K.glass(GLASS.cab, Y.b1);
-          else if (i === 8 && z === 3) K.lampInk(0xfff1cf, LAMP.fw, 1.3);
-          else if (i === 9 && z === 3) K.lampInk(0xff2a1a, LAMP.fr, 1);
+          else if (i === 10 && z === 3) K.lampInk(0xfff1cf, LAMP.fw, 1.3);
+          else if (i === 11 && z === 3) K.lampInk(0xff2a1a, LAMP.fr, 1);
           else ink(z);
         },
       });
@@ -206,8 +208,9 @@
       // the windscreen's centre post
       K.ink('body').tube(
         [
-          [X0 + LN * 0.22, top(0.22) + 0.005, 0],
-          [X0 + LN * 0.46, top(0.46) + 0.005, 0],
+          [X0 + LN * 0.12, top(0.12) + 0.005, 0],
+          [X0 + LN * 0.21, top(0.21) + 0.005, 0],
+          [X0 + LN * 0.3, top(0.3) + 0.005, 0],
         ],
         0.035,
         4
@@ -220,14 +223,14 @@
           K.ink('band').greek(-9.9, 2.86, 0.5, 0.1, 1, 0.012);
         });
       bellows(K, -1, XR);
-      fairing(K, -7.0, 4.0);
+      fairing(K, -7.0, 6.3);
       K.sym(() => K.ink('frame').slab(-12.5, -10.8, 0.5, Y.f, 0.5, 1.5));
       hump(K, -8.5, -4.5);
       hump(K, -1.5, 2.5);
       PARTS.bogieCoach(K, -8.9, HS.G, { r: 0.43 });
-      PARTS.bogieCoach(K, 5.9, HS.G, { r: 0.43 });
+      PARTS.bogieCoach(K, 8.2, HS.G, { r: 0.43 });
       const CP = XR + HS.GAP;
-      return { couplers: [-CP, CP], bogies: [-8.9, 5.9], pose: slide(doors) };
+      return { couplers: [-CP, CP], bogies: [-8.9, 8.2], pose: slide(doors) };
     },
   });
 
@@ -433,118 +436,159 @@
     build: K => commuter(K, false),
   });
 
-  /* ================= the mainland's long-distance coach ================= */
-  const C = {
-    G: ASIA.G,
-    X: 12.75,
-    hw: 1.52,
-    Y: { f: 1.15, sole: 1.4, b0: 1.96, b1: 2.12, w1: 3.22, cant: 3.56, top: 4.26 },
+  /* ================= the night train (narrow gauge) ================= */
+  /* Deep blue with two thin lines of gold, a low flat roof with a cooler sunk into each end, wide windows; behind an
+     express electric: van (the train's power and its luggage, the lit name on its end), sleepers, a dining car, a
+     seating car. */
+  const N = {
+    G: ASIA.GN,
+    X: 10.4,
+    GAP: 0.25,
+    hw: 1.45,
+    Y: { f: 1.05, sole: 1.22, b0: 1.9, b1: 1.96, w1: 3.02, cant: 3.26, top: 3.72 },
     LIVERIES: {
-      green: { body: 0x2d5a41, band: 0xe2b72c, roof: 0x8a8d8a, frame: 0x1f2021, trim: 0xc8cacb },
-      orange: { body: 0xd0561f, band: 0xe8e4d8, roof: 0x8a8d8a, frame: 0x1f2021, trim: 0xc8cacb },
-      blue: { body: 0x234f93, band: 0xe8e8e2, roof: 0x8a8d8a, frame: 0x1f2021, trim: 0xc8cacb },
-      white: { body: 0xe4e6e5, band: 0x234f93, roof: 0x9a9ea1, frame: 0x2a2c2e, trim: 0xc8cacb },
+      blue: { body: 0x1c3a78, band: 0xd9b54a, roof: 0x8f9396, frame: 0x26282a, trim: 0xc8cacb },
+      green: { body: 0x1f4a3a, band: 0xe2c23c, roof: 0x8f9396, frame: 0x26282a, trim: 0xc8cacb },
+      cream: { body: 0xe6dcc0, band: 0xb9302a, roof: 0x8f9396, frame: 0x26282a, trim: 0xc8cacb },
+      silver: { body: 0xb4b9bd, band: 0x2a5f9e, roof: 0x9a9ea1, frame: 0x26282a, trim: 0xc8cacb },
+      brown: { body: 0x5a3326, band: 0xd9b54a, roof: 0x8f9396, frame: 0x26282a, trim: 0xc8cacb },
     },
   };
-  /* o: win(s) → the windows; ends: which ends have doors; roof(K, ring); under(K) */
-  function coach(K, o) {
-    const { X, hw, Y } = C,
-      ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 6, pow: 2.1 }),
+  /* o: win(s) → the windows; ends: which ends have doors; side(K, s, doors): more on a side; tail: the train's last
+     end at −X (the lit name, the lamps); roof(K); under(K) */
+  function night(K, o) {
+    const { X, hw, Y } = N,
+      ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 4, pow: 3.2 }),
       doors = [];
     PARTS.hood(K, ring, -X, X, (z, end) => {
-      if (z === 'roof') K.ribs('roof', 0.6, RIB.x, 0.3);
+      if (z === 'roof') K.ink('roof');
       else if (z === 'floor' || z === 0) K.ink('frame');
-      else if (end) K.ink('body*0.92');
+      else if (end) K.ink('body*0.9');
       else if (z === 2) K.ink('band');
       else K.ink('body');
     });
     for (const s of [-1, 1])
       K.side(s, hw, () => {
-        // a second, thin band over the windows
-        K.ink('band').rect(-X, 3.3, X, 3.38, 0.008);
-        panes(K, o.win(s), 2.3, 3.1, 0.07);
-        for (const e of o.ends || [-1, 1])
-          door(K, s, e > 0 ? 11.5 : -12.35, e > 0 ? 12.35 : -11.5, Y.sole + 0.04, 3.26, e > 0 ? -0.9 : 0.9, doors, 2.4);
-        K.ink('band').greek(-0.9, 1.6, 1.8, 0.22, 1, 0.012);
+        // the second line of gold, over the windows
+        K.ink('band').rect(-X, 3.1, X, 3.15, 0.008);
+        panes(K, o.win(s), 2.14, 2.92, 0.12);
+        for (const e of o.ends || [-1])
+          door(K, s, e > 0 ? 9.2 : -10.0, e > 0 ? 10.0 : -9.2, Y.sole + 0.04, 3.04, e > 0 ? -0.84 : 0.84, doors, 2.3);
+        if (o.side) o.side(K, s, doors);
+        K.ink('band').greek(-0.6, 1.5, 1.2, 0.16, 1, 0.012);
       });
     for (const s of [-1, 1]) {
-      K.end(s, X, () => ASIA.gangway(K, s > 0 ? LAMP.fr : LAMP.rr, 1.44, 3.36));
-      ASIA.end(K, s, X, 'frame', 0.74, Y.f);
+      if (s < 0 && o.tail)
+        K.end(-1, X, () => {
+          // the train's end: its door, the name in lights, a red lamp each side
+          K.ink('body*0.84').rect(-0.36, Y.sole + 0.1, 0.36, 3.0, 0.012);
+          K.pane(-0.24, 2.3, 0.24, 2.86, { mode: GLASS.vestibule, r: 0.05, frame: GASKET, fw: 0.025, off: 0.014 });
+          K.ink(GASKET).rrect(-0.46, 1.42, 0.46, 1.98, 0.06, 0.02);
+          K.lampInk(0xe9f0ff, LAMP.night, 0.5).rrect(-0.4, 1.48, 0.4, 1.92, 0.04, 0.03);
+          K.ink('body').greek(-0.26, 1.58, 0.52, 0.24, 2, 0.038);
+          for (const z of [-0.98, 0.98]) K.lamp(z, 1.7, 0.085, 0xff2a1a, LAMP.rr, 1);
+        });
+      else {
+        K.end(s, X, () => ASIA.gangway(K, s > 0 ? LAMP.fr : LAMP.rr, 1.26, 3.04, 1.05));
+        K.ribs(0x1a1b1d, 0.07, RIB.x, 1).slab(s > 0 ? X : -X - 0.2, s > 0 ? X + 0.2 : -X, 1.16, 3.22, -0.62, 0.62);
+      }
+      PARTS.couplerKnuckle(K, s, X + N.GAP, 0.86, 0);
     }
-    o.roof(K, ring);
-    // under the floor: battery boxes, the water tank, the generator's box
-    K.ink('frame');
-    K.sym(() => K.slab(-5.6, -2.6, 0.5, Y.f, 0.6, 1.4).slab(1.4, 3.6, 0.56, Y.f, 0.6, 1.4));
-    K.ink(0x2c2e30);
-    PARTS.tank(K, -1.8, 0.6, 0.78, 0, 0.3);
-    PARTS.bogiePass(K, -9.0, C.G);
-    PARTS.bogiePass(K, 9.0, C.G);
-    const CP = X + ASIA.CPL;
-    return { couplers: [-CP, CP], bogies: [-9.0, 9.0], pose: slide(doors) };
-  }
-  /* a row of mushroom vents along each side of the roof; or the coolers at the roof's ends */
-  const vents = (K, ring, n) => {
-    K.ink('roof*0.8');
-    for (let k = 0; k < n; k++) {
-      const x = (k - (n - 1) / 2) * (20 / n);
-      K.sym(() => K.cyl([x, ring.roofY(0.62) - 0.04, 0.62], [x, ring.roofY(0.62) + 0.12, 0.62], 0.17, 0.12, 7, true));
-    }
-  };
-  const coolers = (K, ring) => {
+    // a cooler sunk into each end of the roof; what the car's kind adds
     K.ribs('roof*0.84', 0.1, RIB.x, 1);
-    for (const x of [-10.3, 10.3])
-      K.slab(x - 1.5, x + 1.5, C.Y.top - 0.2, C.Y.top + 0.12, -0.8, 0.8, { t: [0.1, 0.16] });
-  };
-  const lav = x => ({ x, w: 0.5, y0: 2.66, mode: GLASS.frosted });
+    for (const x of [-8.3, 8.3]) K.slab(x - 1.3, x + 1.3, Y.top - 0.16, Y.top + 0.2, -0.86, 0.86, { t: [0.12, 0.18] });
+    if (o.roof) o.roof(K);
+    // under the floor: boxes of equipment, the water tanks
+    K.ink('frame');
+    K.sym(() => K.slab(-4.4, -1.6, 0.42, Y.f, 0.6, 1.3).slab(1.8, 4.2, 0.5, Y.f, 0.6, 1.3));
+    K.ink(0x9a9ea1, KIND.metal);
+    PARTS.tank(K, -1.2, 1.3, 0.72, 0, 0.3);
+    if (o.under) o.under(K);
+    PARTS.bogieCoach(K, -7.05, N.G, { wb: 2.1, r: 0.43 });
+    PARTS.bogieCoach(K, 7.05, N.G, { wb: 2.1, r: 0.43 });
+    const CP = X + N.GAP;
+    return { couplers: [-CP, CP], bogies: [-7.05, 7.05], pose: slide(doors) };
+  }
+  const lav = x => ({ x, w: 0.46, y0: 2.5, mode: GLASS.frosted });
 
-  STOCK.def('asia-coach', {
-    theme: 'asian',
-    kind: 'pass',
-    title: 'Long-distance coach',
-    gauge: C.G,
-    liveries: C.LIVERIES,
-    build: K =>
-      coach(K, {
-        win: () => [...row(18, 1.14, 0.86), lav(-10.9), lav(10.9)],
-        roof: (K, ring) => vents(K, ring, 9),
-      }),
-  });
   STOCK.def('asia-sleeper', {
     theme: 'asian',
     kind: 'pass',
-    title: 'Long-distance sleeper',
-    gauge: C.G,
-    liveries: C.LIVERIES,
+    title: 'Night train sleeper',
+    gauge: N.G,
+    liveries: N.LIVERIES,
     build: K =>
-      coach(K, {
-        ends: [1],
-        win: s => [
-          ...(s > 0 ? row(11, 1.86, 1.0, { x: -0.6 }) : row(11, 1.86, 1.34, { x: -0.6 })),
-          lav(-11.6),
-          lav(10.7),
-        ],
-        roof: coolers,
+      night(K, {
+        // the corridor's wide windows along one side, the berths' along the other
+        win: s => [...(s > 0 ? row(8, 2.1, 1.6, { x: 0.9 }) : row(8, 2.1, 1.1, { x: 0.9 })), lav(9.5)],
+      }),
+  });
+  STOCK.def('asia-coach', {
+    theme: 'asian',
+    kind: 'pass',
+    title: 'Night train seating car',
+    gauge: N.G,
+    liveries: N.LIVERIES,
+    build: K =>
+      night(K, {
+        ends: [-1, 1],
+        win: () => row(10, 1.66, 1.3),
       }),
   });
   STOCK.def('asia-diner', {
     theme: 'asian',
     kind: 'pass',
-    title: 'Long-distance dining car',
-    gauge: C.G,
-    liveries: C.LIVERIES,
+    title: 'Night train dining car',
+    gauge: N.G,
+    liveries: N.LIVERIES,
     build: K =>
-      coach(K, {
-        ends: [1],
+      night(K, {
+        ends: [],
         win: s => [
-          ...row(7, 1.5, 1.14, { x: 5.4, mode: GLASS.bright }),
-          ...(s > 0 ? row(3, 1.9, 0.6, { x: -6.0, y0: 2.66, mode: GLASS.frosted }) : row(4, 1.86, 1.0, { x: -6.4 })),
+          ...row(5, 1.9, 1.5, { x: 4.6, mode: GLASS.bright }),
+          ...(s > 0 ? row(3, 1.7, 0.6, { x: -6.0, y0: 2.5, mode: GLASS.frosted }) : row(3, 2.1, 1.1, { x: -5.6 })),
         ],
-        roof(K, ring) {
-          coolers(K, ring);
-          K.ink('roof*0.8');
-          for (const x of [-7.4, -5.4, -3.4])
-            K.cyl([x, C.Y.top - 0.05, 0.3], [x, C.Y.top + 0.2, 0.3], 0.18, 0.18, 8, true);
+        // the kitchen's own door for its stores
+        side(K, s, doors) {
+          if (s > 0) door(K, s, -9.6, -8.8, N.Y.sole + 0.04, 3.04, 0.84, doors, 2.3);
         },
+        roof(K) {
+          K.ink('roof*0.8');
+          for (const x of [-5.6, -4.0]) K.cyl([x, N.Y.top - 0.05, 0.3], [x, N.Y.top + 0.18, 0.3], 0.18, 0.18, 8, true);
+        },
+      }),
+  });
+  STOCK.def('asia-van', {
+    theme: 'asian',
+    kind: 'pass',
+    title: 'Night train power and luggage van',
+    gauge: N.G,
+    liveries: N.LIVERIES,
+    build: K =>
+      night(K, {
+        ends: [],
+        tail: true,
+        win: () => [
+          { x: -8.6, w: 0.8 },
+          { x: 8.4, w: 0.8 },
+        ],
+        side(K, s, doors) {
+          // the engine room's louvres, the luggage room's wide door
+          K.ribs(0x15171a, 0.07, RIB.y, 1).rect(-6.6, 2.0, -3.6, 2.94, 0.012).rect(-2.9, 2.0, -0.6, 2.94, 0.012);
+          K.ink('body*0.86');
+          for (const x of [-6.64, -3.58, -2.94, -0.58]) K.slab(x - 0.03, x + 0.03, 1.96, 2.98, 0.012, 0.04);
+          door(K, s, 3.2, 5.0, N.Y.sole + 0.04, 3.04, -1.84, doors, 2.3);
+        },
+        roof(K) {
+          // the generators' exhausts and their fans
+          K.ink(0x242424);
+          for (const x of [-5.6, -2.2]) K.cyl([x, N.Y.top - 0.05, 0.4], [x, N.Y.top + 0.3, 0.4], 0.11, 0.13, 8, true);
+          for (const x of [-4.0, -0.8]) {
+            K.ink(0x1a1b1c, KIND.dark).cyl([x, N.Y.top - 0.04, -0.2], [x, N.Y.top + 0.03, -0.2], 0.45, 0.45, 12, true);
+            K.ink('roof*0.8').cyl([x, N.Y.top - 0.14, -0.2], [x, N.Y.top + 0.08, -0.2], 0.5, 0.48, 12, false);
+          }
+        },
+        under: K => K.sym(() => K.ink('frame').slab(-6.2, -4.6, 0.42, N.Y.f, 0.6, 1.3)),
       }),
   });
 })();

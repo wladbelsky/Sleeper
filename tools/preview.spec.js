@@ -133,6 +133,8 @@ const MODELS = [
     q: 'm=am-streamliner@blue,am-coach@blue,am-streamliner@green,am-coach@green,am-streamliner@tuscan,am-coach@tuscan,am-streamliner@orange,am-coach@orange&az=78&el=9&d=330&look=0,3,2&hour=13',
   },
   // the East Asian theme: -g "asia-"
+  { name: 'asia-express', q: 'm=asia-express,asia-van~&az=38&el=9&d=30&look=14,2.6,2&hour=10' },
+  { name: 'asia-night-train', q: 'm=asia-sleeper,asia-diner,asia-van&az=118&el=7&d=64&look=-8,2.6,2&hour=15&doors=1' },
   {
     name: 'asia-hs',
     q: 'm=asia-hs-end,asia-hs-car,asia-hs-panto,asia-hs-car,asia-hs-end~&az=72&el=9&d=190&look=30,3,2&hour=11',
@@ -143,14 +145,14 @@ const MODELS = [
     name: 'asia-commuter',
     q: 'm=asia-commuter-end,asia-commuter-car,asia-commuter-end~&az=58&el=9&d=70&look=10,2.6,2&hour=10&doors=1',
   },
-  { name: 'asia-locos', q: 'm=asia-electric,asia-twin&az=56&el=10&d=78&look=4,2.8,2&hour=10' },
+  { name: 'asia-locos', q: 'm=asia-electric,asia-twin,asia-express&az=58&el=10&d=100&look=4,2.8,2&hour=10' },
   {
     name: 'asia-train',
-    q: 'm=asia-electric@green,asia-coach,asia-diner,asia-sleeper&az=70&el=8&d=150&look=10,3,2&hour=11&doors=1',
+    q: 'm=asia-express,asia-coach,asia-sleeper,asia-diner,asia-sleeper,asia-van&az=70&el=8&d=170&look=10,3,2&hour=11',
   },
   {
     name: 'asia-night',
-    q: 'm=asia-hs-end,asia-hs-car,asia-commuter-end@orange,asia-commuter-car@orange,asia-coach,asia-diner&az=82&el=6&d=250&look=0,3,2&hour=22.6',
+    q: 'm=asia-hs-end,asia-hs-car,asia-commuter-end@orange,asia-commuter-car@orange,asia-sleeper,asia-diner,asia-van&az=82&el=6&d=250&look=0,3,2&hour=22.6',
   },
   {
     name: 'asia-freight-a',
@@ -162,7 +164,7 @@ const MODELS = [
   },
   {
     name: 'asia-liveries',
-    q: 'm=asia-hs-end@red,asia-hs-end@green~,asia-hs-end@silver,asia-hs-end@yellow~,asia-coach@orange,asia-coach@blue,asia-coach@white&az=78&el=9&d=290&look=0,3,2&hour=13',
+    q: 'm=asia-hs-end@red,asia-hs-end@green~,asia-hs-end@silver,asia-hs-end@yellow~,asia-coach@green,asia-coach@cream,asia-coach@silver,asia-coach@brown&az=78&el=9&d=310&look=0,3,2&hour=13',
   },
   {
     name: 'eur-liveries',

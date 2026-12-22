@@ -148,6 +148,93 @@ const ASIA = { G: 1.435, GN: 1.067, CPL: 0.45 };
     },
   });
 
+  /* ---------- the narrow gauge's express electric: three two-axle bogies under one body, a cab at each end with a
+     band of cream across its face, two diamond pantographs — it takes the night train ---------- */
+  STOCK.def('asia-express', {
+    theme: 'asian',
+    kind: 'loco',
+    power: 'electric',
+    title: 'Express electric (Bo-Bo-Bo)',
+    gauge: ASIA.GN,
+    liveries: {
+      blue: { body: 0x1f3f8a, band: 0xe6d9a8, roof: 0x55595c, frame: 0x26282a, trim: 0xd8d8d2, panto: 0x8a8e91 },
+      red: { body: 0xb9404a, band: 0xe8e8e2, roof: 0x55595c, frame: 0x26282a, trim: 0xd8d8d2, panto: 0x8a8e91 },
+      green: { body: 0x1f4a3a, band: 0xe2c23c, roof: 0x55595c, frame: 0x26282a, trim: 0xd8d8d2, panto: 0x8a8e91 },
+      brown: { body: 0x5a3326, band: 0xd9b54a, roof: 0x55595c, frame: 0x26282a, trim: 0xd8d8d2, panto: 0x8a8e91 },
+    },
+    build(K) {
+      const G = ASIA.GN,
+        hw = 1.42,
+        Y = { f: 1.1, sole: 1.36, b0: 1.5, b1: 2.14, w1: 2.96, cant: 3.42, top: 3.8 },
+        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 4, pow: 2.4 }),
+        NOSE = { ring, hw, XF: 8.2, R: 0.5, nk: 5, wy: Y.b1, rake: 9, bulge: 0.14, chin: 0.1, chinY: Y.sole },
+        // (the band of cream is the face's alone: along the sides it is the body's colour)
+        XN = PARTS.body(K, {
+          ...NOSE,
+          screen: 3,
+          both: true,
+          wrap: 4,
+          paint: (z, where) => (z === 2 && where !== 'nose' ? K.ink('body') : paint(K)(z)),
+        }),
+        XB = XN + 0.06,
+        CP = XB + ASIA.CPL,
+        lean = PARTS.lean(NOSE);
+      for (const s of [-1, 1]) {
+        const white = s > 0 ? LAMP.fw : LAMP.rw,
+          red = s > 0 ? LAMP.fr : LAMP.rr;
+        K.end(s, XN, () => {
+          // the lamps, and between them the plate that carries the train's name
+          ASIA.lamps(K, white, red, 1.82, 0.56);
+          K.ink('trim', KIND.metal).circ(0, 1.82, 0.26, 0.014, 14);
+          K.ink('body').circ(0, 1.82, 0.22, 0.02, 14);
+          K.ink('band').greek(-0.13, 1.74, 0.26, 0.16, 2, 0.026);
+        });
+        K.at(K.frame(s * (XN + 0.01 - lean(3.2)), 3.2, 0, (s * Math.PI) / 2), () => PARTS.twin(K, 0, 0, white, 0.065));
+        ASIA.end(K, s, XB, 'frame', 0.76, Y.f, 1.3, 0);
+        K.at(K.frame(0, 0, 0, s > 0 ? 0 : Math.PI), () => {
+          plough(K, XB, 1.2);
+          for (const z of [-1, 1]) K.side(z, hw, () => ASIA.cabSide(K, 6.45, Y.sole + 0.02, 2.24, 2.92));
+        });
+      }
+      for (const s of [-1, 1])
+        K.side(s, hw, () => {
+          // the machine room: a row of louvres with a small window over each, the number
+          for (let k = 0; k < 6; k++) {
+            const x = -5.0 + k * 2.0;
+            K.ribs('body*0.72', 0.07, RIB.y, 1).rect(x - 0.7, 2.0, x + 0.7, 2.5, 0.012);
+            K.pane(x - 0.4, 2.62, x + 0.4, 3.0, { mode: GLASS.dark, r: 0.06, frame: 0x1c1d1f, fw: 0.025 });
+          }
+          K.ink('trim').greek(-0.6, 1.62, 1.2, 0.22, 1, 0.012);
+        });
+      /* the roof: a diamond pantograph toward each end, the bar between them, a long box of resistors */
+      const pA = PARTS.pantoDiamond(K, -5.4, Y.top - 0.03),
+        pB = PARTS.pantoDiamond(K, 5.4, Y.top - 0.03);
+      K.ribs(0x6a3a2c, 0.06, RIB.y, 1);
+      for (const x of [-3.2, 0, 3.2]) K.cyl([x, Y.top - 0.03, 0.5], [x, Y.top + 0.28, 0.5], 0.07, 0.05, 7, true);
+      K.ink(0x9a6a48, KIND.metal).tube(
+        [
+          [-4.8, Y.top + 0.3, 0.5],
+          [4.8, Y.top + 0.3, 0.5],
+        ],
+        0.022,
+        4
+      );
+      K.ribs('roof*0.86', 0.12, RIB.x, 1).slab(-3.6, 3.6, Y.top - 0.08, Y.top + 0.2, -0.7, 0.3, { t: [0.06, 0.08] });
+      // three bogies, the middle one under the machine room; an air tank across between them
+      K.ink(0x3a3c3e);
+      for (const x of [-2.9, 2.9]) K.cyl([x, 0.8, -0.56], [x, 0.8, 0.56], 0.2, 0.2, 8, true);
+      for (const x of [-5.8, 0, 5.8]) PARTS.bogieLoco(K, x, G, { axles: 2, wb: 2.6, r: 0.56, leaf: false });
+      return {
+        couplers: [-CP, CP],
+        bogies: [-5.8, 0, 5.8],
+        pose(b, st) {
+          pA.set(b, st.pantograph);
+          pB.set(b, 0);
+        },
+      };
+    },
+  });
+
   /* ---------- the narrow gauge's freight electric: two short units that never part, a cab at each outer end, eight
      axles to climb with a container train; this is one of the two ---------- */
   STOCK.def('asia-twin', {

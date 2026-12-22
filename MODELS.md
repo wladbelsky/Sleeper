@@ -225,10 +225,11 @@ camera's distance, not copied blind.
      high cubes), the enclosed car rack, the centre-beam lumber car, the log car, the caboose. New in `PARTS`: the
      knuckle coupler, `headlight`; `CARGO.loader`, containers of any height and width. Envelope 3.3 × 6.2 m.
    - **East Asian** ✅ — `js/stock-asian*.js`, two gauges (1435 / 1067): the mainland's heavy Co-Co electric, the
-     narrow gauge's twin-unit freight electric; the high-speed set (end car with a 7.6 m nose lofted ring by ring —
+     narrow gauge's express electric (Bo-Bo-Bo) and twin-unit freight electric; the high-speed set (end car with a 7.6 m nose lofted ring by ring —
      windscreen, side window and lamps are cells of its skin —, car, car with the pantograph: a train is end car,
      cars, end car turned round), the commuter set (end car, car: four doors a side, the leaves that slide one way on
-     one bone); the long-distance coach, sleeper and dining car (green with a yellow band first); the container wagon
+     one bone); the night train — sleeper, seating car, dining car, power and luggage van, deep blue with two lines of gold (not
+     the mainland's green coaches: too like the Soviet ones); the container wagon
      with its row of small containers, the tank wagon, the flat wagon, the coal gondola, the boxcar, the covered
      hopper, the enclosed car carrier. Envelope 3.4 × 4.8 m.
    - **Indian** — next.
