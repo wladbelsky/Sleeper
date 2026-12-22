@@ -49,7 +49,7 @@ def fetch(url, name):
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         log('  fetch', url)
-        req = urllib.request.Request(url, headers={'User-Agent': 'sleeper-world-build'})
+        req = urllib.request.Request(url, headers={'User-Agent': 'python-urllib'})
         with urllib.request.urlopen(req, timeout=120) as r:
             data = r.read()
         with open(path + '.part', 'wb') as f:
@@ -63,11 +63,11 @@ def fetch_all():
     g = 'https://download.geonames.org/export/dump/'
     for n in ['cities15000.zip', 'countryInfo.txt', 'admin1CodesASCII.txt', 'alternateNamesV2.zip']:
         fetch(g + n, 'geonames/' + n)
-    ne = 'https://naciscdn.org/naturalearth/50m/'
+    ne = 'https://naciscdn.org/naturalearth/'
     for kind, n in [
-        ('cultural', 'ne_50m_admin_0_countries'),
-        ('physical', 'ne_50m_lakes'),
-        ('physical', 'ne_50m_rivers_lake_centerlines'),
+        ('50m/cultural', 'ne_50m_admin_0_countries'),
+        ('50m/physical', 'ne_50m_lakes'),
+        ('10m/physical', 'ne_10m_rivers_lake_centerlines'),
     ]:
         fetch(f'{ne}{kind}/{n}.zip', f'ne/{n}.zip')
     tiles = [(x, y) for x in range(16) for y in range(16)]
@@ -982,22 +982,23 @@ def land_along(edges, grid):
 FINE = 40  # cells per degree of the mask the shores are looked up in
 SHORE_KM = (14, 45)  # km: how near water counts as beside the line; how far off its other shore is looked for
 # m across, as it is drawn (by Natural Earth's rank; the great ones by hand: 600 m is twenty seconds of the train)
-RIVER_M = {1: 420, 2: 380, 3: 280, 4: 200, 5: 140, 6: 90, 7: 70}
+RIVER_M = {1: 420, 2: 380, 3: 280, 4: 200, 5: 140, 6: 90, 7: 75, 8: 60, 9: 48}
 RIVER_BIG = {
     'Volga': 560, 'Amazon': 600, 'Amazonas': 600, 'Yangtze': 520, 'Congo': 540, 'Mississippi': 460, 'Dnipro': 460,
     'Danube': 340, 'Rhine': 260, 'Nile': 380, 'Ob': 480, 'Yenisey': 500, 'Lena': 540, 'Amur': 480, 'Ganges': 440,
     'Brahmaputra': 520, 'Mekong': 420, 'Paraná': 480, 'Thames': 120, 'Seine': 130, 'Elbe': 180, 'Yellow River': 420,
+    # (a great river's upper course has its rank, not its width)
+    'Madison': 70, 'Tuotuo He': 120, 'Tongtian': 180, 'Jinsha': 260, 'Za': 110, 'Maquan': 150, 'Yarlung': 220,
+    'Ider': 80, 'Kagera': 130, 'Sengge Zangbo': 90, 'Weir': 110, 'Shire': 150, 'Teslin': 160,
 }  # fmt: skip
 
 
 def rivers():
-    """[(name, width, [(lon, lat), …])]: the named rivers (not the lines drawn through lakes); the arms and the
-    parts of one river under one name"""
+    """[(name, width, [(lon, lat), …])]: the named rivers, through their reservoirs too (a lake's own line, of a name no
+    river has, is none); the arms and the parts of one river under one name"""
     out = []
-    for sr in read_shp('ne_50m_rivers_lake_centerlines').iterShapeRecords():
+    for sr in read_shp('ne_10m_rivers_lake_centerlines').iterShapeRecords():
         d = sr.record.as_dict()
-        if not d['featurecla'].startswith('River'):
-            continue
         name = (d['name_en'] or d['name'] or '').strip()
         for w in (' River', ' river'):
             # (the Yellow River, the Red River: a colour is no name by itself)
@@ -1006,10 +1007,11 @@ def rivers():
         if name in ('Yellow', 'Red', 'Orange', 'White', 'Black', 'Pearl', 'Blue'):
             name += ' River'
         name = {'Grande': 'Rio Grande', 'Yenisei': 'Yenisey', 'Dnieper': 'Dnipro'}.get(name, name)
-        w = RIVER_BIG.get(name, RIVER_M.get(int(d['scalerank']), 80))
+        w = RIVER_BIG.get(name, RIVER_M.get(int(d['scalerank']), 40))
         for ring in rings(sr.shape):
-            out.append((name, w, ring))
-    return out
+            out.append((name, w, ring, d['featurecla'].startswith('River')))
+    real = {name for name, _, _, river in out if river}
+    return [(name, w, ring) for name, w, ring, _ in out if name in real]
 
 
 def crossings(edges):

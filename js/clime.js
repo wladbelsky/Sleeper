@@ -78,14 +78,14 @@ const CLIME = (() => {
     if (!n) return false;
     const p = WORLD.along(r, JOURNEY.st.km),
       span = Math.max(n.span, pace() * D);
-    return WORLD.gcKm(p.lat, p.lon, n.lat, n.lon) > Math.max(60, 6 * span);
+    return WORLD.gcKm(p.lat, p.lon, n.lat, n.lon) > Math.max(30, 6 * span);
   }
   let shown = -1;
   function update(dt) {
     const P = at(TRAIN.st.x);
     // the snow on what stands (js/kit.js), and how far one sees: it changes as the train goes, not at once
     const k = shown < 0 ? 1 : 1 - Math.exp(-dt / 6),
-      far = P.air + 14000 * smoothstep(300, 1500, P.far);
+      far = Math.max(420, (P.air + 14000 * smoothstep(300, 1500, P.far)) * WEATHER.cur.see);
     shown = shown < 0 ? P.S.snow : lerp(shown, P.S.snow, k);
     KIT.U.snow.value = shown;
     if (SKY.U.fogFar) {

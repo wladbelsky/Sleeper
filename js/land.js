@@ -646,6 +646,8 @@ const LAND = (() => {
       tree: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
       track: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
     };
+    // (darker while it is wet: js/weather.js)
+    mats.ground.colorNode = THREE.TSL.vec3(1).mul(KIT.U.wet.mul(-0.28).add(1));
     TRACK_GEO = trackGeometry(100);
     POLE_GEO = poleGeometry(100);
     for (const b of BANDS) for (let i = 0; i < b.pool; i++) slots.push(makeSlot(b));

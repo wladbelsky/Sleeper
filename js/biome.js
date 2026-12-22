@@ -282,7 +282,7 @@ const BIOME = (() => {
   /* The season of a climate on a day of the year (1 … 365): `name` (summer, autumn, winter: under snow, leafless: a
      winter without it, spring), snow 0 … 1 on the ground at the line, turn: how far the leaves have turned, bare: how
      many trees stand without them, dry: how parched the grass is, frost: how far rivers and lakes are frozen (a dry
-     winter lays little snow and thick ice), line: the snow line (m) */
+     winter lays little snow and thick ice), flakes: 1 where what falls is snow, line: the snow line (m) */
   function season(k, lat, day) {
     const K = KOPPEN[k],
       al = Math.abs(lat),
@@ -312,6 +312,8 @@ const BIOME = (() => {
       early = K[0] === 'D' ? 0.2 : 0,
       snow = much * (1 - step01(th - 0.1, th + 0.1, c)),
       frost = K[0] === 'D' || K[0] === 'E' || (K[0] === 'B' && al > 44) ? 1 - step01(th - 0.25, th - 0.05, c) : 0,
+      // (it snows some weeks before the snow stays)
+      flakes = th > -1.5 ? 1 - step01(th + 0.02, th + 0.26, c) : 0,
       bare = sheds * (1 - step01(cold - 0.02 + early, cold + 0.2 + early, c)),
       turn = sheds && falling ? (1 - step01(cold + 0.35 + early, cold + 0.75 + early, c)) * (1 - 0.6 * bare) : 0;
     let dry = 0;
@@ -332,6 +334,7 @@ const BIOME = (() => {
       name,
       snow,
       frost,
+      flakes,
       turn,
       bare,
       dry,
@@ -365,7 +368,8 @@ const BIOME = (() => {
       out = { ...N, S: { ...N.S } };
     for (const n of [...NUM, 'elev', 'near', 'far', 'lat', 'dune', 'wet', 'shut']) out[n] = mixN(P[n], Q[n], t);
     for (const c of COLS) out[c] = mix3(P[c], Q[c], t);
-    for (const n of ['snow', 'frost', 'turn', 'bare', 'dry', 'line', 'trees']) out.S[n] = mixN(P.S[n], Q.S[n], t);
+    for (const n of ['snow', 'frost', 'flakes', 'turn', 'bare', 'dry', 'line', 'trees'])
+      out.S[n] = mixN(P.S[n], Q.S[n], t);
     return out;
   }
   /* the row a thing is taken from, by its own chance u */

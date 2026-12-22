@@ -809,6 +809,7 @@ const KIT = (() => {
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
     U.time = uniform(0); // s: what sways, sways by it
     U.wind = uniform(1); // how hard it blows (0: nothing sways)
+    U.wet = uniform(0); // 0 … 1: what looks up is wet (js/weather.js)
     U.run = uniform(0); // m the land goes past in a sixtieth of a second
     U.sun = uniform(new THREE.Vector3(0.3, 0.8, 0.5)); // toward the light that casts the shadows
     // open ironwork: how far the dither of its edge reaches — a sample's worth with four samples a pixel; 1 where
@@ -1141,6 +1142,15 @@ const KIT = (() => {
           leafOn
         )
       );
+      // rain: what looks up is darker while it is wet
+      c.mulAssign(
+        one(
+          U.wet
+            .mul(0.3)
+            .mul(ss(0.2, 0.8, G.y))
+            .mul(isPaint)
+        )
+      );
       // snow: on roofs, on the ground, on a tree's boughs, on a train's and a car's roof (a little less of it on
       // what moves)
       c.assign(
@@ -1302,6 +1312,9 @@ const KIT = (() => {
   const API = {
     NB,
     U,
+    get noise() {
+      return (NOISE ||= noise());
+    },
     open,
     close,
     ink,

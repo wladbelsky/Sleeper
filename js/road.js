@@ -186,6 +186,38 @@ const ROADS = (() => {
     },
   });
 
+  /* where the road leaves the line: a piece of a bend of radius BEND.R toward +z (its middle at z = 0 there); its ends
+     lie along the radii, so that pieces laid BEND.STEP apart round the circle meet without a gap */
+  const BEND = { R: 450, STEP: 1 / 22 };
+  INFRA.def('road-bend', {
+    group: 'road',
+    title: 'Country road, a piece of a bend',
+    place: 'side',
+    z: 14,
+    len: 21,
+    budget: 60,
+    clean: 1,
+    build(K) {
+      const h = BEND.STEP / 2,
+        hw = 3.4,
+        // (o: from the road's middle toward the bend's; u: −1 … 1 along the piece)
+        p = (o, u, y) => [(BEND.R - o) * Math.sin(u * h), y, BEND.R - (BEND.R - o) * Math.cos(u * h)],
+        top = (o0, o1, y, a = -1, b = 1) => K.quadO(p(o0, a, y), p(o0, b, y), p(o1, b, y), p(o1, a, y), [0, 1, 0]);
+      K.ink(0x8a8672);
+      top(-hw - 1.2, hw + 1.2, 0.06);
+      for (const s of [-1, 1]) {
+        const o = s * (hw + 1.2);
+        K.quadO(p(o, -1, 0), p(o, 1, 0), p(o, 1, 0.06), p(o, -1, 0.06), [0, 0, s]);
+      }
+      K.road(0x4a4b4d, hw);
+      top(-hw, hw, 0.1);
+      K.ink(0xdedbcd);
+      for (const s of [-1, 1]) top(s * (hw - 0.25) - 0.07, s * (hw - 0.25) + 0.07, 0.11);
+      for (const a of [-0.95, 0.05]) top(-0.07, 0.07, 0.11, a, a + 0.4);
+      return { len: 21 };
+    },
+  });
+
   /* which vehicles a style's streets carry (weights), and on which side they keep */
   const COMMON = { sedan: 4, hatch: 3, wagon: 1, suv: 2, van: 1, bus: 0.5, truck: 0.6 },
     FLEET = {
@@ -201,5 +233,5 @@ const ROADS = (() => {
       african: { minibus: 3, pickup: 3, hatch: 2, sedan: 2, suv: 1.5, truck: 1, bus: 0.4 },
     },
     LEFT = { japanese: true, indian: true };
-  return { KINDS, FLEET, LEFT, PAINTS };
+  return { KINDS, FLEET, LEFT, PAINTS, BEND };
 })();

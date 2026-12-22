@@ -88,7 +88,7 @@ test('the country is laid ahead and let go behind: fields on the land, nothing t
   expect(r.inTown).toEqual([]);
   expect(r.off).toEqual([]);
   expect(r.most).toBeLessThan(6);
-  expect(r.laid).toBeLessThan(14);
+  expect(r.laid).toBeLessThan(16);
   expect(r.cars).toBeGreaterThan(500);
   expect(r.noRoad).toBe(0);
   expect(r.crossings).toBeGreaterThan(0);
@@ -97,6 +97,62 @@ test('the country is laid ahead and let go behind: fields on the land, nothing t
   expect(r.opened).toBeGreaterThan(0);
   expect(r.left).toEqual({ laid: 0, made: 0, draws: 0 });
   expect(r.zones).toBe(true);
+});
+
+test('the road beside the line never breaks off: it bends away out of the frame, and the cars go with it', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&ts=1&from=Yazd,IR' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Kāshmar', 'IR').id);
+    const out = { bends: 0, broken: [], gaps: [], off: 0, astray: [], jumps: [], onRoad: [] },
+      seen = new Set(),
+      M = new THREE.Matrix4(),
+      piece = INFRA.template('road-bend'),
+      was = new Map();
+    for (let k = 0; k < 1200; k++) {
+      __t.sim(0.5);
+      for (const s of COUNTRY.stretches.values()) {
+        if (!s.made || s.x0 + COUNTRY.LEN < CAM.view.position.x + ORIGIN.x - 450) continue;
+        // where the road ends there is a bend in the next stretch, or a corner by a river
+        for (const d of [-1, 1])
+          if (COUNTRY.roadAt(s.k) && COUNTRY.stretches.has(s.k + d) && !COUNTRY.roadAt(s.k + d))
+            if (!COUNTRY.bends(s.k + d).includes(d) && !COUNTRY.corner(s.k, d)) out.broken.push(s.k);
+        const n = COUNTRY.bends(s.k).length;
+        if (!n || seen.has(s.k + s.sig)) continue;
+        seen.add(s.k + s.sig);
+        out.bends += n;
+        const m = s.made.meshes.find(q => q.userData.tpl === piece),
+          p = [];
+        for (let i = 0; i < m.count; i++) (m.getMatrixAt(i, M), p.push([M.elements[12], M.elements[14]]));
+        // (it starts at the stretch's edge on the road's line and leaves the frame)
+        if (Math.max(...p.map(q => q[1])) < 130 || Math.min(...p.map(q => q[1])) > 24.5) out.gaps.push(p);
+      }
+      for (const c of COUNTRY.cars) {
+        const q = c.u.mesh.position,
+          b = was.get(c);
+        if (c.on && c.off != null) {
+          out.off++;
+          // on its lane all the way round
+          if (c.r > 100) {
+            const x = Math.abs(q.x + ORIGIN.x - c.x0),
+              R = Math.hypot(x, 24 + c.r - q.z);
+            if (Math.abs(Math.abs(R - c.r) - 1.7) > 0.01) out.astray.push([x, q.z]);
+          }
+        }
+        if (c.on && b && Math.hypot(q.x + ORIGIN.x - b[0], q.z - b[1]) > 12) out.jumps.push([b, q.x + ORIGIN.x, q.z]);
+        if (c.on) was.set(c, [q.x + ORIGIN.x, q.z]);
+        else was.delete(c);
+      }
+    }
+    return out;
+  });
+  expect(r.bends).toBeGreaterThan(1);
+  expect(r.broken).toEqual([]);
+  expect(r.gaps).toEqual([]);
+  expect(r.off).toBeGreaterThan(5);
+  expect(r.astray).toEqual([]);
+  expect(r.jumps).toEqual([]);
 });
 
 // (a journey is kept from boot to boot: a page of its own for every town)

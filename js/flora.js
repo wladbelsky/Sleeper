@@ -307,14 +307,99 @@ const FLORA = (() => {
       out = { variant: v < 0.5 ? 'a' : 'b', livery: lv[Math.floor(u * Math.min(3, lv.length))] },
       w = (u * 7.31 + v * 3.17) % 1;
     if (d.variants.includes('bare')) {
-      if (w < S.bare) out.variant = 'bare';
+      // (the savanna's stand bare in the dry season)
+      if (w < (sp === 'baobab' ? S.dry * 0.9 : S.bare)) out.variant = 'bare';
       else if (d.liveries.autumn && w < S.turn) out.livery = 'autumn';
-    } else if (S.snow > 0.35 && w < S.snow && !['palm', 'bamboo', 'acacia', 'cactus'].includes(sp)) out.livery = 'snow';
+    } else if (
+      S.snow > 0.35 &&
+      w < S.snow &&
+      !['palm', 'bamboo', 'acacia', 'cactus', 'olive', 'date', 'eucalyptus'].includes(sp)
+    )
+      out.livery = 'snow';
     else if (d.liveries.dry && w < Math.max(S.dry, P.bare, sp === 'shrub' ? S.bare * 0.8 : 0)) out.livery = 'dry';
     return out;
   }
 
   // a boulder or a few: what lies about where little grows
+  // a baobab: a trunk like a barrel, a few boughs with tufts at their ends (its leaves fall in the dry season)
+  const boughs = (K, h, leaves) => {
+    K.ink(0x94826c);
+    B.turned(
+      K,
+      0,
+      0,
+      0,
+      [
+        [1.9, 0],
+        [1.55, h * 0.12],
+        [1.6, h * 0.45],
+        [1.05, h * 0.66],
+        [0.5, h * 0.74],
+      ],
+      9,
+      null,
+      { caps: 'both' }
+    );
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.3,
+        r = 2.6 + (i % 3) * 0.8,
+        y = h * (0.86 + 0.05 * (i % 3)),
+        p = [Math.cos(a) * r, y, Math.sin(a) * r];
+      K.ink(0x94826c);
+      bar(K, [Math.cos(a) * 0.5, h * 0.62, Math.sin(a) * 0.5], p, 0.42, 0.42);
+      if (leaves) {
+        blob(K, p[0] * 1.15, y - 0.1, p[2] * 1.15, 1.6, 1.3, i % 2 ? 'leaf' : 'leaf*0.92', 5);
+        continue;
+      }
+      bar(K, p, [p[0] * 1.35, y + 0.5, p[2] * 1.35], 0.2, 0.2);
+      bar(K, p, [p[0] * 1.1 - p[2] * 0.2, y + 0.9, p[2] * 1.1 + p[0] * 0.2], 0.18, 0.18);
+    }
+  };
+  species(
+    'baobab',
+    'Baobab',
+    10,
+    { green: 0x6f8f3c, dark: 0x587a34, light: 0x86a048 },
+    (K, b) => boughs(K, b ? 13 : 10, true),
+    { bare: K => boughs(K, 12, false) }
+  );
+  // an olive tree: a short twisted trunk, a crown of grey-green clouds
+  species('olive', 'Olive tree', 6, { green: 0x7f8f62, dark: 0x6d7f56, light: 0x909c70 }, (K, b) => {
+    K.ink(0x7a6a55);
+    bar(K, [0, 0.1, 0], [0.25, 0.9, 0.1], 0.5, 0.5);
+    bar(K, [0.25, 0.9, 0.1], [-0.6, 1.9, 0], 0.28, 0.28);
+    bar(K, [0.25, 0.9, 0.1], [0.9, 1.9, -0.2], 0.28, 0.28);
+    blob(K, -0.8, 1.4, 0.2, 1.5, 1.9);
+    blob(K, 0.9, 1.5, -0.3, 1.6, 2.1, 'leaf*0.92');
+    if (b) blob(K, 0.1, 2.3, 0.3, 1.3, 1.6, 'leaf*1.06');
+  });
+  // a date palm: a straight rough trunk, a full round head
+  species('date', 'Date palm', 8, { green: 0x5f8348, dark: 0x4d723e, dry: 0x7f8a4c }, (K, b) => {
+    const h = b ? 12.5 : 9;
+    K.ink(0x7a6246).cyl([0, 0.02, 0], [0.15, h, 0], 0.32, 0.24, 7, false);
+    K.ink(0xb9853a).cyl([0.15, h - 1.1, 0], [0.15, h - 0.3, 0], 0.62, 0.34, 7, true);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU,
+        up = i % 3 === 0 ? 0.75 : i % 3 === 1 ? 0.25 : -0.3;
+      K.at(K.frame(0.15, h, 0, a, up), () => {
+        K.leaf(i % 2 ? 'leaf*0.9' : 'leaf').slab(0.1, 2.1, -0.03, 0.03, -0.32, 0.32, { t: [0, 0.1] });
+        K.at(K.frame(2.1, 0, 0, 0, -0.7), () => K.slab(0, 1.8, -0.03, 0.03, -0.3, 0.3, { t: [0, 0.24] }));
+      });
+    }
+  });
+  // a gum tree: a pale bare trunk that forks, thin clouds of leaves high up
+  species('eucalyptus', 'Eucalyptus', 8, { green: 0x6f8a55, dark: 0x5c7a4a, grey: 0x84957a }, (K, b) => {
+    const h = b ? 15 : 11;
+    K.ink(0xcfc4b0);
+    K.cyl([0, 0.02, 0], [0.2, h * 0.45, 0], 0.3, 0.22, 6, false);
+    bar(K, [0.2, h * 0.43, 0], [1.6, h * 0.78, 0.4], 0.26, 0.26);
+    bar(K, [0.2, h * 0.43, 0], [-1.4, h * 0.72, -0.3], 0.24, 0.24);
+    bar(K, [0.2, h * 0.43, 0], [0.1, h * 0.86, -0.6], 0.2, 0.2);
+    blob(K, 1.9, h * 0.68, 0.5, 2, h * 0.2);
+    blob(K, -1.7, h * 0.62, -0.4, 1.8, h * 0.18, 'leaf*0.92');
+    blob(K, 0.1, h * 0.78, -0.7, 1.9, h * 0.22, 'leaf*1.05');
+  });
+
   INFRA.def('land-rock', {
     group: 'flora',
     title: 'Boulders',

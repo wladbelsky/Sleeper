@@ -38,6 +38,11 @@ const PROP = {
   zoom: v => {
     CFG.zoom = clamp(+v || 100, 50, 200);
   },
+  weather: v => {
+    CFG.weather = String(v);
+    WEATHER.reset();
+    sunAt = -1;
+  },
   linestrip: v => {
     CFG.strip = !!v;
   },
@@ -74,10 +79,12 @@ function setHemi(h) {
   if (ready) {
     JOURNEY.load(startCity());
     CLIME.reset();
+    WEATHER.reset();
     WATER.reset();
     LAND.renew();
     LINE.reset();
     COUNTRY.reset();
+    DRESS.reset();
     MAP.rebuild();
   }
 }
@@ -112,7 +119,7 @@ const HUD = (() => {
       left = r.legs.length
         ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
         : 'Click a city on the map',
-      clock = clockText(),
+      clock = clockText() + ' · ' + WEATHER.text(),
       s = [trip, phase, cn && cn.name, next, left, clock].join('|');
     if (!force && s === last) return;
     last = s;
@@ -136,12 +143,12 @@ const HUD = (() => {
       .addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     mapView(CFG.mapView);
     DEPOT.init();
-    // a click on a vehicle of one's own train: the camera goes to it; on it again or on the locomotive: back to
-    // its usual place
+    // a click on a vehicle of one's own train: the camera goes to it (again on it: it stays there — the user,
+    // 2026-12-22); on the locomotive: back to its usual place
     document.getElementById('c').addEventListener('click', e => {
       const i = CAM.pick(e.clientX, e.clientY);
       // (a click beside the train does nothing — the user, 2026-12-22)
-      if (i >= 0) CAM.focus(i === 0 || i === CAM.focused ? null : i);
+      if (i >= 0) CAM.focus(i === 0 ? null : i);
     });
   }
   return { init, update, mapView };
@@ -303,15 +310,19 @@ function step(dt) {
   // (the train is somewhere else than the land shows: the land is laid anew)
   if (CLIME.update(dt)) {
     WATER.reset();
+    WEATHER.reset();
     LAND.renew();
     // (the town it was in is far behind)
     if (JOURNEY.st.phase === 'run') LINE.reset();
     COUNTRY.reset();
+    DRESS.reset();
   }
   CAM.update(dt);
+  WEATHER.update(dt, CAM.view, CAM.target);
   WATER.update(dt, CAM.view);
   // (one stretch built a step: a town's first, the country's when no town wants one)
   COUNTRY.update(dt, CAM.view, LINE.update(dt, CAM.view));
+  DRESS.update(CAM.view);
   BOARD.update(dt);
   ONCOMING.update(dt, CAM.view);
   LAND.update(CAM.view, 1);
@@ -363,10 +374,12 @@ function init() {
   SKY.init(scene);
   LAND.init(scene);
   WATER.init(scene);
+  WEATHER.init(scene);
   TRAIN.init(scene);
   ONCOMING.init(scene);
   LINE.init(scene);
   COUNTRY.init(scene);
+  DRESS.init(scene);
   BOARD.init(scene);
   CAM.init();
   MAP.init();
@@ -377,9 +390,11 @@ function init() {
   TRAIN.update(0);
   CLIME.update(0);
   CAM.update(0, true);
+  WEATHER.update(0, CAM.view, CAM.target);
   // (the town the train starts in: all of it that is in sight, at once)
   LINE.update(0, CAM.view, Infinity);
   COUNTRY.update(0, CAM.view, Infinity);
+  DRESS.update(CAM.view);
   BOARD.update(0);
   const p = JOURNEY.where();
   if (p) setSky(p);

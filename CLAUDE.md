@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → water → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → road → works → front → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → front → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -39,6 +39,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/biome.js` | **pure** `BIOME`: the rows of the 15 biomes, Köppen class → biome, the sample at a km of a route (`at`), the season of a climate on a day (`season`), what the scene is made by there (`mix`) |
 | `js/water.js` | `WATER`: the rivers a line crosses with their bridges, streams of no name, the shore of a sea or a lake beside the line, ice, boats: `cut` (the land's height bent by the water), `shoreAt`, `lay` / `drop`, `crossing` (the river's name for the HUD) |
 | `js/clime.js` | `CLIME`: those samples laid along the scene's metres (`at(x)`, `here`), snow and haze by where the train is, laid anew after a jump |
+| `js/weather.js` | `WEATHER`: the weather there and then — pure: `climate`, `wander`, `sky` — and how it is shown: the palette (`paint`), the sheet of cloud on the dome (`dome`), heaps of cloud, rain and snow, wet ground, wind, lightning; `cur`, `text()` (the HUD's word) |
 | `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry, the telegraph poles beside it as a mesh of their own (`slot.poles`: a bridge, a tunnel, a wired line has none) |
 | `js/kit.js` | `KIT`: the one writer of model geometry and the one material — templates (welded, without paint), liveries as colour slots, bones (rigid parts moved in the vertex shader), kinds (`KIND`, `GLASS`, `LAMP`, `RIB`) — see "The models" |
 | `js/stock.js` | `PARTS` — what every theme builds from: wheelsets, bogies (freight three-piece, Y25, passenger, coach, locomotive 2 / 3 axles), a single axle, couplers (SA-3, buffers + screw, the knuckle), pantographs (diamond, single-arm), `body` (a body with a cab: nose turned in `nk` facets, rake, windscreen; `bulge` / `chin`: a round face, `lean`), `hood`, `handrail`, `headlight`, `twin` (a pair of headlights), tanks, ladders — and `STOCK`: `def` / `make` / `consist` (a definition's `unit`: several vehicles for one name; `cab`: a driving trailer leads like a locomotive) |
@@ -75,6 +76,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `set(d, k, near)`: blurred less (65 %) by a city's landmark — which is out of focus like all round it (the user: kept sharp it looked pasted on); `CFG.dof`, `?dof=0` |
 | `js/terminal.js` | `TERMINAL`: which freight terminal a wagon belongs to (`of`, by its cargo or its kind: container / bulk / grain / oil / timber / cars / goods), what happens to the loads there (`turn`: the loaded unloaded, or the empty loaded), a terminal's units, a yard's row of modules by a place's size and by chance (`yard`) |
 | `js/board.js` | `BOARD`: a station's departure board of split flaps (`station-flap` + a canvas): the name in two scripts by turns, one's own train, trains to cities the graph joins |
+| `js/dress.js` | `DRESS`: what only some countries have — the models `dress-*` (rice terraces, mesa, reeds, yurt, termites' mound, an oasis' pool) and where each belongs: `kindOf` (a stretch's own kind: terraces, oasis, camp), `trees` (eucalyptus, baobab, olive, date in place of a biome's), `mesas` (far off, instanced, over cells of the line) |
 | `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
 | `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
@@ -85,7 +87,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/place-border.js` | `border-post` (three variants — `house`: the customs house with a gantry; `gate`: an arch over the line, barracks, a concrete tower, two fences; `halt`: a hut and a lookout far from anywhere —; the customs house, inspection platforms and gantry, a barrier across both tracks, the two flags — stand-ins of three bands in the livery's colours until stage 5 —, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, spare bogies; `changer`: the small shed of variable-gauge trains) |
 | `js/town.js` | what a town is built of: `town-<style>` for each of the ten styles, its variants the nine **kinds** (`house-a/b/c`, `block-low/mid/high`, `shop`, `landmark`, `tower`), its liveries the style's palette of four (slot `wall`); `town-quarter` (100 m by 100 of the town far off, under 240 triangles: low / mid / high by style, `green`, `lawn`); `TOWN.house` (a house from a table of options), `TOWN.flats` (`BUILD.block` under a rule of its own: `panel(...)`, `plain(R)`), `TOWN.shops`, `TOWN.tower`, the ten landmarks; `TOWN.BUDGET` (triangles a kind) |
 | `js/landmarks.js`, `js/landmark-*.js` | the landmarks of 280 cities, by region (`LMK.def`, `LANDMARKS.of(city)`) |
-| `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: every species has the livery `snow`, those that turn `autumn` and a variant `bare`; `field` (50 m by 50: nine crops); `town-fence` (picket / board / wall / hedge / rail / panel, 4 m), `town-garden`, `town-park` (walk / basin / lawn: what leads to a landmark), `town-cross` (a side street, stretched between two streets) |
+| `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub, cactus, baobab, olive, date, eucalyptus: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: every species has the livery `snow`, those that turn `autumn` and a variant `bare`; `field` (50 m by 50: nine crops); `town-fence` (picket / board / wall / hedge / rail / panel, 4 m), `town-garden`, `town-park` (walk / basin / lawn: what leads to a landmark), `town-cross` (a side street, stretched between two streets) |
 | `js/road.js` | `ROADS`: road vehicles — `car-<kind>` (sedan, hatch, wagon, suv, pickup, van, minibus, bus, truck, tractor, rickshaw: generic forms of ~200–300 triangles, paints as liveries, lamps that burn by night), `road-country` (100 m: asphalt, earth, a highway), `FLEET` (what a style's streets carry) and `LEFT` (where one keeps left) |
 | `js/works.js` | `WORKS`: industry and what floats — group `works`: `works-factory` (hall / plant / power / mill), `works-warehouse`, `works-chimney`, `works-cooling`, `works-turbine` (the rotor turns), `works-pumpjack` (the beam nods), `port-crane` (slews); group `water`: `boat-barge` (coal / sand / empty / tug), `boat-small` (row / motor / sail), `boat-fishing`, `boat-ship` (a coaster), `port-quay`. A works' front is z = 0 and it reaches back; a vessel's y = 0 is the water (`under`) |
 | `js/front.js` | what stands on the camera's side by a town, all of it low (group `front`): `front-yard` (paved; one a car park), `front-garages`, `front-workshop` (saw-tooth roof), `front-depot`, `front-tanks`, `front-boxes` (containers), `front-heaps`, `front-piles`, `front-fuel` (a filling station), `front-bungalow` (for the styles whose own houses are all tall) |
@@ -103,7 +105,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=54`.
+  (WE's CEF caches aggressively). Current: `v=56`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -122,7 +124,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## The world data (`tools/build_world.py`)
 - Sources (downloaded once into `data_src/`): GeoNames `cities15000`, `countryInfo`, `admin1` (CC BY 4.0 — credit in
-  the README); Natural Earth 1:50m admin-0 countries, lakes, rivers (public domain); terrain tiles, terrarium z4
+  the README); Natural Earth 1:50m admin-0 countries and lakes, 1:10m rivers (public domain); terrain tiles, terrarium z4
   (AWS open data); Köppen-Geiger 1991–2020, 0.1° (Beck et al. 2023; the archive is 131 MB; the site says CC BY 4.0
   but links the BY-NC text: free with credit — ask the authors before anything is ever sold). Run: `powershell -ExecutionPolicy Bypass -File tools/build_world.ps1`; the land routing of each
   hemisphere is cached in `data_src/cache_<E|W>.pkl` (deleted when its parameters change).
@@ -151,8 +153,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 - **The land along the lines** (`js/data/land.js`, `DATA_LAND`): every 8 km of every edge four characters — climate
   class, height of the line (60 m a step), how high the hills 4–16 km off (30 m) and the mountains 16–60 km off (60 m)
   stand over it: the height a tenth of that ring's land reaches, on whichever side.
-- **The water along the lines** (`js/data/water.js`, `DATA_WATER`): the named rivers of Natural Earth 1:50m (314 of
-  them; width by rank, the great ones by name: `RIVER_M`, `RIVER_BIG`) where an edge really crosses them — a line that
+- **The water along the lines** (`js/data/water.js`, `DATA_WATER`): the named rivers of Natural Earth 1:10m (1038
+  of them; width by rank, the great ones by name: `RIVER_M`, `RIVER_BIG`) where an edge really crosses them — a line that
   weaves along a river crosses it once or not at all (`WEAVE`, by parity) —, and for every 8 km how much of the country
   within 45 km is open water (`1–9`; `a–i`: with another shore in sight, a lake or a strait). A line runs along a shore
   as on level ground (`Grid.shore`): without it no line went round Baikal, the grid saw only the cliffs behind it.
@@ -177,7 +179,19 @@ Reply to the user in Russian; code, docs and commits stay English.
   in a city is crossed at its edge; one with no room for it is left out. Nothing stands in water: fields, trees,
   poles and the road ask first. Ice by the season's `frost` (not by the snow: Siberia's winters are dry — bare blue ice
   on Baikal), the sea only in the far north.
-- Review: sheets `water-*` (`river: '<name>'` runs to its bridge, `skip: <km>` to a place on the way), `?month=1…12`, `?biome=<row>&relief=<near>,<far>,<elev>&lat=`; sheets `land-*`, `town-*`.
+- **Weather** (`js/weather.js`): nothing is random by the run: numbers that wander over the globe and through the hours
+  (`wander`, each value 0–1 equally likely) are held against what the climate says (`climate(k, lat, day)`: the share
+  of the time something falls, cloud, thunder, morning fog, dust, wind), so the same place at the same time has the
+  same weather, and it rains as often as it should (`tests/weather.spec.js` counts). What falls is snow by the season's
+  `flakes`. `cur` goes after the weather in ~25 s (8 s at a high time scale), at once after a jump. Everything shown is
+  made at start and hidden; lightning at least 8 s apart (`flash`), never a full-screen white. `?weather=<kind>`; a
+  given `?hour=` means `fair` (sheets and tests are the same every day). `CLIME` multiplies the fog's distance by
+  `cur.see`, js/sky.js the sun by `cur.sun` (the sky's own light goes up under cloud, at night the most).
+- **What only some countries have** (`js/dress.js`): boxes of latitude and longitude with the biome — a new one is a
+  template `dress-*`, a line in `kindOf` and a branch in `COUNTRY.plan`. A terrace's hill is a model on flat land
+  (its wood stands on it by `y`); its top is kept under the camera's eye, or one sees banks only. `put` options:
+  `y` (its own height), `wet` (may stand in water: reeds).
+- Review: sheets `weather-*`, `region-*`, `dress-*`, `water-*` (`river: '<name>'` runs to its bridge, `skip: <km>` to a place on the way), `?month=1…12`, `?biome=<row>&relief=<near>,<far>,<elev>&lat=`; sheets `land-*`, `town-*`.
 - The land's own trees begin 165 m off (nearer: js/country.js's); they cast no shadow (out of its box). A segment
   takes 3–8 ms to build. An `InstancedMesh` of ≤ 1000 is another shader than a larger one: keep `trees` ≤ 1000.
 
@@ -476,9 +490,14 @@ what was done, and what comes next — and wait for their word before the next s
    **Part 1 ✅ — biomes, mountains, seasons** (see "The land's nature"). The user asked for Almaty in particular: a
    snowy wall behind the town (sheets `mark-almaty`, `land-almaty`, `land-almaty-winter`).
    **Part 2 ✅ — water:** rivers with bridges at the real crossings, streams, lakes and coasts beside the line, ice (see
-   "The land's nature"). Left: rivers inside a town, straits and long sea bridges (stage 6), the small rivers' names
-   (Natural Earth 1:10m would have them).
-   **Part 3 — weather by climate; region dressing** (rice terraces, oases, reeds, mesas …).
+   "The land's nature"). Left: rivers inside a town, straits and long sea bridges (stage 6).
+   **Part 3 ✅ — weather by climate, region dressing** (see "The land's nature"): cloud, rain, snow, thunder, fog,
+   dust; the property Weather; the rivers from Natural Earth 1:10m (1038 names); rice terraces, oases, herders' camps,
+   mesas, reeds, termites' mounds, olive groves, the trees of Australia and of the African savanna. **Stage 5 is
+   done.** Left: lights of cars and streets in rain and fog, wet reflections (stage 7), the cost of the rain on a real
+   GPU.
+   With it (the user, 2026-12-22): the road beside the line no longer breaks off — it leaves in a wide bend
+   (`road-bend`, `COUNTRY.bends`) and the cars go with it; a second click on the wagon looked at keeps the camera there.
    Mended on the way: a place's templates are made one a step before it is laid (`INFRA.staged`; 51 ms out of Moscow
    before: to be measured again on the RTX 5080; at ×60 a town that turns up already beside the train is still
    laid at once, ~100 ms), the crops' rows are blurred by the speed (to be seen there too).
@@ -486,6 +505,10 @@ what was done, and what comes next — and wait for their word before the next s
    changes (catenary ends), marshalling yards, train ferries and long bridges, junctions with the switch fan.
 7. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE
    audio); browser-only sound.
+   **Smoke from the diesels' exhausts** (the user, 2026-12-22) — ours and the oncoming trains': the models already say
+   where (`meta.smoke`, a point on the roof), nothing is drawn yet; a wisp under way, a darker puff on starting and
+   accelerating, blown back by the speed and by `WEATHER`'s wind; one pool of instanced puffs, made at start. The train
+   ferry's funnels, works' chimneys and the yurts' stoves could use the same pool.
 8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
 9. **Landmarks ✅** (2026-12-22, built by the helper session, merged) — see "A city's own landmark" in stage 4. Not yet
    checked: their cost and shimmer on a real GPU, most of the 280 in their place.

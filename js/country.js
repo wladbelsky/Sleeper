@@ -9,7 +9,8 @@
    - meadow: grass, hay, a herd, trees standing alone;
    - village: 400 m of `CITY`'s village — at the line, a road over it from its street, or set back behind a field;
    - wind: farmland with three turbines on it;
-   - wild: the land's own hills and woods, a grove of the region's trees before them.
+   - wild: the land's own hills and woods, a grove of the region's trees before them;
+   - terraces, oasis, camp: what only some countries have (js/dress.js: `kindOf`, the models too).
    Farmland and woods come in runs (`farmed`), not by the coin. Where a town is laid over a stretch (js/line.js) only
    its free 100 m pieces are dressed; it is made again when that changes.
 
@@ -79,29 +80,34 @@ const COUNTRY = (() => {
       r = rnd(),
       // (a river runs through it: js/water.js; along a shore more of it is left wild: the water comes near)
       river = !!WATER.over(k * LEN - 10, (k + 1) * LEN + 10),
+      own = style(),
+      // (a hillside of terraces is two stretches long at the least)
+      only = river || P.wet > 0.2 ? '' : DRESS.kindOf(P, own, u01(k >> 1, salt + 6)),
       kind =
         river || (P.wet > 0.2 && u01(k >> 1, salt + 4) < 0.6)
           ? 'wild'
-          : farmed < 1 - P.farm
-            ? r < 1 - 0.28 * few
-              ? 'wild'
-              : r < 1 - 0.1 * few
-                ? 'meadow'
-                : 'village'
-            : r < 0.5
-              ? 'farm'
-              : r < 0.68
-                ? 'meadow'
-                : r < 0.86
-                  ? 'village'
-                  : r < 0.92
-                    ? 'wind'
-                    : 'wild';
+          : only && !(only !== 'terraces' && k & 1)
+            ? only
+            : farmed < 1 - P.farm
+              ? r < 1 - 0.28 * few
+                ? 'wild'
+                : r < 1 - 0.1 * few
+                  ? 'meadow'
+                  : 'village'
+              : r < 0.5
+                ? 'farm'
+                : r < 0.68
+                  ? 'meadow'
+                  : r < 0.86
+                    ? 'village'
+                    : r < 0.92
+                      ? 'wind'
+                      : 'wild';
     const s = {
       k,
       x0: k * LEN,
       kind,
-      style: style(),
+      style: own,
       P,
       seed: hash(k, salt + 2),
       // (the road beside the line comes and goes by the kilometre)
@@ -144,10 +150,26 @@ const COUNTRY = (() => {
       return !LINE.places.some(p => a < p.x + p.half + 5 && b > p.x - p.half - 5);
     });
   }
-  const roadAt = k => {
-    const s = stretches.get(k);
-    return !!s && !s.river && (s.road || free(s).some(f => !f));
-  };
+  /* The road beside the line: where the stretch wants one, and by a town. It never just stops: the stretch after its
+     last one carries it away from the line in a wide bend, under the camera and out of the frame (`bends`; the user,
+     2026-12-22: it broke off, the cars turned on the spot). So a stretch by a river has none unless a town makes it —
+     the bend has to go somewhere —, and one stretch without a road between two with one has it too. Only by a town
+     that ends at a river's bank does it turn off short (`corner`) */
+  const riverAt = k => !!stretches.get(k)?.river,
+    wants = k => {
+      const s = stretches.get(k);
+      if (!s || s.river) return false;
+      return free(s).some(f => !f) || (s.road && !riverAt(k - 1) && !riverAt(k + 1));
+    },
+    roadAt = k => wants(k) || (stretches.has(k) && !riverAt(k) && wants(k - 1) && wants(k + 1)),
+    // the bends in stretch k: 1 from its west end on, −1 from its east end back
+    bends = k => (!stretches.has(k) || riverAt(k) || roadAt(k) ? [] : [1, -1].filter(d => roadAt(k - d))),
+    corner = (k, d) => roadAt(k) && !roadAt(k + d) && riverAt(k + d),
+    { R: BEND, STEP: TURN } = ROADS.BEND,
+    BENT = 17, // pieces of a bend
+    SHARP = 12, // m: the corner's radius
+    // the middle of a bend's road, a angle round it
+    onBend = (d, a) => [(d > 0 ? 0 : LEN) + d * BEND * Math.sin(a), ROAD_Z + BEND * (1 - Math.cos(a))];
 
   /* ---------- built: what stands in it ---------- */
   /* → items { name, variant, livery, x (from the stretch's start), z (the world's: the far side negative), ry, sx,
@@ -163,7 +185,7 @@ const COUNTRY = (() => {
       // (the region's crops, or what grows in such a land at all; by winter the fields are bare)
       crops = (P.S.bare > 0.5 ? 'ploughed stubble green ploughed' : R.crops || F.crops).split(' '),
       herds = R.herd || F.herd,
-      wilds = (P.lon < -30 ? R.west : R.trees).filter(t => t !== 'shrub'),
+      wilds = DRESS.trees(P, P.lon < -30 ? R.west : R.trees).filter(t => t !== 'shrub'),
       any = l => l[Math.floor(rnd() * l.length)],
       open = (a, b) => {
         for (let i = Math.max(0, Math.floor(a / SEG)); i <= Math.min(3, Math.floor((b - 0.01) / SEG)); i++)
@@ -264,7 +286,13 @@ const COUNTRY = (() => {
           let crop = any(crops);
           if (crop === last) crop = any(crops);
           last = crop;
-          field(crop, xa, xb, z, s.kind === 'village' ? 1 : 2);
+          if (crop === 'vineyard' && rnd() < 0.5 && DRESS.groves(P)) {
+            // (a grove of olives in place of a vineyard)
+            const rows = s.kind === 'village' ? 1 : 2;
+            field('ploughed', xa, xb, z, rows);
+            for (let x = xa + 4; x < xb - 2; x += 8.4)
+              for (let d = 4; d < rows * 50 - 2; d += 8.4) tree('olive', x + rnd() * 0.8, -(z + d + rnd() * 0.8), 1.05);
+          } else field(crop, xa, xb, z, s.kind === 'village' ? 1 : 2);
         }
         if (rnd() < 0.55 && !(cross && cuts[b + 1] === 200))
           hedge(cuts[b + 1], -(NEAR + 60 + rnd() * 60), cuts[b + 1], -(NEAR + deep * 110), 0.5);
@@ -314,6 +342,83 @@ const COUNTRY = (() => {
       for (let i = 0; i < 16; i++) shrub(rnd() * LEN, -(NEAR + 8 + rnd() * 160));
       hedge(0, -(NEAR + 215), LEN, -(NEAR + 215), 0.8);
       hedge(0, -(NEAR + 300), LEN, -(NEAR + 300), 0.9);
+    } else if (s.kind === 'terraces') {
+      /* a hillside of rice from the line up; the hill's wood on its top */
+      const joins = d => (stretches.get(s.k + d) || {}).kind === 'terraces',
+        foot = NEAR + 9,
+        // (set out in spring, ripe in autumn: by the month, half a year off in the south)
+        m = ((CLIME.day() / 30.4 + (P.lat < 0 ? 6 : 0)) % 12) + 1,
+        lv = m < 3.5 || m > 11.5 ? 'bare' : m < 6 ? 'young' : m < 9.3 ? 'green' : 'gold';
+      for (let i = 0; i < 4; i++) {
+        const v = i === 0 && !joins(-1) ? 'left' : i === 3 && !joins(1) ? 'right' : 'mid';
+        put('dress-terrace', v, lv, 50 + i * SEG, -foot, { w: 49, y: 0.1 });
+        for (let n = 0; n < 26; n++) {
+          const x = i * SEG + rnd() * SEG,
+            // (the hill runs out toward its ends)
+            u = v === 'left' ? smoothstep(-2, 90, x) : v === 'right' ? 1 - smoothstep(310, 402, x) : 1,
+            sp = wood(),
+            w = FLORA.wear(sp, P, rnd(), rnd());
+          if (u > 0.05)
+            put('tree-' + sp, w.variant, w.livery, x, -(foot + DRESS.STEPS * DRESS.TREAD - 2 + rnd() * 44), {
+              ry: rnd() * 6.283,
+              s: 0.8 + rnd() * 0.5,
+              y: DRESS.TOP * u - 0.1,
+            });
+        }
+      }
+    } else if (s.kind === 'oasis') {
+      /* a pool, date palms round it thinning out into the sand, gardens, a few houses, camels at the water */
+      const cx = 150 + rnd() * 100,
+        cz = NEAR + 46,
+        T = 'town-' + s.style,
+        lv = liveries(T);
+      put('dress-pool', '', '', cx, -cz, { w: 26, up: 0 });
+      for (let i = 0; i < 95; i++) {
+        const a = rnd() * 6.283,
+          q = 1.15 + 3 * Math.pow(rnd(), 1.6),
+          x = cx + Math.cos(a) * 26 * q,
+          z = cz + Math.sin(a) * 15 * q;
+        if (z > NEAR + 6) rnd() < 0.8 ? tree('date', x, -z) : shrub(x, -z);
+      }
+      for (let i = 0; i < 5; i++)
+        put(T, any(['house-a', 'house-b', 'house-c']), any(lv), cx + 62 + i * 19, -(cz - 8 + rnd() * 26), {
+          up: -0.2,
+          ry: (rnd() - 0.5) * 0.3,
+        });
+      for (let i = 0; i < 6; i++)
+        put('town-garden', rnd() < 0.5 ? 'crop' : 'beds', '', cx - 48 - (i % 3) * 10, -(cz - 8 + 11 * (i >> 1)), {
+          up: 0.05,
+        });
+      const L = liveries('animal-camel');
+      for (let i = 0; i < 7; i++)
+        put('animal-camel', rnd() < 0.5 ? 'graze' : 'stand', any(L), cx - 26 + rnd() * 52, -(cz - 17 - rnd() * 8), {
+          ry: rnd() * 6.283,
+        });
+      for (let i = 0; i < 26; i++) shrub(rnd() * LEN, -(NEAR + 8 + rnd() * 150));
+    } else if (s.kind === 'camp') {
+      /* a few yurts, a car beside them, the herds round about */
+      const cx = 120 + rnd() * 160,
+        cz = NEAR + 26 + rnd() * 22,
+        n = 2 + Math.floor(rnd() * 3),
+        lv = liveries('dress-yurt');
+      for (let i = 0; i < n; i++)
+        put('dress-yurt', '', rnd() < 0.7 ? lv[0] : any(lv), cx + i * 12.5 + rnd() * 2, -(cz + rnd() * 9), {
+          w: 4,
+          up: -0.05,
+          ry: (rnd() - 0.5) * 1.2,
+        });
+      put('car-pickup', '', any(liveries('car-pickup')), cx - 11, -(cz + 2), { ry: rnd() * 6, up: 0.05 });
+      for (const [beast, m, bx] of [
+        ['animal-horse', 9, cx - 62],
+        ['animal-sheep', 22, cx + 96],
+      ]) {
+        const L = liveries(beast);
+        for (let i = 0; i < m; i++)
+          put(beast, rnd() < 0.7 ? 'graze' : 'stand', any(L), bx + (rnd() - 0.5) * 60, -(cz + 8 + (rnd() - 0.5) * 34), {
+            ry: rnd() * 6.283,
+          });
+      }
+      for (let i = 0; i < 40; i++) if (rnd() < P.shrub) shrub(rnd() * LEN, -(NEAR + 8 + rnd() * 160));
     } else if (s.kind === 'wild') {
       // a grove before the land's own woods: thick here, open there
       const lone = Math.max(clamp(P.wood * 1.7, 0, 1), wilds.includes('cactus') ? 0.35 : 0) * WATER.open(P),
@@ -337,6 +442,37 @@ const COUNTRY = (() => {
               s: 0.5 + rnd() * 1.1,
             }
           );
+      }
+    }
+
+    // termites' mounds in the grass of Africa and Australia; reeds along the water
+    if ((s.kind === 'wild' || s.kind === 'meadow') && DRESS.mounds(P))
+      for (let i = 0; i < 7; i++)
+        put(
+          'dress-termites',
+          rnd() < 0.5 ? 'a' : 'b',
+          P.lon > 100 ? 'red' : 'brown',
+          rnd() * LEN,
+          -(NEAR + 10 + rnd() * 120),
+          {
+            ry: rnd() * 6.283,
+            s: 0.7 + rnd() * 0.7,
+          }
+        );
+    if (s.kind === 'wild' && (s.river || P.wet > 0.2)) {
+      const lv = P.S.snow > 0.4 ? 'snow' : P.S.bare > 0.4 || P.S.dry > 0.6 ? 'dry' : 'green';
+      for (let i = 0; i < 1500; i++) {
+        const x = rnd() * LEN,
+          z = i % 4 ? -(12 + rnd() * 170) : 12 + rnd() * 60,
+          h = LAND.height(s.x0 + x, z),
+          thick = 0.5 + 0.5 * Math.sin((s.x0 + x) / 19) * Math.sin(z / 23 + 1);
+        if (h < WATER.LEVEL + 0.9 && h > WATER.LEVEL - 0.7 && rnd() < thick)
+          put('dress-reeds', rnd() < 0.5 ? 'a' : 'b', lv, x, z, {
+            ry: rnd() * 6.283,
+            s: 0.8 + rnd() * 0.5,
+            y: Math.max(h, WATER.LEVEL - 0.3),
+            wet: true,
+          });
       }
     }
 
@@ -534,7 +670,7 @@ const COUNTRY = (() => {
       if (road) low('road-country', 'asphalt', '', xa + 50, ROAD_Z);
       const byTown = town(i);
       if (what[i]) built(what[i], i, low, bush);
-      else if (byTown || (s.kind !== 'wild' && s.kind !== 'meadow')) {
+      else if (byTown || !['wild', 'meadow', 'oasis', 'camp'].includes(s.kind)) {
         // fields: up to 200 m of a crop, a low one before a high one; by a town a fence before them (no small
         // allotments there: the user, 2026-12-22 — the fields before a station were too small)
         if (byTown) for (let x = 2; x < SEG; x += 4) if (rnd() < 0.94) low('town-fence', G.fence, '', xa + x, zf + 0.6);
@@ -556,27 +692,48 @@ const COUNTRY = (() => {
         for (let n = 0; n < 3; n++) bush(xa + rnd() * SEG, zf - 1.5);
       } else for (let n = 0; n < 16; n++) bush(xa + rnd() * SEG, zf + 2 + Math.pow(rnd(), 1.3) * 60);
     }
-    // the road's ends: it turns away, toward the camera
-    if (road)
-      for (const [side, x] of [
-        [-1, 3.4],
-        [1, LEN - 3.4],
-      ])
-        if (!roadAt(s.k + side))
-          for (const z of [58, 104])
-            items.push({
-              name: 'road-country',
-              variant: 'asphalt',
-              livery: '',
-              x,
-              z,
-              ry: Math.PI / 2,
-              sx: 0.5,
-              sz: 1,
-              s: 1,
-              up: 0.02,
-            });
-    return { items, singles, cross };
+    /* the road's ends: a wide bend away from the line, a corner where there is no room for one; what would stand on
+       them is not laid */
+    const way = [],
+      paved = [];
+    for (const d of bends(s.k))
+      for (let i = 0; i < BENT; i++) {
+        const a = (i + 0.5) * TURN,
+          [x, z] = onBend(d, a);
+        way.push([x, z], onBend(d, i * TURN));
+        paved.push({ name: 'road-bend', variant: '', livery: '', x, z, ry: -d * a, sx: 1, sz: 1, s: 1, up: 0.02 });
+      }
+    for (const d of [-1, 1])
+      if (corner(s.k, d)) {
+        const x = d < 0 ? 3.4 : LEN - 3.4;
+        for (let z = ROAD_Z + 8; z < 130; z += 9) way.push([x, z]);
+        for (const z of [ROAD_Z + 53.4, ROAD_Z + 153.4])
+          paved.push({
+            name: 'road-country',
+            variant: 'asphalt',
+            livery: '',
+            x,
+            z,
+            ry: Math.PI / 2,
+            sx: 1,
+            sz: 1,
+            s: 1,
+            up: 0.02,
+          });
+      }
+    if (!way.length) return { items, singles, cross };
+    const M = new THREE.Matrix4(),
+      B = new THREE.Box3(),
+      blocks = it => {
+        if (it.z < ROAD_Z || it.name === 'road-country') return false;
+        const t = INFRA.template(it.name, it.variant);
+        M.compose(_p.set(it.x, 0, it.z), _q.setFromAxisAngle(UP, it.ry), _v.set(it.s * it.sx, it.s, it.s * it.sz));
+        B.min.set(...t.min);
+        B.max.set(...t.max);
+        B.applyMatrix4(M);
+        return way.some(([x, z]) => x > B.min.x - 5.5 && x < B.max.x + 5.5 && z > B.min.z - 5.5 && z < B.max.z + 5.5);
+      };
+    return { items: items.filter(it => !blocks(it)).concat(paved), singles, cross };
   }
 
   const _m = new THREE.Matrix4(),
@@ -608,7 +765,7 @@ const COUNTRY = (() => {
       _s.set(1, 0, 0, it.x, gx, 1, gz, y + up, 0, 0, 1, it.z, 0, 0, 0, 1);
       return _m.premultiply(_s);
     }
-    return _m.setPosition(it.x, LAND.height(x, it.z) + up, it.z);
+    return _m.setPosition(it.x, it.y ?? LAND.height(x, it.z) + up, it.z);
   }
 
   function make(s) {
@@ -620,7 +777,7 @@ const COUNTRY = (() => {
       out = { group, meshes, units: [], village: null, cross: null, queue: [], draws: 0 };
     for (const it of P.items) {
       // (nothing grows in the water)
-      if (LAND.height(s.x0 + it.x, it.z) < -2.5) continue;
+      if (!it.wet && LAND.height(s.x0 + it.x, it.z) < -2.5) continue;
       const key = it.name + '|' + it.variant + '|' + it.livery;
       if (!by.has(key)) by.set(key, []);
       by.get(key).push(it);
@@ -746,22 +903,31 @@ const COUNTRY = (() => {
       }
       if (c.off == null) {
         c.x += c.dir * V[c.dir] * dt;
-        // the road ends before it: it turns off there
-        const k = Math.floor((c.x + c.dir * 3.4) / LEN);
-        if (!roadAt(k)) c.off = 0;
-      } else c.off += V[c.dir] * 0.6 * dt;
-      if (Math.abs(c.x - cx) > edge + 30 || c.off > 90) {
+        // the road ends before it: it goes off with it, round the bend or the corner
+        const k = Math.floor(c.x / LEN),
+          q = Math.floor((c.x + c.dir * (SHARP + 3.4)) / LEN),
+          end = (c.dir > 0 ? k : k + 1) * LEN;
+        if (q !== k && corner(k, c.dir)) Object.assign(c, { off: 0, x0: c.x, r: SHARP });
+        else if (!roadAt(k)) Object.assign(c, { off: Math.abs(c.x - end), x0: end, r: BEND });
+      } else c.off += V[c.dir] * (c.r === SHARP ? 0.6 : 1) * dt;
+      const m = c.u.mesh,
+        lane = 1.7 * c.dir * left,
+        turn = c.off == null ? 0 : Math.min(Math.PI / 2, c.off / c.r);
+      let z = ROAD_Z + lane;
+      if (c.off != null) {
+        // (its lane's own circle, then straight on)
+        c.x = c.x0 + c.dir * (c.r - lane) * Math.sin(turn);
+        z = ROAD_Z + c.r - (c.r - lane) * Math.cos(turn) + Math.max(0, c.off - (c.r * Math.PI) / 2);
+      }
+      if (Math.abs(c.x - cx) > edge + 30 || z > ROAD_Z + 110) {
         c.on = false;
         c.u.mesh.visible = false;
         c.wait = 1 + cars.rnd() * 6;
         continue;
       }
-      const m = c.u.mesh,
-        lane = ROAD_Z + 1.7 * c.dir * left,
-        t = c.off == null ? 0 : Math.min(1, c.off / 5);
       m.visible = true;
-      m.position.set(c.x - ORIGIN.x, 0.1, lane + (c.off || 0));
-      m.rotation.y = (c.dir > 0 ? 0 : Math.PI) - c.dir * (Math.PI / 2) * t;
+      m.position.set(c.x - ORIGIN.x, 0.1, z);
+      m.rotation.y = (c.dir > 0 ? 0 : Math.PI) - c.dir * turn;
     }
   }
 
@@ -786,12 +952,15 @@ const COUNTRY = (() => {
       a = Math.floor((cx - BEHIND) / LEN),
       b = Math.floor((cx + AHEAD) / LEN),
       far = Math.floor((cx + LAY) / LEN);
-    for (const s of [...stretches.values()]) if (s.k < a - 1 || s.k > far + 1) drop(s);
-    for (let k = a - 1; k <= far; k++) if (!stretches.has(k)) lay(k);
+    for (const s of [...stretches.values()])
+      if (s.k < a - 3 || s.k > far + 1) drop(s);
+      else if (s.k < a - 1) unmake(s);
+    // (three behind what is built: whether the road goes on hangs on its neighbours' neighbours)
+    for (let k = a - 3; k <= far; k++) if (!stretches.has(k)) lay(k);
     for (let k = a; k <= b; k++) {
       const s = stretches.get(k);
       if (budget > 0) {
-        const sig = free(s).join() + roadAt(k - 1) + roadAt(k + 1);
+        const sig = [free(s), roadAt(k), bends(k), corner(k, -1), corner(k, 1)].join();
         if (!s.made || s.sig !== sig) {
           unmake(s);
           s.sig = sig;
@@ -837,6 +1006,8 @@ const COUNTRY = (() => {
     relay,
     stretches,
     roadAt,
+    bends,
+    corner,
     get cars() {
       return cars;
     },

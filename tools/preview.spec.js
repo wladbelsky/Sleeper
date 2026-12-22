@@ -122,6 +122,155 @@ const SHOTS = [
   },
   { name: 'water-nile', query: 'hour=16&from=Omdurman,SD&ts=1&month=3', to: ['Ad-Damir', 'SD'], run: 5, river: 'Nile' },
   {
+    name: 'weather-clear',
+    query: 'hour=14&ts=1&from=Tver,RU&weather=clear',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-fair',
+    query: 'hour=14&ts=1&from=Tver,RU&weather=fair',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-fair-dusk',
+    query: 'hour=17.7&ts=1&from=Tver,RU&weather=fair&month=9',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-cloudy',
+    query: 'hour=14&ts=1&from=Tver,RU&weather=cloudy',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-rain',
+    query: 'hour=14&ts=1&from=Tver,RU&weather=rain',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-storm',
+    query: 'hour=17&ts=1&from=Tver,RU&weather=storm',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+    bolt: 1,
+  },
+  {
+    name: 'weather-snow',
+    query: 'hour=13&ts=1&from=Tver,RU&weather=rain&month=1',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-fog',
+    query: 'hour=8&ts=1&from=Tver,RU&weather=fog&month=9',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-dust',
+    query: 'hour=15&ts=1&from=Tver,RU&weather=dust&biome=desert&relief=60,200,300&lat=28',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  {
+    name: 'weather-rain-night',
+    query: 'hour=23&ts=1&from=Tver,RU&weather=rain',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'meadow',
+  },
+  { name: 'weather-station', query: 'hour=14&weather=rain&from=Reims,FR', run: 2 },
+  {
+    name: 'country-bend',
+    query: 'hour=15&ts=1&from=Yazd,IR',
+    to: ['Kāshmar', 'IR'],
+    run: 1,
+    skip: 60,
+    bend: 1,
+  },
+  {
+    name: 'country-bend-in',
+    query: 'hour=15&ts=1&from=Yazd,IR',
+    to: ['Kāshmar', 'IR'],
+    run: 1,
+    skip: 60,
+    bend: -1,
+  },
+  {
+    name: 'region-terraces',
+    query: 'hour=10&ts=1&from=Guilin,CN&month=7',
+    to: ['Liuzhou', 'CN'],
+    run: 1,
+    country: 'terraces',
+  },
+  {
+    name: 'region-terraces-gold',
+    query: 'hour=16.5&ts=1&from=Guilin,CN&month=10',
+    to: ['Liuzhou', 'CN'],
+    run: 1,
+    country: 'terraces',
+  },
+  {
+    name: 'region-oasis',
+    query: 'hour=16&ts=1&from=Riyadh,SA&month=3',
+    to: ['Buraydah', 'SA'],
+    run: 1,
+    country: 'oasis',
+  },
+  {
+    name: 'region-camp',
+    query: 'hour=17&ts=1&from=Karagandy,KZ&month=6',
+    to: ['Taldykorgan', 'KZ'],
+    run: 1,
+    skip: 160,
+    country: 'camp',
+  },
+  {
+    name: 'region-mesas',
+    query: 'hour=16.5&ts=1&hemi=W&from=Albuquerque,US&month=6',
+    to: ['Mesa', 'US'],
+    run: 1,
+    skip: 150,
+    country: 'wild',
+  },
+  {
+    name: 'region-savanna',
+    query: 'hour=16&ts=1&from=Dodoma,TZ&month=8',
+    to: ['Tabora', 'TZ'],
+    run: 1,
+    skip: 90,
+    country: 'wild',
+  },
+  {
+    name: 'region-olives',
+    query: 'hour=17&ts=1&from=Córdoba,ES&month=6',
+    to: ['Jaén', 'ES'],
+    run: 1,
+    skip: 40,
+    country: 'farm',
+  },
+  {
+    name: 'region-australia',
+    query: 'hour=9&ts=1&from=Melbourne,AU&month=1',
+    to: ['Canberra', 'AU'],
+    run: 1,
+    skip: 200,
+    country: 'wild',
+  },
+  {
     name: 'water-riviera',
     query: 'hour=16&from=Nice,FR&ts=1&month=6',
     to: ['Toulon', 'FR'],
@@ -292,6 +441,15 @@ for (const s of SHOTS)
             if (WATER.rivers.some(w => w.name === s.river && Math.abs(cx - w.x - (s.off || 0)) < 20)) break;
           }
         }
+        // (on till the road beside the line leaves it, or comes to it: bend: 1 or -1)
+        if (s.bend)
+          for (let k = 0; k < 3000; k++) {
+            __t.sim(0.5);
+            const cx = CAM.view.position.x + ORIGIN.x,
+              q = Math.floor(cx / COUNTRY.LEN);
+            if (COUNTRY.bends(q).includes(s.bend) && Math.abs(cx - (q + (s.bend > 0 ? 0.15 : 0.85)) * COUNTRY.LEN) < 12)
+              break;
+          }
         if (s.country) {
           // (on till a stretch of that kind is in the frame's middle, its road over the line if it can have one)
           for (let k = 0; k < 1500; k++) {
@@ -322,6 +480,8 @@ for (const s of SHOTS)
           document.querySelector('#depot .car[data-arg="' + s.depot + '"]').click();
         }
         if (s.depot) __t.sim(6);
+        // (on till lightning strikes)
+        if (s.bolt) for (let k = 0; k < 4000 && !(WEATHER.flash > 0.7); k++) __t.sim(0.05);
         HUD.update(true);
         MAP.draw();
         STRIP.draw(true);
@@ -1083,6 +1243,17 @@ const MODELS = [
   },
   { name: 'place-offices', q: 'm=none&i=yard-office:*&az=74&el=10&d=230&look=0,5,-10&hour=14&gap=4' },
   // the Indian theme: -g "ind-"
+  // what only some countries have: -g "dress-"
+  {
+    name: 'dress-all',
+    q: 'm=none&i=dress-yurt,dress-yurt@blue,dress-termites:*,dress-reeds:*,dress-pool&az=60&el=14&d=120&hour=14&gap=4',
+  },
+  { name: 'dress-terrace', q: 'm=none&i=dress-terrace:*&az=90&el=14&d=420&look=0,8,-30&hour=14&gap=0' },
+  { name: 'dress-mesa', q: 'm=none&i=dress-mesa:*&az=90&el=6&d=1100&look=0,40,0&hour=14&gap=30' },
+  {
+    name: 'dress-trees',
+    q: 'm=none&i=tree-baobab:*,tree-olive:*,tree-date:*,tree-eucalyptus:*&az=80&el=8&d=150&look=0,6,0&hour=14&gap=4',
+  },
   { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
   { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },
   { name: 'ind-diesel', q: 'm=ind-diesel@blue&az=44&el=10&d=30&look=2,2.6,2&hour=10' },

@@ -46,8 +46,10 @@ const DEPOT = (() => {
     prev: () => void (page = Math.max(0, page - 1)),
     next: () => void (page = Math.min(Math.floor(Math.max(0, list.length - 1) / PAGE), page + 1)),
     pick: i => {
-      sel = sel === +i ? -1 : +i;
-      CAM.focus(sel);
+      // (chosen already: no longer chosen, but the camera stays with it)
+      const again = sel === +i;
+      sel = again ? -1 : +i;
+      if (!again) CAM.focus(sel);
     },
     tab: k => void (tab = k),
     add: name => {

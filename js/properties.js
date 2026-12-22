@@ -130,5 +130,41 @@ const WE_PROPERTIES = {
     "value": "pc"
    }
   ]
+ },
+ "weather": {
+  "order": 6,
+  "text": "Weather",
+  "type": "combo",
+  "value": "auto",
+  "options": [
+   {
+    "label": "By the climate",
+    "value": "auto"
+   },
+   {
+    "label": "Clear",
+    "value": "clear"
+   },
+   {
+    "label": "Fair",
+    "value": "fair"
+   },
+   {
+    "label": "Cloudy",
+    "value": "cloudy"
+   },
+   {
+    "label": "Rain or snow",
+    "value": "rain"
+   },
+   {
+    "label": "Thunderstorm",
+    "value": "storm"
+   },
+   {
+    "label": "Fog",
+    "value": "fog"
+   }
+  ]
  }
 };

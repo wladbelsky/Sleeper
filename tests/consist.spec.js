@@ -161,10 +161,20 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   expect(at.low).toBeLessThan(0.5);
   await page.mouse.click(at.x, at.y);
   expect(await wp.eval(() => CAM.focused)).toBe(1);
-  // (a click beside the train changes nothing; on the vehicle again: back)
+  // (a click beside the train changes nothing; on the vehicle again too; on the locomotive: back)
   await page.mouse.click(at.x, at.y - 200);
   expect(await wp.eval(() => CAM.focused)).toBe(1);
   await page.mouse.click(at.x, at.y);
+  expect(await wp.eval(() => CAM.focused)).toBe(1);
+  const nose = await wp.eval(() => {
+    CAM.focus(null);
+    __t.sim(8);
+    CAM.focus(1);
+    const v = TRAIN.vehicles()[0],
+      p = new THREE.Vector3(TRAIN.head() + v.mesh.position.x, LAND.RAIL_Y + 2.5, LAND.TRACKS.ours).project(CAM.view);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  });
+  await page.mouse.click(nose.x, nose.y);
   expect(await wp.eval(() => CAM.focused)).toBe(null);
   // kept: the page loaded again starts with the same train
   await wp.boot({});

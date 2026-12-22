@@ -152,7 +152,7 @@ const SKY = (() => {
         .add(pow(s, float(3)).mul(0.12)),
       below = cl(v.y.negate().mul(8), 0, 1);
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
-    mat.colorNode = mix(base.add(U.sun.mul(glow).mul(U.glow)), U.hor.mul(0.8), below);
+    mat.colorNode = mix(WEATHER.dome(base.add(U.sun.mul(glow).mul(U.glow)), v), U.hor.mul(0.8), below);
     dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), mat);
     dome.scale.setScalar(40000);
     dome.frustumCulled = false;
@@ -201,12 +201,13 @@ const SKY = (() => {
     state.az = s.az;
     state.day = smoothstep(-6, 8, s.el);
     palette(s.el);
+    WEATHER.paint(P, state);
     dir.set(d[0], d[1], d[2]).normalize();
     U.zen.value.copy(P.zen);
     U.hor.value.copy(P.hor);
     U.sun.value.copy(P.sun);
     U.dir.value.copy(dir);
-    U.glow.value = smoothstep(-4, 2, s.el);
+    U.glow.value = smoothstep(-4, 2, s.el) * WEATHER.cur.sun;
   }
 
   /* lights and the dome round the camera's target; called each frame */
@@ -219,13 +220,16 @@ const SKY = (() => {
     sunLight.color.copy(P.sun);
     // by night the same light is the moon's: weak and blue, from where the sun is not (a sky to see the land by)
     const day = smoothstep(-1, 6, state.el);
-    sunLight.intensity = LIGHT.SUN * day + LIGHT.MOON * (1 - smoothstep(-6, -1, state.el));
+    sunLight.intensity = (LIGHT.SUN * day + LIGHT.MOON * (1 - smoothstep(-6, -1, state.el))) * WEATHER.cur.sun;
     if (state.el < -1)
       sunLight.position.set(-dir.x, Math.max(-dir.y, 0.3), -dir.z).normalize().multiplyScalar(SHADOW.far).add(target);
     shadows(target);
     hemi.color.copy(P.sky);
     hemi.groundColor.copy(P.gnd);
-    hemi.intensity = lerp(LIGHT.NIGHT_SKY, LIGHT.SKY, state.day);
+    // (under cloud the light comes from all of the sky; lightning is all over it too)
+    hemi.intensity =
+      lerp(LIGHT.NIGHT_SKY, LIGHT.SKY, state.day) * lerp(lerp(4.5, 1.45, state.day), 1, WEATHER.cur.sun) +
+      3.2 * WEATHER.flash * WEATHER.flash;
     // the fill: the bright sky behind the camera, lighting the side of the train it sees
     fill.target.position.copy(target);
     fill.position.set(0, 0.6, 1).multiplyScalar(100).add(target);

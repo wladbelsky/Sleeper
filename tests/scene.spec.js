@@ -131,6 +131,6 @@ test('the time of day: where the train is, or the PC clock’s hour; the clock i
   expect(r.local).toBeLessThan(0);
   expect(r.pc).toBeGreaterThan(40);
   // Moscow is UTC+3
-  expect(r.clock).toBe('15:00 local time');
-  expect(r.pcClock).toBe('12:00 your time');
+  expect(r.clock).toBe('15:00 local time · clear');
+  expect(r.pcClock).toBe('12:00 your time · clear');
 });

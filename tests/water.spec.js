@@ -68,12 +68,14 @@ test('the Volga is crossed on a bridge: water under it, land at its ends, nothin
     out.wide = b[b.length - 1][1] - b[0][0] - (v.x1 - v.x0);
     // no field, tree or road in it; no road along the line over it
     out.wet = 0;
+    const reeds = ['a', 'b'].map(v => INFRA.template('dress-reeds', v));
     const m = new THREE.Matrix4();
     for (const s of COUNTRY.stretches.values()) {
       if (s.x0 < v.x1 && s.x0 + COUNTRY.LEN > v.x0 && COUNTRY.roadAt(s.k)) out.wet++;
       if (!s.made) continue;
       for (const q of s.made.meshes)
-        if (q.isInstancedMesh)
+        // (reeds grow in it)
+        if (q.isInstancedMesh && !reeds.includes(q.userData.tpl))
           for (let i = 0; i < q.count; i++) {
             q.getMatrixAt(i, m);
             if (LAND.height(s.x0 + m.elements[12], m.elements[14]) < -4) out.wet++;

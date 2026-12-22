@@ -1,0 +1,226 @@
+// The weather and what only some countries have beside the line (stage 5, part 3)
+const { test, expect } = require('./support/harness');
+
+test('it rains as often as the climate says; the same place at the same time has the same weather', async ({ wp }) => {
+  await wp.boot({ query: 'hour=12' });
+  const r = await wp.eval(() => {
+    const K = n => BIOME.KOPPEN.indexOf(n),
+      run = (k, lat, lon, day, flakes = 0) => {
+        let wet = 0,
+          fog = 0,
+          storm = 0,
+          jump = 0,
+          last = null;
+        const N = 6000,
+          bad = [];
+        for (let i = 0; i < N; i++) {
+          // (far apart: each a weather of its own)
+          const w = WEATHER.sky(K(k), lat, lon, i * 5.3 * 86400e3, day, (i * 7) % 24, flakes);
+          for (const n in w) if (!(w[n] >= 0 && w[n] < 12)) bad.push([n, w[n]]);
+          wet += w.rain > 0;
+          fog += w.fog > 0.35;
+          storm += w.storm > 0.3;
+        }
+        // (and a week of it by the quarter of an hour: nothing jumps)
+        for (let i = 0; i < 700; i++) {
+          const w = WEATHER.sky(K(k), lat, lon, i * 900e3, day, 13, flakes);
+          if (last) jump = Math.max(jump, Math.abs(w.cover - last.cover), Math.abs(w.rain - last.rain));
+          last = w;
+        }
+        return { wet: wet / N, says: WEATHER.climate(K(k), lat, day).wet, fog: fog / N, storm: storm / N, jump, bad };
+      },
+      a = WEATHER.sky(K('Dfb'), 56, 37, 1.7e12, 100, 15),
+      b = WEATHER.sky(K('Dfb'), 56, 37, 1.7e12, 100, 15);
+    return {
+      same: JSON.stringify(a) === JSON.stringify(b),
+      sahara: run('BWh', 24, 10, 200),
+      moscow: run('Dfb', 56, 37, 15, 1),
+      bergen: run('Cfb', 60, 5, 300),
+      delhiDry: run('Cwa', 28, 77, 15),
+      delhiWet: run('Cwa', 28, 77, 200),
+      congo: run('Af', 0, 20, 100),
+    };
+  });
+  expect(r.same).toBe(true);
+  for (const k of ['sahara', 'moscow', 'bergen', 'delhiDry', 'delhiWet', 'congo']) {
+    expect(r[k].bad, k).toEqual([]);
+    expect(Math.abs(r[k].wet - r[k].says), k).toBeLessThan(0.05);
+    expect(r[k].jump, k).toBeLessThan(0.35);
+  }
+  expect(r.sahara.wet).toBeLessThan(0.05);
+  expect(r.delhiWet.wet).toBeGreaterThan(3 * r.delhiDry.wet);
+  expect(r.congo.storm).toBeGreaterThan(0.05);
+  expect(r.moscow.storm).toBe(0); // (no thunder in the snow)
+});
+
+test('every kind is shown by what the warm-up made; Siberia has snow for rain; lightning keeps its distance', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&from=Omsk,RU&month=1&ts=1' });
+  const r = await wp.eval(() => {
+    const out = { words: {}, falls: {}, see: {}, sun: {}, flashes: [] };
+    __t.sim(1);
+    __t.render();
+    const p0 = renderer.info.memory.programs,
+      g0 = renderer.info.memory.geometries;
+    out.snowy = CLIME.here.S.flakes;
+    for (const k of Object.keys(WEATHER.KINDS)) {
+      // (as the property would: the review's own parameters do not hold it)
+      URLQ.set('weather', k);
+      WEATHER.reset();
+      __t.sim(2);
+      __t.render();
+      HUD.update(true);
+      out.words[k] = WEATHER.text();
+      out.falls[k] = WEATHER.fall.visible;
+      out.see[k] = WEATHER.cur.see;
+      out.sun[k] = WEATHER.cur.sun;
+      if (k === 'rain') out.hud = document.getElementById('clock').textContent;
+    }
+    URLQ.set('weather', 'storm');
+    WEATHER.reset();
+    let was = 0;
+    for (let i = 0; i < 4000; i++) {
+      __t.sim(0.05);
+      if (WEATHER.flash > was + 0.3) out.flashes.push(i * 0.05);
+      was = WEATHER.flash;
+    }
+    __t.render();
+    out.compiled = renderer.info.memory.programs - p0;
+    out.made = renderer.info.memory.geometries - g0;
+    return out;
+  });
+  expect(r.snowy).toBeGreaterThan(0.9);
+  expect(r.words).toMatchObject({ clear: 'clear', fair: 'fair', cloudy: 'cloudy', rain: 'snow', fog: 'fog' });
+  expect(r.falls).toMatchObject({ clear: false, cloudy: false, rain: true, storm: true, fog: false, dust: false });
+  expect(r.see.fog).toBeLessThan(0.1);
+  expect(r.see.clear).toBe(1);
+  expect(r.sun.rain).toBeLessThan(0.2);
+  expect(r.hud).toContain('snow');
+  expect(r.flashes.length).toBeGreaterThan(4);
+  for (let i = 1; i < r.flashes.length; i++) expect(r.flashes[i] - r.flashes[i - 1]).toBeGreaterThan(7.9);
+  expect(r.compiled).toBe(0);
+  expect(r.made).toBeLessThan(40);
+});
+
+test('the property picks a kind; on its own the weather is the climate’s', async ({ wp }) => {
+  await wp.boot({ query: 'from=Omsk,RU&ts=1' });
+  const r = await wp.eval(() => {
+    const say = v => {
+      CFG.weather = v;
+      WEATHER.reset();
+      __t.sim(1);
+      return WEATHER.want;
+    };
+    const auto = say('auto'),
+      P = CLIME.here,
+      ms = Date.now();
+    return { fog: say('fog').fog, clear: say('clear').cover, auto, k: P.k >= 0, ms };
+  });
+  expect(r.fog).toBe(0.85);
+  expect(r.clear).toBe(0.04);
+  expect(r.auto.wind).toBeGreaterThan(0);
+});
+
+/* each on a stretch of its own land: laid, on the ground, let go */
+test('terraces, oases, camps, mesas, reeds and termites stand where they belong and nowhere else', async ({ wp }) => {
+  await wp.boot({ query: 'hour=12&from=Guilin,CN&ts=20&month=7' });
+  const r = await wp.eval(() => {
+    const id = (n, c) => WORLD.byName(n, c).id,
+      out = {},
+      M = new THREE.Matrix4(),
+      tag = new Map(
+        ['dress-reeds', 'dress-termites', 'tree-date'].flatMap(n => ['a', 'b'].map(v => [INFRA.template(n, v), n]))
+      ),
+      ride = (a, c, b, d, skip, secs, till) => {
+        STORE.set('journey.E', null);
+        JOURNEY.load(id(a, c));
+        JOURNEY.go(id(b, d));
+        __t.sim(5);
+        JOURNEY.advance((skip / JOURNEY.speed()) * 3600);
+        const kinds = {},
+          names = {},
+          seen = new Set();
+        let mesas = 0,
+          wetFeet = 0,
+          reeds = [1e9, -1e9];
+        for (let i = 0; i < secs && !(till && kinds[till]); i++) {
+          __t.sim(1);
+          for (const S of DRESS.sets.values()) for (const m of S) mesas = Math.max(mesas, m.visible ? m.count : 0);
+          for (const s of COUNTRY.stretches.values()) {
+            if (!s.made || seen.has(s.k)) continue;
+            seen.add(s.k);
+            kinds[s.kind] = (kinds[s.kind] || 0) + 1;
+            for (const m of s.made.meshes) {
+              if (!m.isInstancedMesh) continue;
+              const n = tag.get(m.userData.tpl);
+              names[n] = (names[n] || 0) + m.count;
+              for (let j = 0; j < m.count; j++) {
+                m.getMatrixAt(j, M);
+                const h = LAND.height(s.x0 + M.elements[12], M.elements[14]);
+                if (n === 'dress-reeds') reeds = [Math.min(reeds[0], h), Math.max(reeds[1], h)];
+                else if (h < -4) wetFeet++;
+              }
+            }
+          }
+        }
+        return { kinds, names, mesas, wetFeet, reeds };
+      };
+    __t.render();
+    const p0 = renderer.info.memory.programs;
+    out.china = ride('Guilin', 'CN', 'Liuzhou', 'CN', 30, 260);
+    out.arabia = ride('Riyadh', 'SA', 'Buraydah', 'SA', 60, 1600, 'oasis');
+    out.steppe = ride('Karagandy', 'KZ', 'Taldykorgan', 'KZ', 200, 900, 'camp');
+    out.russia = ride('Tver', 'RU', 'Saint Petersburg', 'RU', 60, 260);
+    out.africa = ride('Dodoma', 'TZ', 'Tabora', 'TZ', 60, 200);
+    __t.render();
+    out.compiled = renderer.info.memory.programs - p0;
+    return out;
+  });
+  const own = ['terraces', 'oasis', 'camp'],
+    only = (q, k) => expect(own.filter(n => q.kinds[n])).toEqual(k ? [k] : []);
+  only(r.china, 'terraces');
+  only(r.arabia, 'oasis');
+  only(r.steppe, 'camp');
+  only(r.russia, '');
+  only(r.africa, '');
+  expect(r.arabia.names['tree-date']).toBeGreaterThan(50);
+  expect(r.africa.names['dress-termites']).toBeGreaterThan(3);
+  expect(r.russia.names['dress-reeds']).toBeGreaterThan(10);
+  // (at the water's edge, neither on the meadow nor in the deep)
+  expect(r.russia.reeds[0]).toBeGreaterThan(-10);
+  expect(r.russia.reeds[1]).toBeLessThan(-8);
+  expect(r.china.mesas + r.russia.mesas + r.steppe.mesas).toBe(0);
+  for (const k of ['china', 'arabia', 'steppe', 'russia', 'africa']) expect(r[k].wetFeet, k).toBe(0);
+  expect(r.compiled).toBeLessThanOrEqual(0);
+});
+
+test('mesas stand in the American south-west, few at a time, and are let go beyond it', async ({ wp }) => {
+  await wp.boot({ query: 'hour=12&hemi=W&from=Albuquerque,US&ts=1&month=6' });
+  const r = await wp.eval(() => {
+    const all = () => [...DRESS.sets.values()].flat().reduce((n, m) => n + (m.visible ? m.count : 0), 0);
+    JOURNEY.go(WORLD.byName('Mesa', 'US').id);
+    __t.sim(5);
+    JOURNEY.advance((150 / JOURNEY.speed()) * 3600);
+    let seen = 0,
+      deep = 0;
+    for (let i = 0; i < 120; i++) {
+      __t.sim(1);
+      seen = Math.max(seen, all());
+      for (const m of [...DRESS.sets.values()].flat())
+        for (let j = 0; j < (m.visible ? m.count : 0); j++) {
+          const e = m.instanceMatrix.array,
+            o = j * 16;
+          if (e[o + 14] > -700 || LAND.height(e[o + 12] + ORIGIN.x, e[o + 14]) < -4) deep++;
+        }
+    }
+    STORE.set('journey.W', null);
+    JOURNEY.load(WORLD.byName('Chicago', 'US').id);
+    __t.sim(20);
+    return { seen, deep, left: all() };
+  });
+  expect(r.seen).toBeGreaterThan(1);
+  expect(r.seen).toBeLessThan(40);
+  expect(r.deep).toBe(0);
+  expect(r.left).toBe(0);
+});
