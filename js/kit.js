@@ -14,7 +14,8 @@
    - **bone**: what moves. A part written inside `KIT.rig(bone, …)` follows that bone: a rigid transform about the
      bone's pivot, set per mesh (`KIT.pose`) and applied in the vertex shader — doors, pantographs, loads take no draw
      call of their own and no geometry is rewritten. ≤ 16 bones a model (bone 0 stands still).
-   - per mesh (`userData`): `kitA` = (metres run — the wheels turn by it, the cab's light 0–1, spare, a seed for its
+   - per mesh (`userData`): `kitA` = (metres run — the wheels turn by it, the cab's light 0–1, how clean of the line's dust it stays
+     0–1 (what does not run on the rails: a bridge's pier is not dusted like a bogie), a seed for its
      windows), `kitL` = (front white, front red, rear white, rear red lamps, 0–1), `kitB` = the bones' matrices.
 
    Frame of a model: metres, +Y up; vehicles +X the front, origin at the centre on the rail top. Faces are wound
@@ -849,6 +850,7 @@ const KIT = (() => {
           one(ss(dy0, dy1, P.y))
             .mul(n1.g.mul(0.35).add(0.3))
             .mul(wear)
+            .mul(one(A.z))
         )
       );
       // glass by day: the dark inside, curtains drawn here and there, a frosted pane milky

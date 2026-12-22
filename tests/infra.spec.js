@@ -54,12 +54,14 @@ test('every thing: budget, clean geometry, nothing under the ground, the same tw
           min: t.min,
           max: t.max,
           len: t.meta.len ?? d.len,
+          over: t.meta.over ?? d.over ?? 0,
+          under: t.meta.under ?? d.under ?? 0,
         });
       }
     }
     return out;
   });
-  expect(all.length).toBeGreaterThan(20);
+  expect(all.length).toBeGreaterThan(60);
   for (const m of all) {
     expect(m.tris, m.id + ' triangles').toBeLessThanOrEqual(m.budget);
     expect(m.tris, m.id + ' is something').toBeGreaterThan(8);
@@ -68,9 +70,11 @@ test('every thing: budget, clean geometry, nothing under the ground, the same tw
     expect(m.flat, m.id + ' triangles of no area').toBe(0);
     expect(m.same, m.id + ' builds the same twice').toBe(true);
     expect(m.bones).toBeLessThanOrEqual(16);
-    expect(m.min[1], m.id + ' nothing under the ground').toBeGreaterThanOrEqual(-0.001);
-    // it keeps to the length it says it takes along the line (a signal's ladder, a post's plate: a little over)
-    expect(m.max[0] - m.min[0], m.id + ' length').toBeLessThanOrEqual(m.len + 0.6);
+    // nothing under the ground but what says so (a bridge: `under`)
+    expect(m.min[1], m.id + ' nothing under the ground').toBeGreaterThanOrEqual(-m.under - 0.001);
+    // it keeps to the length it says it takes along the line (a signal's ladder, a post's plate: a little over; a
+    // span's pier, a portal's lip: `over`)
+    expect(m.max[0] - m.min[0], m.id + ' length').toBeLessThanOrEqual(m.len + 0.6 + m.over);
   }
 });
 
@@ -137,4 +141,113 @@ test('what moves moves and what lights lights: points, a semaphore’s arm, a si
   ]);
   expect(r.double).toEqual([0, 1, 0, 1]);
   for (const m of r.moved) expect(m).toBeGreaterThan(0.01);
+});
+
+test('a crossing shuts and opens, its two reds flash in turn; the white winks while it is open', async ({ wp }) => {
+  await wp.boot({ page: 'models.html', query: 'm=none&i=cross-half,cross-manned:plates,cross-manned:gates&hour=12' });
+  const r = await wp.eval(() => {
+    const snap = t => Array.from(t.mesh.userData.kitB),
+      diff = (a, b) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0),
+      lamps = t => t.mesh.userData.kitL.toArray();
+    SHOW.open = 0;
+    __t.sim(3);
+    const shut = SHOW.things.map(snap),
+      seen = [0, 0, 0, 0],
+      gates = [];
+    for (let i = 0; i < 20; i++) {
+      __t.sim(0.15);
+      const l = lamps(SHOW.things[0]);
+      l.forEach((v, k) => (seen[k] += v));
+      if (l[0] + l[1] !== 1) seen.bad = 1;
+      gates.push(...lamps(SHOW.things[2]));
+    }
+    SHOW.open = 1;
+    __t.sim(4);
+    const open = [0, 0, 0, 0];
+    for (let i = 0; i < 20; i++) {
+      __t.sim(0.15);
+      lamps(SHOW.things[1]).forEach((v, k) => (open[k] += v));
+    }
+    return {
+      seen,
+      bad: seen.bad || 0,
+      open,
+      gates: Math.max(...gates),
+      moved: SHOW.things.map((t, i) => diff(shut[i], snap(t))),
+    };
+  });
+  // shut: one red or the other, never both, each its share of the time; the boom's lamps burn; no white
+  expect(r.bad).toBe(0);
+  expect(r.seen[0]).toBeGreaterThan(4);
+  expect(r.seen[1]).toBeGreaterThan(4);
+  expect(r.seen[2]).toBe(20);
+  expect(r.seen[3]).toBe(0);
+  // open: no red, the white winks
+  expect(r.open.slice(0, 3)).toEqual([0, 0, 0]);
+  expect(r.open[3]).toBeGreaterThan(4);
+  expect(r.open[3]).toBeLessThan(16);
+  // gates have no lamps to flash; booms, plates and gates all moved
+  expect(r.gates).toBe(0);
+  for (const m of r.moved) expect(m).toBeGreaterThan(0.1);
+});
+
+test('a bridge: the abutment takes the first pier’s place, the piers follow the valley’s depth', async ({ wp }) => {
+  await wp.boot({
+    page: 'models.html',
+    query: 'm=none&i=bridge-abutment,bridge-girder,bridge-girder,bridge-abutment~&hour=12',
+  });
+  const r = await wp.eval(() => {
+    const [a0, g0, g1, a1] = SHOW.things,
+      bone = (t, name) => t.mesh.userData.bones[t.mesh.userData.tpl.bones.findIndex(b => b.name === name)],
+      at = d => {
+        SHOW.depthNow = d;
+        __t.sim(0.1);
+        return {
+          cap0: bone(g0, 'cap').sx,
+          cap1: bone(g1, 'cap').sx,
+          shaft: bone(g1, 'shaft').sy,
+          foot: bone(g1, 'foot').y,
+          body: bone(a0, 'body').sy,
+          wing: bone(a0, 'wing').sz,
+          seat: bone(a0, 'seat').y,
+          afoot: bone(a1, 'foot').y,
+        };
+      };
+    __t.sim(0.1);
+    return {
+      joined: [a0, g0, g1, a1].map(t => t.mesh.position.x),
+      lens: [a0, g0, g1, a1].map(t => t.len),
+      turned: [a0.mesh.rotation.y, a1.mesh.rotation.y],
+      st: [a0.st, g0.st, g1.st, a1.st],
+      seat: g0.seat,
+      drawn: SHOW.depthNow,
+      pit: !!SHOW.pit && SHOW.pit.material === g0.mesh.material,
+      land: LAND.slots.filter(s => s.band.key === 'near' && s.ground.visible).length,
+      shallow: at(9),
+      deep: at(21),
+    };
+  });
+  // end to end, no gap; the far abutment turned round
+  for (let i = 0; i < 3; i++) expect(r.joined[i + 1] - r.joined[i]).toBeCloseTo((r.lens[i] + r.lens[i + 1]) / 2, 5);
+  expect(r.turned[0]).toBe(0);
+  expect(r.turned[1]).toBeCloseTo(Math.PI, 5);
+  expect(r.st[0].seat).toBe(r.seat);
+  expect(r.st[3].seat).toBe(r.seat);
+  expect(r.st[1].pier).toBe(0);
+  expect(r.st[2].pier).toBeUndefined();
+  // the valley: drawn as deep as the deepest thing shown is drawn for, in the kit's one material, the land hidden
+  expect(r.drawn).toBe(12);
+  expect(r.pit).toBe(true);
+  expect(r.land).toBe(0);
+  // the first span's pier is gone, the second's stands; deeper: its shaft longer, its foot lower, the abutment taller
+  expect(r.shallow.cap0).toBe(0);
+  expect(r.shallow.cap1).toBe(1);
+  expect(r.shallow.shaft).toBeCloseTo(1, 5);
+  expect(r.shallow.foot).toBeCloseTo(0, 5);
+  expect(r.deep.shaft).toBeGreaterThan(2.5);
+  expect(r.deep.foot).toBeCloseTo(-12, 5);
+  expect(r.deep.body).toBeCloseTo(21.5 / 12.5, 5);
+  expect(r.deep.wing).toBeCloseTo(r.deep.body, 5);
+  expect(r.deep.seat).toBeCloseTo(1.6 - r.seat, 5);
+  expect(r.deep.afoot).toBeCloseTo(-9, 5);
 });

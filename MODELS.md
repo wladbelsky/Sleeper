@@ -246,7 +246,13 @@ camera's distance, not copied blind.
      moving blades, four buffer stops), the overhead line (six kinds of support, 100 m units with both tracks' wires),
      seven signals (six colour-light kinds and the semaphore), lineside (five distance posts, gradient post, telegraph
      pole, relay cabinets, four fences, a pylon). Signal boxes go with the stations (§5).
-   - part 2 — level crossings, bridges, tunnel portals;
+   - **part 2** ✅ — level crossings (`js/infra-crossing.js`: half barriers in three regions' kinds, a keeper's
+     crossing with rising plates / swinging gates / lifting booms, an open one with signs), bridges
+     (`js/infra-bridge.js`: through truss ×3, deck truss, steel arch, plate girders ×2, masonry viaduct ×2, concrete
+     viaduct ×2, the sea bridge's span and its cable-stayed span, three bridges over a road, two abutments — spans
+     repeat to any length, piers stretch to the valley's depth), tunnels (`js/infra-tunnel.js`: five portals and the
+     tunnel cut open for the camera). The road vehicles that wait at a crossing come with the land kit (§6); a road
+     bridge over the line with the stations (§5);
    - part 3 — the train ferry and its slip.
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).

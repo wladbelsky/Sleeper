@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -36,7 +36,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, save / load per hemisphere, `advance` (time away) |
 | `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
-| `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry |
+| `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry, the telegraph poles beside it as a mesh of their own (`slot.poles`: a bridge, a tunnel, a wired line has none) |
 | `js/kit.js` | `KIT`: the one writer of model geometry and the one material — templates (welded, without paint), liveries as colour slots, bones (rigid parts moved in the vertex shader), kinds (`KIND`, `GLASS`, `LAMP`, `RIB`) — see "The models" |
 | `js/stock.js` | `PARTS` — what every theme builds from: wheelsets, bogies (freight three-piece, Y25, passenger, coach, locomotive 2 / 3 axles), a single axle, couplers (SA-3, buffers + screw, the knuckle), pantographs (diamond, single-arm), `body` (a body with a cab: nose turned in `nk` facets, rake, windscreen; `bulge` / `chin`: a round face, `lean`), `hood`, `handrail`, `headlight`, `twin` (a pair of headlights), tanks, ladders — and `STOCK`: `def` / `make` / `consist` (a definition's `unit`: several vehicles for one name; `cab`: a driving trailer leads like a locomotive) |
 | `js/cargo.js` | `CARGO`: loads and what any wagon may want — `loader` (a load in pieces, each a bone), containers (any height / width: high cubes, the wide American ones), tank containers, swap bodies, logs, coils, tractors, cars, heaps, the brake gear; the colour lists |
@@ -59,6 +59,9 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/infra-catenary.js` | the overhead line in 100 m units over the double track (two supports, both tracks' wires, joining end to end): `cat-arm`, `cat-portal`, `cat-fast`, `cat-lattice`, `cat-tube`, `cat-headspan` |
 | `js/infra-signals.js` | signals (they look toward −X): `sig-three`, `sig-board`, `sig-twin`, `sig-four`, `sig-route`, `sig-dwarf`, `sig-semaphore` (its arm a bone) |
 | `js/infra-lineside.js` | beside the line: `side-post` (five kinds of distance post), `side-gradient`, `side-pole`, `side-cabinet`, `side-fence` (concrete / mesh / rail / noise wall, 25 m), `side-pylon` |
+| `js/infra-crossing.js` | level crossings (the road across the double track at x = 0, its ramps; `st.open` 1 = open to the road, `st.t` flashes the lamps; left-hand roads are built mirrored): `cross-half` (automatic half barriers: red / american / yellow), `cross-manned` (a keeper's: plates — booth, barriers, plates rising out of the road; gates — four swinging gates; lifting — long booms with a skirt and a disc, a lodge), `cross-open` (signs alone: cross / buck) |
+| `js/infra-bridge.js` | bridges as rows of spans (deck top at y = 0, carrying the land's ballast and track; a span brings the pier under its −X end; piers follow `st.depth`, `st.pier: 0` leaves the first out, steel is the livery slot `steel`): `bridge-truss` (warren / parker / arch, 80 m), `bridge-deck` (deck truss / steel arch between towers, 80 m), `bridge-girder` (deck / through, 30 m), `bridge-arch` (stone / brick viaduct, 20 m an arch), `bridge-viaduct` (box 40 m / beam 30 m), `bridge-sea` (span 60 m / the cable-stayed span 240 m), `bridge-road` (over a road: girder / arch / frame), `bridge-abutment` (stone / concrete; `st.seat`); `INFRA.archWall`, `INFRA.MASONRY` |
+| `js/infra-tunnel.js` | `tunnel-portal` (stone / brick / concrete / box / hood; looks toward −X, its back at +len / 2) and `tunnel-lining` (the tunnel cut open for the camera — far wall and vault — in 50 m units: stone / concrete / box; its lamps burn by day) |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
@@ -73,7 +76,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=11`.
+  (WE's CEF caches aggressively). Current: `v=12`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -141,7 +144,8 @@ Reply to the user in Russian; code, docs and commits stay English.
   mesh, **one draw call**, all with the one kit material (one pipeline for every model, warmed with the scene).
   Vertex buffers: position, normal, `kit` (kind + 16 · bone, a, b, c), `kitc` (colour, sRGB bytes) — 4 of the 8.
 - Per mesh, read by the shader from `userData` (TSL `userData` / `referenceBuffer`): `kitA` (metres run → the wheels'
-  faces turn; cab light; –; seed of its windows), `kitL` (front white, front red, rear white, rear red lamps),
+  faces turn; cab light; how clean of the line's dust it stays, 0–1 — `INFRA.make` sets a definition's `clean`: a
+  pier or a road is not dusted like a bogie; seed of its windows), `kitL` (front white, front red, rear white, rear red lamps),
   `kitB` (16 bone matrices, written by `KIT.pose` from `userData.bones`). **Never** a material, a colour or a geometry
   changed at run time; a new moving part is a bone, a new look is a kind / mode in the shader.
 - `KIT.light(night, skyUp, skyLow)` after every `SKY.update` (`setSky` in main.js): windows and lamps by `U.night`,
@@ -162,11 +166,25 @@ Reply to the user in Russian; code, docs and commits stay English.
   `az= el= d= look=x,y,z`, `hour=`, `doors=1`, `panto=0`, `load=0.5`, `kmh=60`, `livery=N`; drag and wheel.
 - **Infrastructure** (`INFRA`, `js/infra*.js`): the same kit, one mesh a thing. Frame: +X along the line, **y = 0 the
   ground of the formation** (rail top `INFRA.RT`, ballast top `INFRA.BT`), `place` says what z = 0 is. A thing is made
-  with `INFRA.make(name, { variant })` and driven with `set({ aspect, open })`: a signal's aspect lights its lamp
-  channels, `open` throws points. Catenary is a 100 m unit (a land segment's length) with its wires; the line's own
-  two tracks stay the land's. Nothing of it is placed in the wallpaper yet (stages 4–7 do that); look at it in
-  `models.html?m=none&i=group:signal` (`i=` like `m=`, `:*` every variant; `aspect=`, `open=1`). A lens that is not
-  lit must be dark: `INFRA.head` keeps its colour low and its gain high (`DIM`). Tests: `tests/infra.spec.js`.
+  with `INFRA.make(name, { variant })` and driven with `set({ aspect, open, t, depth, pier, seat })`: a signal's
+  aspect lights its lamp channels, `open` throws points and opens a level crossing to the road (`t` flashes its
+  lamps). Catenary is a 100 m unit (a land segment's length) with its wires; the line's own two tracks stay the
+  land's — also on a bridge (its deck is a trough under the land's ballast) and through a crossing (the road leaves
+  grooves for the land's rails). Nothing of it is placed in the wallpaper yet (stages 4–7 do that); look at it in
+  `models.html?m=none&i=group:signal` (`i=` like `m=`, `:*` every variant, `~` turned round; `aspect=`, `open=1`).
+  A lens that is not lit must be dark: `INFRA.head` keeps its colour low and its gain high (`DIM`). Tests:
+  `tests/infra.spec.js`.
+  - **A bridge** is `[abutment, span × n, abutment turned round]`, joined end to end; the first span gets
+    `pier: 0`, both abutments `seat` = their neighbour's `seat`, all of them the valley's `depth` (a definition's
+    `depth` is the one it is drawn for; stretching is a bone's scale, so a pier's stone courses stretch with it).
+    Spans of different kinds may follow one another: the pier at a joint is the right-hand span's. The showroom
+    hides the near land and puts water (`floor=grass`: a dry floor) `depth=` under the formation.
+  - **A tunnel** is `[portal, lining × n, portal turned round]`. The lining is only what the camera may see: the
+    hill over and in front of it is the land's to cut (stage 5).
+  - **Bone turns** are Euler angles about the model's axes: about x, +z goes **down** for a positive angle (y' =
+    −z · sin a) — the plates of `cross-manned` were first written the other way.
+  - The user: signals look at the train, so the camera sees them edge on — **a glow is to be added to them later**
+    so that they read (stage 7 with the other lights); nothing else about them changes.
 - Not there yet (noted for the stages that need them): the headlight's beam and the windows' light on the ground
   (stage 7), bogies turning on a turnout (stage 6), text on models (stage 4).
 
@@ -229,8 +247,8 @@ what was done, and what comes next — and wait for their word before the next s
    running in the wallpaper), 2.3 the other four themes — **European ✅** (3 locomotives, 5 passenger cars, 8 freight
    wagons; rounded), **North American ✅** (3 locomotives, 5 passenger cars, 8 freight cars and the caboose), **East
    Asian ✅** (3 locomotives, a high-speed set of 3, a commuter set of 2, a night train of 4, 7 freight wagons), **Indian ✅** (2 locomotives, 5 passenger cars, 4 freight
-   wagons and the brake van) — all five themes done —, 2.4 infrastructure — **part 1 ✅** (the register, the track kit, the overhead line, signals, lineside); part 2: level
-   crossings, bridges, tunnel portals; part 3: the train ferry —, 2.5 stations, 2.6 the land kit.
+   wagons and the brake van) — all five themes done —, 2.4 infrastructure — **part 1 ✅** (the register, the track kit, the overhead line, signals, lineside), **part 2 ✅**
+   (level crossings, bridges, tunnel portals and the cut-open tunnel); part 3: the train ferry —, 2.5 stations, 2.6 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

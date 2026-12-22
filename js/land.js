@@ -176,8 +176,7 @@ const LAND = (() => {
       shoulder = new THREE.Color('#6d665c'),
       sleeper = new THREE.Color('#4a3c30'),
       rail = new THREE.Color('#7d838a'),
-      head = new THREE.Color('#b8bec4'),
-      pole = new THREE.Color('#5a4634');
+      head = new THREE.Color('#b8bec4');
     const top = 0.55,
       wt = 1.9 + TRACKS.ours,
       wb = 3.4 + TRACKS.ours;
@@ -194,6 +193,15 @@ const LAND = (() => {
         box(P, N, Cc, len / 2, top + 0.33, zr, len, 0.02, 0.075, head);
       }
     }
+    return geom(P, N, Cc);
+  }
+  /* the line of telegraph poles beside it: a geometry of its own, so that a stretch can be without (a bridge, a
+     tunnel) */
+  function poleGeometry(len) {
+    const P = [],
+      N = [],
+      Cc = [],
+      pole = new THREE.Color('#5a4634');
     for (let x = 25; x < len; x += 50) {
       box(P, N, Cc, x, 0, -8.5, 0.25, 8, 0.25, pole);
       box(P, N, Cc, x, 7.2, -8.5, 0.12, 0.12, 1.6, pole);
@@ -288,6 +296,9 @@ const LAND = (() => {
       s.track = new THREE.Mesh(TRACK_GEO, mats.track);
       s.track.castShadow = s.track.receiveShadow = true;
       group.add(s.track);
+      s.poles = new THREE.Mesh(POLE_GEO, mats.track);
+      s.poles.castShadow = true;
+      group.add(s.poles);
     }
     group.visible = false;
     root.add(group);
@@ -377,10 +388,11 @@ const LAND = (() => {
       track: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
     };
     TRACK_GEO = trackGeometry(100);
+    POLE_GEO = poleGeometry(100);
     TREE_GEO = [treeGeometry(0), treeGeometry(1)];
     for (const b of BANDS) for (let i = 0; i < b.pool; i++) slots.push(makeSlot(b));
   }
-  let TRACK_GEO, TREE_GEO;
+  let TRACK_GEO, POLE_GEO, TREE_GEO;
 
   /* the segments a band needs: those the camera can see at the band's far edge, and one more each way */
   function need(b, cam) {

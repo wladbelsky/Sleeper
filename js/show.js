@@ -4,8 +4,12 @@
 
    ?m=    what stands on the track, coupled in a row: names separated by commas, each `name[:cargo][@livery][~]`
           (`:*` every cargo of it, `~` turned end for end), or `all` (default), or `theme:soviet`, or `none`
-   ?i=    infrastructure laid out along the line: `name[:variant][@livery]` (`:*` every variant), `all`, or
-          `group:catenary` (track | catenary | signal | lineside); ?aspect=clear|caution|stop|double  ?open=1
+   ?i=    infrastructure laid out along the line: `name[:variant][@livery][~]` (`:*` every variant, `~` turned
+          round), `all`, or `group:catenary` (track | catenary | signal | lineside | crossing | bridge | tunnel);
+          ?aspect=clear|caution|stop|double  ?open=1 (points thrown, a crossing open to the road)
+          Bridges and tunnels join end to end; with a bridge the land gives way to a valley ?depth= m deep (the
+          deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
+          ?gap= m between things that do not join (3).
    ?view= fit | cruise | high | close | side | front | top   (or ?az= ?el= ?d= ?look=x,y,z)
    ?hour= the sun's hour (12);  ?doors=1  ?panto=0  ?load=0.5  ?kmh=60  ?livery=N (each vehicle's N-th livery)
    Drag turns the view, the wheel zooms, the buttons do the rest. */
@@ -43,6 +47,9 @@ const SHOW = (() => {
     aspect: URLQ.get('aspect') || 'stop',
     open: num('open', 0),
     span: 0,
+    depth: num('depth', 0),
+    gap: num('gap', 3),
+    pit: null,
     livery: num('livery', 0),
     hour: num('hour', 12),
     az: 90,
@@ -99,24 +106,98 @@ const SHOW = (() => {
     let names = S.ispec.split(',').filter(Boolean);
     if (S.ispec === 'all') names = INFRA.names();
     else if (S.ispec.startsWith('group:')) names = INFRA.names().filter(n => INFRA.DEFS[n].group === S.ispec.slice(6));
-    for (const n of names) {
+    for (let n of names) {
+      const flip = n.endsWith('~');
+      if (flip) n = n.slice(0, -1);
       const [a, livery] = n.split('@'),
         [name, variant] = a.split(':'),
         d = INFRA.DEFS[name];
       if (!d) continue;
-      for (const v of variant === '*' ? d.variants || [''] : [variant])
-        list.push(INFRA.make(name, { variant: v, livery, seed: list.length * 0.37 }));
+      const lvs = Object.keys(d.liveries || {});
+      for (const v of variant === '*' ? d.variants || [''] : [variant]) {
+        const t = INFRA.make(name, {
+          variant: v,
+          livery: livery || lvs[S.livery % (lvs.length || 1)],
+          seed: list.length * 0.37,
+        });
+        t.flip = flip;
+        t.st = {};
+        list.push(t);
+      }
     }
-    S.span = list.reduce((a, t) => a + t.len + 3, 0);
-    let x = -S.span / 2;
-    for (const t of list) {
+    // what joins end to end (a bridge's spans and abutments, a tunnel's portal and lining) stands without a gap
+    const joins = (a, b) =>
+        a.def.group === b.def.group &&
+        (a.def.group === 'bridge' ||
+          (a.def.group === 'tunnel' && (a.name === 'tunnel-lining' || b.name === 'tunnel-lining'))),
+      gap = (a, b) => (a && b ? (joins(a, b) ? 0 : S.gap) : 0),
+      isSpan = t => t && t.def.group === 'bridge' && t.name !== 'bridge-abutment';
+    S.span = list.reduce((a, t, i) => a + t.len + gap(t, list[i + 1]), 0);
+    let x = -S.span / 2,
+      xa = Infinity,
+      xb = -Infinity;
+    list.forEach((t, i) => {
       const d = t.def,
         z = d.place === 'line' ? 0 : d.place === 'track' ? -(LAND.TRACKS.ours + 4.1) : -(d.z ?? LAND.TRACKS.ours + 3.6);
-      t.mesh.position.set(x + t.len / 2 + 1.5, 0, z);
-      x += t.len + 3;
+      t.mesh.position.set(x + t.len / 2, 0, z);
+      t.mesh.rotation.y = t.flip ? Math.PI : 0;
+      if (d.group === 'bridge') {
+        // an abutment takes the place of the first span's pier, and its seat is as low as its neighbour's
+        const prev = list[i - 1],
+          next = list[i + 1];
+        if (t.name === 'bridge-abutment')
+          t.st.seat = isSpan(t.flip ? prev : next) ? (t.flip ? prev : next).seat : undefined;
+        else if (prev && prev.name === 'bridge-abutment' && !prev.flip) t.st.pier = 0;
+        xa = Math.min(xa, x + (t.name === 'bridge-abutment' && !t.flip ? t.len - 1.2 : 0));
+        xb = Math.max(xb, x + (t.name === 'bridge-abutment' && t.flip ? 1.2 : t.len));
+      }
+      x += t.len + gap(t, list[i + 1]);
       scene.add(t.mesh);
       S.things.push(t);
+    });
+    valley(xa, xb, list);
+  }
+  /* with a bridge the near land gives way: water (or a dry floor) `depth` under the formation, an embankment up to
+     each end of the bridge. The same kit and material: nothing compiles. */
+  function valley(xa, xb, list) {
+    if (S.pit) {
+      scene.remove(S.pit);
+      forget(S.pit);
+      S.pit.geometry.dispose();
+      S.pit = null;
     }
+    const on = xa < xb;
+    for (const s of LAND.slots)
+      if (s.band.key === 'near') {
+        s.ground.visible = !on;
+        for (const t of s.trees) t.visible = !on;
+        s.poles.visible = !on;
+      }
+    if (!on) return;
+    const d = (S.depthNow = S.depth || Math.max(...list.map(t => (t.def.group === 'bridge' ? t.depth : 0)))),
+      K = KIT.open(7),
+      FAR = 4000;
+    if (URLQ.get('floor') === 'grass') K.ink(0x6f8c3e);
+    else K.glass(GLASS.dark, 0, 0x24404c);
+    K.quad([-FAR, -d, -400], [-FAR, -d, FAR], [FAR, -d, FAR], [FAR, -d, -400]);
+    K.ink(0x66803c);
+    for (const [x0, x1] of [
+      [-FAR, xa],
+      [xb, FAR],
+    ])
+      K.prism(
+        [
+          [-d - 1, -7 - 1.5 * (d + 1)],
+          [0, -7],
+          [0, 7],
+          [-d - 1, 7 + 1.5 * (d + 1)],
+        ],
+        x0,
+        x1
+      );
+    S.pit = KIT.mesh(KIT.close(), {}, 0);
+    S.pit.castShadow = false;
+    scene.add(S.pit);
   }
   function view(name) {
     if (name === 'fit') {
@@ -152,7 +233,7 @@ const SHOW = (() => {
     );
     for (const t of S.things)
       rows.push(
-        `${t.def.title.padEnd(28).slice(0, 44)} ${t.name}${t.variant ? ':' + t.variant : ''}  ${t.len} m  ${t.tris} tris`
+        `${t.def.title.padEnd(28).slice(0, 44)} ${t.name}${t.variant ? ':' + t.variant : ''}${t.livery ? '@' + t.livery : ''}  ${t.len} m  ${t.tris} tris`
       );
     rows.push(
       `${S.row.vehicles.length} vehicles · ${S.row.length.toFixed(1)} m · ${S.row.vehicles.reduce((a, v) => a + v.tris, 0)} triangles`
@@ -290,7 +371,7 @@ const SHOW = (() => {
     st.load = toward(st.load, S.loadTo, dt, 0.4);
     S.row.tick(dt, st);
     S.openNow = toward(S.openNow ?? S.open, S.open, dt, 0.5);
-    for (const t of S.things) t.tick(dt, { aspect: S.aspect, open: S.openNow, t: T });
+    for (const t of S.things) t.tick(dt, { aspect: S.aspect, open: S.openNow, t: T, depth: S.depthNow, ...t.st });
   }
   function draw() {
     place();

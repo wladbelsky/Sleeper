@@ -12,7 +12,11 @@
 
    A definition: { group, title, place, variants?: [keys], liveries?, budget, len (m along the line), build(K, o) →
    meta }; meta: { len?, pose?(bones, st), lamps?(st) → [a, b, c, d] }. A thing made: { mesh, set(st), tick(dt, st) };
-   `st`: { aspect: 'clear' | 'caution' | 'stop' | 'double' | 'off' (signals), open: 0–1 (points, barriers), t }.
+   `st`: { aspect: 'clear' | 'caution' | 'stop' | 'double' | 'off' (signals), open: 0–1 (points thrown; a level
+   crossing open to the road), t (s, for what flashes), depth, pier, seat (bridges: js/infra-bridge.js) }.
+   `over`: how far a thing may reach beyond its length (a pier under a span's end), `under`: how far below the ground
+   (a bridge), `depth` and `seat`: see the bridges; `clean` 0–1: how little of the line's dust lies on it low down
+   (the kit dusts what is near the rails: right for a sleeper, wrong for a pier or a road).
    A signal's four lamp channels (the kit's `LAMP.fw, fr, rw, rr`) are green, yellow, red and one more. */
 const INFRA = (() => {
   const DEFS = {},
@@ -64,6 +68,7 @@ const INFRA = (() => {
       lk = keys.includes(o.livery) ? o.livery : keys[0] || '',
       mesh = KIT.mesh(t, d.liveries ? d.liveries[lk] : {}, o.seed ?? 0),
       meta = t.meta;
+    mesh.userData.kitA.z = d.clean ?? 0;
     const v = {
       name,
       def: d,
@@ -72,6 +77,8 @@ const INFRA = (() => {
       livery: lk,
       tris: t.tris,
       len: meta.len ?? d.len,
+      depth: meta.depth ?? d.depth ?? 0,
+      seat: meta.seat ?? d.seat ?? 0,
       set(st = {}) {
         const L = st.lamps || (meta.lamps ? meta.lamps(st) : ASPECT[st.aspect] || ASPECT.off);
         mesh.userData.kitL.set(L[0] || 0, L[1] || 0, L[2] || 0, L[3] || 0);
@@ -121,10 +128,28 @@ const INFRA = (() => {
     }
     return K;
   };
-  /* a signal's head, looking toward −X from (x, y, z): a board w × h with its back, a lens and a visor for every
-     lamp [{ u, v (on the board, from its middle), col, ch, r }]; o.round: the board's corners; o.rim: a pale edge */
+  /* a square bar from a to b: `w` across (level), `h` deep; o as a box's (faces left out) */
+  const bar = (K, a, b, w, h = w, o) => {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2],
+      l = Math.hypot(dx, dy, dz);
+    return K.at(
+      K.frame(
+        (a[0] + b[0]) / 2,
+        (a[1] + b[1]) / 2,
+        (a[2] + b[2]) / 2,
+        -Math.atan2(dz, dx),
+        Math.atan2(dy, Math.hypot(dx, dz))
+      ),
+      () => K.slab(-l / 2, l / 2, -h / 2, h / 2, -w / 2, w / 2, o)
+    );
+  };
+  /* a signal's head, looking toward −X from (x, y, z) (o.ry: another way — 0 toward +Z): a board w × h with its
+     back, a lens and a visor for every lamp [{ u, v (on the board, from its middle), col, ch, r }]; o.round: the
+     board's corners; o.rim: a pale edge */
   const head = (K, x, y, z, w, h, lamps, o = {}) =>
-    K.at(K.frame(x, y, z, -Math.PI / 2), () => {
+    K.at(K.frame(x, y, z, o.ry ?? -Math.PI / 2), () => {
       const r = o.round ?? 0.08;
       K.ink(0x17181a).slab(-w / 2 + 0.02, w / 2 - 0.02, -h / 2 + 0.02, h / 2 - 0.02, -0.1, 0);
       if (o.rim) K.ink(0xe6e6e0).rrect(-w / 2 - 0.035, -h / 2 - 0.035, w / 2 + 0.035, h / 2 + 0.035, r + 0.035, 0.004);
@@ -165,6 +190,7 @@ const INFRA = (() => {
     insulator,
     wire,
     lattice,
+    bar,
     head,
     post,
   };

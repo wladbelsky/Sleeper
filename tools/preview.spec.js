@@ -150,6 +150,82 @@ const MODELS = [
     q: 'm=none&i=side-post:*,side-gradient,side-cabinet:*,side-pole&az=80&el=8&d=44&look=0,1.6,-5&hour=14',
   },
   { name: 'infra-fences', q: 'm=none&i=side-fence:*,side-pylon&az=70&el=10&d=170&look=0,5,-8&hour=14' },
+  // stage 2.4, part 2: level crossings, bridges, tunnels
+  { name: 'infra-cross-half', q: 'm=none&i=cross-half:*&az=64&el=16&d=70&look=0,1.5,1&hour=15' },
+  { name: 'infra-cross-half-open', q: 'm=none&i=cross-half:*&az=64&el=16&d=70&look=0,1.5,1&hour=15&open=1' },
+  { name: 'infra-cross-manned', q: 'm=none&i=cross-manned:*&az=62&el=18&d=86&look=0,1.5,0&hour=15' },
+  { name: 'infra-cross-manned-open', q: 'm=none&i=cross-manned:*&az=62&el=18&d=86&look=0,1.5,0&hour=15&open=1' },
+  { name: 'infra-cross-open', q: 'm=none&i=cross-open:*,cross-half:red&az=118&el=14&d=64&look=0,1.5,1&hour=11' },
+  { name: 'infra-cross-night', q: 'm=none&i=cross-half:*,cross-manned:plates&az=66&el=14&d=84&look=0,1.5,1&hour=22.6' },
+  {
+    name: 'infra-cross-train',
+    q: 'm=sov-electric,sov-sleeper&i=cross-manned:plates&az=58&el=12&d=60&look=6,2,1&hour=16',
+  },
+  {
+    name: 'infra-bridge-truss',
+    q: 'm=none&i=bridge-abutment,bridge-truss:warren,bridge-truss:parker@green,bridge-truss:arch@red,bridge-abutment:concrete~&az=66&el=9&d=420&look=0,2,0&hour=10',
+  },
+  {
+    name: 'infra-bridge-truss-train',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner&i=bridge-abutment,bridge-truss:warren,bridge-truss:warren,bridge-abutment~&az=74&el=6&d=150&look=-20,4,2&hour=16',
+  },
+  {
+    name: 'infra-bridge-deck',
+    q: 'm=none&i=bridge-abutment,bridge-deck:truss,bridge-deck:truss@green,bridge-abutment~&az=68&el=4&d=330&look=0,-8,0&hour=10',
+  },
+  {
+    name: 'infra-bridge-steelarch',
+    q: 'm=none&i=bridge-abutment,bridge-deck:arch@red,bridge-deck:arch@red,bridge-abutment~&az=68&el=4&d=360&look=0,-12,0&hour=10',
+  },
+  {
+    name: 'infra-bridge-girder',
+    q: 'm=none&i=bridge-abutment:concrete,bridge-girder:deck,bridge-girder:deck,bridge-girder:through@black,bridge-girder:through@black,bridge-abutment:concrete~&az=64&el=7&d=200&look=0,-2,0&hour=10',
+  },
+  {
+    name: 'infra-bridge-arch',
+    q: 'm=none&i=bridge-abutment,bridge-arch:stone,bridge-arch:stone,bridge-arch:stone,bridge-arch:brick,bridge-arch:brick,bridge-arch:brick,bridge-abutment~&az=66&el=5&d=260&look=0,-6,0&hour=10&floor=grass',
+  },
+  {
+    name: 'infra-bridge-viaduct',
+    q: 'm=none&i=bridge-abutment:concrete,bridge-viaduct:box,bridge-viaduct:box,bridge-viaduct:beam,bridge-viaduct:beam,bridge-abutment:concrete~&az=64&el=6&d=270&look=0,-4,0&hour=10&floor=grass',
+  },
+  {
+    name: 'infra-bridge-sea',
+    q: 'm=none&i=bridge-sea:span,bridge-sea:span,bridge-sea:stayed,bridge-sea:span,bridge-sea:span&az=62&el=7&d=800&look=0,14,0&hour=17',
+  },
+  {
+    name: 'infra-bridge-sea-train',
+    q: 'm=asia-hs-end,asia-hs-car,asia-hs-panto,asia-hs-car,asia-hs-end~&i=bridge-sea:span,bridge-sea:stayed,bridge-sea:span&az=70&el=8&d=260&look=10,8,2&hour=18.5',
+  },
+  {
+    name: 'infra-bridge-sea-night',
+    q: 'm=none&i=bridge-sea:span,bridge-sea:span,bridge-sea:stayed,bridge-sea:span,bridge-sea:span&az=62&el=7&d=800&look=0,14,0&hour=22.6',
+  },
+  { name: 'infra-bridge-road', q: 'm=none&i=bridge-road:*&az=74&el=8&d=130&look=0,-2,0&hour=14&floor=grass&depth=6.5' },
+  {
+    name: 'infra-bridge-deep',
+    q: 'm=none&i=bridge-abutment,bridge-arch:stone,bridge-arch:stone,bridge-arch:stone,bridge-arch:stone,bridge-abutment~&az=66&el=4&d=300&look=0,-14,0&hour=10&floor=grass&depth=34',
+  },
+  {
+    name: 'infra-tunnel-portals',
+    q: 'm=none&i=tunnel-portal:stone,tunnel-portal:brick&az=146&el=10&d=110&look=0,4,0&hour=17&gap=30',
+  },
+  {
+    name: 'infra-tunnel-portals-b',
+    q: 'm=none&i=tunnel-portal:concrete,tunnel-portal:box,tunnel-portal:hood&az=146&el=12&d=150&look=0,4,0&hour=17&gap=30',
+  },
+  {
+    name: 'infra-tunnel-stone',
+    q: 'm=sov-electric,sov-sleeper&i=tunnel-portal:stone,tunnel-lining:stone,tunnel-lining:stone&az=128&el=9&d=90&look=-40,4,0&hour=17',
+  },
+  {
+    name: 'infra-tunnel-hood',
+    q: 'm=none&i=tunnel-portal:hood,tunnel-lining:concrete,tunnel-lining:concrete&az=132&el=10&d=90&look=-50,4,0&hour=17',
+  },
+  {
+    name: 'infra-tunnel-inside',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue&i=tunnel-lining:concrete,tunnel-lining:concrete,tunnel-lining:stone,tunnel-lining:box&az=84&el=8&d=120&look=10,3,0&hour=14',
+  },
   // the Indian theme: -g "ind-"
   { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
   { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },
