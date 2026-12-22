@@ -12,12 +12,7 @@ const AMER = { G: 1.435, CPL: 0.45 };
     K.ink(col).slab(s * X - (s > 0 ? 0.14 : 0), s * X + (s > 0 ? 0 : 0.14), y0, y1, -hw, hw);
     PARTS.couplerKnuckle(K, s, X + AMER.CPL);
   };
-  /* a pair of sealed-beam headlights side by side on a wall (in a wall's frame), about (x, y) */
-  AMER.twin = (K, x, y, channel, r = 0.085) => {
-    K.ink(0x1b1d20, KIND.dark).rrect(x - 2.5 * r, y - 1.45 * r, x + 2.5 * r, y + 1.45 * r, 0.04, 0.014);
-    K.lampInk(0xfff1cf, channel, 1.5);
-    for (const d of [-1, 1]) K.circ(x + d * 1.15 * r, y, r, 0.024, 10);
-  };
+  AMER.twin = PARTS.twin;
   /* number boards: lit from behind by night, the number in black (in a wall's frame) */
   AMER.board = (K, x0, y0, x1, y1) => {
     K.ink(0x1b1d20, KIND.dark).rect(x0 - 0.03, y0 - 0.03, x1 + 0.03, y1 + 0.03, 0.012);

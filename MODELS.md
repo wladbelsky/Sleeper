@@ -74,7 +74,7 @@ Every theme has its gauge (car widths follow it), 2–4 locomotives, a passenger
 | Soviet / 1520 | 1520 | 3.4 × 5.3 m | heavy, long, green / red / grey, roof vents, ribbed sides |
 | European | 1435 | 2.9 × 4.3 m | short, clean, **round** (roofs, fronts), white / blue / red bands, pantographs everywhere |
 | North American | 1435 | 3.3 × 6.2 m (double stack) | very long freights, big hoods, yellow / grey / black |
-| East Asian | 1435 (China, high-speed) / 1067 (Japan) | 3.4 × 4.5 m / 2.95 × 4.1 m | sleek, white with a colour band, precise |
+| East Asian | 1435 (China, high-speed) / 1067 (Japan) | 3.4 × 4.8 m / 2.95 × 4.1 m | sleek, white with a colour band, precise |
 | Indian | 1676 | 3.25 × 4.5 m | bright (blue / red / maroon / cream), barred windows, people at the doors |
 
 **Locomotives** (each: cab(s) with windows, headlights, marker lights; roof equipment; bogies with wheelsets visible
@@ -224,7 +224,14 @@ camera's distance, not copied blind.
      the boxcar, the covered hopper, the coal gondola, the tank car, the double-stack well car (40 / 53 ft containers,
      high cubes), the enclosed car rack, the centre-beam lumber car, the log car, the caboose. New in `PARTS`: the
      knuckle coupler, `headlight`; `CARGO.loader`, containers of any height and width. Envelope 3.3 × 6.2 m.
-   - **East Asian**, **Indian** — next (the high-speed nose, their bogies).
+   - **East Asian** ✅ — `js/stock-asian*.js`, two gauges (1435 / 1067): the mainland's heavy Co-Co electric, the
+     narrow gauge's twin-unit freight electric; the high-speed set (end car with a 7.6 m nose lofted ring by ring —
+     windscreen, side window and lamps are cells of its skin —, car, car with the pantograph: a train is end car,
+     cars, end car turned round), the commuter set (end car, car: four doors a side, the leaves that slide one way on
+     one bone); the long-distance coach, sleeper and dining car (green with a yellow band first); the container wagon
+     with its row of small containers, the tank wagon, the flat wagon, the coal gondola, the boxcar, the covered
+     hopper, the enclosed car carrier. Envelope 3.4 × 4.8 m.
+   - **Indian** — next.
 4. **Railway infrastructure** (§4).
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).

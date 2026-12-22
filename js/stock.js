@@ -610,6 +610,13 @@ const PARTS = {
       });
     });
   },
+  /* a pair of sealed-beam headlights side by side on a wall (in a wall's frame), about (x, y) */
+  twin(K, x, y, channel, r = 0.085) {
+    K.ink(0x1b1d20, KIND.dark).rrect(x - 2.5 * r, y - 1.45 * r, x + 2.5 * r, y + 1.45 * r, 0.04, 0.014);
+    K.lampInk(0xfff1cf, channel, 1.5);
+    for (const d of [-1, 1]) K.circ(x + d * 1.15 * r, y, r, 0.024, 10);
+    return K;
+  },
   /* the American knuckle coupler at an end (s = 1 the front): its pulling face at x = s · X, the knuckle hooked round
      from one side, the guard arm at the other; the air hose beside it, the cut lever out to the corner (`lever`: how
      far out; 0: none) */

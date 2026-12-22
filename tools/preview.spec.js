@@ -132,6 +132,38 @@ const MODELS = [
     name: 'am-liveries',
     q: 'm=am-streamliner@blue,am-coach@blue,am-streamliner@green,am-coach@green,am-streamliner@tuscan,am-coach@tuscan,am-streamliner@orange,am-coach@orange&az=78&el=9&d=330&look=0,3,2&hour=13',
   },
+  // the East Asian theme: -g "asia-"
+  {
+    name: 'asia-hs',
+    q: 'm=asia-hs-end,asia-hs-car,asia-hs-panto,asia-hs-car,asia-hs-end~&az=72&el=9&d=190&look=30,3,2&hour=11',
+  },
+  { name: 'asia-nose', q: 'm=asia-hs-end,asia-hs-panto&az=38&el=9&d=40&look=18,2.4,2&hour=10' },
+  { name: 'asia-nose-side', q: 'm=asia-hs-end@red&az=86&el=4&d=46&look=3,2.4,2&hour=14' },
+  {
+    name: 'asia-commuter',
+    q: 'm=asia-commuter-end,asia-commuter-car,asia-commuter-end~&az=58&el=9&d=70&look=10,2.6,2&hour=10&doors=1',
+  },
+  { name: 'asia-locos', q: 'm=asia-electric,asia-twin&az=56&el=10&d=78&look=4,2.8,2&hour=10' },
+  {
+    name: 'asia-train',
+    q: 'm=asia-electric@green,asia-coach,asia-diner,asia-sleeper&az=70&el=8&d=150&look=10,3,2&hour=11&doors=1',
+  },
+  {
+    name: 'asia-night',
+    q: 'm=asia-hs-end,asia-hs-car,asia-commuter-end@orange,asia-commuter-car@orange,asia-coach,asia-diner&az=82&el=6&d=250&look=0,3,2&hour=22.6',
+  },
+  {
+    name: 'asia-freight-a',
+    q: 'm=asia-container,asia-container:c12x3@grey,asia-container:c31x2@red,asia-tank&az=66&el=12&d=130&look=0,2.6,2&hour=14',
+  },
+  {
+    name: 'asia-freight-b',
+    q: 'm=asia-gondola,asia-boxcar@brown,asia-hopper,asia-flat:logs,asia-carrier&az=68&el=12&d=140&look=0,2.8,2&hour=14&doors=1',
+  },
+  {
+    name: 'asia-liveries',
+    q: 'm=asia-hs-end@red,asia-hs-end@green~,asia-hs-end@silver,asia-hs-end@yellow~,asia-coach@orange,asia-coach@blue,asia-coach@white&az=78&el=9&d=290&look=0,3,2&hour=13',
+  },
   {
     name: 'eur-liveries',
     q: 'm=eur-electric@red,eur-coach@white,eur-coach@blue,eur-coach@red,eur-coach@green,eur-coach@two&az=76&el=9&d=230&look=0,3,2&hour=13',

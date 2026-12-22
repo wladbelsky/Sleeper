@@ -1,4 +1,4 @@
-Required Notice: Copyright (c) 2026 wladbelsky (Sleeper)
+Required Notice: Copyright (c) 2026 wladbelsky (https://github.com/wladbelsky/Sleeper)
 
 # PolyForm Noncommercial License 1.0.0
 
