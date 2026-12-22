@@ -13,7 +13,7 @@ const ORIGIN = { x: 0, STEP: 2000 };
 
 const LAND = (() => {
   const RAIL_Y = 0.9; // top of the rails above the ground at the line
-  const GAUGE = 1.52; // m between the rails (1520 mm; the themes bring theirs)
+  const G0 = 1.52; // m between the rails where nothing says otherwise (js/gauge.js: each country's own)
   const FLAT = 11; // half-width of the formation: the ground is level here
   /* a double-track line: the train keeps right (the camera's side), what comes the other way runs on the far track.
      (Left-hand running — Japan, India, Britain… — swaps them: stage 6, with the regions.) */
@@ -305,7 +305,7 @@ const LAND = (() => {
   }
   /* 100 m of straight double track: ballast, sleepers, rails, a line of telegraph poles; one geometry for every
      segment */
-  function trackGeometry(len) {
+  function trackGeometry(len, gauge = G0) {
     const P = [],
       N = [],
       Cc = [];
@@ -325,7 +325,7 @@ const LAND = (() => {
     quad(P, N, Cc, [len, 0, -wb], [0, 0, -wb], [0, top, -wt], [len, top, -wt], [0, s / nl, -1 / nl], shoulder);
     for (const tz of [TRACKS.ours, TRACKS.other]) {
       for (let x = 0.3; x < len; x += 0.6) box(P, N, Cc, x, top, tz, 0.24, 0.16, 2.6, sleeper);
-      for (const zr of [tz - GAUGE / 2, tz + GAUGE / 2]) {
+      for (const zr of [tz - gauge / 2, tz + gauge / 2]) {
         box(P, N, Cc, len / 2, top + 0.16, zr, len, 0.17, 0.08, rail);
         box(P, N, Cc, len / 2, top + 0.33, zr, len, 0.02, 0.075, head);
       }
@@ -501,7 +501,7 @@ const LAND = (() => {
         s.trees.push(t);
       }
     if (b.track) {
-      s.track = new THREE.Mesh(TRACK_GEO, mats.track);
+      s.track = new THREE.Mesh(TRACK_GEO.get(1520), mats.track);
       s.track.castShadow = s.track.receiveShadow = true;
       group.add(s.track);
       s.poles = new THREE.Mesh(POLE_GEO, mats.track);
@@ -649,11 +649,23 @@ const LAND = (() => {
     };
     // (darker while it is wet: js/weather.js)
     mats.ground.colorNode = THREE.TSL.vec3(1).mul(KIT.U.wet.mul(-0.28).add(1));
-    TRACK_GEO = trackGeometry(100);
+    TRACK_GEO.set(1520, trackGeometry(100));
     POLE_GEO = poleGeometry(100);
     for (const b of BANDS) for (let i = 0; i < b.pool; i++) slots.push(makeSlot(b));
   }
-  let TRACK_GEO, POLE_GEO;
+  let POLE_GEO;
+  /* a stretch of track, by the width of its rails (mm): six of them in the world */
+  const TRACK_GEO = new Map(),
+    trackGeo = mm => {
+      if (!TRACK_GEO.has(mm)) TRACK_GEO.set(mm, trackGeometry(100, mm / 1000));
+      return TRACK_GEO.get(mm);
+    };
+  /* every stretch has the rails of where it lies */
+  function regauge() {
+    if (typeof GAUGE === 'undefined') return;
+    for (const s of slots)
+      if (s.track && s.seg !== null) s.track.geometry = trackGeo(GAUGE.at((s.seg + 0.5) * s.band.len));
+  }
 
   /* the segments a band needs: those the camera can see at the band's far edge, and one more each way */
   function need(b, cam) {
@@ -705,6 +717,7 @@ const LAND = (() => {
   return {
     init,
     update,
+    regauge,
     rebase,
     renew,
     relay,
@@ -715,7 +728,7 @@ const LAND = (() => {
     unzone,
     zones,
     RAIL_Y,
-    GAUGE,
+    GAUGE: G0,
     TRACKS,
     BANDS,
     slots,

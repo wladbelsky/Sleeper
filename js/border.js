@@ -557,7 +557,7 @@ const BORDER = (() => {
     let ahead = null,
       behind = null;
     for (const p of LINE.places) {
-      if (!p.border) continue;
+      if (!p.border || p.gauge) continue;
       if (x > p.x && p.border.km > km - 1e-6 && (!ahead || p.x > ahead.x)) ahead = p;
       if (x < p.x && p.border.km <= km && p.x > TRAIN.st.x && (!behind || p.x < behind.x)) behind = p;
     }

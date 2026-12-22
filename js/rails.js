@@ -5,7 +5,7 @@
    **Wires.** A country has a share of its lines under an overhead line (`WIRED`, %: as they are today, roughly):
    whole main lines from its biggest cities on (`build`), the same on every trip. `along(route)` is the route as a list of marks
    [{ km, ev, wire, theme }]: from that km on there are wires or not, and the railways are of that theme. A mark is
-   always at a city or at a border post — somewhere a train can stand —, and a stretch shorter than `MIN` is as its
+   always at a city, at a border post or at the hall where the gauge changes — somewhere a train can stand —, and a stretch shorter than `MIN` is as its
    neighbours are.
 
    **What pulls.** `dress(list, state)`: the train as it was put together → as it runs there. An electric locomotive
@@ -192,7 +192,9 @@ const RAILS = (() => {
       if (runs[i].wire === runs[i - 1].wire && runs[i].theme === runs[i - 1].theme) continue;
       // where a train can stand: the post at that border, or the next city
       const at = runs[i].k0,
+        // (the hall where the bogies are changed, a little after the border: the locomotive is changed there anyway)
         ev =
+          r.events.find(e => e.kind === 'gauge' && e.jacks && Math.abs(e.of - at) < 0.05) ||
           r.events.find(e => Math.abs(e.km - at) < 0.05 && (e.kind === 'city' || (e.kind === 'border' && e.check))) ||
           r.events.find(e => e.kind === 'city' && e.km > at - 0.05);
       if (!ev || ev.km > r.length - 1e-6) continue;

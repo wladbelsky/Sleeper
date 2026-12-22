@@ -64,7 +64,8 @@ test('every thing: budget, clean geometry, nothing under the ground, the same tw
   expect(all.length).toBeGreaterThan(60);
   for (const m of all) {
     expect(m.tris, m.id + ' triangles').toBeLessThanOrEqual(m.budget);
-    expect(m.tris, m.id + ' is something').toBeGreaterThan(8);
+    // (a side street's mouth is a strip of asphalt)
+    expect(m.tris, m.id + ' is something').toBeGreaterThan(m.id.startsWith('town-mouth') ? 1 : 8);
     expect(m.bad, m.id + ' numbers and unit normals').toBe(0);
     expect(m.inward, m.id + ' faces wound against their normals').toBe(0);
     expect(m.flat, m.id + ' triangles of no area').toBe(0);

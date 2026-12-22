@@ -3,6 +3,7 @@
    right-hand side (+Z), looking across the line. The locomotive stands about a third in from the left, the train runs
    to the right. Two poses, eased on a critically damped spring, never cut:
    - cruise: low, nearly level — the land, the horizon and the sky;
+   - work: near, at the hall where the train is lifted off its bogies;
    - high (or `view`, in a city with a landmark): at a station — a little higher and further off, so that the
      platforms, the building and its roofs stand in the frame (the user, 2026-12-22: the steep pose was meant for trains standing before one's own; as the
      stations are built there are none, and a great station's roof filled the frame).
@@ -18,6 +19,8 @@ const CAM = (() => {
     // … where the city has a landmark: as far off and nearly as high, but looking further up, over the station's
     // roofs — in the other one the frame ends a degree over the horizon, and the landmark is never in it
     view: { pitch: 4.6, dist: 196, y: 19 },
+    // … at the hall where the gauge changes: near, for what is done under the cars
+    work: { pitch: 7, dist: 122, y: 6.5 },
   };
   const PEAKS = 700; // m: mountains this high behind a city are looked at from its station, as a landmark is
   const SPRING = 0.9; // s: the time the rise takes, about
@@ -62,6 +65,7 @@ const CAM = (() => {
     if (URLQ.get('cam') === 'cruise') return 'cruise';
     const ph = JOURNEY.st.phase,
       sx = LINE.stopX();
+    if (LINE.border() && LINE.border().gauge && sx - TRAIN.st.x < 60) return 'work';
     // (it rises ahead of a stop: from 450 m before the nose stands, and stays up till the train is away)
     if (
       (sx != null && sx - TRAIN.st.x < 450 && sx - TRAIN.st.x > -200) ||
@@ -95,6 +99,13 @@ const CAM = (() => {
   }
   const _d = new THREE.Vector3();
 
+  /* a changer of gauge the train runs through (js/gauge.js): it stays in the frame's middle for as long as the nose is
+     in the frame, then the train goes on out of the picture's reach of it; `half`: half the frame, m */
+  function through(half) {
+    const c = GAUGE.changer(),
+      d = c ? c.x - TRAIN.st.x : 0;
+    return !c || d < -1.95 * half ? 0 : Math.min(0, Math.max(-1.1 * half, d - half * (1 - 2 * NOSE)));
+  }
   function update(dt, snap) {
     mode = want();
     const p = POSE[mode],
@@ -107,11 +118,14 @@ const CAM = (() => {
     // (while its locomotive is changed: where that is coupled)
     const fx = mode !== 'cruise' ? LINE.frameX() : null,
       cx = TRAIN.couplingX(),
-      shift = focused
-        ? vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE)
-        : fx != null
-          ? fx - TRAIN.st.x - p.dist * z * tanH * (1 - 2 * NOSE)
-          : cx || 0,
+      // (what is looked at runs off, another comes: the frame stays by the train, it does not go along)
+      gone = TRAIN.shunting && focused < TRAIN.shunting.n,
+      shift =
+        focused && !gone
+          ? vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE)
+          : fx != null
+            ? fx - TRAIN.st.x - p.dist * z * tanH * (1 - 2 * NOSE)
+            : cx || through(p.dist * z * tanH),
       low = lowered ? 0.047 * p.dist * z : 0;
     if (snap)
       Object.assign(cur, { pitch: p.pitch, dist: p.dist * z, y: p.y, shift, low, vp: 0, vd: 0, vy: 0, vs: 0, vl: 0 });

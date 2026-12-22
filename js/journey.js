@@ -13,6 +13,7 @@ const JOURNEY = (() => {
   ]; // population up to → minutes at 1×
   const CHECK = 5; // minutes at 1× a train stands at a border post
   const SWAP = 8; // … where its locomotive is changed
+  const BOGIES = 10; // … where it is lifted off its bogies (js/gauge.js)
   const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
   let route = null,
     stopSet = new Set(),
@@ -26,6 +27,8 @@ const JOURNEY = (() => {
   const checkFor = ts => Math.max(60, (CHECK * 60) / Math.sqrt(Math.max(1, ts)));
   /* … where its locomotive is changed: about 80 s of it are to be seen (js/train.js) */
   const swapFor = ts => Math.max(100, (SWAP * 60) / Math.sqrt(Math.max(1, ts)));
+  /* … where its bogies are changed too: about 130 s */
+  const gaugeFor = ts => Math.max(150, (BOGIES * 60) / Math.sqrt(Math.max(1, ts)));
   /* the events at which it is, for the train as it is (js/rails.js: the wires end, another country's railways) */
   let swaps = null;
   function swap(ev) {
@@ -38,24 +41,37 @@ const JOURNEY = (() => {
     }
     return swaps.has(ev);
   }
-  /* does the train stop at an event of its route: a city it was given as a stop, a border it is looked at, a place
-     where its locomotive is changed */
-  const halts = ev => (ev.kind === 'city' ? stopSet.has(ev.city) : ev.kind === 'border' && ev.check) || swap(ev),
+  /* does the train stop at an event of its route: a city it was given as a stop, a border it is looked at, the
+     hall where the gauge changes, a place where its locomotive is changed */
+  const halts = ev =>
+      (ev.kind === 'city'
+        ? stopSet.has(ev.city)
+        : (ev.kind === 'border' && ev.check) || (ev.kind === 'gauge' && ev.jacks)) || swap(ev),
     waitAt = ev =>
       Math.max(
-        ev.kind === 'border' ? checkFor(CFG.timeScale) : stopSet.has(ev.city) ? dwellFor(ev.city, CFG.timeScale) : 0,
+        ev.kind === 'gauge'
+          ? gaugeFor(CFG.timeScale)
+          : ev.kind === 'border'
+            ? checkFor(CFG.timeScale)
+            : stopSet.has(ev.city)
+              ? dwellFor(ev.city, CFG.timeScale)
+              : 0,
         swap(ev) ? swapFor(CFG.timeScale) : 0
       );
 
   function findNext() {
     nextStop = route.events.find(ev => ev.km > st.km + 1e-6 && halts(ev)) || null;
   }
-  /* the border event the train is held at, or null */
-  const atBorder = () =>
-    (st.phase === 'dwell' &&
-      route &&
-      route.events.find(e => e.kind === 'border' && e.check && Math.abs(e.km - st.km) < 1e-6)) ||
-    null;
+  /* the border, or the change of gauge, the train is held at, or null */
+  const heldAt = () =>
+      (st.phase === 'dwell' &&
+        route &&
+        route.events.find(e => (e.kind === 'border' ? e.check : e.jacks) && Math.abs(e.km - st.km) < 1e-6)) ||
+      null,
+    heldBy = kind => {
+      const ev = heldAt();
+      return ev && ev.kind === kind ? ev : null;
+    };
 
   function begin(from, to, keep) {
     const r = WORLD.route(from, to);
@@ -129,7 +145,7 @@ const JOURNEY = (() => {
     if (st.phase !== 'run') return;
     const target = nextStop ? nextStop.km : route.length;
     st.km = Math.min(target, st.km + (speed() * dt) / 3600);
-    if (st.km >= target - 1e-9 && nextStop && nextStop.kind === 'border') {
+    if (st.km >= target - 1e-9 && nextStop && nextStop.kind !== 'city') {
       st.phase = 'dwell';
       st.wait = waitAt(nextStop);
       findNext();
@@ -159,7 +175,7 @@ const JOURNEY = (() => {
       const ev = route.events.find(e => e.kind === 'city' && Math.abs(e.km - st.km) < 1e-6);
       if (ev) return ev.city;
     }
-    if (st.phase === 'run' || atBorder()) {
+    if (st.phase === 'run' || heldAt()) {
       const ev = route.events.find(e => e.kind === 'city' && e.km >= st.km);
       if (ev) return ev.city;
     }
@@ -169,7 +185,7 @@ const JOURNEY = (() => {
   /* a new destination: mid-route the train first runs on to the next city, and the new trip starts there */
   function go(to) {
     const from = origin();
-    if (route && (st.phase === 'run' || atBorder())) {
+    if (route && (st.phase === 'run' || heldAt())) {
       const ev = route.events.find(e => e.kind === 'city' && e.city === from && e.km >= st.km);
       if (ev && ev.km - st.km > 1e-6) {
         // finish the way to that city first: the new trip starts there
@@ -244,7 +260,10 @@ const JOURNEY = (() => {
       return nextStop;
     },
     get border() {
-      return atBorder();
+      return heldBy('border');
+    },
+    get gauge() {
+      return heldBy('gauge');
     },
     halts,
     swap,

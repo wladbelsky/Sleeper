@@ -8,7 +8,7 @@
    its centre on the rail top) and returns { couplers: [rear x, front x], bogies: [x…], pose?(bones, st) }. A vehicle
    is built once per (name, cargo) — a template — and every one made after shares it; a livery is a colour buffer.
 
-   A vehicle made: { name, def, mesh, length, couplers, bogies, set(st), tick(dt, st) } — one mesh, one draw call; what
+   A vehicle made: { name, def, mesh, length, couplers, bogies, wheels, rail(i, g, …), set(st), tick(dt, st) } — one mesh, one draw call; what
    moves on it is bones and numbers the shader reads. `st`: { v m/s, doors 0–1, pantograph 0–1, load 0–1,
    lights: { fw, fr, rw, rr, cab } }. */
 
@@ -850,6 +850,13 @@ const PARTS = {
   },
 };
 
+/* every bogie (and every single axle) is on a bone of its own, 'bogie': where the gauge changes a vehicle is lifted
+   off them, they roll away and others come (js/gauge.js) */
+for (const k of ['bogieFreight', 'bogiePass', 'bogieLoco', 'bogieY25', 'bogieCoach', 'axle']) {
+  const f = PARTS[k];
+  PARTS[k] = (K, x, ...o) => K.rig(K.bone('bogie', [x, 0, 0]), () => f(K, x, ...o));
+}
+
 const STOCK = (() => {
   const DEFS = {},
     TPL = new Map();
@@ -887,7 +894,11 @@ const STOCK = (() => {
       livery = typeof o.livery === 'object' && o.livery ? o.livery : d.liveries[lk],
       mesh = SKY.moving(KIT.mesh(t, livery, o.seed ?? 0)),
       meta = t.meta,
-      last = { doors: -1, pantograph: -1, load: -1 };
+      last = { doors: -1, pantograph: -1, load: -1 },
+      wheels = t.bones
+        .map((b, i) => ({ x: b.pivot[0], bone: b.name === 'bogie' ? mesh.userData.bones[i] : null }))
+        .filter(w => w.bone);
+    let turned = false; // (a bogie is not as it was drawn last)
     const v = {
       name,
       def: d,
@@ -898,20 +909,33 @@ const STOCK = (() => {
       couplers: meta.couplers,
       bogies: meta.bogies,
       tris: t.tris,
+      wheels,
+      /* its bogie number i: on rails g metres apart, dx along the vehicle and dy up from its place under it */
+      rail(i, g, dx = 0, dy = 0) {
+        const b = wheels[i].bone,
+          sz = g / d.gauge;
+        if (b.sz === sz && b.x === dx && b.y === dy) return;
+        b.sz = sz;
+        b.x = dx;
+        b.y = dy;
+        turned = true;
+      },
       /* what it shows: doors, pantograph, load, lamps (a change of pose only when one of them changed) */
       set(st) {
         const L = st.lights || {},
           u = mesh.userData;
         u.kitL.set(L.fw || 0, L.fr || 0, L.rw || 0, L.rr || 0);
-        u.kitA.y = L.cab || 0;
+        u.kitA.y = v.lit > 1 ? v.lit : L.cab || 0; // (over 1: lit from outside, in a hall)
         const doors = st.doors || 0,
           panto = st.pantograph ?? 1,
           load = st.load ?? 1;
         if (meta.pose && (doors !== last.doors || panto !== last.pantograph || load !== last.load)) {
           Object.assign(last, { doors, pantograph: panto, load });
           meta.pose(u.bones, { doors, pantograph: panto, load });
-          KIT.pose(mesh);
+          turned = true;
         }
+        if (turned) KIT.pose(mesh);
+        turned = false;
       },
       /* a step of time: the wheels roll by its speed (backwards if it is turned round in its train) */
       tick(dt, st) {

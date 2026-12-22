@@ -150,6 +150,7 @@ const STRIP = (() => {
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     // what the line crosses
+    let was = -99;
     for (const n of nodes) {
       const x = px(n);
       if (n.ev.kind === 'city' || x < -40 || x > R + 10) continue;
@@ -157,6 +158,7 @@ const STRIP = (() => {
         const [f, t] = [n.ev.from, n.ev.to].map(c => (WORLD.countries[c] || {}).iso || '?');
         g.fillStyle = COL.ink;
         const l = n.ev.check ? 10 : 6;
+        was = x;
         g.fillRect(x - 1.5, LINE_Y - l, 3, 2 * l);
         // (code and flag, flag and code)
         g.font = '600 10px "Segoe UI", system-ui, sans-serif';
@@ -167,6 +169,20 @@ const STRIP = (() => {
         g.textAlign = 'left';
         g.fillText(t, x + 21, 12);
         g.textAlign = 'center';
+      } else if (n.ev.kind === 'gauge') {
+        // (just after its border: a sleeper across the line with two rails that change their width)
+        const X = Math.max(x, was + 13);
+        g.strokeStyle = COL.train;
+        g.lineWidth = 2;
+        g.beginPath();
+        const [p, q] = n.ev.g[0] > n.ev.g[1] ? [6, 3.5] : [3.5, 6];
+        for (const s of [-1, 1]) {
+          g.moveTo(X - 7, LINE_Y + s * p);
+          g.lineTo(X - 1, LINE_Y + s * p);
+          g.lineTo(X + 1, LINE_Y + s * q);
+          g.lineTo(X + 7, LINE_Y + s * q);
+        }
+        g.stroke();
       } else {
         // (the line's own stretch over the water: a ferry's waves, a bridge's two rails)
         const col = n.ev.kind === 'ferry' ? COL.water : COL.bridge;

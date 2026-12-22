@@ -401,6 +401,8 @@ const SHOTS = [
   },
   { name: 'front-cruise', query: 'hour=15&ts=1&from=Berlin,DE&train=european:fast:6', to: ['Hamburg', 'DE'], run: 42 },
   { name: 'front-night', query: 'hour=22&ts=1&from=Chicago,US&hemi=W', to: ['Detroit', 'US'], run: 34 },
+  { name: 'front-winter', query: 'hour=12&ts=1&from=Tver,RU&month=1', to: ['Moscow', 'RU'], run: 41 },
+  { name: 'front-winter-night', query: 'hour=23&ts=1&from=Tver,RU&month=1', to: ['Moscow', 'RU'], run: 41 },
   { name: 'front-japan', query: 'hour=10&ts=1&from=Osaka,JP', run: 8 },
   { name: 'front-village', query: 'hour=15&ts=1&from=Krasnodar,RU', to: ['Tbilisi', 'GE'], run: 30 },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
@@ -1496,6 +1498,68 @@ for (const [name, q, a, b, o] of [
         return out;
       },
       [b, o]
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
+/* where the gauge changes (js/gauge.js): on to the first such place of a route, to a stage of the change (js/train.js;
+   'through': the changer with the train half in it), `run` s of it: -g gauge- */
+for (const [name, q, a, b, stage, run] of [
+  ['gauge-come', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', 'come', 0],
+  ['gauge-off', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', 'off', 7],
+  ['gauge-lift', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', 'lift', 9],
+  ['gauge-roll', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', 'roll', 7],
+  ['gauge-roll-in', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', 'roll', 17],
+  ['gauge-on', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', 'on', 14],
+  ['gauge-near', 'hour=13&ts=20&zoom=190', 'Warsaw,PL', 'Minsk,BY', 'roll', 8],
+  ['gauge-night', 'hour=1&ts=20', 'Beijing,CN', 'Ulan Bator,MN', 'lift', 9],
+  ['gauge-freight', 'hour=16&ts=20&train=soviet:box:20', 'Almaty,KZ', 'Ürümqi,CN', 'roll', 9],
+  ['gauge-changer', 'hour=13&ts=5', 'Barcelona,ES', 'Toulouse,FR', 'through', 0],
+  ['gauge-changer-near', 'hour=13&ts=5&zoom=190', 'Barcelona,ES', 'Toulouse,FR', 'through', 0],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q + '&from=' + a });
+    const at = await wp.eval(
+      ([b, stage, run, zoom]) => {
+        if (zoom) CFG.zoom = +zoom[1];
+        JOURNEY.go(WORLD.byName(...b.split(',')).id);
+        const r = JOURNEY.route,
+          ev = r.events.find(e => e.kind === 'gauge');
+        if (!ev) return r.events.map(e => e.kind + ':' + (e.to ?? e.city));
+        for (let i = 0; i < 40000 && JOURNEY.st.km < ev.km - 3; i++)
+          skip(Math.max(1, Math.min(600, ((ev.km - 2.6 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+        const p = () => LINE.places.find(q => q.gauge),
+          is = () =>
+            stage === 'come'
+              ? p() && LINE.stopX() - TRAIN.st.x < 90 && LINE.border() === p()
+              : stage === 'through'
+                ? p() && TRAIN.st.x - p().x > 45
+                : TRAIN.shunting && p() && LINE.border() === p() && TRAIN.shunting.stage === stage;
+        let n = 0;
+        while (n++ < 4000 && !is()) __t.sim(0.25);
+        __t.sim(run);
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        return {
+          n,
+          g: ev.g,
+          jacks: ev.jacks,
+          units: p() && p().n,
+          nose: p() && TRAIN.st.x - p().x1,
+          x1: p() && p().x1 % 100,
+          cars: TRAIN.length(),
+          v: TRAIN.st.v,
+          sh: TRAIN.shunting && [TRAIN.shunting.stage, TRAIN.shunting.lift, TRAIN.shunting.s, TRAIN.shunting.len],
+          calls: renderer.info.render.drawCalls,
+          tris: renderer.info.render.triangles,
+          wait: JOURNEY.st.wait,
+        };
+      },
+      [b, stage, run, q.match(/zoom=(\d+)/)]
     );
     console.log(name, JSON.stringify(at));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });

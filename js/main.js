@@ -105,25 +105,30 @@ const HUD = (() => {
       name = c => (WORLD.countries[c] || {}).name || '',
       cn = WORLD.countries[WORLD.countryAt(r, st.km)],
       ns = JOURNEY.nextStop,
+      bogies = ev => `Changing gauge: ${ev.g[0]} → ${ev.g[1]} mm`,
       trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`,
       phase = {
-        run: WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way',
-        dwell: JOURNEY.border
-          ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
-            `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
-          : TRAIN.shunting || TRAIN.wrong()
-            ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
-            : 'Stopped at ' + C[JOURNEY.origin()].name,
+        run: GAUGE.now() ? bogies(GAUGE.now()) : WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way',
+        dwell: JOURNEY.gauge
+          ? bogies(JOURNEY.gauge)
+          : JOURNEY.border
+            ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
+              `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
+            : TRAIN.shunting || TRAIN.wrong()
+              ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
+              : 'Stopped at ' + C[JOURNEY.origin()].name,
         arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
         idle: 'Waiting',
       }[st.phase],
       next = ns
-        ? ns.kind === 'border'
-          ? `Border of ${name(ns.to)} in ${fmtKm(ns.km - st.km)}`
-          : // (its names are on the line strip)
-            CFG.strip
-            ? `Next stop in ${fmtKm(ns.km - st.km)}`
-            : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
+        ? ns.kind === 'gauge'
+          ? `The gauge changes in ${fmtKm(ns.km - st.km)}`
+          : ns.kind === 'border'
+            ? `Border of ${name(ns.to)} in ${fmtKm(ns.km - st.km)}`
+            : // (its names are on the line strip)
+              CFG.strip
+              ? `Next stop in ${fmtKm(ns.km - st.km)}`
+              : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
         : '',
       left = r.legs.length
         ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
@@ -347,6 +352,7 @@ function step(dt) {
   BOARD.update(dt);
   ONCOMING.update(dt, CAM.view);
   LAND.update(CAM.view, 1);
+  LAND.regauge();
   if (T - sunAt >= SUN_EVERY || sunAt < 0) {
     sunAt = T;
     const p = JOURNEY.where();
@@ -429,6 +435,7 @@ function init() {
   const p = JOURNEY.where();
   if (p) setSky(p);
   LAND.update(CAM.view, Infinity);
+  LAND.regauge();
   initPipeline();
   ready = true;
   HUD.update(true);

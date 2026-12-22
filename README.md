@@ -14,7 +14,7 @@ The main lines of the world are under wires about as they really are. Where the 
 begin, the locomotive is changed while the coaches wait.
 
 **Status: stage 6, themes and borders** — trains of five themes, cities with their stations and landmarks, the land,
-its rivers and its weather are there; gauge breaks, ferries and long bridges, then lights and sound come next (see `CLAUDE.md`, "Plan").
+its rivers and its weather are there, and at a break of gauge the cars get other bogies; ferries and long bridges, then lights and sound come next (see `CLAUDE.md`, "Plan").
 
 ## Properties
 

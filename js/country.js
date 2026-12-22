@@ -496,7 +496,9 @@ const COUNTRY = (() => {
           });
       };
       leg(-12.4, -end);
-      leg(12.4, 136);
+      // (it runs into the road along the line and out of it again: nothing of its edges over that)
+      if (road) leg(12.4, ROAD_Z - 2.6);
+      leg(road ? ROAD_Z + 2.6 : 12.4, 136);
     }
 
     /* ----- the camera's side: nothing tall ----- */
@@ -578,6 +580,8 @@ const COUNTRY = (() => {
           const za = ROAD_Z + 4.4,
             zb = st - 5.4;
           put1('town-cross', '', '', x0 / 2, (za + zb) / 2, { ry: Math.PI / 2, sx: (zb - za) / 10, up: 0.02 });
+          put1('town-mouth', 'verge', '', x0 / 2, za, { ry: Math.PI / 2, up: 0.03 });
+          put1('town-mouth', 'kerb', '', x0 / 2, zb, { ry: -Math.PI / 2, up: 0.04 });
         }
         for (const row of [front, st + 5.5 + 11]) {
           let x = x0 + 2 + rnd() * 3;
@@ -713,7 +717,7 @@ const COUNTRY = (() => {
       if (corner(s.k, d)) {
         const x = d < 0 ? 3.4 : LEN - 3.4;
         for (let z = ROAD_Z + 8; z < 130; z += 9) way.push([x, z]);
-        for (const z of [ROAD_Z + 53.4, ROAD_Z + 153.4])
+        for (const z of [ROAD_Z + 52.6, ROAD_Z + 152.6])
           paved.push({
             name: 'road-country',
             variant: 'asphalt',

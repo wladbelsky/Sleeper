@@ -30,7 +30,8 @@ test('wires: the shares of the countries, whole main lines; the marks of a route
       l.forEach((m, k) => {
         if (!k) return;
         out.n++;
-        if (!(m.ev.kind === 'city' || m.ev.check) || !r.events.includes(m.ev) || m.km !== m.ev.km) out.marks.push(m.km);
+        if (!(m.ev.kind === 'city' || m.ev.check || m.ev.jacks) || !r.events.includes(m.ev) || m.km !== m.ev.km)
+          out.marks.push(m.km);
         if (m.wire === l[k - 1].wire && m.theme === l[k - 1].theme) out.same++;
       });
     }
@@ -172,14 +173,13 @@ test('where the wires end: the electric runs out ahead, a diesel backs on, the c
   expect(o.beyond).toBe(0);
 });
 
-test('at a border the locomotive of the next railway; at the end of the trip the next one begins with its train', async ({
-  wp,
-}) => {
+test('at a border where the wires begin: an electric for the diesel, under the barrier that is up', async ({ wp }) => {
   test.setTimeout(240000);
-  await wp.boot({ query: 'ts=60&from=Warsaw,PL' });
+  await wp.boot({ query: 'ts=60&from=Budapest,HU' });
   const o = await wp.eval(TO => {
-    const out = { theme0: CFG.train.theme, seen: [], lift: 0 };
-    JOURNEY.go(WORLD.byName('Minsk', 'BY').id);
+    const out = { seen: [], lift: 0 };
+    JOURNEY.go(WORLD.byName('Belgrade', 'RS').id);
+    for (let i = 0; i < 2000 && (TRAIN.shunting || JOURNEY.st.phase !== 'run'); i++) __t.sim(0.25);
     eval(TO)(0, 2.6);
     const post = LINE.places.find(p => p.border);
     for (let i = 0; i < 1600 && !TRAIN.shunting; i++) __t.sim(0.25);
@@ -192,6 +192,27 @@ test('at a border the locomotive of the next railway; at the end of the trip the
         x = TRAIN.st.x + v.mesh.position.x - post.x;
       if (Math.abs(x - BORDER.BOOM) < v.length / 2 && post.lift < 0.9) out.seen.push('barrier');
     }
+    const power = () => STOCK.DEFS[TRAIN.headKey().replace(/[~+].*/, '')].power;
+    out.power = power();
+    return out;
+  }, TO);
+  expect(o.nose).toBeCloseTo(15, 0);
+  expect(o.lift).toBe(1);
+  expect(o.seen).toEqual([]);
+  expect(o.power).toBe('electric');
+});
+
+test('in the next theme’s country its locomotive; at the end of the trip the next one begins with its train', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=60&from=Warsaw,PL' });
+  const o = await wp.eval(TO => {
+    const out = { theme0: CFG.train.theme };
+    JOURNEY.go(WORLD.byName('Minsk', 'BY').id);
+    eval(TO)(0, 2.6);
+    for (let i = 0; i < 1600 && !TRAIN.shunting; i++) __t.sim(0.25);
+    for (let i = 0; i < 1200 && TRAIN.shunting; i++) __t.sim(0.25);
     out.key = TRAIN.headKey();
     out.coach = TRAIN.vehicles().at(-1).name;
     // on to Minsk, and back: a Soviet train then
@@ -215,9 +236,6 @@ test('at a border the locomotive of the next railway; at the end of the trip the
     return out;
   }, TO);
   expect(o.theme0).toBe('european');
-  expect(o.nose).toBeCloseTo(15, 0);
-  expect(o.lift).toBe(1);
-  expect(o.seen).toEqual([]);
   expect(o.key).toContain('sov-');
   expect(o.coach).toMatch(/^eur-/);
   expect(o.again).toEqual(['dwell', true]);
@@ -286,6 +304,36 @@ test("the country's trains: on by default, off with a train of one's own; kept o
   ]);
 });
 
+test('the camera on a locomotive that is changed stays by the train, and is on the new one after', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=60' });
+  const o = await wp.eval(TO => {
+    TRAIN.set({
+      auto: false,
+      custom: ['sov-electric', 'sov-electric', 'sov-sleeper', 'sov-sleeper'].map(name => ({ name })),
+    });
+    JOURNEY.go(WORLD.byName('Beijing', 'CN').id);
+    eval(TO)(0, 2.6);
+    CAM.focus(1);
+    for (let i = 0; i < 1600 && !TRAIN.shunting; i++) __t.sim(0.25);
+    const at = () => CAM.target.x + ORIGIN.x,
+      car = () => TRAIN.st.x + TRAIN.vehicles().find(v => !v.eng).mesh.position.x,
+      out = { far: 0, off: 0 };
+    for (let i = 0; i < 800 && TRAIN.shunting; i++) {
+      __t.sim(0.25);
+      if (!TRAIN.shunting) break;
+      out.off = Math.max(out.off, TRAIN.shunting.off);
+      out.far = Math.max(out.far, Math.abs(at() - car()));
+    }
+    __t.sim(8);
+    out.eng = CAM.focused != null && TRAIN.vehicles()[CAM.focused].eng;
+    return out;
+  }, TO);
+  expect(o.off).toBeGreaterThan(100);
+  expect(o.far).toBeLessThan(85);
+  expect(o.eng).toBe(true);
+});
+
 test('a diesel beside the electric: no change where the wires end, the pantographs go down in time and up again', async ({
   wp,
 }) => {
@@ -318,6 +366,7 @@ test('a diesel beside the electric: no change where the wires end, the pantograp
         for (const v of E()) if (v.panto > 0.02 && !WIRES.at(TRAIN.st.x + v.mesh.position.x)) out.bare++;
         if (p && TRAIN.st.x - TRAIN.length() > p.wire.x + 60) break;
       }
+      __t.sim(4); // (time to go up)
       out.seen.push([before, E().map(v => v.panto)]);
     }
     out.names = TRAIN.vehicles().map(v => v.name);

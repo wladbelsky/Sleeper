@@ -400,7 +400,8 @@ const CITY = (() => {
         keep = dress.filter(d => {
           const lane = d.name === 'town-far' && (d.variant === 'lane' || d.variant === 'track'),
             r = lane ? 0 : d.name.startsWith('works-') ? 40 : 1.5;
-          if (d.name === 'town-cross' || (d.name === 'town-fence' && d.z === LINE)) return true;
+          if (d.name === 'town-cross' || d.name === 'town-mouth' || (d.name === 'town-fence' && d.z === LINE))
+            return true;
           // (a lane before the landmark's foot, or through it)
           if (lane)
             return !(d.z > S.d - S.front - 40 && d.z < S.d + S.back + 15 && SIGHT.open(S, i * SEG, i * SEG + SEG, d.z));
@@ -472,8 +473,11 @@ const CITY = (() => {
         if (rd() < back) tree(any(), x + rd() * 4, L.front + L.deep + 1.5 + rd() * (YARD - 3));
       // the side street, from this street to the next
       const next = laid[n + 1];
-      if (X0 && next)
+      if (X0 && next) {
         thing('town-cross', '', '', CROSS / 2, (L.zs + next.zs) / 2, Math.PI / 2, (next.zs - L.zs - 2 * ROAD) / 10);
+        thing('town-mouth', 'kerb', '', CROSS / 2, L.zs + ROAD, -Math.PI / 2);
+        thing('town-mouth', 'kerb', '', CROSS / 2, next.zs - ROAD, Math.PI / 2);
+      }
     });
     // cars that stand: one before a house here and there, a row of them in the yard behind a block
     const carOf = (rr, moving) => {

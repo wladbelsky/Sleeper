@@ -527,18 +527,20 @@ const LINE = (() => {
     places.push(p);
     return p;
   }
-  /* a border's: level land, nothing on it but the post */
+  /* a border's, or the hall's where the gauge changes: level land, nothing on it but that */
+  const kindOf = ev => (ev.kind === 'gauge' ? GAUGE : BORDER),
+    held = ev => (ev.kind === 'gauge' ? ev.jacks : ev.check);
   function addBorder(ev, x) {
-    const p = BORDER.draft(ev, x);
-    p.zone = LAND.zone({ x0: x - p.half, x1: x + p.half, depth: p.stops ? 70 : 24, poles: !p.stops });
-    BORDER.claim(p);
+    const p = kindOf(ev).draft(ev, x);
+    p.zone = LAND.zone({ x0: x - p.half, x1: x + p.half, depth: p.stops ? 70 : 24, poles: !p.stops && !p.gauge });
+    kindOf(ev).claim(p);
     p.group.position.x = x - ORIGIN.x;
     scene.add(p.group);
     places.push(p);
     return p;
   }
   function drop(p) {
-    if (p.border) BORDER.leave(p);
+    if (p.border) kindOf(p.border).leave(p);
     for (const c of [...p.chunks.values(), ...p.fars.values()]) dropChunk(p, c);
     dropStation(p);
     dropLandmark(p);
@@ -576,8 +578,8 @@ const LINE = (() => {
     return km0 + (x - x0) * k;
   }
   /* the events of a route that are given a place, and what a place is known by */
-  const isPlace = ev => ev.kind === 'city' || (ev.kind === 'border' && ev.land),
-    idOf = ev => (ev.kind === 'city' ? ev.city : BORDER.idOf(ev));
+  const isPlace = ev => ev.kind === 'city' || ev.kind === 'gauge' || (ev.kind === 'border' && ev.land),
+    idOf = ev => (ev.kind === 'city' ? ev.city : kindOf(ev).idOf(ev));
   /* the towns there are and will be within `m` metres ahead: [{ x, half }] (js/water.js keeps clear of them) */
   function towns(m) {
     const out = places.map(p => ({ x: p.x, half: p.half, id: p.id })),
@@ -590,8 +592,8 @@ const LINE = (() => {
         id = idOf(ev);
       if (metres(dk) > m + CITY.HALF.metropolis) break;
       if (out.some(q => q.id === id)) continue;
-      if (ev.kind === 'border') {
-        out.push({ x, half: BORDER.halfOf(ev), id });
+      if (ev.kind !== 'city') {
+        out.push({ x, half: kindOf(ev).halfOf(ev), id });
         continue;
       }
       let h = CITY.HALF[sizeOf(WORLD.cities[ev.city].pop)];
@@ -606,16 +608,23 @@ const LINE = (() => {
      → its place, or null: not yet (its model is still being made) */
   /* where the nose stands at a border post, from its middle: where the locomotive is changed it stands back, the
      other may be longer */
-  const noseAt = ev => BORDER.NOSE - (JOURNEY.swap(ev) ? 17 : 0);
+  const noseAt = (ev, p) => (ev.kind === 'gauge' ? GAUGE.noseAt(ev, p) : BORDER.NOSE - (JOURNEY.swap(ev) ? 17 : 0)),
+    snap = (ev, x) => (ev.kind === 'gauge' ? GAUGE.snap(ev, x) : x);
   function planBorder(ev, d, here) {
     const id = idOf(ev),
-      h = BORDER.halfOf(ev);
-    let x = TRAIN.st.x + d - (ev.check ? noseAt(ev) : 0);
+      h = kindOf(ev).halfOf(ev);
+    let x = snap(ev, TRAIN.st.x + d - (held(ev) ? noseAt(ev) : 0));
     const old = places.find(q => q.id === id && (here || q.x + 400 > TRAIN.st.x));
     if (old) return old;
     for (let again = true, n = 0; again && n < 9; n++) {
       again = false;
       for (const q of places) {
+        // (never before what the route comes to first: a stop may have been moved on)
+        if (!here && q.of === JOURNEY.route && q.km < ev.km - 1e-6 && x < q.x) {
+          if (!held(ev)) return undefined;
+          x = snap(ev, q.x + q.half + h + 45);
+          again = true;
+        }
         // (a town gives way as far as it can: half its length, or what a station needs)
         if (Math.abs(x - q.x) < 0.5) x += 1;
         if (!q.border && x > q.x) {
@@ -625,8 +634,8 @@ const LINE = (() => {
           if (q.half > room) shrink(q, room);
         }
         if (Math.abs(x - q.x) < q.half + h + 40 && !here) {
-          if (!ev.check) return undefined;
-          x = q.x + q.half + h + 45;
+          if (!held(ev)) return undefined;
+          x = snap(ev, q.x + q.half + h + 45);
           again = true;
         }
       }
@@ -634,13 +643,13 @@ const LINE = (() => {
         if (Math.abs(x - q.x) >= q.L / 2 + h + 30) continue;
         if (here) WATER.drop(q);
         else {
-          if (!ev.check) return undefined;
-          x = q.x + q.L / 2 + h + 35;
+          if (!held(ev)) return undefined;
+          x = snap(ev, q.x + q.L / 2 + h + 35);
           again = true;
         }
       }
     }
-    if (!here && x - TRAIN.st.x > 900 && !INFRA.staged(() => BORDER.prepare(BORDER.draft(ev, x)))) return null;
+    if (!here && x - TRAIN.st.x > 900 && !INFRA.staged(() => kindOf(ev).prepare(kindOf(ev).draft(ev, x)))) return null;
     return Object.assign(addBorder(ev, x), { of: JOURNEY.route, km: ev.km });
   }
   function shrink(q, room) {
@@ -665,7 +674,7 @@ const LINE = (() => {
       if (dk < -1e-6) continue;
       const chg = RAILS.change(r, ev),
         here = dk < 1e-6 && js.phase !== 'run',
-        stops = ev.kind === 'border' ? ev.check : here || ev.city === target,
+        stops = ev.kind !== 'city' ? held(ev) : here || ev.city === target,
         // (a stop, if not the next one yet: it is given the room of one)
         // (… and where the wires end or begin)
         halt = stops || JOURNEY.halts(ev) || !!chg;
@@ -675,14 +684,14 @@ const LINE = (() => {
       // the metres to it: at the speed shown, for as long as the journey takes; a stop: less what braking saves
       let d = here ? 0 : (w * dk * 3600) / kmh;
       if (!here && stops) d = Math.max(0, d - (w * w) / (2 * TRAIN.brake()));
-      if (ev.kind === 'border') {
+      if (ev.kind !== 'city') {
         // (as far ahead as any town is laid: the places are laid in the order of the route)
         if (d > CITY.HALF.metropolis + MARGIN) break;
         const p = planBorder(ev, d, here);
         if (p === null) break;
-        const nose = noseAt(ev);
+        const nose = noseAt(ev, p);
         if (p && chg) wire(p, r, chg, p.x + nose);
-        if (p && ev.check && (here || id === next) && (!stop || stop.id !== id)) stop = { id, x: p.x + nose };
+        if (p && held(ev) && (here || id === next) && (!stop || stop.id !== id)) stop = { id, x: p.x + nose };
         continue;
       }
       const size = sizeOf(WORLD.cities[ev.city].pop);
@@ -749,7 +758,9 @@ const LINE = (() => {
   function wire(p, r, chg, nose) {
     if (p.wire && p.wire.of === r) return;
     const [before, after] = [chg.before.wire, chg.after.wire];
-    p.wire = before === after ? null : { of: r, before, after, x: WIRES.edge(nose, TRAIN.length(), after) };
+    // (at a hall where the bogies are changed they begin beyond it)
+    const x = p.gap && after ? p.gap[1] : WIRES.edge(nose, TRAIN.length(), after);
+    p.wire = before === after ? null : { of: r, before, after, x };
   }
 
   /* dt seconds on: plan, build what the camera comes to (at most `budget` stretches a call), let go what is behind */
@@ -766,7 +777,7 @@ const LINE = (() => {
       }
       if (p.border) {
         const o = !!stop && stop.id === p.id;
-        BORDER.update(p, dt, { coming: o, standing: isHere(p) });
+        kindOf(p.border).update(p, dt, { coming: o, standing: isHere(p) });
         continue;
       }
       // the station
@@ -887,7 +898,8 @@ const LINE = (() => {
     for (const p of places) if (!p.job && !p.border && !(ahead && stop && stop.id === p.id)) relay(p);
     if (ahead) return;
     const p = stop && places.find(q => q.id === stop.id);
-    if (p && !p.border && !isHere(p)) stop.x = p.x + Math.min(TRAIN.length(), 400) / 2;
+    if (p && !isHere(p) && (!p.border || p.gauge))
+      stop.x = p.x + (p.gauge ? noseAt(p.border, p) : Math.min(TRAIN.length(), 400) / 2);
   }
 
   function init(sc) {
@@ -933,7 +945,7 @@ const LINE = (() => {
       const p = stop && places.find(q => q.id === stop.id);
       return !!(p && p.landmark);
     },
-    /* the border post the train is at, or is coming to a stand at, or null */
+    /* the border post (or the hall where the gauge changes) the train is at, or is coming to a stand at, or null */
     border() {
       const p = stop && places.find(q => q.id === stop.id);
       return p && p.border ? p : null;
@@ -943,7 +955,7 @@ const LINE = (() => {
     frameX() {
       const p = stop && places.find(q => q.id === stop.id),
         t = p && p.lay.term;
-      if (p && p.border) return p.x + 6;
+      if (p && p.border) return p.gauge ? GAUGE.frameX(p) : p.x + 6;
       return t ? p.x + (t.x0 + t.x1) / 2 : null;
     },
     stats: () => ({

@@ -36,8 +36,11 @@ const WIRES = (() => {
     at0 = NaN,
     ox = NaN;
 
+  /* (none in the hall where the trains are lifted: js/gauge.js) */
+  const gap = x => LINE.places.some(p => p.gap && x > p.gap[0] && x < p.gap[1]);
   /* is there a wire over the line at world x: by the places laid where that changes, else by the journey */
   function at(x) {
+    if (gap(x)) return false;
     let last = null,
       next = null;
     for (const p of LINE.places) {
@@ -139,6 +142,7 @@ const WIRES = (() => {
       kinds = new Map();
     for (let k = a; k <= b; k++) {
       const x = (k + 0.5) * SEG;
+      if (gap(x)) continue; // (they are tied to the hall)
       if (!at(x)) {
         if (at(x - SEG)) put('cat-end', '', false, x);
         if (at(x + SEG)) put('cat-end', '', true, x);

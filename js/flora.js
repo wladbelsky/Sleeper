@@ -566,6 +566,30 @@ const FLORA = (() => {
     },
   });
 
+  /* where a side street comes out on a street: its asphalt goes on over the pavement (`kerb`, let down a little to
+     each side) or over a country road's verge (`verge`) into the roadway, so that nothing parts the two. Laid like
+     the side street, its end at x = 0, the other road ahead (+x) */
+  INFRA.def('town-mouth', {
+    group: 'town',
+    title: 'Side street, its mouth',
+    place: 'side',
+    z: 16,
+    variants: ['kerb', 'verge'],
+    len: 4,
+    budget: 30,
+    clean: 1,
+    build(K, o) {
+      const way = o.variant === 'kerb' ? [[-0.7, 0.075], [0, 0.215], [2.1, 0.215], [2.9, 0.085]] : [[-0.3, 0.1], [1.9, 0.1]]; // prettier-ignore
+      K.road(0x4a4b4d);
+      for (let i = 1; i < way.length; i++) {
+        const [[x0, y0], [x1, y1]] = [way[i - 1], way[i]],
+          l = Math.hypot(x1 - x0, y1 - y0);
+        K.quadO([x0, y0, -3.4], [x1, y1, -3.4], [x1, y1, 3.4], [x0, y0, 3.4], [(y0 - y1) / l, (x1 - x0) / l, 0]);
+      }
+      return { len: 4 };
+    },
+  });
+
   /* A field, 50 m along the line and 50 m back (its front at z = 0): what grows in it by the variant — the rows
      run away from the line, so that they open and close as the train passes. Wheat ripe and green, maize, rape in
      flower, stubble, ploughed earth; a vineyard on its wires; a paddy under water between its bunds; a meadow

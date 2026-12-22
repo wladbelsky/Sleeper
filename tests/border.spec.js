@@ -137,7 +137,8 @@ test('at a border post: a stand before the barrier, the guards along the train, 
     out.low = low;
     __t.sim(12);
     out.down = [p.lift, ONCOMING.st.on];
-    __t.sim(120);
+    // (there is a hall for the bogies a little further on: past that too)
+    for (let i = 0; i < 500 && LINE.places.includes(p); i++) __t.sim(2);
     out.left = [LINE.places.includes(p), BORDER.used(), p.units, p.fence, BORDER.clear(p.x, -100, 1)];
     return out;
   });
@@ -179,7 +180,7 @@ test('a great journey at 240×: the places stand in the order of the route, ever
       __t.sim(0.25);
       used = Math.max(used, BORDER.used());
       const q = LINE.border();
-      if (q && JOURNEY.st.phase === 'dwell' && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - q.x - BORDER.NOSE) < 1)
+      if (q && JOURNEY.st.phase === 'dwell' && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - LINE.stopX()) < 1)
         met.add(q.id);
       const l = LINE.places.filter(p => p.of === route).sort((a, b) => a.km - b.km);
       for (let k = 1; k < l.length; k++) {

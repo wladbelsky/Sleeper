@@ -36,6 +36,43 @@ const WORLD = (() => {
     return out;
   }
   const edges = DATA_GRAPH.map((e, i) => ({ ...e, id: i, pts: decode(e.p) }));
+  /* The borders an edge crosses, `bx` [[km, from, to], …], come from a grid of 10 km: a city by a border may lie in the
+     neighbour's cell, and the border it stands at is missing (75 edges: Hungary – Ukraine by Uzhhorod had none). So
+     the row is made to begin in the one city's country and to end in the other's: what is missing is a few km from the
+     city that is more often in the wrong cell. (Where the grid draws a border that the cities' own countries do not
+     know — Crimea, Somaliland — the cities' countries are taken) */
+  {
+    const at = iso => DATA_COUNTRIES.findIndex(c => c.iso === iso),
+      [UA, RU, SO, SOL] = ['UA', 'RU', 'SO', 'SOL'].map(at),
+      land = i => cities[i].country,
+      wrong = new Map(),
+      off = e => [
+        (e.bx.length ? e.bx[0][1] : land(e.b)) !== land(e.a),
+        (e.bx.length ? e.bx[e.bx.length - 1][2] : land(e.a)) !== land(e.b),
+      ];
+    for (const e of edges) {
+      e.bx = e.bx
+        .map(([k, p, q]) => [k, p === SOL ? SO : p, q === SOL ? SO : q])
+        .filter(([, p, q]) => p !== q)
+        .sort((p, q) => p[0] - q[0]);
+      const is = ([, p, q], x, y) => p === x && q === y;
+      if (e.bx.length && land(e.a) === UA && is(e.bx[0], RU, UA)) e.bx.shift();
+      if (e.bx.length && land(e.b) === UA && is(e.bx[e.bx.length - 1], UA, RU)) e.bx.pop();
+      off(e).forEach((w, i) => w && wrong.set(i ? e.b : e.a, (wrong.get(i ? e.b : e.a) || 0) + 1));
+    }
+    for (const e of edges) {
+      const [a, b] = off(e),
+        near = Math.min(8, e.km * 0.4),
+        [wa, wb] = [e.a, e.b].map(i => wrong.get(i) || 0);
+      if (!e.bx.length) {
+        if (a) e.bx.push([wa === wb ? e.km / 2 : wa > wb ? near : e.km - near, land(e.a), land(e.b)]);
+        continue;
+      }
+      if (a) e.bx.unshift([Math.min(near, e.bx[0][0] / 2), land(e.a), e.bx[0][1]]);
+      const l = e.bx[e.bx.length - 1];
+      if (b) e.bx.push([Math.max(e.km - near, (l[0] + e.km) / 2), l[2], land(e.b)]);
+    }
+  }
   const adj = cities.map(() => []);
   for (const e of edges) {
     adj[e.a].push(e);
@@ -154,8 +191,67 @@ const WORLD = (() => {
     return 'post';
   }
 
+  /* The gauge of a country's railways, mm: what most of its lines are of. (1520 and Finland's 1524, 1668 and 1676 run
+     into each other nowhere a train would notice) */
+  const GAUGES = {
+      1520: 'RU BY UA KZ UZ KG TJ TM AZ AM GE MD LT LV EE MN FI AF',
+      1668: 'ES PT',
+      1600: 'IE',
+      1676: 'IN PK BD LK NP BT AR CL PY',
+      1067: 'JP TW ID TL PH NZ ZA NA BW ZW ZM MZ MW LS SZ AO CD CG GH NG SD SS EC CR HN NI',
+      1000: 'TH LA VN KH MM MY SG KE UG TZ RW BI MG CM TD CF CI BF ML SN NE BJ TG GN GW TN ER BR BO GY SR',
+    },
+    GAUGE_OF = {};
+  for (const g in GAUGES) for (const c of GAUGES[g].split(' ')) GAUGE_OF[c] = +g;
+  const gauge = c => GAUGE_OF[(DATA_COUNTRIES[c] || {}).iso] || 1435;
+  /* Where the gauge changes on a route: the events of the kind 'gauge' { km, from, to (countries), g: [before, after]
+     mm, of: km of the border, jacks: the train is lifted off its bogies — or, at an open border, run through a
+     changer }. A few km after the border (the post there is a place of its own); after a crossing of the sea by the
+     first city on the other side, and none if the route ends there. A country the line only cuts a corner of has the
+     rails its neighbours have. */
+  const CORNER = 60; // km
+  function breaks(r) {
+    const bs = r.events.filter(e => e.kind === 'border'),
+      out = [];
+    let now = r.gauge;
+    bs.forEach((b, i) => {
+      const g = gauge(b.to);
+      if (g === now) return;
+      const back = bs.slice(i + 1).find(q => gauge(q.to) !== g);
+      if (back && back.km - b.km < CORNER) return;
+      let at = b,
+        jacks = b.check;
+      if (!b.land) {
+        at = r.events.find(e => e.kind === 'city' && e.km > b.km);
+        jacks = true;
+      }
+      const next = at && r.events.find(e => e.km > at.km + 1e-6);
+      if (!next) return void (now = g);
+      out.push({
+        km: at.km + Math.min(b.land ? 4 : 12, (next.km - at.km) / 2),
+        kind: 'gauge',
+        from: b.from,
+        to: b.to,
+        g: [now, g],
+        of: b.km,
+        jacks,
+      });
+      now = g;
+    });
+    return out;
+  }
+  /* the gauge the line is of at km of a route */
+  function gaugeAt(r, k) {
+    let g = r.gauge;
+    for (const ev of r.events) {
+      if (ev.km > k + 1e-6) break;
+      if (ev.kind === 'gauge') g = ev.g[1];
+    }
+    return g;
+  }
+
   /* A route: the cities in order, one polyline with the km at every point, and the events along it (cities, borders,
-     bridges and ferries) by km */
+     breaks of gauge, bridges and ferries) by km */
   function route(a, b) {
     const legs = a === b ? [] : path(a, b);
     if (!legs) return null;
@@ -201,9 +297,14 @@ const WORLD = (() => {
       events.push({ km: end, kind: 'city', city: l.to });
       hoursTotal += hours(l.e);
     }
-    events.sort((x, y) => x.km - y.km);
-    rivers.sort((x, y) => x.km - y.km);
+    const byKm = (x, y) => x.km - y.km;
+    events.sort(byKm);
+    rivers.sort(byKm);
+    const g0 = gauge(cities[a].country);
+    events.push(...breaks({ events, gauge: g0 }));
+    events.sort(byKm);
     return {
+      gauge: g0,
       from: a,
       to: b,
       cities: [a, ...legs.map(l => l.to)],
@@ -285,6 +386,8 @@ const WORLD = (() => {
     countries: DATA_COUNTRIES,
     gcKm,
     borderKind,
+    gauge,
+    gaugeAt,
     nearest,
     path,
     route,
