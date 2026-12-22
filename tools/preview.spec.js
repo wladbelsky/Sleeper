@@ -42,6 +42,34 @@ const SHOTS = [
   },
   { name: 'high-standing', query: 'hour=12', run: 3 },
   { name: 'line-start', query: 'hour=15', run: 4 },
+  // the cities' own landmarks: from the platform, and under way as the train leaves
+  { name: 'mark-paris', query: 'hour=13&from=Paris,FR', run: 3 },
+  { name: 'mark-paris-cruise', query: 'hour=13&from=Paris,FR&ts=1', to: ['Berlin', 'DE'], run: 34 },
+  { name: 'mark-london', query: 'hour=11&from=London,GB', run: 3 },
+  { name: 'mark-london-cruise', query: 'hour=11&from=London,GB&ts=1', to: ['Berlin', 'DE'], run: 34 },
+  { name: 'mark-moscow', query: 'hour=15&from=Moscow,RU', run: 3 },
+  { name: 'mark-moscow-cruise', query: 'hour=15&from=Moscow,RU&ts=1', to: ['Berlin', 'DE'], run: 34 },
+  { name: 'mark-sf', query: 'hour=15&from=San Francisco,US&hemi=W', run: 3 },
+  { name: 'mark-sf-cruise', query: 'hour=15&from=San Francisco,US&hemi=W&ts=1', to: ['Los Angeles', 'US'], run: 34 },
+  { name: 'mark-dubai', query: 'hour=16&from=Dubai,AE', run: 3 },
+  { name: 'mark-dubai-cruise', query: 'hour=16&from=Dubai,AE&ts=1', to: ['Berlin', 'DE'], run: 34 },
+  { name: 'mark-capetown', query: 'hour=10&from=Cape Town,ZA', run: 3 },
+  { name: 'mark-capetown-cruise', query: 'hour=10&from=Cape Town,ZA&ts=1', to: ['Berlin', 'DE'], run: 34 },
+  { name: 'mark-rio', query: 'hour=10&from=Rio de Janeiro,BR&hemi=W', run: 3 },
+  { name: 'mark-rio-cruise', query: 'hour=10&from=Rio de Janeiro,BR&hemi=W&ts=1', to: ['Los Angeles', 'US'], run: 34 },
+  { name: 'mark-agra', query: 'hour=9&from=Agra,IN', run: 3 },
+  { name: 'mark-agra-cruise', query: 'hour=9&from=Agra,IN&ts=1', to: ['Berlin', 'DE'], run: 34 },
+  { name: 'mark-newcastle', query: 'hour=11&from=Newcastle upon Tyne,GB', run: 3 },
+  { name: 'mark-busan', query: 'hour=10&from=Busan,KR', run: 3 },
+  { name: 'mark-london-bridge', query: 'hour=11&from=Portland,US&hemi=W', run: 3 },
+  { name: 'mark-sydney', query: 'hour=10&from=Sydney,AU', run: 3 },
+  { name: 'mark-almaty', query: 'hour=10&from=Almaty,KZ', run: 3 },
+  { name: 'throat-moscow', query: 'hour=12&from=Moscow,RU', run: 3, yard: 'throat' },
+  { name: 'throat-tver', query: 'hour=12&from=Tver,RU', run: 3, yard: 'throat' },
+  { name: 'throat-tver-stand', query: 'hour=12&from=Tver,RU', run: 3 },
+  { name: 'throat-tver-cruise', query: 'hour=12&from=Tver,RU&ts=1', to: ['Berlin', 'DE'], run: 24 },
+  { name: 'mark-paris-night', query: 'hour=22&from=Paris,FR', run: 3 },
+  { name: 'mark-paris-night-cruise', query: 'hour=22&from=Paris,FR&ts=1', to: ['Berlin', 'DE'], run: 34 },
   { name: 'line-leaving', query: 'hour=15&ts=5', to: ['Saint Petersburg', 'RU'], run: 70 },
   { name: 'line-suburb', query: 'hour=15&ts=5', to: ['Saint Petersburg', 'RU'], run: 200 },
   { name: 'line-arrive', query: 'hour=17&ts=240', to: ['Saint Petersburg', 'RU'], run: 1, arrive: 6 },
@@ -156,8 +184,9 @@ for (const s of SHOTS)
         }
         if (s.yard) {
           // (the frame moved along the line to the place's yard, from high up)
-          const p = LINE.places.find(q => q.lay.rows.some(r => r.kind === 'yard')),
-            r = p && p.lay.rows.find(q => q.kind === 'yard');
+          const kind = s.yard === 'throat' ? 'throat' : 'yard',
+            p = LINE.places.find(q => q.lay.rows.some(r => r.kind === kind)),
+            r = p && p.lay.rows.find(q => q.kind === kind);
           s.yardAt = r ? p.x + (r.x0 + r.x1) / 2 - ORIGIN.x : null;
         }
         if (s.depot) {
@@ -197,6 +226,7 @@ test('full-map-ask', async ({ wp }) => {
 const MODELS = [
   { name: 'models-loco', q: 'm=sov-electric&az=38&el=9&d=30&look=3,2.6,2&hour=14' },
   { name: 'models-sleeper', q: 'm=sov-sleeper&az=62&el=8&d=40&look=-2,2.6,2&hour=14' },
+  { name: 'throat-stops', q: 'm=none&i=station-throat:in-3,station-big:northern&view=fit&hour=11' },
   { name: 'models-train', q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue&view=fit&hour=11' },
   { name: 'models-night', q: 'm=sov-electric,sov-sleeper,sov-sleeper&hour=22.8&az=76&el=5&d=58&look=-6,3,2&doors=1' },
   {

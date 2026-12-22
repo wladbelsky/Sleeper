@@ -39,7 +39,8 @@ test('a consist: every theme and preset at every length, something that pulls at
         return n;
       },
       first = TRAIN.vehicles().length;
-    __t.sim(1);
+    // (till the camera has settled and the town in its view is built)
+    __t.sim(10);
     const geo0 = renderer.info.memory.geometries,
       m0 = meshes(),
       x0 = TRAIN.st.x;

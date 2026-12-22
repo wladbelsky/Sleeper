@@ -17,11 +17,13 @@ const LINE = (() => {
     CHUNK = 4, // segments a stretch
     AHEAD = 1300, // metres of town kept built before the camera
     BEHIND = 900,
+    FAR_SIDE = 2000, // metres each way of the town far off
     MARGIN = 1500; // a place is given its metres this far before its edge comes into sight
   const places = [];
   let scene,
     stop = null;
 
+  const WARM = ['landmark-eiffel', 'landmark-isaac']; // kept, hidden, for the warm-up
   const sizeOf = pop => (pop >= 5e6 ? 'metropolis' : pop >= 1e6 ? 'big' : pop >= 3e5 ? 'city' : 'town');
   /* the style of a country's towns (ISO code, continent) */
   const STYLE_OF = {
@@ -73,6 +75,8 @@ const LINE = (() => {
   /* What stands along the line at a place, by its size, by chance — and, where the train stops, **by the train**
      (the user: "a station by the consist"): rows of units, x in metres from the place's middle.
      - the **station**: where the coaches come to stand (a train without any: out of the way of its terminal);
+       its own tracks run back into the line through a throat (`station-throat`) at one end always, where there is
+       room, at the other by chance; an end without one has buffer stops;
      - the **terminal** of the cargo most of the wagons carry, where those wagons come to stand, a unit for every
        100 m of them (three at most) — never over the platforms; a place run through may have one by chance;
      - a **yard** beyond them, as `TERMINAL.yard` draws it, if there is room for it in the town.
@@ -141,6 +145,25 @@ const LINE = (() => {
     const sRow = put('station', sUnits, sx - sLen / 2),
       edge = () => (side > 0 ? Math.max(...rows.map(r => r.x1)) : Math.min(...rows.map(r => r.x0))),
       lim = p.half - 60;
+    // the station's throats: away from the yard's side always, on it by chance (seen from the train they are ahead
+    // of it or behind it, whichever)
+    const pairs = INFRA.DEFS[sUnits[0].name].pairs;
+    if (pairs) {
+      const r3 = seeded(p.o.seed * 7 + 8),
+        room = (d, l) =>
+          d > 0
+            ? sRow.x1 + l < p.half && !rows.some(r => r !== sRow && r.x0 > sRow.x0 && r.x0 < sRow.x1 + l + 10)
+            : sRow.x0 - l > -p.half && !rows.some(r => r !== sRow && r.x0 < sRow.x0 && r.x1 > sRow.x0 - l - 10),
+        end = d => {
+          const u = [{ name: 'station-throat', variant: (d > 0 ? 'out-' : 'in-') + pairs }],
+            l = W(u);
+          if (!room(d, l)) return false;
+          put('throat', u, d > 0 ? sRow.x1 : sRow.x0 - l);
+          return true;
+        };
+      const there = end(-side);
+      if (r3() < 0.6 || !there) end(side);
+    }
     // a terminal by chance, once a city
     if (!kind && p.size !== 'town') {
       const r2 = seeded(p.o.seed * 7 + 5);
@@ -166,14 +189,26 @@ const LINE = (() => {
       term,
       people,
       board,
-      clear: rows.map(r => ({
-        x0: r.x0 - 8,
-        x1: r.x1 + 8,
-        depth:
-          r.kind === 'station'
-            ? CITY.STATION[p.size].depth
-            : Math.max(...r.units.map(u => TERMINAL.depthOf(u.name, u.variant))) + 6,
-      })),
+      clear: rows.flatMap(r => {
+        const depth = u => TERMINAL.depthOf(u.name, u.variant),
+          deep = Math.max(...r.units.map(depth));
+        // (a station unit by unit: its building reaches further back than its platforms)
+        if (r.kind === 'station')
+          return r.units.map(u => ({
+            x0: u.x - u.len / 2 - 4,
+            x1: u.x + u.len / 2 + 4,
+            depth: Math.max(CITY.STATION[p.size].depth, depth(u) + 4),
+          }));
+        if (r.kind !== 'throat') return [{ x0: r.x0 - 8, x1: r.x1 + 8, depth: deep + 6 }];
+        // (a throat narrows toward the line: the town comes nearer with it)
+        const N = 6,
+          l = (r.x1 - r.x0) / N;
+        return Array.from({ length: N }, (_, i) => ({
+          x0: r.x0 + i * l,
+          x1: r.x0 + (i + 1) * l,
+          depth: Math.min(deep, 8 + (deep * 1.15 * (r.x0 < sRow.x0 ? i + 1 : N - i)) / N) + 4,
+        }));
+      }),
       sig: JSON.stringify(rows.map(r => [Math.round(r.x0), ...r.units.map(u => u.name + u.variant + u.livery)])),
     };
   }
@@ -199,17 +234,21 @@ const LINE = (() => {
         if (r.kind === 'station')
           u.st = { end: (i === 0 ? 'w' : '') + (i === r.units.length - 1 ? 'e' : ''), crowd: p.crowd, canopy: 1 };
         add(u, q.x);
-        const yardLike = v => v && INFRA.DEFS[v.name].join === 'yard';
         joint.push({
           def: u.def,
           variant: u.variant,
           x0: q.x - q.len / 2,
           x1: q.x + q.len / 2,
-          joinPrev: i > 0 && yardLike(q) && yardLike(r.units[i - 1]),
-          joinNext: i < r.units.length - 1 && yardLike(q) && yardLike(r.units[i + 1]),
         });
       })
     );
+    // (what stands end to end, of one kind — a station and its throat are two rows)
+    joint.sort((a, b) => a.x0 - b.x0);
+    joint.forEach((t, i) => {
+      const like = o => !!o && !!t.def.join && o.def.join === t.def.join;
+      t.joinPrev = like(joint[i - 1]) && Math.abs(joint[i - 1].x1 - t.x0) < 0.1;
+      t.joinNext = like(joint[i + 1]) && Math.abs(joint[i + 1].x0 - t.x1) < 0.1;
+    });
     // a track that has nothing to run on into ends in a buffer stop
     for (const e of INFRA.deadEnds(joint)) {
       const kind = INFRA.stopKind(e),
@@ -227,24 +266,202 @@ const LINE = (() => {
     if (typeof SKY.fresh === 'function') SKY.fresh();
   }
   /* a city's own landmark (the user, 2026-12-22: "they stand far off: of middling detail, but known at a glance"):
-     one mesh behind the town, level with the station's middle, the further the taller it is — a hundred metres are
-     read from 650 m, a tower of 470 m from four kilometres (the helper's trial) —, on the land as it lies there */
+     one mesh behind the town. Where it stands: as far off as its top is still in the frame under way (nine times
+     its height) and the whole of it across the frame (its width / 0.6), 650 m at the least; along the line where
+     the frame's middle is when the train stands at its stop, a little further on (`view`, js/camera.js).
+     **It is to be seen** (the user: "only small houses or parks before a landmark, so that it looks natural"):
+     `CITY` keeps what it builds in the wedge between it and the camera low, and lays a park down its middle; the
+     land is level there. One that would stand further off than `FAR` (a mountain, a tower of 800 m) would be lost in
+     the haze: it stands there, smaller by as much (`k`) — the same in the frame.
+     A bridge stands over water (the user: "it stands on the ground and leads nowhere"): `water(x, z, m)` — is there
+     any within m metres of a point x along from its middle, z behind it? —, `deck`: the height of its ends.
+     → { x (from the place's middle), d, k, w, h, front, back: as it stands, built, hill, water?, deck } */
+  const FAR = 3600;
+  function sightOf(p) {
+    if (!p.landmark) return null;
+    const t = INFRA.template(p.landmark),
+      w0 = t.max[0] - t.min[0],
+      d0 = Math.max(650, t.max[1] * 9, w0 / 0.6) + Math.max(0, t.max[2]),
+      k = Math.min(1, FAR / d0),
+      d = d0 * k,
+      w = w0 * k,
+      h = t.max[1] * k,
+      term = p.lay.term,
+      mid = term ? (term.x0 + term.x1) / 2 : Math.min(TRAIN.length(), 400) / 2 + 22,
+      // (half of what the frame shows at that distance, on a 16:9 screen)
+      half = 0.346 * (d + 196),
+      x = mid + Math.max(0, Math.min(130, (half * 0.9 - w / 2) * 0.45));
+    const s = { x: Math.round(x), d: Math.round(d), k, w, h, front: t.max[2] * k, back: -t.min[2] * k, built: [] };
+    s.hill = HILLS.has(p.landmark);
+    if (/Bridge/.test(INFRA.DEFS[p.landmark].title) && !/gorge/.test(INFRA.DEFS[p.landmark].title)) {
+      const P = t.attr.position.array;
+      let top = 0;
+      for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i]) > w0 * 0.485) top = Math.max(top, P[i + 1]);
+      s.deck = Math.max(4, Math.min(top * k, h * 0.5));
+      // (the bay comes near enough to be seen over the houses: the camera looks along it)
+      s.fore = Math.max(60, Math.min(420, w * 0.5), s.d - 1100);
+      s.aft = Math.max(500, Math.min(1800, w * 1.4));
+      // half as wide as it is at z behind the bridge: a bay closed toward the town, open and wider beyond
+      s.shore = z =>
+        z < 0
+          ? s.w * 0.47 * Math.sqrt(Math.max(0, 1 - (z / s.fore) ** 2))
+          : s.w * (0.47 + 0.9 * smoothstep(s.back + 20, s.aft, z));
+      s.water = (px, z, m) => z > -s.fore - m && z < s.aft && Math.abs(px) < s.shore(Math.max(z, -s.fore)) + m;
+    }
+    /* what leads to it is no park a mile long (the user: "it looks strange, let there be houses now and then"): by
+       chance quarters of low houses lie across it — `built`: [from, to] in metres behind the line; before the
+       landmark itself, or its water, always a green */
+    const rnd = seeded(p.o.seed + 0x51),
+      end = s.d - Math.max(s.front, s.water ? s.fore : 0) - 110;
+    for (let z = 0, houses = rnd() < 0.5; z < end; houses = !houses) {
+      const l = houses ? 70 + rnd() * 160 : 60 + rnd() * 90;
+      if (houses) s.built.push([z, Math.min(z + l, end)]);
+      z += l;
+    }
+    return s;
+  }
+  /* (settled till the landmark is built: from then on it stands where it stands) */
+  function sight(p) {
+    if (p.mark) return;
+    const s = sightOf(p);
+    p.o.sight = p.sight = s;
+    if (p.open) LAND.unzone(p.open);
+    p.open = s
+      ? LAND.zone({
+          x0: p.x + s.x - s.w / 2 - 350,
+          x1: p.x + s.x + s.w / 2 + 350,
+          depth: s.d + s.back + (s.water ? s.aft : 100),
+          poles: true,
+        })
+      : null;
+  }
+  /* what a bridge spans and what its ends run into: the bay, a headland as high as its deck on either shore */
+  function bay(p) {
+    const s = p.sight,
+      K = KIT.open(p.o.seed);
+    K.ink(0x6f9ab2);
+    const N = 14,
+      zs = [];
+    for (let i = 0; i <= N; i++) zs.push(-s.fore + (i / N) * s.fore);
+    for (let i = 1; i <= N; i++) zs.push((i / N) * s.aft);
+    for (let i = 0; i + 1 < zs.length; i++) {
+      const [a, b] = [s.shore(zs[i]), s.shore(zs[i + 1])];
+      K.quadO([-a, 1.3, -zs[i]], [a, 1.3, -zs[i]], [b, 1.3, -zs[i + 1]], [-b, 1.3, -zs[i + 1]], [0, 1, 0]);
+    }
+    const H = s.deck,
+      R = Math.max(H * 2.4, s.w * 0.1);
+    for (const e of [-1, 1]) {
+      const x = e * (s.w / 2 + R * 0.5);
+      // (round-backed: the nearer in grass, a wooded one behind)
+      for (const [col, cx, cz, r, h] of [
+        [0x67854a, x, 0, R, H * 1.04],
+        [0x4b6c38, x + e * R * 0.6, -R * 0.35, R * 0.95, H * 1.3],
+      ]) {
+        K.ink(col);
+        for (let i = 0; i < 6; i++) {
+          const u = q => [r * Math.cos((q / 6) * 1.45), h * Math.sin((q / 6) * 1.45)],
+            [r0, y0] = u(i),
+            [r1, y1] = u(i + 1);
+          K.cyl([cx, y0, cz], [cx, y1, cz], r0, r1, 18, i === 5);
+        }
+      }
+    }
+    const m = KIT.mesh(KIT.close(), {}, 0);
+    m.castShadow = false;
+    m.frustumCulled = false;
+    m.userData.kitA.z = 1;
+    m.userData.own = true;
+    return m;
+  }
   function buildLandmark(p) {
     const u = INFRA.make(p.landmark, {}),
-      t = u.mesh.userData.tpl,
-      d = Math.max(650, Math.min(4500, t.max[1] * 7)) + Math.max(0, t.max[2]);
-    u.mesh.position.set(0, LAND.height(p.x, -d), -d);
+      s = p.sight;
+    // (its foot on the lowest of the land under it)
+    let y = Infinity;
+    for (let i = -2; i <= 2; i++)
+      for (let j = 0; j <= 2; j++)
+        y = Math.min(y, LAND.height(p.x + s.x + (i * s.w) / 4, -s.d + s.front - (j * (s.front + s.back)) / 2));
+    u.mesh.position.set(s.x, y, -s.d);
+    u.mesh.scale.setScalar(s.k);
     u.mesh.frustumCulled = false;
-    LENS.sharp(u.mesh);
+    // (floodlit by night)
+    if (!HILLS.has(p.landmark)) u.mesh.userData.kitA.y = 2;
+    u.mesh.castShadow = false;
     p.group.add(u.mesh);
     p.mark = u;
+    u.trees = s.water ? [bay(p)] : s.hill ? [] : grove(p);
+    if (s.water) u.trees[0].position.set(s.x, 0, -s.d);
+    for (const m of u.trees) p.group.add(m);
     if (typeof SKY.fresh === 'function') SKY.fresh();
+  }
+  /* those that are mostly a hill (the helper's list): no floodlights on them, no trees at their foot */
+  const HILLS = new Set(
+    'cape-town bogota cochabamba redeemer seoul los-angeles antananarivo haifa yerevan guayaquil vilnius volgograd'
+      .split(' ')
+      .map(s => 'landmark-' + s)
+  );
+  /* trees along a landmark's foot, so that it stands in something: two draws */
+  function grove(p) {
+    const s = p.sight,
+      G = CITY.GREEN[p.style] || CITY.GREEN.russian,
+      rnd = seeded(p.o.seed * 7 + 11),
+      M = new THREE.Matrix4(),
+      Q = new THREE.Quaternion(),
+      P = new THREE.Vector3(),
+      S = new THREE.Vector3(),
+      UP = new THREE.Vector3(0, 1, 0),
+      n = Math.round(Math.max(10, Math.min(60, s.w / 7))),
+      out = [];
+    for (const [k, sp] of [G.street, G.garden[1] || G.garden[0]].entries()) {
+      const name = 'tree-' + sp,
+        d = INFRA.DEFS[name],
+        t = INFRA.template(name, 'a'),
+        // (a little larger the further off, never over a seventh of it)
+        size = Math.min((s.h * 0.14) / t.max[1], Math.max(1, Math.min(2, Math.sqrt(s.d / 900)))),
+        m = KIT.instances(t, d.liveries[Object.keys(d.liveries)[k % 2]], n, 0.3 + k * 0.4);
+      for (let i = 0; i < n; i++) {
+        let x = (rnd() - 0.5) * (s.w + 60);
+        // (the way to it is open)
+        if (Math.abs(x) < 9) x = (x < 0 ? -1 : 1) * (9 + rnd() * 12);
+        const q = size * (0.7 + rnd() * 0.45);
+        m.setMatrixAt(
+          i,
+          M.compose(
+            P.set(s.x + x, 0, -s.d + s.front + 5 + rnd() * 16),
+            Q.setFromAxisAngle(UP, rnd() * 6.283),
+            S.set(q, q, q)
+          )
+        );
+      }
+      m.instanceMatrix.needsUpdate = true;
+      m.userData.kitA.z = d.clean ?? 1;
+      m.castShadow = false;
+      m.frustumCulled = false;
+      out.push(m);
+    }
+    return out;
+  }
+  /* how close to level with a landmark the camera at x is, 0 … 1 (js/lens.js) */
+  function markNear(x) {
+    let k = 0;
+    for (const p of places)
+      if (p.mark) k = Math.max(k, 1 - smoothstep(900, 2500, Math.abs(p.x + p.sight.x - ORIGIN.x - x)));
+    return k;
   }
   function dropLandmark(p) {
     if (!p.mark) return;
     p.group.remove(p.mark.mesh);
     forget(p.mark.mesh);
+    for (const m of p.mark.trees) {
+      p.group.remove(m);
+      forget(m);
+      if (m.userData.own) m.geometry.dispose();
+      else m.dispose();
+    }
+    p.mark.mesh.geometry.dispose();
     p.mark = null;
+    // (a landmark is one city's: its template goes with it — there are 280)
+    if (p.landmark !== WARM[0] && p.landmark !== WARM[1]) INFRA.release(p.landmark);
   }
   function dropStation(p) {
     for (const u of p.units || []) {
@@ -268,6 +485,7 @@ const LINE = (() => {
         half,
         group: new THREE.Group(),
         chunks: new Map(),
+        fars: new Map(), // the town far off (`CITY.far`)
         units: null,
         crowd: stops ? 1 : 0.34,
         job: null,
@@ -280,18 +498,20 @@ const LINE = (() => {
     const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;
     p.landmark = lm && INFRA.DEFS[lm] ? lm : null;
     // the land under it: level and bare as deep as the town reaches
-    p.zone = LAND.zone({ x0: x - p.half - 100, x1: x + p.half + 100, depth: 900 });
+    sight(p);
+    p.zone = LAND.zone({ x0: x - p.half - 100, x1: x + p.half + 100, depth: Math.max(900, CITY.depthOf(p.o) + 80) });
     p.group.position.x = x - ORIGIN.x;
     scene.add(p.group);
     places.push(p);
     return p;
   }
   function drop(p) {
-    for (const c of p.chunks.values()) dropChunk(p, c);
+    for (const c of [...p.chunks.values(), ...p.fars.values()]) dropChunk(p, c);
     dropStation(p);
     dropLandmark(p);
     scene.remove(p.group);
     LAND.unzone(p.zone);
+    if (p.open) LAND.unzone(p.open);
     places.splice(places.indexOf(p), 1);
   }
   function dropChunk(p, c) {
@@ -401,6 +621,25 @@ const LINE = (() => {
         if (typeof SKY.fresh === 'function') SKY.fresh();
         budget--;
       }
+      // the town far off: wider, as the frame is there
+      const L = CITY.FAR.LEN,
+        fl = Math.ceil(p.half / L),
+        fa = Math.max(-fl, Math.floor((cx - FAR_SIDE - p.x) / L)),
+        fb = Math.min(fl - 1, Math.floor((cx + FAR_SIDE - p.x) / L));
+      for (const [k, c] of p.fars)
+        if (k < fa || k > fb) {
+          dropChunk(p, c);
+          p.fars.delete(k);
+        }
+      for (let k = fa; k <= fb && budget > 0; k++) {
+        const old = p.fars.get(k);
+        if (old && !old.stale) continue;
+        if (old) dropChunk(p, old);
+        const c = CITY.far(p.o, k);
+        p.fars.set(k, c);
+        p.group.add(c.group);
+        budget--;
+      }
       // its traffic, where it can be seen
       for (const [k, c] of p.chunks) if (Math.abs((k + 0.5) * SEG * CHUNK + p.x - cx) < 900) c.tick(dt);
     }
@@ -457,9 +696,12 @@ const LINE = (() => {
     if (l.sig === p.lay.sig) return;
     p.lay = l;
     p.o = { ...p.o, clear: l.clear };
+    sight(p);
     dropStation(p);
     for (const c of p.chunks.values()) dropChunk(p, c);
     p.chunks.clear();
+    // (the town far off stands till its new stretch is built)
+    for (const c of p.fars.values()) c.stale = true;
   }
   /* the train is another (js/train.js): the stations ahead are laid for it anew — also the one it stands at */
   function refit() {
@@ -470,6 +712,14 @@ const LINE = (() => {
 
   function init(sc) {
     scene = sc;
+    // (two landmarks for the warm-up, one of open ironwork: a city's own appears long after it — js/main.js `warm`)
+    if (typeof LANDMARKS !== 'undefined')
+      for (const n of WARM) {
+        const m = INFRA.make(n, {}).mesh;
+        m.position.set(0, 0, -3000);
+        m.visible = false;
+        scene.add(m);
+      }
     plan();
   }
   /* the hemisphere changed, a journey loaded anew: everything is let go and planned again */
@@ -489,6 +739,12 @@ const LINE = (() => {
     styleOf,
     /* where the nose is to stand (world x), or null: nothing to stop at */
     stopX: () => (stop ? stop.x : null),
+    markNear,
+    /* the place the train is at, or is coming to a stand at, has a landmark to look at */
+    sight() {
+      const p = stop && places.find(q => q.city === stop.city);
+      return !!(p && p.landmark);
+    },
     /* what the frame is to be centred on at the stop ahead (world x), or null: the train as ever — the terminal a
        goods train is loaded at */
     frameX() {

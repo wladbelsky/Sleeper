@@ -54,7 +54,8 @@ test('the corridor streams: built ahead, let go behind, from a fixed pool; the o
 });
 
 test('the camera rises while the train stands, and comes down under way', async ({ wp }) => {
-  await wp.boot({ query: 'hour=12' });
+  // (a town with no landmark of its own: by one it stands otherwise — `view`, tests/line.spec.js)
+  await wp.boot({ query: 'hour=12&from=Tver,RU' });
   const r = await wp.eval(() => {
     __t.sim(3);
     const standing = [CAM.mode, CAM.cur.pitch];

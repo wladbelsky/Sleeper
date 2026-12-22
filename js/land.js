@@ -107,7 +107,8 @@ const LAND = (() => {
       kt = zones.length ? 1 - zoneK(x, z) : 1,
       rise = smoothstep(FLAT, 140, az) * kt * (1 - SOFT * ks),
       hills = (fbm(x / 600, z / 600, 4, 1) - 0.42) * 38 * rise + (z < -16 ? tilt(x) * (-z - 16) * ks * kt : 0),
-      far = smoothstep(3500, 10000, -z) * Math.max(0, fbm(x / 3200, z / 3200, 5, 7) - 0.36) * 1100;
+      // (nor do the far ridges stand before a landmark further off than they begin)
+      far = smoothstep(3500, 10000, -z) * Math.max(0, fbm(x / 3200, z / 3200, 5, 7) - 0.36) * 1100 * kt;
     let h = hills + far;
     // the camera's side stays low: it must never stand between the camera and the train
     if (z > 0) h = Math.min(h, 2 + (z - FLAT) * 0.04) * rise;

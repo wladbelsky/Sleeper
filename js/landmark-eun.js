@@ -102,8 +102,10 @@
       for (const s of 'flr') B.face(K, t, s, () => B.row(-5, 5, 3, x => hole(K, x, 2, 1.6, 5, 'round', 0.2, SHADE)));
       const u = box(tx, tz, 10.4, 10.4);
       B.walls(K, u, 74.2, 83, BR);
-      for (const s of 'flr') B.face(K, u, s, () => B.row(-4.4, 4.4, 3, x => hole(K, x, 75.4, 1.7, 5.8, 'round', 0.2, SHADE)));
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) pinnacle(K, tx + sx * 5.9, tz + sz * 5.9, 74.2, 1.7, 8, BR, CU);
+      for (const s of 'flr')
+        B.face(K, u, s, () => B.row(-4.4, 4.4, 3, x => hole(K, x, 75.4, 1.7, 5.8, 'round', 0.2, SHADE)));
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) pinnacle(K, tx + sx * 5.9, tz + sz * 5.9, 74.2, 1.7, 8, BR, CU);
       B.band(K, u, 83, 0.7, ST, 0.4);
       ring(8, 3.7, (x, z) => K.ink(CU).cyl([tx + x, 83.7, tz + z], [tx + x, 91, tz + z], 0.4, 0.4, 5, false));
       LMK.drum(K, tx, tz, 83.7, 2.2, 7.3, 8, 0x4a6a60);
@@ -327,7 +329,8 @@
         });
         for (const q of 'flr') B.face(K, w, q, () => B.row(-4, 4, 2, X => hole(K, X, 40.5, 1.9, 8.4, 'pointed', 0.2)));
         LMK.pyramid(K, x, 36, 50.7, 9.4, 16, CU);
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) pinnacle(K, x + sx * 4.6, 36 + sz * 4.6, 50.7, 1.5, 7, ST, CU);
+        for (const sx of [-1, 1])
+          for (const sz of [-1, 1]) pinnacle(K, x + sx * 4.6, 36 + sz * 4.6, 50.7, 1.5, 7, ST, CU);
       }
     },
   });
@@ -408,7 +411,9 @@
           B.band(K, box(x, z, 11, 11), T + 23.5, 0.9, SH, 0.4);
           LMK.drum(K, x, z, T + 24.4, 3.8, 5.6, 12, WH);
           ring(6, 3.8, (dx, dz, a) =>
-            K.at([x + dx, T + 25, z + dz, -a + Math.PI / 2], () => B.win(K, 0, 0, 1.2, 3.6, { arch: 'round', off: 0.15 }))
+            K.at([x + dx, T + 25, z + dz, -a + Math.PI / 2], () =>
+              B.win(K, 0, 0, 1.2, 3.6, { arch: 'round', off: 0.15 })
+            )
           );
           LMK.dome(K, x, z, T + 30, 4.1, 4.8, 12, GR);
           K.ink(GOLD, KIND.metal).cyl([x, T + 34.6, z], [x, T + 37.5, z], 0.25, 0.06, 4);
@@ -478,7 +483,9 @@
         for (const x of [-7.8, 7.8]) B.win(K, x, 5, 1.8, 12, { arch: 'round', frame: SS, fw: 0.3, off: 0.15 });
       });
       for (const s of 'lr')
-        B.face(K, c, s, () => B.win(K, s === 'r' ? -17 : 17, 5, 2.2, 12, { arch: 'round', frame: SS, fw: 0.4, off: 0.15 }));
+        B.face(K, c, s, () =>
+          B.win(K, s === 'r' ? -17 : 17, 5, 2.2, 12, { arch: 'round', frame: SS, fw: 0.4, off: 0.15 })
+        );
       // the tower: three stages of brick between bands of sandstone
       B.walls(K, t, 0, 48, BR);
       for (const y of [21, 34, 48]) B.band(K, t, y, 0.9, SS, 0.4);
@@ -490,9 +497,36 @@
         });
       // the spire: an eight-sided foot, the cone and the stair round it, the globe and the figure
       LMK.drum(K, 0, tz, 48.9, 5.2, 8.6, 8, SP);
-      for (const y of [49.6, 57.5]) LMK.turned(K, 0, tz, y, [[5.3, 0], [5.9, 0.1], [5.9, 0.8], [5.3, 0.9]], 8, GOLD);
-      ring(8, 5.3, (x, z, an) => K.at([x * 0.93, 51.5, tz + z * 0.93, -an + Math.PI / 2], () => hole(K, 0, 0, 1.5, 4, 'round', 0.45, 0x8a7a52)));
-      LMK.turned(K, 0, tz, 57.5, [[4.7, 0], [1.1, 25.5]], 12, SP);
+      for (const y of [49.6, 57.5])
+        LMK.turned(
+          K,
+          0,
+          tz,
+          y,
+          [
+            [5.3, 0],
+            [5.9, 0.1],
+            [5.9, 0.8],
+            [5.3, 0.9],
+          ],
+          8,
+          GOLD
+        );
+      ring(8, 5.3, (x, z, an) =>
+        K.at([x * 0.93, 51.5, tz + z * 0.93, -an + Math.PI / 2], () => hole(K, 0, 0, 1.5, 4, 'round', 0.45, 0x8a7a52))
+      );
+      LMK.turned(
+        K,
+        0,
+        tz,
+        57.5,
+        [
+          [4.7, 0],
+          [1.1, 25.5],
+        ],
+        12,
+        SP
+      );
       const helix = (dr, dy) =>
         LMK.path(64, u => {
           const an = -u * 4 * TAU + Math.PI / 2,
@@ -528,7 +562,10 @@
             x = s * (5.5 + (i + 0.5) * CW),
             h = 6.5 + 41 * (1 - u) ** 2.3,
             dz = i % 2 ? 0.4 : 0;
-          K.ink(i % 2 ? CO : 0xbfbdb5).slab(x - CW / 2, x + CW / 2, 0, h, -3 + dz, 0.4 + dz, { skip: '-y', t: [0.25, 1] });
+          K.ink(i % 2 ? CO : 0xbfbdb5).slab(x - CW / 2, x + CW / 2, 0, h, -3 + dz, 0.4 + dz, {
+            skip: '-y',
+            t: [0.25, 1],
+          });
         }
       // the tower: ribbed all the way up, the belfry with its clocks, the spire
       mass(K, [-5.5, 5.5, -10.4, 1.6], 0, 52, RB, { t: [0.9, 0.9] });
@@ -539,7 +576,20 @@
           B.row(-3.6, 3.6, 3, x => hole(K, x, 53, 1.1, 4.6, null, 0.2));
           clock(K, 0, 59.2, 0.95, 0.2);
         });
-      LMK.turned(K, 0, -4.4, 61, [[6.5, 0], [4.2, 2.4], [0.1, 12.5]], 4, CO, { facet: true });
+      LMK.turned(
+        K,
+        0,
+        -4.4,
+        61,
+        [
+          [6.5, 0],
+          [4.2, 2.4],
+          [0.1, 12.5],
+        ],
+        4,
+        CO,
+        { facet: true }
+      );
       K.ink(0xe2e0d8).slab(-0.12, 0.12, 73.2, 74.5, -4.52, -4.28);
       K.slab(-0.5, 0.5, 73.85, 74.05, -4.5, -4.3);
       K.glass(GLASS.room, 0).poly(B.outline(0, 11, 1.8, 26, 'pointed'), 1.8);
@@ -589,7 +639,12 @@
         const z = r < 4 ? 33.5 : 31;
         LMK.drum(K, x, z, 0, r, h, 12, LS);
         LMK.turned(K, x, z, h, P.cone(r + 0.7, hc), 12, TL);
-        ring(3, r * 0.966, (dx, dz, a) => K.at([x + dx, h - 4.5, z + dz, -a + Math.PI / 2], () => hole(K, 0, 0, 0.8, 2, null, 0.2)), 0.45);
+        ring(
+          3,
+          r * 0.966,
+          (dx, dz, a) => K.at([x + dx, h - 4.5, z + dz, -a + Math.PI / 2], () => hole(K, 0, 0, 0.8, 2, null, 0.2)),
+          0.45
+        );
       }
       // St Olaf's: the tower, four turrets, the spire
       B.walls(K, t, 0, 60, WH);
@@ -599,7 +654,8 @@
           hole(K, 0, 44, 2.6, 12, 'pointed', 0.2);
           hole(K, 0, 25, 1.8, 10, 'pointed', 0.2);
         });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) pinnacle(K, tx + sx * 6.6, tz + sz * 6.6, 60.9, 1.8, 11, WH, CU);
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) pinnacle(K, tx + sx * 6.6, tz + sz * 6.6, 60.9, 1.8, 11, WH, CU);
       LMK.cone(K, tx, tz, 60.9, 7.6, 60.6, 8, CU);
       K.ink(GOLD, KIND.metal).cyl([tx, 121, tz], [tx, 123.7, tz], 0.3, 0.06, 4);
       // its nave, far higher than the aisles, and the choir
@@ -728,7 +784,21 @@
       );
       LMK.drum(K, tx, tz, 46.5, 6.9, 8.5, 8, STN);
       LMK.drum(K, tx, tz, 55, 6.4, 11.6, 8, BRK);
-      LMK.turned(K, tx, tz, 66.6, [[6.4, 0], [7, 0.2], [7, 1.4], [6.2, 1.4]], 8, 0xb4664c, { caps: 'none' });
+      LMK.turned(
+        K,
+        tx,
+        tz,
+        66.6,
+        [
+          [6.4, 0],
+          [7, 0.2],
+          [7, 1.4],
+          [6.2, 1.4],
+        ],
+        8,
+        0xb4664c,
+        { caps: 'none' }
+      );
       K.ink(0x6f675c).cyl([tx, 67.2, tz], [tx, 68, tz], 6.4, 6.4, 8);
       ring(
         8,
@@ -743,7 +813,9 @@
         0
       );
       K.ink(0xd8d6d0).cyl([tx, 68, tz], [tx, 74, tz], 0.14, 0.1, 4);
-      [0xc1272d, 0x006a44, 0xfdb913].forEach((c, i) => K.ink(c).slab(tx + 0.14, tx + 3.7, 71.6 + i * 0.75, 72.35 + i * 0.75, tz - 0.08, tz + 0.08));
+      [0xc1272d, 0x006a44, 0xfdb913].forEach((c, i) =>
+        K.ink(c).slab(tx + 0.14, tx + 3.7, 71.6 + i * 0.75, 72.35 + i * 0.75, tz - 0.08, tz + 0.08)
+      );
       // what is left of the upper castle beside it
       for (const [x0, x1, h] of [
         [14, 22, 9],
@@ -855,7 +927,8 @@
       // the Central Tower: an eight-sided lantern and a spire of stone
       LMK.drum(K, -4, -14, 21, 10, 21, 8, C);
       ring(8, 10 * Math.cos(Math.PI / 8), (x, z, a) => {
-        if (z > -1) K.at([-4 + x, 0, -14 + z, -a + Math.PI / 2], () => B.win(K, 0, 26, 2.6, 13, { arch: 'pointed', off: 0.3 }));
+        if (z > -1)
+          K.at([-4 + x, 0, -14 + z, -a + Math.PI / 2], () => B.win(K, 0, 26, 2.6, 13, { arch: 'pointed', off: 0.3 }));
         pinnacle(K, -4 + x * 1.06, -14 + z * 1.06, 42, 1.5, 9, LT);
       });
       LMK.turned(
@@ -906,7 +979,8 @@
         { facet: true }
       );
       mass(K, box(ex, ez, 5.2, 5.2), 77.6, 82, 0xb7964a);
-      for (const s of 'flr') B.face(K, box(ex, ez, 5.2, 5.2), s, () => B.row(-2.3, 2.3, 3, x => hole(K, x, 78.2, 0.8, 3, 'pointed', 0.3)));
+      for (const s of 'flr')
+        B.face(K, box(ex, ez, 5.2, 5.2), s, () => B.row(-2.3, 2.3, 3, x => hole(K, x, 78.2, 0.8, 3, 'pointed', 0.3)));
       LMK.pyramid(K, ex, ez, 82, 6.6, 10.4, DK);
       K.ink(GOLD, KIND.metal).cyl([ex, 91.6, ez], [ex, 96, ez], 0.4, 0.08, 5);
     },
@@ -959,11 +1033,26 @@
         },
         // buttresses and gullies down the cliffs: how far a column of the rock stands out (−: in)
         GULLY = [7, 13, 24, 31, 55, 66],
-        butt = j => 0.5 * Math.sin(j * 1.9 + 0.4) + 0.3 * Math.sin(j * 0.71 + 2.1) + 0.6 * (hs(j, 7) - 0.5) - (GULLY.includes(j) ? 0.9 : 0),
+        butt = j =>
+          0.5 * Math.sin(j * 1.9 + 0.4) +
+          0.3 * Math.sin(j * 0.71 + 2.1) +
+          0.6 * (hs(j, 7) - 0.5) -
+          (GULLY.includes(j) ? 0.9 : 0),
         block = (b, y0, y1, rh, o = {}) => {
           B.walls(K, b, y0, y1, o.wall ?? ST);
-          B.roof(K, b, y1, P.gable(rh), o.roof ?? SL, { gable: !o.hip, wall: o.wall ?? ST, ov: 0.3, ovg: 0.1, ridge: o.ridge });
-          if (o.rows) wins(K, b, o.sides ?? 'f', o.wy, o.wy + o.rows * (o.sh ?? 3.6), o.rows, o.cols, o.ww ?? 1.3, o.wh ?? 2.2, { in: 1.5, side: o.side ?? 2, arch: o.arch });
+          B.roof(K, b, y1, P.gable(rh), o.roof ?? SL, {
+            gable: !o.hip,
+            wall: o.wall ?? ST,
+            ov: 0.3,
+            ovg: 0.1,
+            ridge: o.ridge,
+          });
+          if (o.rows)
+            wins(K, b, o.sides ?? 'f', o.wy, o.wy + o.rows * (o.sh ?? 3.6), o.rows, o.cols, o.ww ?? 1.3, o.wh ?? 2.2, {
+              in: 1.5,
+              side: o.side ?? 2,
+              arch: o.arch,
+            });
         };
       K.at([OX, 0, 0], () => {
         // the crag, ring over ring: its foot, the top of the grass under the cliffs (tongues of it run up the
@@ -985,7 +1074,11 @@
             d = (1 + 5 * hs(j, 4) ** 2) / Math.hypot(p2[0], p2[1]),
             p3 = [p2[0] * (1 - d), p2[1] * (1 - d)],
             yr = top(p6[0]) + 3 * (hs(j, 8) - 0.5) + 1.2 * Math.sin(j * 0.9),
-            y1 = 8 + 8 * Math.max(0, Math.sin(a)) + 9 * (0.6 * (0.5 + 0.5 * Math.sin(j * 0.6 + 1.3)) + 0.4 * hs(j, 2)) - 4 * Math.min(0, b),
+            y1 =
+              8 +
+              8 * Math.max(0, Math.sin(a)) +
+              9 * (0.6 * (0.5 + 0.5 * Math.sin(j * 0.6 + 1.3)) + 0.4 * hs(j, 2)) -
+              4 * Math.min(0, b),
             D = yr - y1,
             y2 = y1 + D * (0.3 + 0.24 * (hs(j, 3) - 0.5)),
             y3 = y2 + 1 + 2.5 * hs(j, 5),
@@ -1054,11 +1147,13 @@
           {
             caps: 'both',
             crease: 1,
-            cell: (i, j) => void K.ink(j === 2 ? (i < 2 ? 0x8c8a80 : PAVE) : j === 1 || j === 3 ? GRASS[1] : GRASS[(i * 2) % 3]),
+            cell: (i, j) =>
+              void K.ink(j === 2 ? (i < 2 ? 0x8c8a80 : PAVE) : j === 1 || j === 3 ? GRASS[1] : GRASS[(i * 2) % 3]),
           }
         );
         // the esplanade's parapets
-        for (const s of [-1, 1]) ink(K, ST).slab(-192, -122, T - 2, T + 1.6, s > 0 ? 21.2 : -22.2, s > 0 ? 22.2 : -21.2);
+        for (const s of [-1, 1])
+          ink(K, ST).slab(-192, -122, T - 2, T + 1.6, s > 0 ? 21.2 : -22.2, s > 0 ? 22.2 : -21.2);
         // the upper ward's own crag: rock, then masonry up to a parapet round the court
         const UP = [
             [-2, -18],
@@ -1082,7 +1177,8 @@
           });
         K.loft([up(1.09, M - 4, 0.04), up(1.035, U - 5.5, 0.03), up(1, U + 1.4), up(0.965, U + 1.4), up(0.965, U)], {
           crease: 1,
-          cell: (i, j) => void (i ? ink(K, ST) : K.ribs(ROCK[(hs(j, 12) * 4) | 0], 7, j > 2 && j < 7 ? RIB.x : RIB.z, 0.3)),
+          cell: (i, j) =>
+            void (i ? ink(K, ST) : K.ribs(ROCK[(hs(j, 12) * 4) | 0], 7, j > 2 && j < 7 ? RIB.x : RIB.z, 0.3)),
         });
         K.ink(PAVE).cap(up(0.965, U).pts, [0, 1, 0]);
         // the curtain wall along the rock's edge, from the gate round by the north, the west and the south
@@ -1103,7 +1199,9 @@
         // the Half Moon Battery: a round wall from the esplanade's level up, guns' openings round its top
         LMK.drum(K, -104, -6, T - 2.5, 20, U + 4.4 - T, 18, ST);
         for (let k = 3; k <= 9; k++)
-          K.at([-104, 0, -6, Math.PI / 2 - (k * TAU) / 18], () => K.ink(SHADE).rect(-1.3, U - 0.2, 1.3, U + 1.9, 20 * Math.cos(Math.PI / 18) + 0.15));
+          K.at([-104, 0, -6, Math.PI / 2 - (k * TAU) / 18], () =>
+            K.ink(SHADE).rect(-1.3, U - 0.2, 1.3, U + 1.9, 20 * Math.cos(Math.PI / 18) + 0.15)
+          );
         // the gatehouse across the head of the esplanade
         const gb = [-141, -131, -9, 9];
         ink(K, ST).slab(-137, -134.5, T - 2, T + 5, -22, 22);
@@ -1112,7 +1210,14 @@
         B.face(K, gb, 'l', () => hole(K, 0, T + 0.1, 4, 6.5, 'round', 0.2));
         // the palace along the east side of the square, its tower with the flag; the Great Hall on the south side,
         // the west side's block
-        block([-94, -78, -40, -10], M - 2, U + 15, 5.5, { ridge: 'z', rows: 3, cols: 2, sides: 'fl', side: 6, wy: U + 2 });
+        block([-94, -78, -40, -10], M - 2, U + 15, 5.5, {
+          ridge: 'z',
+          rows: 3,
+          cols: 2,
+          sides: 'fl',
+          side: 6,
+          wy: U + 2,
+        });
         const tb = box(-80, -26, 8, 8);
         B.walls(K, tb, U - 2, U + 24, ST);
         B.parapet(K, tb, U + 24, 1.3, ST);
@@ -1123,12 +1228,35 @@
         K.ink(0xd8d6d0).cyl([-80, U + 24, -26], [-80, U + 32, -26], 0.22, 0.16, 5);
         K.ink(0x1f4fa0).slab(-79.8, -75.8, U + 29.4, U + 31.8, -26.15, -25.85);
         block([-74, -40, -46, -34], M - 2, U + 11, 6.5, { rows: 1, cols: 5, wy: U + 2, sh: 6, wh: 4.2, ww: 1.5 });
-        block([-38, -26, -38, -12], U - 2, U + 11, 4.5, { ridge: 'z', rows: 3, cols: 2, sides: 'fr', side: 5, wy: U + 0.6 });
+        block([-38, -26, -38, -12], U - 2, U + 11, 4.5, {
+          ridge: 'z',
+          rows: 3,
+          cols: 2,
+          sides: 'fr',
+          side: 5,
+          wy: U + 0.6,
+        });
         // the war memorial on the summit, its apse toward the north; St Margaret's chapel
-        block([-70, -28, -6, 8], U - 2, U + 12, 6, { rows: 1, cols: 6, wy: U + 2, sh: 8, wh: 5.5, ww: 1.5, arch: 'round' });
+        block([-70, -28, -6, 8], U - 2, U + 12, 6, {
+          rows: 1,
+          cols: 6,
+          wy: U + 2,
+          sh: 8,
+          wh: 5.5,
+          ww: 1.5,
+          arch: 'round',
+        });
         LMK.drum(K, -49, 8, U - 2, 7.5, 15, 8, ST);
         LMK.cone(K, -49, 8, U + 13, 8, 4.6, 8, SL);
-        block([-28, -18, 12, 19], U - 2, U + 3.5, 3, { rows: 1, cols: 2, wy: U + 0.8, sh: 3, wh: 1.6, ww: 0.9, arch: 'round' });
+        block([-28, -18, 12, 19], U - 2, U + 3.5, 3, {
+          rows: 1,
+          cols: 2,
+          wy: U + 0.8,
+          sh: 3,
+          wh: 1.6,
+          ww: 0.9,
+          arch: 'round',
+        });
         // the Argyle Tower over the gate at the head of the road up
         const ab = [-96, -84, 24, 36];
         B.walls(K, ab, M - 2, M + 22, ST);
@@ -1140,16 +1268,50 @@
         // the middle ward: the cart shed behind the north batteries, the governor's house and its wings
         block([-4, 34, 36, 46], M - 3, M + 4, 3, { rows: 1, cols: 8, wy: M + 0.6 });
         block([36, 56, -2, 10], M - 3, M + 11, 4.5, { rows: 3, cols: 5, wy: M + 1 });
-        for (const x of [32, 60]) block(box(x, 4.5, 8, 9), M - 3, M + 6.5, 3, { rows: 2, cols: 2, wy: M + 0.4, sh: 3.1, wh: 1.9 });
+        for (const x of [32, 60])
+          block(box(x, 4.5, 8, 9), M - 3, M + 6.5, 3, { rows: 2, cols: 2, wy: M + 0.4, sh: 3.1, wh: 1.9 });
         // the New Barracks over the western cliff, the storehouses, the hospital's two blocks
         block([46, 104, -38, -20], M - 16, M + 20, 5, { hip: 1, rows: 5, cols: 14, sides: 'fr', side: 3, wy: M + 1 });
         block([62, 100, -12, 0], M - 8, M + 4, 3.5, { rows: 2, cols: 8, wy: M - 2.4, sh: 3.2, wh: 2 });
         block([70, 104, 16, 28], M - 10, M + 6, 4, { rows: 3, cols: 8, sides: 'fr', wy: M - 3.5, sh: 3.2, wh: 2 });
-        block([108, 118, -6, 22], M - 12, M + 4, 4, { ridge: 'z', rows: 3, cols: 2, sides: 'fr', side: 6, wy: M - 5, sh: 3, wh: 1.9 });
+        block([108, 118, -6, 22], M - 12, M + 4, 4, {
+          ridge: 'z',
+          rows: 3,
+          cols: 2,
+          sides: 'fr',
+          side: 6,
+          wy: M - 5,
+          sh: 3,
+          wh: 1.9,
+        });
         // Ramsay Garden at the esplanade's end: white walls, red roofs, a turret
-        block([-226, -210, 6, 20], 30, 56, 4.5, { wall: WH, roof: RED, rows: 3, cols: 4, sides: 'fr', wy: 44, sh: 3.4 });
-        block([-208, -197, 10, 22], 30, 58, 4.5, { wall: WH, roof: RED, ridge: 'z', rows: 3, cols: 3, wy: 47.5, sh: 3.3 });
-        block([-242, -229, 4, 16], 24, 49, 4.5, { wall: WH, roof: RED, rows: 3, cols: 3, sides: 'fl', wy: 38, sh: 3.4 });
+        block([-226, -210, 6, 20], 30, 56, 4.5, {
+          wall: WH,
+          roof: RED,
+          rows: 3,
+          cols: 4,
+          sides: 'fr',
+          wy: 44,
+          sh: 3.4,
+        });
+        block([-208, -197, 10, 22], 30, 58, 4.5, {
+          wall: WH,
+          roof: RED,
+          ridge: 'z',
+          rows: 3,
+          cols: 3,
+          wy: 47.5,
+          sh: 3.3,
+        });
+        block([-242, -229, 4, 16], 24, 49, 4.5, {
+          wall: WH,
+          roof: RED,
+          rows: 3,
+          cols: 3,
+          sides: 'fl',
+          wy: 38,
+          sh: 3.4,
+        });
         LMK.drum(K, -209.5, 21, 30, 2.4, 26, 8, WH);
         LMK.cone(K, -209.5, 21, 56, 3, 5, 8, RED);
         // the first tenements of the Old Town down the ridge
@@ -1200,14 +1362,18 @@
         B.walls(K, c, 64.9, 79, C);
         B.band(K, c, 79, 0.9, LT, 0.4);
         for (const s of front ? 'flr' : 'lr')
-          B.face(K, c, s, () => (front ? clock(K, 0, 72, 3.8, 0.2, 0xf0ede0, 0x3a3c3e) : hole(K, 0, 67, 3, 9.5, 'round', 0.2)));
+          B.face(K, c, s, () =>
+            front ? clock(K, 0, 72, 3.8, 0.2, 0xf0ede0, 0x3a3c3e) : hole(K, 0, 67, 3, 9.5, 'round', 0.2)
+          );
         for (const sx of [-1, 1])
           for (const sz of [-1, 1]) {
             pinnacle(K, sx * 7.9, z + sz * 7.9, 64.9, 2.4, 9, C);
             pinnacle(K, sx * 6, z + sz * 6, 79.9, 1.7, 6.5, C);
           }
         LMK.drum(K, 0, z, 79.9, 6, 5.3, 8, C);
-        ring(8, 6 * Math.cos(Math.PI / 8), (x, dz, an) => K.at([x, 80.7, z + dz, -an + Math.PI / 2], () => hole(K, 0, 0, 1.6, 3.6, 'round', 0.2)));
+        ring(8, 6 * Math.cos(Math.PI / 8), (x, dz, an) =>
+          K.at([x, 80.7, z + dz, -an + Math.PI / 2], () => hole(K, 0, 0, 1.6, 3.6, 'round', 0.2))
+        );
         LMK.dome(K, 0, z, 85.2, 6.2, 5.6, 12, DM);
         LMK.drum(K, 0, z, 90.4, 1.5, 2.3, 8, C);
         // the Liver Bird: wings lifted, looking out
@@ -1242,11 +1408,17 @@
         const x0 = -S + (2 * S * i) / N,
           x1 = -S + (2 * S * (i + 1)) / N;
         for (const z of [-ZR, ZR]) {
-          LMK.web(K, [x0, bot(x0), z], [x1, bot(x1), z], [x1, top(x1), z], [x0, top(x0), z], [0, 0, 1], GN, { pitch: 4.4, bar: 0.17 });
+          LMK.web(K, [x0, bot(x0), z], [x1, bot(x1), z], [x1, top(x1), z], [x0, top(x0), z], [0, 0, 1], GN, {
+            pitch: 4.4,
+            bar: 0.17,
+          });
           K.ink(GN).cyl([x0, top(x0), z], [x1, top(x1), z], 0.5, 0.5, 4, false);
           K.cyl([x0, bot(x0), z], [x1, bot(x1), z], 0.5, 0.5, 4, false);
         }
-        LMK.web(K, [x0, top(x0), -ZR], [x1, top(x1), -ZR], [x1, top(x1), ZR], [x0, top(x0), ZR], [0, 1, 0], GN, { pitch: 6.85, bar: 0.1 });
+        LMK.web(K, [x0, top(x0), -ZR], [x1, top(x1), -ZR], [x1, top(x1), ZR], [x0, top(x0), ZR], [0, 1, 0], GN, {
+          pitch: 6.85,
+          bar: 0.1,
+        });
       }
       // hangers where the arch is over the deck, posts where it is under it
       for (let x = -72; x <= 72; x += 8)
@@ -1268,7 +1440,9 @@
           wins(K, t, s > 0 ? 'r' : 'l', DK + 3, 41, 3, 1, 1.3, 2.6, { side: 1 });
         }
         // the approach on its steel posts
-        for (const x of [110, 132, 154, 176]) for (const z of [-5.5, 5.5]) K.ink(GN).slab(s * x - 0.8, s * x + 0.8, 0, DK - 2, z - 0.8, z + 0.8, { skip: '-y' });
+        for (const x of [110, 132, 154, 176])
+          for (const z of [-5.5, 5.5])
+            K.ink(GN).slab(s * x - 0.8, s * x + 0.8, 0, DK - 2, z - 0.8, z + 0.8, { skip: '-y' });
         mass(K, [Math.min(s * 186, s * 190), Math.max(s * 186, s * 190), -8.5, 8.5], 0, DK - 2, GR);
       }
     },
@@ -1285,7 +1459,11 @@
       const WH = 0xe9eaea,
         CON = 0xb5b2a8,
         px = -33.5,
-        spar = u => [px + 2 * u * (1 - u) * -9 + u * u * 31, 5.5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 47.4 * u * u, 0];
+        spar = u => [
+          px + 2 * u * (1 - u) * -9 + u * u * 31,
+          5.5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 47.4 * u * u,
+          0,
+        ];
       K.ink(WH).prism(
         [
           [6.4, -13.5],
@@ -1303,8 +1481,10 @@
       for (const x of [-59.5, 59.5]) mass(K, box(x, 0, 4, 27), 0, 4.6, CON);
       LMK.sweep(K, LMK.path(16, spar), u => 1.7 - 1.25 * u, WH, 8);
       K.ink(0xd3d6d8);
-      for (let i = 0; i < 25; i++) K.cyl(spar(0.3 + (0.7 * i) / 24), [px + 12 + (76 * i) / 24, 6.5, 0], 0.16, 0.16, 3, false);
-      for (const s of [-1, 1]) for (let j = 0; j < 3; j++) K.cyl(spar(0.84 + 0.07 * j), [px - 19 - 3 * j, 6.5, s * 12.6], 0.2, 0.2, 3, false);
+      for (let i = 0; i < 25; i++)
+        K.cyl(spar(0.3 + (0.7 * i) / 24), [px + 12 + (76 * i) / 24, 6.5, 0], 0.16, 0.16, 3, false);
+      for (const s of [-1, 1])
+        for (let j = 0; j < 3; j++) K.cyl(spar(0.84 + 0.07 * j), [px - 19 - 3 * j, 6.5, s * 12.6], 0.2, 0.2, 3, false);
     },
   });
 
@@ -1381,10 +1561,32 @@
           hole(K, 0, F + 21.5, 1.6, 6, 'round', 0.2);
           hole(K, 0, F + (s === 'f' ? 11.5 : 0.6), 2.6, 6.6, 'round', 0.2);
         });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.ink(LT).slab(tx + sx * 4.2 - 0.5, tx + sx * 4.2 + 0.5, F + 41.8, F + 45, sz * 4.2 - 0.5, sz * 4.2 + 0.5, { t: [0.3, 0.3] });
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          K.ink(LT).slab(tx + sx * 4.2 - 0.5, tx + sx * 4.2 + 0.5, F + 41.8, F + 45, sz * 4.2 - 0.5, sz * 4.2 + 0.5, {
+            t: [0.3, 0.3],
+          });
       LMK.drum(K, tx, 0, F + 41.8, 3.1, 10.4, 10, LT);
-      ring(5, 3.1 * Math.cos(Math.PI / 10), (x, z, a) => K.at([tx + x, F + 43.5, z, -a + Math.PI / 2], () => hole(K, 0, 0, 1, 6, 'round', 0.2)), Math.PI / 10);
-      LMK.turned(K, tx, 0, F + 52.2, [[3.1, 0], [3.5, 0.2], [3.5, 0.8], [1.9, 1.3]], 10, LT);
+      ring(
+        5,
+        3.1 * Math.cos(Math.PI / 10),
+        (x, z, a) => K.at([tx + x, F + 43.5, z, -a + Math.PI / 2], () => hole(K, 0, 0, 1, 6, 'round', 0.2)),
+        Math.PI / 10
+      );
+      LMK.turned(
+        K,
+        tx,
+        0,
+        F + 52.2,
+        [
+          [3.1, 0],
+          [3.5, 0.2],
+          [3.5, 0.8],
+          [1.9, 1.3],
+        ],
+        10,
+        LT
+      );
       LMK.figure(K, tx, F + 53.5, 0, 11.2, 0xe0b040, { arms: [[0.3, -0.5, 0.8]] });
       LMK.ball(K, tx - 1.5, F + 62.2, 1, 0.75, 0xe0b040, 8, 5);
     },
@@ -1532,10 +1734,19 @@
         K,
         SPY.map(y => {
           const r = 6.4 * (1 - (y - 56.8) / 95.5);
-          return Array.from({ length: 8 }, (_, j) => [r * Math.cos((j / 8) * TAU + Math.PI / 8), y, lz + r * Math.sin((j / 8) * TAU + Math.PI / 8)]);
+          return Array.from({ length: 8 }, (_, j) => [
+            r * Math.cos((j / 8) * TAU + Math.PI / 8),
+            y,
+            lz + r * Math.sin((j / 8) * TAU + Math.PI / 8),
+          ]);
         }),
         IR,
-        { pitch: i => Math.max(1.2, 4.6 * (1 - (SPY[i] - 56.8) / 95.5)), bar: 0.2, mode: LATTICE.x, chord: i => (i < 4 ? 0.4 : 0.28) }
+        {
+          pitch: i => Math.max(1.2, 4.6 * (1 - (SPY[i] - 56.8) / 95.5)),
+          bar: 0.2,
+          mode: LATTICE.x,
+          chord: i => (i < 4 ? 0.4 : 0.28),
+        }
       );
       K.ink(IR).cyl([0, 147.2, lz], [0, 151, lz], 0.34, 0.06, 4);
       // the west front between the towers: three portals under gables, the rose, four turrets of open stonework
@@ -1614,7 +1825,8 @@
             hole(K, x, 47.5, 2.6, 10.5, 'pointed', 0.2);
           })
         );
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) pinnacle(K, 23.5 + sx * 5.8, 3 + sz * 5.8, 60.7, 1.8, 11, BUT);
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) pinnacle(K, 23.5 + sx * 5.8, 3 + sz * 5.8, 60.7, 1.8, 11, BUT);
       LMK.drum(K, 23.5, 3, 60.7, 5.6, 10.6, 8, BUT);
       ring(8, 5.6 * Math.cos(Math.PI / 8), (x, z, an) => {
         K.at([23.5 + x, 0, 3 + z, -an + Math.PI / 2], () => hole(K, 0, 62, 1.8, 7.6, 'pointed', 0.2));
@@ -1653,9 +1865,18 @@
             Array.from({ length: 9 }, (_, i) => {
               const a = -Math.PI / 2 + (i / 8) * Math.PI,
                 q = Math.max(0.02, R * Math.cos(a));
-              return { pts: Array.from({ length: 14 }, (_, j) => [x + q * Math.cos((j / 14) * TAU), y + R * Math.sin(a), z + q * Math.sin((j / 14) * TAU)]) };
+              return {
+                pts: Array.from({ length: 14 }, (_, j) => [
+                  x + q * Math.cos((j / 14) * TAU),
+                  y + R * Math.sin(a),
+                  z + q * Math.sin((j / 14) * TAU),
+                ]),
+              };
             }),
-            { crease: 40, cell: (i, j) => void (i === 4 && j % 2 ? K.glass(GLASS.room, 0, 0x26313b) : K.ink(ST, KIND.metal)) }
+            {
+              crease: 40,
+              cell: (i, j) => void (i === 4 && j % 2 ? K.glass(GLASS.room, 0, 0x26313b) : K.ink(ST, KIND.metal)),
+            }
           );
       tube(bot, top, 1.5);
       for (let k = 0; k < 3; k++) {
@@ -1704,7 +1925,8 @@
       vessel(K, -96, -62, 7, 28, 40, 14, 14, ST, SL, { bays: 4, lean: 6, butt: 3 });
       B.walls(K, tr, 0, 28, ST);
       B.roof(K, tr, 28, P.gable(12), SL, { gable: true, wall: ST, ridge: 'x', ov: 0.3, ovg: 0 });
-      for (const s of 'lr') B.face(K, tr, s, () => B.win(K, 0, 9, 5, 22, { arch: 'pointed', frame: LT, fw: 0.5, off: 0.15 }));
+      for (const s of 'lr')
+        B.face(K, tr, s, () => B.win(K, 0, 9, 5, 22, { arch: 'pointed', frame: LT, fw: 0.5, off: 0.15 }));
       LMK.drum(K, 0, -96, 0, 20, 14, 12, ST);
       LMK.cone(K, 0, -96, 14, 20.3, 7, 12, SL);
       LMK.drum(K, 0, -96, 0, 7, 28, 12, C);
@@ -1764,7 +1986,9 @@
           [92.3, 4.3, 11.7, 1.2, 9],
         ]) {
           LMK.drum(K, x, tz, y, r, h, 8, wall);
-          ring(8, r * ap, (dx, dz, a) => K.at([x + dx, y + 1.5, tz + dz, -a + Math.PI / 2], () => hole(K, 0, 0, r * 0.36, h - 3.5, 'pointed', 0.25)));
+          ring(8, r * ap, (dx, dz, a) =>
+            K.at([x + dx, y + 1.5, tz + dz, -a + Math.PI / 2], () => hole(K, 0, 0, r * 0.36, h - 3.5, 'pointed', 0.25))
+          );
           ring(8, r + 1, (dx, dz) => pinnacle(K, x + dx, tz + dz, y, pw, ph, LT), Math.PI / 8);
         }
         ring(8, 3.7, (dx, dz) => pinnacle(K, x + dx, tz + dz, 104, 0.9, 6.5, LT), Math.PI / 8);
@@ -1915,10 +2139,40 @@
         [67.2, 2.6, 7.3],
       ]) {
         LMK.drum(K, tx, tz, y, r, h, 8, LEAD);
-        ring(8, r * Math.cos(Math.PI / 8), (dx, dz, a) => K.at([tx + dx, y + 1, tz + dz, -a + Math.PI / 2], () => hole(K, 0, 0, r * 0.4, h - 2.4, 'round', 0.2)));
-        LMK.turned(K, tx, tz, y + h, [[r, 0], [r + 0.5, 0.1], [r + 0.5, 0.4], [r - 0.6, 0.4]], 8, WH, { caps: 'none' });
+        ring(8, r * Math.cos(Math.PI / 8), (dx, dz, a) =>
+          K.at([tx + dx, y + 1, tz + dz, -a + Math.PI / 2], () => hole(K, 0, 0, r * 0.4, h - 2.4, 'round', 0.2))
+        );
+        LMK.turned(
+          K,
+          tx,
+          tz,
+          y + h,
+          [
+            [r, 0],
+            [r + 0.5, 0.1],
+            [r + 0.5, 0.4],
+            [r - 0.6, 0.4],
+          ],
+          8,
+          WH,
+          { caps: 'none' }
+        );
       }
-      LMK.turned(K, tx, tz, 74.5, [[1.7, 0], [1.9, 0.1], [1.9, 0.6], [1.6, 0.6]], 8, GOLD, { caps: 'none' });
+      LMK.turned(
+        K,
+        tx,
+        tz,
+        74.5,
+        [
+          [1.7, 0],
+          [1.9, 0.1],
+          [1.9, 0.6],
+          [1.6, 0.6],
+        ],
+        8,
+        GOLD,
+        { caps: 'none' }
+      );
       LMK.turned(
         K,
         tx,
@@ -1968,7 +2222,10 @@
           [139, -25.2, -26.4, 0.6],
         ],
         at = y => {
-          const i = Math.max(1, PROF.findIndex(p => p[0] >= y)),
+          const i = Math.max(
+              1,
+              PROF.findIndex(p => p[0] >= y)
+            ),
             a = PROF[i - 1],
             b = PROF[i],
             u = (y - a[0]) / (b[0] - a[0]);
@@ -2019,7 +2276,9 @@
       // the pylon: two legs up to where they meet, the trunk on to the kink, the upright mast
       K.ink(BL);
       for (const s of [-1, 1])
-        K.loft([ring(10, s > 0 ? 13 : -18.5, s > 0 ? 18.5 : -13), ring(60, s > 0 ? 0 : -3.6, s > 0 ? 3.6 : 0)], { crease: 1 });
+        K.loft([ring(10, s > 0 ? 13 : -18.5, s > 0 ? 18.5 : -13), ring(60, s > 0 ? 0 : -3.6, s > 0 ? 3.6 : 0)], {
+          crease: 1,
+        });
       K.loft(
         [60, 84, 117, 139].map(y => ring(y, -at(y)[2], at(y)[2])),
         { caps: 'front', crease: 1 }
@@ -2034,7 +2293,8 @@
         }
         // the back stays
         K.ink(0x8d979f);
-        for (let j = 0; j < 4; j++) K.cyl([P - 27.4, 111 + j * 3, s], [P - 88 + j * 2.6, DY - 0.3, s * 9], 0.45, 0.45, 6, false);
+        for (let j = 0; j < 4; j++)
+          K.cyl([P - 27.4, 111 + j * 3, s], [P - 88 + j * 2.6, DY - 0.3, s * 9], 0.45, 0.45, 6, false);
       }
       // the bridge keeper's cabin by the bascule
       mass(K, box(P - 93, 23.5, 4, 4), 0, DY + 1, CON);

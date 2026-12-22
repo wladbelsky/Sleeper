@@ -1413,6 +1413,104 @@ const TOWN = (() => {
       return { len: w + 2 };
     },
   });
+  /* A quarter of a town a long way off, 100 m by 100 (its middle at the origin) — always seen out of focus: a dozen
+     boxes with a front, two ends and a roof, a few trees of four faces, windows as whole bands of light.
+     <style>-low: houses, -mid: blocks of flats, -high: towers among them, each in two layouts; `green`: a boulevard
+     (what leads on to a landmark), `lawn`: what one stands on. js/city.js `far` lays thousands */
+  INFRA.def('town-quarter', {
+    group: 'town',
+    title: 'A quarter far off, 100 m',
+    place: 'side',
+    z: 80,
+    variants: [
+      ...STYLES.flatMap(k => ['low', 'mid', 'high'].flatMap(q => [k + '-' + q + '-a', k + '-' + q + '-b'])),
+      'green',
+      'lawn',
+    ],
+    len: 100,
+    budget: 240,
+    clean: 1,
+    build(K, o) {
+      const [style, kind, lay] = o.variant.split('-'),
+        rnd = seeded(lay === 'b' ? 911 : 407),
+        ground = (col, y = 0.9) => K.ink(col).quadO([-50, y, 50], [50, y, 50], [50, y, -50], [-50, y, -50], [0, 1, 0]),
+        tree = (x, z, h, col = 0x4c7a36) =>
+          K.ink(col).slab(x - h * 0.36, x + h * 0.36, 0.9, h, z - h * 0.36, z + h * 0.36, {
+            skip: '-y-z',
+            t: [h * 0.2, h * 0.2],
+          });
+      if (style === 'green' || style === 'lawn') {
+        ground(0x6d9a45);
+        if (style === 'lawn') {
+          // (beds down its sides)
+          K.ink(0x4c7a36);
+          for (const s of [-1, 1])
+            for (const z of [-26, 26]) K.slab(s * 40 - 3, s * 40 + 3, 0.9, 1.9, z - 16, z + 16, { skip: '-y-z' });
+        }
+        if (style === 'green') {
+          K.ink(0xcbb994).quadO([-7, 1.2, 50], [7, 1.2, 50], [7, 1.2, -50], [-7, 1.2, -50], [0, 1, 0]);
+          for (const s of [-1, 1]) for (let i = 0; i < 6; i++) tree(s * (24 + rnd() * 3), 42 - i * 17, 8 + rnd() * 2);
+        }
+        return { len: 100 };
+      }
+      const wall = PALETTE[style],
+        roof = ROOFS[style],
+        // (z: its front) a body of three faces and a roof; `bands`: rows of windows lit by night
+        body = (x, z, w, d, h, col, bands, pitch) => {
+          K.ink(wall[col % 4]).slab(x - w / 2, x + w / 2, 0.9, h, z - d, z, { skip: '-y-z' + (pitch ? '+y' : '') });
+          if (pitch)
+            K.ink(roof).slab(x - w / 2, x + w / 2, h, h + pitch, z - d, z, { skip: '-y-z', t: [w * 0.12, d * 0.42] });
+          else
+            K.ink(roof).quadO(
+              [x - w / 2, h + 0.1, z],
+              [x + w / 2, h + 0.1, z],
+              [x + w / 2, h + 0.1, z - d],
+              [x - w / 2, h + 0.1, z - d],
+              [0, 1, 0]
+            );
+          for (let b = 0; b < bands; b++) {
+            const y = 3 + ((h - 5) * (b + 0.4)) / bands,
+              s = b % 2 ? 1 : -1;
+            K.glass(GLASS.room, y).at(K.frame(x, 0, z), () =>
+              K.rect(s < 0 ? -w / 2 + 1 : 1, y, s < 0 ? -1 : w / 2 - 1, y + 1.7, 0.2)
+            );
+          }
+        };
+      ground(kind === 'low' ? 0x74884c : 0x85876c);
+      if (kind === 'low')
+        for (let i = 0; i < 9; i++)
+          body(
+            -34 + (i % 3) * 34 + rnd() * 10 - 5,
+            40 - Math.floor(i / 3) * 34 + rnd() * 6,
+            10 + rnd() * 7,
+            9,
+            4 + rnd() * 3,
+            i + Math.floor(rnd() * 2),
+            i % 2,
+            3
+          );
+      else if (kind === 'mid')
+        for (let i = 0; i < 6; i++)
+          body(
+            (i % 2 ? 25 : -25) + rnd() * 6 - 3,
+            44 - Math.floor(i / 2) * 34 + rnd() * 5,
+            30 + rnd() * 14,
+            13,
+            11 + rnd() * 7,
+            i + Math.floor(rnd() * 3),
+            2
+          );
+      else {
+        body(-24, 34, 20, 18, 36 + rnd() * 10, 0, 5);
+        body(20 + rnd() * 8, -8, 24, 18, 46 + rnd() * 14, 2, 6);
+        body(24, 44, 36, 13, 15, 1, 2);
+        body(-22, -26, 38, 13, 17, 3, 2);
+      }
+      for (let i = 0; i < 6; i++)
+        tree(-43 + i * 16 + rnd() * 6, 46 - (i % 3) * 34, 6 + rnd() * 4, i % 2 ? 0x4c7a36 : 0x5d8a3c);
+      return { len: 100 };
+    },
+  });
   /* 100 m of a street along the line (z = 0 its middle): the roadway, a kerb and a pavement each side as high as
      the buildings' floors, the style's lamps along the far pavement. The generator (js/city.js) lays one before
      every row of buildings */

@@ -53,7 +53,8 @@
   const read = (tab, y) => {
     if (y <= tab[0][0]) return tab[0][1];
     for (let i = 1; i < tab.length; i++)
-      if (y <= tab[i][0]) return tab[i - 1][1] + ((tab[i][1] - tab[i - 1][1]) * (y - tab[i - 1][0])) / (tab[i][0] - tab[i - 1][0]);
+      if (y <= tab[i][0])
+        return tab[i - 1][1] + ((tab[i][1] - tab[i - 1][1]) * (y - tab[i - 1][0])) / (tab[i][0] - tab[i - 1][0]);
     return tab[tab.length - 1][1];
   };
 
@@ -113,7 +114,15 @@
       // (the edge of its tiles)
       K.quadO([A, ya - 0.5, zf + 0.7], [C, yb - 0.5, zf + 0.7], [C, yb, zf + 0.7], [A, ya, zf + 0.7], [0, 0, 1]);
     }
-    if (o.trim != null) ink(K, o.trim).poly([[cx - gw * 0.2, y + gh * 0.5], [cx + gw * 0.2, y + gh * 0.5], [cx, y + gh * 0.78]], zf + 0.2);
+    if (o.trim != null)
+      ink(K, o.trim).poly(
+        [
+          [cx - gw * 0.2, y + gh * 0.5],
+          [cx + gw * 0.2, y + gh * 0.5],
+          [cx, y + gh * 0.78],
+        ],
+        zf + 0.2
+      );
   }
   /* a hip-and-gable roof over box b from y, h high: hips up to the share o.k of it, then a gable roof whose ridge
      runs along o.ridge ('x' | 'z'), its gable walls of C.wall */
@@ -145,7 +154,9 @@
      foot */
   const stone = (K, cx, cz, X, Z, y0, y1, fl, col) =>
     ink(K, col).loft(
-      [0, 0.3, 0.65, 1].map(t => ({ pts: sq(X + fl * (1 - t) ** 2, y0 + (y1 - y0) * t, Z + fl * (1 - t) ** 2, cx, cz) })),
+      [0, 0.3, 0.65, 1].map(t => ({
+        pts: sq(X + fl * (1 - t) ** 2, y0 + (y1 - y0) * t, Z + fl * (1 - t) ** 2, cx, cz),
+      })),
       { caps: 'front', crease: 25 }
     );
   /* a Japanese keep from y up: storeys T = [[w, d, h, gables], …], a skirt of roof between each two (o.ov its
@@ -163,7 +174,10 @@
         last = i === T.length - 1;
       B.walls(K, b, y, y + h, C.wall);
       if (o.dress) o.dress(b, y, h, i, last);
-      else wins(K, b, 'flr', y + h * 0.36, y + h, 1, Math.max(2, Math.round(w / 3.4)), 1.1, h * 0.4, { side: Math.max(2, Math.round(d / 3.4)) });
+      else
+        wins(K, b, 'flr', y + h * 0.36, y + h, 1, Math.max(2, Math.round(w / 3.4)), 1.1, h * 0.4, {
+          side: Math.max(2, Math.round(d / 3.4)),
+        });
       y += h;
       if (last) {
         top = irimoya(K, b, y, o.top ?? 4.6, C, { ov, ridge: o.ridge });
@@ -173,7 +187,15 @@
         ink(K, C.roof).slab(ax ? -l : -0.35, ax ? l : 0.35, top - 0.2, top + 0.35, ax ? -0.35 : -l, ax ? 0.35 : l);
         for (const s of [-1, 1]) {
           const m = s * (l - 0.5);
-          (C.gold ? K.ink(C.gold, KIND.metal) : ink(K, C.roof)).slab(ax ? m - 0.5 : -0.3, ax ? m + 0.5 : 0.3, top + 0.3, top + (o.fish ?? 1.3), ax ? -0.3 : m - 0.5, ax ? 0.3 : m + 0.5, { t: ax ? [0.3, 0.1] : [0.1, 0.3] });
+          (C.gold ? K.ink(C.gold, KIND.metal) : ink(K, C.roof)).slab(
+            ax ? m - 0.5 : -0.3,
+            ax ? m + 0.5 : 0.3,
+            top + 0.3,
+            top + (o.fish ?? 1.3),
+            ax ? -0.3 : m - 0.5,
+            ax ? 0.3 : m + 0.5,
+            { t: ax ? [0.3, 0.1] : [0.1, 0.3] }
+          );
         }
         top += o.fish ?? 1.3;
         return;
@@ -184,7 +206,18 @@
       eave(K, y, X, Z, n[0] / 2, n[1] / 2, rise, C.roof, { up: o.up ?? 0.45 });
       for (const [side, kind, gw, x0 = 0] of G || [])
         K.at([0, 0, 0, { f: 0, l: -Math.PI / 2, r: Math.PI / 2 }[side]], () =>
-          gab(K, x0, y + 0.25, (side === 'f' ? Z : X) - 0.9, (side === 'f' ? n[1] : n[0]) / 2 - 0.4, gw, kind === 'curve' ? gw * 0.55 : gw * 0.82, C.gable ?? C.wall, C.roof, { curve: kind === 'curve', trim: C.trim })
+          gab(
+            K,
+            x0,
+            y + 0.25,
+            (side === 'f' ? Z : X) - 0.9,
+            (side === 'f' ? n[1] : n[0]) / 2 - 0.4,
+            gw,
+            kind === 'curve' ? gw * 0.55 : gw * 0.82,
+            C.gable ?? C.wall,
+            C.roof,
+            { curve: kind === 'curve', trim: C.trim }
+          )
         );
       y += gap;
     });
@@ -244,7 +277,13 @@
         ];
       // the four legs up to where the faces between them close, then one shaft
       const hw = y => read(low, y),
-        out = y => hw(y) + read(low.map(([yy, , t]) => [yy, t]), y) / 2;
+        out = y =>
+          hw(y) +
+          read(
+            low.map(([yy, , t]) => [yy, t]),
+            y
+          ) /
+            2;
       for (const sx of [-1, 1])
         for (const sz of [-1, 1])
           LMK.frame(
@@ -272,8 +311,17 @@
             return [-(33 + 3 * k) * Math.cos(Math.PI * u), y, out(3 + 33 * Math.sin(Math.PI * u)) - 0.6 + off];
           };
         for (let i = 0; i < N; i++) {
-          LMK.web(K, pt(i / N, 0, 0), pt((i + 1) / N, 0, 0), pt((i + 1) / N, 1, 0), pt(i / N, 1, 0), [0, 0, 1], OR, { pitch: 3.4, bar: 0.16 });
-          K.ink(OR).quadO(pt(i / N, 0, 0.3), pt((i + 1) / N, 0, 0.3), pt((i + 1) / N, 0.22, 0.3), pt(i / N, 0.22, 0.3), [0, 0, 1]);
+          LMK.web(K, pt(i / N, 0, 0), pt((i + 1) / N, 0, 0), pt((i + 1) / N, 1, 0), pt(i / N, 1, 0), [0, 0, 1], OR, {
+            pitch: 3.4,
+            bar: 0.16,
+          });
+          K.ink(OR).quadO(
+            pt(i / N, 0, 0.3),
+            pt((i + 1) / N, 0, 0.3),
+            pt((i + 1) / N, 0.22, 0.3),
+            pt(i / N, 0.22, 0.3),
+            [0, 0, 1]
+          );
         }
       });
       // the building under it
@@ -353,7 +401,8 @@
       four(K, () => {
         K.ink(RD).slab(-6.2, 6.2, 60.6, 69.4, 8.6, 9.6);
         K.ink(0x17181a, KIND.dark).rect(-5.4, 61.6, 5.4, 68.4, 9.8);
-        for (const x of [-3.9, -1.7, 1.7, 3.9]) K.lampInk(0xffb040, LAMP.night, 1.2).rect(x - 0.8, 62.8, x + 0.8, 67.2, 10);
+        for (const x of [-3.9, -1.7, 1.7, 3.9])
+          K.lampInk(0xffb040, LAMP.night, 1.2).rect(x - 0.8, 62.8, x + 0.8, 67.2, 10);
       });
       // the deck
       const d = box(0, 0, 17, 17);
@@ -403,7 +452,13 @@
       const NY = [8, 20, 32, 44, 56, 68, 80, 91];
       LMK.frame(
         K,
-        NY.map(y => Array.from({ length: 16 }, (_, j) => [env(y) * Math.cos((j / 16) * TAU), y, env(y) * Math.sin((j / 16) * TAU)])),
+        NY.map(y =>
+          Array.from({ length: 16 }, (_, j) => [
+            env(y) * Math.cos((j / 16) * TAU),
+            y,
+            env(y) * Math.sin((j / 16) * TAU),
+          ])
+        ),
         RD,
         { pitch: i => (TAU * env((NY[i] + NY[i + 1]) / 2)) / 16, bar: 0.13, mode: LATTICE.x, chord: 0 }
       );
@@ -523,7 +578,9 @@
       for (const sx of [-1, 1])
         for (const sz of [-1, 1])
           K.ink(GR).loft(
-            [...prof, [254, 27]].map(([y, hw], i) => ({ pts: sq(i === 6 ? 3 : PW / 2, y, i === 6 ? 3 : PW / 2, sx * (hw - PW / 2), sz * (hw - PW / 2)) })),
+            [...prof, [254, 27]].map(([y, hw], i) => ({
+              pts: sq(i === 6 ? 3 : PW / 2, y, i === 6 ? 3 : PW / 2, sx * (hw - PW / 2), sz * (hw - PW / 2)),
+            })),
             { caps: 'front', crease: 25 }
           );
       three(K, () => {
@@ -533,10 +590,30 @@
             rows = Math.max(1, Math.round((y1 - y0) / 11.5)),
             p = (x, y, h) => [x, y, h];
           // the wall between the piers
-          panes(K, p(-(h0 - PW), y0, h0 - 3), p(h0 - PW, y0, h0 - 3), p(h1 - PW, y1, h1 - 3), p(-(h1 - PW), y1, h1 - 3), [0, 0, 1], rows, 8, { tint: TINT, pw: 0.7, gap: 0.22 });
+          panes(
+            K,
+            p(-(h0 - PW), y0, h0 - 3),
+            p(h0 - PW, y0, h0 - 3),
+            p(h1 - PW, y1, h1 - 3),
+            p(-(h1 - PW), y1, h1 - 3),
+            [0, 0, 1],
+            rows,
+            8,
+            { tint: TINT, pw: 0.7, gap: 0.22 }
+          );
           // a pier's own windows
           for (const s of [-1, 1])
-            panes(K, p(s * (h0 - PW / 2) - 4.4, y0, h0), p(s * (h0 - PW / 2) + 4.4, y0, h0), p(s * (h1 - PW / 2) + 4.4, y1, h1), p(s * (h1 - PW / 2) - 4.4, y1, h1), [0, 0, 1], rows, 2, { tint: TINT, pw: 0.5, gap: 0.3 });
+            panes(
+              K,
+              p(s * (h0 - PW / 2) - 4.4, y0, h0),
+              p(s * (h0 - PW / 2) + 4.4, y0, h0),
+              p(s * (h1 - PW / 2) + 4.4, y1, h1),
+              p(s * (h1 - PW / 2) - 4.4, y1, h1),
+              [0, 0, 1],
+              rows,
+              2,
+              { tint: TINT, pw: 0.5, gap: 0.3 }
+            );
         }
       });
       // the head steps in
@@ -648,7 +725,8 @@
         // a balcony's rail, the plaster between the posts, the brackets under the eaves
         if (i) B.band(K, box(0, 0, w + 1.5, w + 1.5), y + 0.2, 0.75, DK, 0);
         three(K, () => {
-          for (const x of [-w / 3, 0, w / 3]) K.ink(x ? PL : DK).rect(x - w / 9, y + (i ? 1.1 : 0.6), x + w / 9, y + hh - 1.1, w / 2 + 0.15);
+          for (const x of [-w / 3, 0, w / 3])
+            K.ink(x ? PL : DK).rect(x - w / 9, y + (i ? 1.1 : 0.6), x + w / 9, y + hh - 1.1, w / 2 + 0.15);
         });
         B.band(K, b, y + hh - 0.9, 0.9, DK, 0.9);
         y += hh;
@@ -682,9 +760,37 @@
           12.5,
           [
             [33.5, 29.5, 5.2],
-            [32.3, 28.3, 4.4, [['f', 'tri', 4.4, -7.5], ['f', 'tri', 4.4, 7.5], ['l', 'tri', 5.6], ['r', 'tri', 5.6]]],
-            [25.6, 21.7, 4.4, [['f', 'tri', 6], ['l', 'curve', 4], ['r', 'curve', 4]]],
-            [19.7, 15.8, 4, [['f', 'curve', 4.2], ['l', 'tri', 3.6], ['r', 'tri', 3.6]]],
+            [
+              32.3,
+              28.3,
+              4.4,
+              [
+                ['f', 'tri', 4.4, -7.5],
+                ['f', 'tri', 4.4, 7.5],
+                ['l', 'tri', 5.6],
+                ['r', 'tri', 5.6],
+              ],
+            ],
+            [
+              25.6,
+              21.7,
+              4.4,
+              [
+                ['f', 'tri', 6],
+                ['l', 'curve', 4],
+                ['r', 'curve', 4],
+              ],
+            ],
+            [
+              19.7,
+              15.8,
+              4,
+              [
+                ['f', 'curve', 4.2],
+                ['l', 'tri', 3.6],
+                ['r', 'tri', 3.6],
+              ],
+            ],
             [15.8, 11.8, 4],
           ],
           C,
@@ -734,9 +840,35 @@
           14.85,
           [
             [26, 20, 4.6],
-            [24.6, 18.6, 4.1, [['f', 'curve', 3.4], ['l', 'tri', 6.4], ['r', 'tri', 6.4]]],
-            [21, 15.4, 3.9, [['f', 'tri', 3.6, -5], ['f', 'tri', 3.6, 5]]],
-            [17, 12, 3.7, [['f', 'curve', 4.6], ['l', 'tri', 3.2], ['r', 'tri', 3.2]]],
+            [
+              24.6,
+              18.6,
+              4.1,
+              [
+                ['f', 'curve', 3.4],
+                ['l', 'tri', 6.4],
+                ['r', 'tri', 6.4],
+              ],
+            ],
+            [
+              21,
+              15.4,
+              3.9,
+              [
+                ['f', 'tri', 3.6, -5],
+                ['f', 'tri', 3.6, 5],
+              ],
+            ],
+            [
+              17,
+              12,
+              3.7,
+              [
+                ['f', 'curve', 4.6],
+                ['l', 'tri', 3.2],
+                ['r', 'tri', 3.2],
+              ],
+            ],
             [14.4, 9.8, 3.8],
           ],
           C,
@@ -781,7 +913,18 @@
           for (let f = 0; f < floors; f++) {
             const y0 = y + f * fh;
             B.band(K, b, y0 + fh * 0.58, fh * 0.42, WH, 0.2);
-            wins(K, b, 'flr', y0 + fh * 0.18, y0 + fh * 0.9, 1, Math.round((b[1] - b[0]) / 2.6), last && f ? 1.6 : 1, last && f ? 1.5 : 1.1, { off: last && f ? 0.45 : 0.2, side: Math.round((b[3] - b[2]) / 2.6) });
+            wins(
+              K,
+              b,
+              'flr',
+              y0 + fh * 0.18,
+              y0 + fh * 0.9,
+              1,
+              Math.round((b[1] - b[0]) / 2.6),
+              last && f ? 1.6 : 1,
+              last && f ? 1.5 : 1.1,
+              { off: last && f ? 0.45 : 0.2, side: Math.round((b[3] - b[2]) / 2.6) }
+            );
           }
           if (last) B.band(K, b, y + fh - 0.1, 0.5, 0x2b2825, 1);
         },
@@ -790,8 +933,26 @@
         stone(K, 0, 0, 12.4, 10.6, 0, 11, 7, ST);
         // (the gables' walls are white: the keep's own colour is its boards')
         const T = [
-          [26.4, 22.6, 7.6, [['f', 'tri', 8.2], ['l', 'tri', 4], ['r', 'tri', 4]]],
-          [19, 16, 6.6, [['f', 'tri', 3.6], ['l', 'tri', 6], ['r', 'tri', 6]]],
+          [
+            26.4,
+            22.6,
+            7.6,
+            [
+              ['f', 'tri', 8.2],
+              ['l', 'tri', 4],
+              ['r', 'tri', 4],
+            ],
+          ],
+          [
+            19,
+            16,
+            6.6,
+            [
+              ['f', 'tri', 3.6],
+              ['l', 'tri', 6],
+              ['r', 'tri', 6],
+            ],
+          ],
           [13, 11, 5.4],
         ];
         keep(K, 11, T, C, { ...o, top: 5.2, fish: 0.9, ridge: 'z', dress: dress(2) });
@@ -802,7 +963,15 @@
           K,
           8.5,
           [
-            [18, 15.6, 7, [['f', 'tri', 4.6], ['r', 'tri', 4]]],
+            [
+              18,
+              15.6,
+              7,
+              [
+                ['f', 'tri', 4.6],
+                ['r', 'tri', 4],
+              ],
+            ],
             [11.4, 9.6, 5],
           ],
           C,
@@ -835,10 +1004,13 @@
         B.face(K, lo, s, W => {
           const n = s === 'f' ? 7 : 6,
             bay = W / n;
-          for (let i = 0; i <= n; i++) K.ink(WD).slab(-W / 2 + i * bay - 0.55, -W / 2 + i * bay + 0.55, 2, 15, 0, 0.3, { skip: '-y' });
+          for (let i = 0; i <= n; i++)
+            K.ink(WD).slab(-W / 2 + i * bay - 0.55, -W / 2 + i * bay + 0.55, 2, 15, 0, 0.3, { skip: '-y' });
           K.ink(WD).slab(-W / 2, W / 2, 13.6, 15, 0, 0.5);
           K.slab(-W / 2, W / 2, 8.6, 9.5, 0, 0.3);
-          for (let i = 0; i < n; i++) if (s === 'f' && Math.abs(i - 3) < 2) K.ink(RD).rect(-W / 2 + i * bay + 1.1, 2, -W / 2 + (i + 1) * bay - 1.1, 8.6, 0.16);
+          for (let i = 0; i < n; i++)
+            if (s === 'f' && Math.abs(i - 3) < 2)
+              K.ink(RD).rect(-W / 2 + i * bay + 1.1, 2, -W / 2 + (i + 1) * bay - 1.1, 8.6, 0.16);
         });
       eave(K, 15, 33.5, 30.2, 22, 18.75, 5.6, RF, { up: 0.9 });
       // the bowed gable in the lower roof, a window under it
@@ -849,7 +1021,8 @@
         B.face(K, up, s, W => {
           const n = s === 'f' ? 7 : 6,
             bay = W / n;
-          for (let i = 0; i <= n; i++) K.ink(WD).slab(-W / 2 + i * bay - 0.45, -W / 2 + i * bay + 0.45, 19, 28, 0, 0.3, { skip: '-y' });
+          for (let i = 0; i <= n; i++)
+            K.ink(WD).slab(-W / 2 + i * bay - 0.45, -W / 2 + i * bay + 0.45, 19, 28, 0, 0.3, { skip: '-y' });
           K.ink(WD).slab(-W / 2, W / 2, 26, 28, 0, 0.8);
         });
       // the great hipped roof: its ridge a quarter of its eaves
@@ -865,7 +1038,8 @@
         ],
       });
       K.ink(0x4a4e51).slab(-7.6, 7.6, 46, 47, -0.6, 0.6);
-      for (const s of [-1, 1]) K.ink(GD, KIND.metal).slab(s * 7.2 - 0.7, s * 7.2 + 0.7, 46.6, 48.7, -0.5, 0.5, { t: [0.4, 0.2] });
+      for (const s of [-1, 1])
+        K.ink(GD, KIND.metal).slab(s * 7.2 - 0.7, s * 7.2 + 0.7, 46.6, 48.7, -0.5, 0.5, { t: [0.4, 0.2] });
     },
   });
 
@@ -904,7 +1078,18 @@
               y1 = 3 + ((r + 1) * (YT - 5)) / N,
               e0 = edge(y0),
               e1 = edge(y1);
-            for (const s of [-1, 1]) panes(K, [6, y0, s * T], [e0 - 2.5, y0, s * T], [e1 - 2.5, y1, s * T], [6, y1, s * T], [0, 0, s], 1, Math.max(1, Math.round((e0 - 8) / 9)), o);
+            for (const s of [-1, 1])
+              panes(
+                K,
+                [6, y0, s * T],
+                [e0 - 2.5, y0, s * T],
+                [e1 - 2.5, y1, s * T],
+                [6, y1, s * T],
+                [0, 0, s],
+                1,
+                Math.max(1, Math.round((e0 - 8) / 9)),
+                o
+              );
             panes(K, [e0, y0, T - 1], [e0, y0, 1 - T], [e1, y1, 1 - T], [e1, y1, T - 1], [1, 0.27, 0], 1, 2, o);
           }
         });
@@ -913,7 +1098,13 @@
         const r = 21 - i * 1.7,
           y = YT + i * 4.2;
         LMK.drum(K, 0, 0, y, r, 4.2, 16, BL);
-        LMK.glazed(K, 0, 0, y + 0.8, y + 3.6, r * Math.cos(Math.PI / 16), r * Math.cos(Math.PI / 16), 16, 3, { tint: TINT, off: 0.4, pw: 0.86, a0: -Math.PI / 16, a1: TAU - Math.PI / 16 });
+        LMK.glazed(K, 0, 0, y + 0.8, y + 3.6, r * Math.cos(Math.PI / 16), r * Math.cos(Math.PI / 16), 16, 3, {
+          tint: TINT,
+          off: 0.4,
+          pw: 0.86,
+          a0: -Math.PI / 16,
+          a1: TAU - Math.PI / 16,
+        });
       }
       LMK.cone(K, 0, 0, YT + 33.6, 6, 6.4, 8, 0x9aa9b4);
     },
@@ -959,10 +1150,23 @@
         // the lines up it: a pier at every corner — it stands over the body's roof —, two up the middle of the front
         K.ink(WH);
         for (const sx of [-1, 1]) {
-          for (const sz of [-1, 1]) K.slab(x + sx * (w / 2 - 0.9) - 1.7, x + sx * (w / 2 - 0.9) + 1.7, 24, y1 + 5, z + sz * (d / 2 - 0.9) - 1.7, z + sz * (d / 2 - 0.9) + 1.7);
+          for (const sz of [-1, 1])
+            K.slab(
+              x + sx * (w / 2 - 0.9) - 1.7,
+              x + sx * (w / 2 - 0.9) + 1.7,
+              24,
+              y1 + 5,
+              z + sz * (d / 2 - 0.9) - 1.7,
+              z + sz * (d / 2 - 0.9) + 1.7
+            );
           K.slab(x + sx * w * 0.1 - 0.8, x + sx * w * 0.1 + 0.8, 24, y1 + 2.4, z + d / 2 - 0.4, z + d / 2 + 1);
         }
-        for (const [bb, y] of [[b, y1], [b2, y2], [b3, y3]]) B.band(K, bb, y - 1.2, 1.4, WH, 0.5);
+        for (const [bb, y] of [
+          [b, y1],
+          [b2, y2],
+          [b3, y3],
+        ])
+          B.band(K, bb, y - 1.2, 1.4, WH, 0.5);
       };
       LMK.mass(K, pod, 0, 24, GY);
       LMK.curtain(K, pod, 'flr', 3, 22, 20, 6.3, { tint: 0x27415c, pw: 0.9, gap: 0.3, off: 0.3, side: 6 });
@@ -1010,7 +1214,11 @@
       K.at([-10, 0, 0], () => {
         K.loft(
           ys.map(y => ({
-            pts: Array.from({ length: 16 }, (_, j) => [read(A, y) * Math.cos(((j + 0.5) / 16) * TAU), y, read(Z, y) * Math.sin(((j + 0.5) / 16) * TAU)]),
+            pts: Array.from({ length: 16 }, (_, j) => [
+              read(A, y) * Math.cos(((j + 0.5) / 16) * TAU),
+              y,
+              read(Z, y) * Math.sin(((j + 0.5) / 16) * TAU),
+            ]),
           })),
           {
             caps: 'front',
@@ -1044,7 +1252,12 @@
         CX = 52.3,
         g = { tint: TINT, off: 0.75, pw: 0.84, gap: 0.42 },
         // the glass of the sides one sees: k faces of n
-        glaze = (x, z, y0, y1, r, n, k) => LMK.glazed(K, x, z, y0, y1, r * Math.cos(Math.PI / n), r * Math.cos(Math.PI / n), k, 8, { ...g, a0: Math.PI / 2 - (k / n) * Math.PI, a1: Math.PI / 2 + (k / n) * Math.PI });
+        glaze = (x, z, y0, y1, r, n, k) =>
+          LMK.glazed(K, x, z, y0, y1, r * Math.cos(Math.PI / n), r * Math.cos(Math.PI / n), k, 8, {
+            ...g,
+            a0: Math.PI / 2 - (k / n) * Math.PI,
+            a1: Math.PI / 2 + (k / n) * Math.PI,
+          });
       LMK.mass(K, box(0, 8, 124, 50), 0, 20, 0xaab1b6);
       LMK.curtain(K, box(0, 8, 124, 50), 'f', 3, 18, 14, 7.5, { tint: TINT, off: 0.5 });
       for (const s of [-1, 1]) {
@@ -1062,7 +1275,8 @@
         LMK.drum(K, x, 0, 360, 9.6, 18.6, 12, SS, { r1: 5.2 });
         // the pinnacle: its rings, the ball, the needle
         K.ink(0xc6ccd1, KIND.metal).cyl([x, 378.6, 0], [x, 432, 0], 3.1, 1, 8, false);
-        for (const y of [386, 395, 404, 413]) K.cyl([x, y, 0], [x, y + 1.6, 0], 3.6 - (y - 386) * 0.05, 3.5 - (y - 386) * 0.05, 8);
+        for (const y of [386, 395, 404, 413])
+          K.cyl([x, y, 0], [x, y + 1.6, 0], 3.6 - (y - 386) * 0.05, 3.5 - (y - 386) * 0.05, 8);
         LMK.ball(K, x, 433.5, 0, 2.2, null, 8, 5);
         K.cyl([x, 435, 0], [x, 451.9, 0], 0.6, 0.12, 5);
         // the smaller tower against it
@@ -1137,7 +1351,15 @@
         // its trees
         for (let i = 0; i < 9; i++) {
           const x = -150 + i * 30 + (i % 2) * 6;
-          K.ink(i % 3 ? 0x4c7a42 : 0x5d8a4c).slab(x - 9, x + 9, 200.6, 207 - (i % 2), -9 + (i % 3) * 3, 5 + (i % 3) * 3, { t: [3, 3] });
+          K.ink(i % 3 ? 0x4c7a42 : 0x5d8a4c).slab(
+            x - 9,
+            x + 9,
+            200.6,
+            207 - (i % 2),
+            -9 + (i % 3) * 3,
+            5 + (i % 3) * 3,
+            { t: [3, 3] }
+          );
         }
       });
     },
@@ -1239,7 +1461,12 @@
       for (const z of [-ZT, ZT]) LMK.cable(K, [-250, 116, z], [250, 116, z], 66, ST, { n: 20, r: 0.6, deck: Y1 });
       K.ink(0x8e959a).slab(-575, 575, Y1 - 0.9, Y1 + 0.7, -ZT - 1, ZT + 1);
       K.slab(-575, 575, Y0 - 0.9, Y0 + 0.5, -ZT, ZT);
-      for (const s of [-1, 1]) LMK.web(K, [-575, Y0, s * ZT], [575, Y0, s * ZT], [575, Y1, s * ZT], [-575, Y1, s * ZT], [0, 0, s], ST, { pitch: 11, bar: 0.12, mode: LATTICE.panel });
+      for (const s of [-1, 1])
+        LMK.web(K, [-575, Y0, s * ZT], [575, Y0, s * ZT], [575, Y1, s * ZT], [-575, Y1, s * ZT], [0, 0, s], ST, {
+          pitch: 11,
+          bar: 0.12,
+          mode: LATTICE.panel,
+        });
     },
   });
 
@@ -1264,7 +1491,8 @@
           R.push(r);
         };
       K.ink(0x9c9a94).slab(-333, 333, YD - 2.2, YD, -18.75, 18.75);
-      for (const x of [-296, -232, -104, 96, 224, 296]) K.ink(CON).slab(x - 3, x + 3, 0, YD - 2.2, -14, 14, { skip: '-y', t: [0.6, 3] });
+      for (const x of [-296, -232, -104, 96, 224, 296])
+        K.ink(CON).slab(x - 3, x + 3, 0, YD - 2.2, -14, 14, { skip: '-y', t: [0.6, 3] });
       for (const s of [-1, 1]) K.ink(CON).slab(s * 329 - 4, s * 329 + 4, 0, YD - 2.2, -18.75, 18.75, { skip: '-y' });
       // the body: the tail, three arches that dive into the deck at the piers, the neck
       for (const [x, y, r] of [
@@ -1287,7 +1515,8 @@
             x = a + ((b - a) * i) / n;
           add(x, y, 2.3);
           // the hangers
-          if (y > YD + 6) for (const z of [-1, 1]) K.ink(0xd9dcdc).cyl([x, y, z * 1.6], [x, YD, z * 5.5], 0.16, 0.16, 3, false);
+          if (y > YD + 6)
+            for (const z of [-1, 1]) K.ink(0xd9dcdc).cyl([x, y, z * 1.6], [x, YD, z * 5.5], 0.16, 0.16, 3, false);
         }
       }
       for (const [x, y, r] of [
@@ -1347,7 +1576,13 @@
         SH = 0xcdc9be,
         // a triangle with its corners cut off
         tri = (r, y) =>
-          [0, 1, 2].flatMap(i => [-0.24, 0.24].map(d => [r * Math.cos(Math.PI / 2 + (i * TAU) / 3 + d), y, r * Math.sin(Math.PI / 2 + (i * TAU) / 3 + d)]));
+          [0, 1, 2].flatMap(i =>
+            [-0.24, 0.24].map(d => [
+              r * Math.cos(Math.PI / 2 + (i * TAU) / 3 + d),
+              y,
+              r * Math.sin(Math.PI / 2 + (i * TAU) / 3 + d),
+            ])
+          );
       K.ink(SH).loft([{ pts: tri(26.5, 0) }, { pts: tri(26.5, 3.2) }], { caps: 'front', crease: 1 });
       K.ink(MB).loft([{ pts: tri(18, 3.2) }, { pts: tri(17, 9) }], { caps: 'front', crease: 1 });
       LMK.drum(K, 0, 0, 9, 8.4, 2.6, 16, SH);
@@ -1358,7 +1593,13 @@
           K.ink(SH).slab(4.4, 7.2, 56, 58.4, -1.1, 1.1);
           K.ink(SH).slab(7.9, 8.3, 12, 54, -0.45, 0.45);
           // the angel, a wreath in her hands, her wings up
-          LMK.figure(K, 5.8, 58.4, 0, 6.6, MB, { arms: [[0.5, -0.5, 1], [-0.5, -0.5, 1]], turn: Math.PI / 2 });
+          LMK.figure(K, 5.8, 58.4, 0, 6.6, MB, {
+            arms: [
+              [0.5, -0.5, 1],
+              [-0.5, -0.5, 1],
+            ],
+            turn: Math.PI / 2,
+          });
           for (const s of [-1, 1])
             K.ink(MB).prism(
               s > 0
@@ -1498,14 +1739,25 @@
               [0.45, h * 0.3],
               [1, h],
             ],
-            g = [b[0] + (ridge === 'x' ? 0.3 : 0), b[1] - (ridge === 'x' ? 0.3 : 0), b[2] + (ridge === 'z' ? 0.3 : 0), b[3] - (ridge === 'z' ? 0.3 : 0)];
+            g = [
+              b[0] + (ridge === 'x' ? 0.3 : 0),
+              b[1] - (ridge === 'x' ? 0.3 : 0),
+              b[2] + (ridge === 'z' ? 0.3 : 0),
+              b[3] - (ridge === 'z' ? 0.3 : 0),
+            ];
           B.roof(K, g, y - 0.35, pr, GN, { gable: true, wall: GN, ov: 1.3, ovg: 0.5, ridge });
           B.roof(K, b, y, pr, RF, { gable: true, wall: PED, ov: 0.7, ovg: 0.5, ridge });
           // the horn on each gable's point
           for (const s of [-1, 1]) {
             const e = ridge === 'x' ? [s > 0 ? b[1] : b[0], 0] : [0, s > 0 ? b[3] : b[2]];
             if (ridge === 'z' && s < 0) continue;
-            K.ink(GD, KIND.metal).cyl([e[0] + (ridge === 'x' ? s * 0.4 : 0), y + h - 0.2, e[1] + (ridge === 'z' ? 0.4 : 0)], [e[0] + (ridge === 'x' ? s * 1.6 : 0), y + h + 2.6, e[1] + (ridge === 'z' ? 1.6 : 0)], 0.22, 0.04, 4);
+            K.ink(GD, KIND.metal).cyl(
+              [e[0] + (ridge === 'x' ? s * 0.4 : 0), y + h - 0.2, e[1] + (ridge === 'z' ? 0.4 : 0)],
+              [e[0] + (ridge === 'x' ? s * 1.6 : 0), y + h + 2.6, e[1] + (ridge === 'z' ? 1.6 : 0)],
+              0.22,
+              0.04,
+              4
+            );
           }
         },
         spire = (x, y, k) => {
@@ -1553,7 +1805,16 @@
       B.walls(K, hall, 2.4, 10.6, WL);
       wins(K, hall, 'flr', 4, 10, 1, 16, 1.5, 4.4, { frame: WH, fw: 0.3, side: 3 });
       // the verandah: its columns and its skirt of roof
-      B.columns(K, Array.from({ length: 18 }, (_, i) => -29.6 + (i * 59.2) / 17), 10.6, 2.4, 8, 0.36, WH, { n: 6 });
+      B.columns(
+        K,
+        Array.from({ length: 18 }, (_, i) => -29.6 + (i * 59.2) / 17),
+        10.6,
+        2.4,
+        8,
+        0.36,
+        WH,
+        { n: 6 }
+      );
       eave(K, 8, 31.8, 12, 29, 7, 2.7, RF, { up: 0.3 });
       // the hall's roofs, stepping up to the middle
       roof(box(0, 0, 58, 14), 10.6, 6, 'x');
@@ -1619,7 +1880,9 @@
         gal = (b, y, h = 4.6) => {
           const ax = b[1] - b[0] > b[3] - b[2] ? RIB.x : RIB.z;
           K.ribs(SS, 2.6, ax, 0.9).slab(b[0], b[1], y, y + h, b[2], b[3]);
-          K.ink(DK).slab(b[0] - 0.7, b[1] + 0.7, y + h, y + h + 2.6, b[2] - 0.7, b[3] + 0.7, { t: ax === RIB.x ? [0.4, (b[3] - b[2]) * 0.34] : [(b[1] - b[0]) * 0.34, 0.4] });
+          K.ink(DK).slab(b[0] - 0.7, b[1] + 0.7, y + h, y + h + 2.6, b[2] - 0.7, b[3] + 0.7, {
+            t: ax === RIB.x ? [0.4, (b[3] - b[2]) * 0.34] : [(b[1] - b[0]) * 0.34, 0.4],
+          });
         },
         // the four galleries of a square hx by hz (half-sizes) about (0, cz)
         round = (hx, hz, cz, y, wd, h) => {
@@ -1920,7 +2183,9 @@
       );
       // the pavilion: its floor, the columns, the statue on her lotus, the three roofs
       LMK.drum(K, PX, PZ, HY - 2, 20, 4.4, 8, 0xd6d0c0);
-      ring(16, 15.4, (x, z) => K.ink(BZ).cyl([PX + x, HY + 2.4, PZ + z], [PX + x, HY + 40.4, PZ + z], 1.15, 1.05, 6, false));
+      ring(16, 15.4, (x, z) =>
+        K.ink(BZ).cyl([PX + x, HY + 2.4, PZ + z], [PX + x, HY + 40.4, PZ + z], 1.15, 1.05, 6, false)
+      );
       LMK.drum(K, PX, PZ, HY + 2.4, 6.4, 2.4, 10, BZ, { r1: 7.4 });
       LMK.figure(K, PX, HY + 4.8, PZ, 27.8, 0x9c7c44);
       LMK.drum(K, PX, PZ, HY + 39.6, 17, 1.4, 8, BZ);
@@ -2014,7 +2279,10 @@
           prang(K, x, z, sc(C, k, 1.5), AN, { cut: 0.3 });
           LMK.hole(K, x, 1.5 + 7.6 * k, 3.4 * k, 7 * k, 'pointed', z + 10.6 * k + 0.2, 0x2f2c28);
           // the stair up to its door
-          K.ink(0x5d5952).slab(x - 2.4 * k, x + 2.4 * k, 1.5, 1.5 + 7.4 * k, z + 12 * k, z + 21 * k, { t: [0, 4.4 * k], skip: '-z' });
+          K.ink(0x5d5952).slab(x - 2.4 * k, x + 2.4 * k, 1.5, 1.5 + 7.4 * k, z + 12 * k, z + 21 * k, {
+            t: [0, 4.4 * k],
+            skip: '-z',
+          });
         };
       LMK.mass(K, box(0, -18, 112, 104), 0, 1.5, 0x7d786e);
       candi(0, 6, 1);

@@ -766,7 +766,7 @@ const COUNTRY = (() => {
       if (s.made.village && Math.abs(s.x0 + LEN / 2 - cx) < 600) s.made.village.tick(dt);
     }
     const tanH = Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect;
-    drive(dt, cx, CAM.mode === 'high' && TRAIN.st.v < 1 ? 0 : TRAIN.st.v, (cam.position.z - 10) * tanH);
+    drive(dt, cx, CAM.mode !== 'cruise' && TRAIN.st.v < 1 ? 0 : TRAIN.st.v, (cam.position.z - 10) * tanH);
     return budget;
   }
 

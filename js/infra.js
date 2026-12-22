@@ -61,6 +61,8 @@ const INFRA = (() => {
     if (!fresh) TPL.set(key, t);
     return t;
   }
+  /* a template that will not be asked for soon (a landmark whose city is behind): built anew if it is */
+  const release = (name, variant = '') => TPL.delete(name + '|' + variant);
   /* o = { variant, livery, seed } */
   /* where tracks end in a row of things laid along the line: row = [{ def, variant, x0, x1, joinPrev, joinNext }]
      (join…: it stands end to end with its neighbour). A def with `tracks(variant)` → { w, e } says which tracks
@@ -211,6 +213,7 @@ const INFRA = (() => {
     stopKind,
     stopAt,
     template,
+    release,
     DEFS,
     TPL,
     names: () => Object.keys(DEFS),

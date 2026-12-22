@@ -3,7 +3,7 @@
 
 Run it in Docker (tools/build_world.ps1): needs numpy, scipy, pillow, pyshp. Sources are downloaded once into
 data_src/ (git-ignored):
-  - GeoNames cities15000 + countryInfo + admin1 (CC BY 4.0)
+  - GeoNames cities15000 + countryInfo + admin1 + alternateNamesV2 (~190 MB) (CC BY 4.0)
   - Natural Earth 1:50m admin-0 countries, lakes, rivers (public domain)
   - Terrain tiles, terrarium encoding, zoom 4 (AWS open data; SRTM, ETOPO, GMTED and others)
 
@@ -11,7 +11,7 @@ The graph: cities >= 100k (suburbs merged into the big city they touch), a Gabri
 each edge routed over land with A* on a 0.1 degree grid (slope and altitude cost); the islands and continents it
 leaves apart are joined by the cheapest crossings: a bridge / tunnel up to BRIDGE_KM of water, a train ferry beyond.
 Nothing joins the hemispheres (no Bering link)."""
-import heapq, io, json, math, os, pickle, sys, urllib.request, zipfile
+import heapq, io, json, math, os, pickle, sys, unicodedata, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -60,7 +60,7 @@ def fetch(url, name):
 def fetch_all():
     log('sources')
     g = 'https://download.geonames.org/export/dump/'
-    for n in ['cities15000.zip', 'countryInfo.txt', 'admin1CodesASCII.txt']:
+    for n in ['cities15000.zip', 'countryInfo.txt', 'admin1CodesASCII.txt', 'alternateNamesV2.zip']:
         fetch(g + n, 'geonames/' + n)
     ne = 'https://naciscdn.org/naturalearth/50m/'
     for kind, n in [
@@ -293,6 +293,141 @@ SIMPLIFIED = set(
 )
 
 
+# what is spoken where, if not the first of GeoNames' languages of the country
+INDIA_STATE_LANG = {
+    '25': 'ta', '13': 'ml', '19': 'kn', '02': 'te', '40': 'te', '28': 'bn', '09': 'gu', '23': 'pa', '21': 'or',
+    '26': 'bn', '16': 'mr', '03': 'as',
+}
+BELGIUM_FRENCH = {'WAL'}
+# names that themselves end in the word for city (Japan: the four; China: two old towns)
+KEEP_SHI = {'四日市', '廿日市', '八日市', '野々市', '沙市', '津市'}
+# 'the city of', 'the district of', 'the municipality of' round a name
+WORDS_BEFORE = (
+    'Kota ', 'Kabupaten ', 'Lungsod ng ', 'Thành phố ', 'Thành Phố ', 'Ciudad de ', 'Cidade de ', 'Cidade da ',
+    'Bandar ', 'Mkoa wa ', 'ولاية ', 'مدينة ', 'مدینه ', 'محافظة ', 'قرية ', 'شعبية ', 'شهرستان ', 'استان ', 'شهر ',
+    'เทศบาลนคร', 'เทศบาลเมือง', 'อำเภอ', 'จังหวัด', 'ក្រុង',
+)  # fmt: skip
+WORDS_AFTER = (
+    ' उपमहानगरपालिका', ' महानगरपालिका', ' नगरपालिका', ' ജില്ല', ' উপজেলা', ' জেলা', ' шаары', 'မြို့',
+    '특별자치시', '직할시', '직할', '광역시', '특별시', '시', '읍',
+)  # fmt: skip
+# where the tagged names are wrong themselves (a district's, a Kurdish one, letters out of order)
+NAME_FIX = {
+    ('Phnom Penh', 'KH'): 'ភ្នំពេញ', ('Kunshan', 'CN'): '昆山', ('Sanandaj', 'IR'): 'سنندج',
+    ('Colombo', 'LK'): 'කොළඹ', ('Mohammedia', 'MA'): 'المحمدية', ('Al Khums', 'LY'): 'الخمس',
+    ('Al Ajaylat', 'LY'): 'العجيلات', ('Kaohsiung', 'TW'): '高雄',
+}  # fmt: skip
+
+
+def fold(s):
+    s = unicodedata.normalize('NFD', s.replace('ı', 'i').replace('ł', 'l').replace('đ', 'd').replace('Đ', 'D'))
+    return ''.join(ch for ch in s.lower() if ch.isalnum() or ch == ' ')
+
+
+def bare(n):
+    """a name without its vowel marks (Arabic script) and the words for 'city of' round it"""
+    n = ''.join(ch for ch in n if not (0x064B <= ord(ch) <= 0x0652 or ord(ch) in (0x0670, 0x200E, 0x200F)))
+    n = n.replace('\u0671', '\u0627').strip()
+    for w in WORDS_BEFORE:
+        if n.startswith(w) and len(n) - len(w) >= 2:
+            n = n[len(w) :]
+    for w in WORDS_AFTER:
+        if n.endswith(w) and len(n) - len(w) >= 2:
+            return n[: -len(w)]
+    return n
+
+
+def tagged_names(ids):
+    """{city id: {language: [(rank, name), …]}} for the ids: the preferred name first; none that is historic, slang
+    or a short form"""
+    out = {}
+    z = zipfile.ZipFile(os.path.join(SRC, 'geonames', 'alternateNamesV2.zip'))
+    with z.open('alternateNamesV2.txt') as raw:
+        for n, line in enumerate(raw):
+            f = line.decode('utf-8').rstrip('\r\n').split('\t')
+            gid = int(f[1])
+            if gid not in ids or not (2 <= len(f[2].split('-')[0]) <= 3):
+                continue
+            f += [''] * (8 - len(f))
+            if f[6] == '1' or f[7] == '1':
+                continue
+            rank = (f[4] != '1', f[5] == '1', '-' in f[2], n)
+            out.setdefault(gid, {}).setdefault(f[2].split('-')[0], []).append((rank, f[3].strip()))
+    for langs in out.values():
+        for lang in langs:
+            langs[lang].sort()
+    return out
+
+
+def country_langs():
+    out = {}
+    for line in open(os.path.join(SRC, 'geonames', 'countryInfo.txt'), encoding='utf-8'):
+        if line.startswith('#'):
+            continue
+        f = line.rstrip('\r\n').split('\t')
+        out[f[0]] = [l.split('-')[0] for l in f[15].split(',') if l]
+    return out
+
+
+def local_name(c, langs, spoken):
+    """the name in the language of the place, from the tagged names; '' where it is written as the name we have;
+    None if there is none"""
+    cc = c['cc']
+    if (c['name'], cc) in NAME_FIX:
+        return NAME_FIX[c['name'], cc]
+    sc = COUNTRY_SCRIPT.get(cc)
+    lang = (spoken.get(cc) or [''])[0]
+    if cc == 'IN':
+        lang = INDIA_STATE_LANG.get(c['adm1'], 'hi')
+        sc = {'mr': 'deva', 'as': 'beng'}.get(lang, INDIA_STATE_SCRIPT.get(c['adm1'], 'deva'))
+    elif cc == 'BE':
+        lang = 'fr' if c['adm1'] in BELGIUM_FRENCH else 'nl'
+    elif cc == 'CH':
+        lang = 'fr' if c['adm1'] in ('GE', 'VD', 'NE', 'JU') else 'de'
+    elif cc == 'ZA':
+        lang = 'en'
+    found = [(r, n) for r, n in langs.get(lang, []) if n and not any(ch in '(),،/;' for ch in n)]
+    if not sc:
+        return latin_name(c, [e for e in found if all(ord(ch) < 0x250 or 0x1E00 <= ord(ch) < 0x1F00 or ch in '’‘' for ch in e[1])])
+    names = [bare(n) for _, n in found]
+    names = [n for n in names if in_script(n, sc)]
+    if not names:
+        return None
+    if sc == 'han':
+        simp = lambda a: any(ch in SIMPLIFIED for ch in a)
+        kana = lambda a: any(0x3040 <= ord(ch) <= 0x30FF for ch in a)
+        if cc == 'CN':
+            names.sort(key=lambda a: not simp(a))
+        else:
+            names.sort(key=lambda a: (kana(a) if cc == 'JP' else 0, simp(a)))
+        n = names[0]
+        if n not in KEEP_SHI or (cc == 'JP' and n == '津市'):
+            if len(n) > (1 if cc == 'JP' else 2) and n[-1] in '市鎮' or n == '東京都':
+                n = n[:-1]
+        return n
+    # (the article dropped in one of them: بصرة beside البصرة)
+    return 'ال' + names[0] if sc == 'arabic' and 'ال' + names[0] in names else names[0]
+
+
+def latin_name(c, found):
+    """in Latin letters too: Munich is München — but only another name, not a longer, a shorter or a plainer one"""
+    name = c['name']
+    if not found or any(n.lower() == name.lower() for _, n in found):
+        return ''
+    (rank, first), a = found[0], fold(name)
+    for n in (first, bare(first)):
+        b = fold(n)
+        if a.replace(' ', '') == b.replace(' ', ''):
+            marks = lambda s: sum(ord(ch) > 127 for ch in s)
+            return n if marks(n) > marks(name) else ''
+        if set(a.split()) <= set(b.split()) or set(b.split()) <= set(a.split()):
+            return ''
+    # (not the preferred one, and nothing like the name we have: a district's, an old one)
+    if rank[0] and edit(a, fold(first)) > 0.6 * len(a):
+        return ''
+    return first
+
+
 def load_cities():
     log('cities')
     z = zipfile.ZipFile(os.path.join(SRC, 'geonames', 'cities15000.zip'))
@@ -331,6 +466,15 @@ def load_cities():
         vec.append(v)
         rad.append(8 + 6 * math.log10(max(1.0, c['pop'] / 1e6)) + (6 if c['pop'] > 5e6 else 0))
     log('  ', len(rows), '>= 100k,', len(kept), 'after merging suburbs')
+    # their names as they are written there: the tagged ones; an untagged guess (above) only where there is none
+    tagged, spoken = tagged_names({c['gid'] for c in kept}), country_langs()
+    changed = 0
+    for c in kept:
+        n = local_name(c, tagged.get(c['gid'], {}), spoken)
+        if n is not None and n != c['nat']:
+            changed += 1
+            c['nat'] = n
+    log('  ', changed, 'native names from the tagged data')
     return kept
 
 

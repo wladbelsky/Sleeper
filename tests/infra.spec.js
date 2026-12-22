@@ -381,7 +381,8 @@ test('a city’s station: its units join, people are laid over a platform and co
       'm=none&i=station-cross:northern,station-city:northern,station-wide:northern,.station-people:northern&hour=12',
   });
   const r = await wp.eval(() => {
-    const [cross, city, wide, people] = SHOW.things,
+    // (a buffer stop at every end of its tracks beside them)
+    const [cross, city, wide, people] = SHOW.things.filter(t => !t.auto),
       bones = (t, re) =>
         t.mesh.userData.tpl.bones
           .map((b, i) => (re.test(b.name) ? t.mesh.userData.bones[i].sx : null))
@@ -492,7 +493,8 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.groups.freight.sort()).toEqual(
     ['container', 'grain', 'coal', 'oil', 'timber', 'cars', 'goods'].map(k => 'freight-' + k).sort()
   );
-  expect(r.groups.yard.length).toBe(3);
+  // (a station's throat with the yard's three)
+  expect(r.groups.yard.length).toBe(4);
   expect(r.groups.depot.length).toBe(5);
   expect(r.groups.border.sort()).toEqual(['border-post', 'gauge-shed']);
   expect(r.offices).toBe(10);

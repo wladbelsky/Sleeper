@@ -144,7 +144,10 @@
           for (let i = 0; i < N; i++) {
             const x0 = X(i),
               x1 = X(i + 1);
-            LMK.web(K, [x0, yb(x0), z], [x1, yb(x1), z], [x1, yt(x1), z], [x0, yt(x0), z], [0, 0, 1], ST, { pitch: (2 * S) / N, bar: 0.075 });
+            LMK.web(K, [x0, yb(x0), z], [x1, yb(x1), z], [x1, yt(x1), z], [x0, yt(x0), z], [0, 0, 1], ST, {
+              pitch: (2 * S) / N,
+              bar: 0.075,
+            });
             K.ink(ST).cyl([x0, yb(x0), z], [x1, yb(x1), z], 1.7, 1.7, 4, false);
             K.cyl([x0, yt(x0) - 1.5, z], [x1, yt(x1) - 1.5, z], 1.5, 1.5, 4, false);
             if (i) K.rect(x0 - 0.7, yb(x0), x0 + 0.7, yt(x0) - 1.5, z + 0.3);
@@ -198,7 +201,8 @@
       B.face(K, mid, 'f', () => {
         B.win(K, 0, 6.5, 9, 13, { arch: 'round', frame: RD, fw: 0.8, off: 0.2 });
         LMK.hole(K, 0, 0, 9, 5, null, 0.2, 0x2e2a26);
-        for (const x of [-8.6, 8.6]) for (const y of [7, 12.2, 17.4]) B.win(K, x, y, 2.3, 3.1, { frame: RD, fw: 0.4, off: 0.15 });
+        for (const x of [-8.6, 8.6])
+          for (const y of [7, 12.2, 17.4]) B.win(K, x, y, 2.3, 3.1, { frame: RD, fw: 0.4, off: 0.15 });
       });
       B.roof(K, mid, 25.6, P.mansard(6.5, 1.5), RF, { ov: -0.5 });
       // the clock tower at the western end, and the building beyond it
@@ -247,7 +251,15 @@
           K.ink(GOLD, KIND.metal).cyl([x, 32.3, 11], [x, 33.8, 11], 0.2, 0.05, 4, false);
         }
         LMK.drum(K, 0, 0, 24.6, 10, 5.6, 8, Y);
-        ring(8, 9.3, (x, z, a) => K.at([x, 25.4, z, -a + Math.PI / 2], () => B.win(K, 0, 0, 2.4, 3.6, { arch: 'round', frame: RD, fw: 0.35, off: 0.15 })), Math.PI / 8);
+        ring(
+          8,
+          9.3,
+          (x, z, a) =>
+            K.at([x, 25.4, z, -a + Math.PI / 2], () =>
+              B.win(K, 0, 0, 2.4, 3.6, { arch: 'round', frame: RD, fw: 0.35, off: 0.15 })
+            ),
+          Math.PI / 8
+        );
         LMK.drum(K, 0, 0, 30.2, 10.5, 0.8, 16, CR);
         LMK.dome(K, 0, 0, 31, 9.6, 8.4, 16, CU);
         LMK.drum(K, 0, 0, 39.2, 2, 1.8, 8, CU);
@@ -274,7 +286,11 @@
         Z = 12.4,
         top = x => {
           const a = Math.abs(x);
-          return a <= SP ? 46 - 2.5 * (a / SP) ** 2 : a <= T ? 43.5 + 30.5 * ((a - SP) / (T - SP)) ** 1.3 : 74 - 31 * ((a - T) / (A - T)) ** 0.85;
+          return a <= SP
+            ? 46 - 2.5 * (a / SP) ** 2
+            : a <= T
+              ? 43.5 + 30.5 * ((a - SP) / (T - SP)) ** 1.3
+              : 74 - 31 * ((a - T) / (A - T)) ** 0.85;
         },
         bot = x => {
           const d = Math.abs(Math.abs(x) - T);
@@ -293,11 +309,15 @@
           else K.ink(ST).rect(x0 - 0.5, bot(x0), x0 + 0.5, top(x0), z + 0.3);
           if (i === xs.length - 1) break;
           const x1 = xs[i + 1];
-          LMK.web(K, [x0, bot(x0), z], [x1, bot(x1), z], [x1, top(x1), z], [x0, top(x0), z], [0, 0, 1], ST, { pitch: (2 * T) / 18, bar: 0.07 });
+          LMK.web(K, [x0, bot(x0), z], [x1, bot(x1), z], [x1, top(x1), z], [x0, top(x0), z], [0, 0, 1], ST, {
+            pitch: (2 * T) / 18,
+            bar: 0.07,
+          });
           K.ink(ST).cyl([x0, bot(x0), z], [x1, bot(x1), z], 0.9, 0.9, 4, false);
           K.cyl([x0, top(x0) - 0.9, z], [x1, top(x1) - 0.9, z], 0.9, 0.9, 4, false);
         }
-      for (const s of [-1, 1]) for (const y of [52, 73]) K.ink(ST).cyl([s * T, y, -Z], [s * T, y, Z], 0.7, 0.7, 4, false);
+      for (const s of [-1, 1])
+        for (const y of [52, 73]) K.ink(ST).cyl([s * T, y, -Z], [s * T, y, Z], 0.7, 0.7, 4, false);
       K.ink(0x6c6e70).slab(-300, 300, DK, DK + 2.6, -11.6, 11.6);
       for (const s of [-1, 1]) {
         K.ink(CON).slab(s * T - 5, s * T + 5, 0, DK - 16, -16, 16, { skip: '-y', t: [1, 2.5] });
@@ -341,7 +361,11 @@
             return [r * Math.cos(a), r >= 118 && j >= 6 && j <= 14 ? Math.min(H, FY) : H, r * Math.sin(a)];
           }),
         })),
-        { caps: 'front', crease: 40, cell: (i, j) => void K.ink(j >= 6 && j < 14 && i < 5 ? (i < 4 ? PAVE : GRAN) : GRASS) }
+        {
+          caps: 'front',
+          crease: 40,
+          cell: (i, j) => void K.ink(j >= 6 && j < 14 && i < 5 ? (i < 4 ? PAVE : GRAN) : GRASS),
+        }
       );
       // the two curved walls: nearest each other under the mast, apart at the front and the back
       const xw = z => 40 + 110 * (z / 230) ** 2,
@@ -352,7 +376,14 @@
             const x = s * xw(z),
               t = yw(z),
               b = Math.max(0.2, Math.min(FY - 4, t - 8) - (z > 150 ? 8 : 0));
-            return { pts: [[x - 2, b, z], [x + 2, b, z], [x + 2, t, z], [x - 2, t, z]] };
+            return {
+              pts: [
+                [x - 2, b, z],
+                [x + 2, b, z],
+                [x + 2, t, z],
+                [x - 2, t, z],
+              ],
+            };
           }),
           { caps: 'both', crease: 1 }
         );
@@ -409,18 +440,60 @@
       LMK.mass(K, hot, 16, 58, 0xc3beb4);
       LMK.curtain(K, hot, 'flr', 17, 57, 8, 3.4, { tint: TINT, off: 0.3, side: 6 });
       // the legs and the shaft
-      ring(8, 1, (x, z) => K.ink(CON).cyl([x * 13.5, 0.4, z * 13.5], [x * 6.6, 46, z * 6.6], 1.6, 1.3, 6, false), Math.PI / 8);
+      ring(
+        8,
+        1,
+        (x, z) => K.ink(CON).cyl([x * 13.5, 0.4, z * 13.5], [x * 6.6, 46, z * 6.6], 1.6, 1.3, 6, false),
+        Math.PI / 8
+      );
       LMK.drum(K, 0, 0, 0, 6, 176, 16, CON);
       LMK.drum(K, 0, 0, 44, 8.6, 3, 16, CON);
       // the pod: its cone, three glazed floors, the hood over them
-      LMK.turned(K, 0, 0, 171, [[6, 0], [9, 5], [14.6, 10]], 24, AL);
+      LMK.turned(
+        K,
+        0,
+        0,
+        171,
+        [
+          [6, 0],
+          [9, 5],
+          [14.6, 10],
+        ],
+        24,
+        AL
+      );
       LMK.drum(K, 0, 0, 181, 15, 16.5, 24, AL);
       LMK.glazed(K, 0, 0, 181.8, 197, 15, 15, 24, 5, { tint: TINT, off: 0.3, pw: 0.84, gap: 0.3 });
-      LMK.turned(K, 0, 0, 197.5, [[15.6, 0], [15.6, 1.4], [10, 8], [5.4, 14]], 24, AL);
+      LMK.turned(
+        K,
+        0,
+        0,
+        197.5,
+        [
+          [15.6, 0],
+          [15.6, 1.4],
+          [10, 8],
+          [5.4, 14],
+        ],
+        24,
+        AL
+      );
       LMK.drum(K, 0, 0, 211, 5, 26, 12, CON);
       LMK.drum(K, 0, 0, 216.5, 8.2, 5.5, 16, AL);
       LMK.glazed(K, 0, 0, 217.3, 221.4, 8.2, 8.2, 16, 4.2, { tint: TINT, off: 0.3, pw: 0.84, gap: 0.2 });
-      LMK.turned(K, 0, 0, 222, [[8.6, 0], [8.6, 0.8], [4.6, 5]], 16, AL);
+      LMK.turned(
+        K,
+        0,
+        0,
+        222,
+        [
+          [8.6, 0],
+          [8.6, 0.8],
+          [4.6, 5],
+        ],
+        16,
+        AL
+      );
       // the crown of aerials and the mast
       for (const y of [237, 245]) LMK.drum(K, 0, 0, y, 6.2, 1.6, 12, MST);
       ring(6, 5.6, (x, z) => K.ink(MST).cyl([x, 237, z], [x, 246, z], 0.35, 0.35, 4, false));
@@ -458,14 +531,48 @@
         const r = 25 - i * 1.1,
           y = i * 4.5;
         prof.push([r + 1.3, y], [r + 1.3, y + 1.4], [r - 0.5, y + 1.4], [r - 0.5, y + 4.5]);
-        LMK.glazed(K, BX, 0, 13 + y + 1.6, 13 + y + 4.4, r - 0.5, r - 0.5, 34, 3, { a0: A0, a1: A1, tint: TINT, off: 0.15, pw: 0.66, gap: 0 });
+        LMK.glazed(K, BX, 0, 13 + y + 1.6, 13 + y + 4.4, r - 0.5, r - 0.5, 34, 3, {
+          a0: A0,
+          a1: A1,
+          tint: TINT,
+          off: 0.15,
+          pw: 0.66,
+          gap: 0,
+        });
       }
       LMK.turned(K, BX, 0, 13, prof, 28, CON);
       // the copper roof, the cabinet room's drum, its cap, the flagstaff
-      LMK.turned(K, BX, 0, 44.5, [[19.6, 0], [19.6, 1.2], [11.6, 9.4], [10.4, 10]], 28, CU);
+      LMK.turned(
+        K,
+        BX,
+        0,
+        44.5,
+        [
+          [19.6, 0],
+          [19.6, 1.2],
+          [11.6, 9.4],
+          [10.4, 10],
+        ],
+        28,
+        CU
+      );
       LMK.drum(K, BX, 0, 54.5, 9.6, 7.5, 20, CON);
       LMK.glazed(K, BX, 0, 55.4, 61.4, 9.6, 9.6, 20, 6, { a0: A0, a1: A1, tint: TINT, off: 0.15, pw: 0.7, gap: 0.05 });
-      LMK.turned(K, BX, 0, 62, [[10.6, 0], [10.6, 1.4], [7, 3.6], [2.4, 4.6], [0, 4.8]], 20, CU);
+      LMK.turned(
+        K,
+        BX,
+        0,
+        62,
+        [
+          [10.6, 0],
+          [10.6, 1.4],
+          [7, 3.6],
+          [2.4, 4.6],
+          [0, 4.8],
+        ],
+        20,
+        CU
+      );
       K.ink(0xdedede, KIND.metal).cyl([BX, 66.6, 0], [BX, 72, 0], 0.3, 0.12, 5);
       // Parliament House: a basement of granite, two storeys behind a colonnade, an attic
       const ph = box(39, 0, 96, 28),
@@ -478,9 +585,29 @@
       wins(K, ph, 'fr', 1.6, 6.4, 1, 23, 1.9, 2.8, { side: 6 });
       K.ink(0xc9c8c0).slab(-8, 86, 7, 8, 14, 17.4);
       K.slab(-8, 86, 19.4, 21, 14, 17.4);
-      B.columns(K, [...Array.from({ length: 8 }, (_, i) => -5.5 + i * 4.7), ...Array.from({ length: 8 }, (_, i) => 50.6 + i * 4.7)], 16.2, 8, 19.4, 0.75, 0xc4c3bb, { n: 6 });
+      B.columns(
+        K,
+        [
+          ...Array.from({ length: 8 }, (_, i) => -5.5 + i * 4.7),
+          ...Array.from({ length: 8 }, (_, i) => 50.6 + i * 4.7),
+        ],
+        16.2,
+        8,
+        19.4,
+        0.75,
+        0xc4c3bb,
+        { n: 6 }
+      );
       // the entrance in the middle: its steps, four columns, a block over them
-      K.ink(0xa9a8a0).prism([[0, 17.4], [0, 31], [8, 17.4]], 32, 46);
+      K.ink(0xa9a8a0).prism(
+        [
+          [0, 17.4],
+          [0, 31],
+          [8, 17.4],
+        ],
+        32,
+        46
+      );
       B.columns(K, [33.5, 37.2, 40.8, 44.5], 16.4, 8, 19.4, 0.85, 0xc4c3bb, { n: 6 });
       K.ink(ST).slab(31.5, 46.5, 21, 26.4, 12, 17.6);
     },
@@ -516,7 +643,10 @@
       K.ink(WH).slab(-34.5, 28.5, 9.4, 10.1, 29, 34.8);
       B.steps(K, -9, 3, 34.6, 0, 2.6, PALE);
       // the two domes of the prayer hall: over the mihrab and over the door from the courtyard
-      for (const [x, r] of [[-31, 3.3], [-7, 3.8]]) {
+      for (const [x, r] of [
+        [-31, 3.3],
+        [-7, 3.8],
+      ]) {
         LMK.mass(K, box(x, 0, r * 2.5, r * 2.5), 10.6, 13.6, WH);
         B.band(K, box(x, 0, r * 2.5, r * 2.5), 11.6, 0.7, RED, 0.2);
         LMK.drum(K, x, 0, 13.6, r * 1.08, 2.4, 8, WH);
@@ -580,7 +710,13 @@
           );
           // the soldier before the leaf
           LMK.mass(K, box(34, 0, 3, 3), 0, 3.4, 0xa9a394);
-          LMK.figure(K, 34, 3.4, 0, 7, 0x5c4a36, { arms: [[0.3, -1, 0.2], [-0.3, -1, 0.2]], turn: Math.PI / 2 });
+          LMK.figure(K, 34, 3.4, 0, 7, 0x5c4a36, {
+            arms: [
+              [0.3, -1, 0.2],
+              [-0.3, -1, 0.2],
+            ],
+            turn: Math.PI / 2,
+          });
         });
       // the turret and its dome
       LMK.drum(K, 0, 0, Y0 + H - 0.6, 5.6, 1, 14, CON);
@@ -626,14 +762,50 @@
       rock(-1, 0);
       rock(1, 2);
       // the town on the rock of the Casbah, the hill of Sidi M'Cid over the other
-      for (const [x, z, w, d, h] of [[-112, 26, 22, 16, 13], [-140, 30, 26, 18, 9], [-128, -14, 30, 24, 16], [-158, -4, 18, 30, 11], [-104, -40, 16, 20, 8], [-150, -44, 24, 18, 13]]) {
+      for (const [x, z, w, d, h] of [
+        [-112, 26, 22, 16, 13],
+        [-140, 30, 26, 18, 9],
+        [-128, -14, 30, 24, 16],
+        [-158, -4, 18, 30, 11],
+        [-104, -40, 16, 20, 8],
+        [-150, -44, 24, 18, 13],
+      ]) {
         LMK.mass(K, box(x, z, w, d), D, D + h, 0xe6dcc6);
-        wins(K, box(x, z, w, d), 'f', D + 1.5, D + h - 0.6, Math.max(1, Math.round((h - 2) / 3.2)), Math.round(w / 4), 1.3, 1.7, {});
+        wins(
+          K,
+          box(x, z, w, d),
+          'f',
+          D + 1.5,
+          D + h - 0.6,
+          Math.max(1, Math.round((h - 2) / 3.2)),
+          Math.round(w / 4),
+          1.3,
+          1.7,
+          {}
+        );
       }
-      LMK.hill(K, 140, -22, 32, 40, [[1, D], [0.7, D + 8], [0.3, D + 13], [0.1, D + 14]], 0x8c8a5c, { n: 10, seed: 1 });
+      LMK.hill(
+        K,
+        140,
+        -22,
+        32,
+        40,
+        [
+          [1, D],
+          [0.7, D + 8],
+          [0.3, D + 13],
+          [0.1, D + 14],
+        ],
+        0x8c8a5c,
+        { n: 10, seed: 1 }
+      );
       // the deck and its railing, the towers with their archways, the cables and the stays
       K.ink(0x6a6c6c).slab(-88, 88, D - 1.6, D, -3.2, 3.2);
-      for (const z of [-3.2, 3.2]) LMK.web(K, [-82, D, z], [82, D, z], [82, D + 2.6, z], [-82, D + 2.6, z], [0, 0, 1], IR, { pitch: 2.6, bar: 0.12 });
+      for (const z of [-3.2, 3.2])
+        LMK.web(K, [-82, D, z], [82, D, z], [82, D + 2.6, z], [-82, D + 2.6, z], [0, 0, 1], IR, {
+          pitch: 2.6,
+          bar: 0.12,
+        });
       for (const s of [-1, 1]) {
         const t = box(s * 85, 0, 5.4, 11);
         LMK.mass(K, t, D, D + 19.6, ST);
@@ -645,7 +817,8 @@
           LMK.stays(K, top, s * 78, s * 38, D + 1, z, 4, IR, 0.2);
         }
       }
-      for (const z of [-3.6, 3.6]) LMK.cable(K, [-85, D + 20.4, z], [85, D + 20.4, z], 17, IR, { n: 14, r: 0.3, deck: D + 0.5 });
+      for (const z of [-3.6, 3.6])
+        LMK.cable(K, [-85, D + 20.4, z], [85, D + 20.4, z], 17, IR, { n: 14, r: 0.3, deck: D + 0.5 });
     },
   });
 
@@ -679,7 +852,17 @@
         })
       );
       wins(K, hall, 'l', 3.4, 20, 1, 6, 7.4, 16.5, { arch: 'pointed', frame: TQ, fw: 0.7, off: 0.3, tint: DK });
-      B.roof(K, hall, 26.4, [[0.04, 0], [0.5, 7]], GRN, { ov: 0 });
+      B.roof(
+        K,
+        hall,
+        26.4,
+        [
+          [0.04, 0],
+          [0.5, 7],
+        ],
+        GRN,
+        { ov: 0 }
+      );
       B.walls(K, cl, 26.4, 42, ST);
       B.band(K, cl, 40.8, 1.2, TQ, 0.3);
       wins(K, cl, 'flr', 34.4, 40, 1, 18, 3, 5, { arch: 'pointed', tint: DK, side: 6 });
@@ -740,7 +923,10 @@
           sebka(K, -6.4, 6.4, 33, 44, 4, 4, LT, DK);
         });
       // what is left of the mosque's northern wall, either side of the tower
-      for (const s of [-1, 1]) K.ribs(0xb5805e, 1.1, RIB.y, 0.35).slab(Math.min(s * 12, s * 68), Math.max(s * 12, s * 68), Y0, 7.5, -12, -10, { skip: '-y' });
+      for (const s of [-1, 1])
+        K.ribs(0xb5805e, 1.1, RIB.y, 0.35).slab(Math.min(s * 12, s * 68), Math.max(s * 12, s * 68), Y0, 7.5, -12, -10, {
+          skip: '-y',
+        });
       // the columns: drums of stone, no two of one height
       for (let j = 0; j < 5; j++)
         for (let i = 0; i < 15; i++) {
@@ -779,7 +965,8 @@
           LMK.hole(K, x, 0.3, 3.6, 7, 'pointed', 0.3, DK);
         }
       });
-      for (let i = 0; i < 8; i++) B.roof(K, box(-39.5 + i * 9.2, -2, 8.6, 50), 11, P.gable(3.4), RT, { ridge: 'z', ov: 0 });
+      for (let i = 0; i < 8; i++)
+        B.roof(K, box(-39.5 + i * 9.2, -2, 8.6, 50), 11, P.gable(3.4), RT, { ridge: 'z', ov: 0 });
       for (const x of [-30, -2]) {
         LMK.mass(K, box(x, 22, 6, 6), 11, 14, 0xe9dcc6);
         LMK.pyramid(K, x, 22, 14, 6.6, 3, 0xe9dcc6);
@@ -839,13 +1026,20 @@
         ys.map(t => {
           const a = Math.max(0.6, hw(t)),
             b = a * 0.36 + 2.2 * (1 - t);
-          return { pts: Array.from({ length: N }, (_, j) => [a * Math.cos((j / N) * TAU), Y0 + H * t, b * Math.sin((j / N) * TAU)]) };
+          return {
+            pts: Array.from({ length: N }, (_, j) => [
+              a * Math.cos((j / N) * TAU),
+              Y0 + H * t,
+              b * Math.sin((j / N) * TAU),
+            ]),
+          };
         }),
         {
           caps: 'front',
           crease: 30,
           // (glass between the floors' bands, on the two long sides; the narrow ends are white)
-          cell: (i, j) => void (i % 2 && i < 2 * FL && j % 12 !== 0 && j % 12 !== 11 ? K.glass(GLASS.room, 0, TINT) : K.ink(WH)),
+          cell: (i, j) =>
+            void (i % 2 && i < 2 * FL && j % 12 !== 0 && j % 12 !== 11 ? K.glass(GLASS.room, 0, TINT) : K.ink(WH)),
         }
       );
       K.ink(0xd8d8d4, KIND.metal).cyl([0, 84, 0], [0, 85, 0], 0.3, 0.1, 4, false);

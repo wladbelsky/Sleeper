@@ -347,6 +347,54 @@ const FLORA = (() => {
       return { len: 8 };
     },
   });
+  /* a piece of a park, 25 m by 18 (z = 0 its middle), laid one behind another down the way to a landmark: the
+     walk — gravel between borders of flowers, benches, lamps —, the same with a round basin, or lawn alone */
+  INFRA.def('town-park', {
+    group: 'flora',
+    title: 'Park, 25 m',
+    place: 'side',
+    z: 18,
+    variants: ['walk', 'basin', 'lawn'],
+    len: 25,
+    budget: 700,
+    clean: 1,
+    build(K, o) {
+      const v = o.variant;
+      K.ink(0x6d9a45).slab(-12.5, 12.5, 0, 0.1, -9, 9, { skip: '-y' });
+      if (v === 'lawn') {
+        K.ink(0x5a8a3a).slab(-12.5, 12.5, 0.1, 0.12, -3, 3, { skip: '-y' });
+        return { len: 25 };
+      }
+      K.ink(0xcbb994).slab(-3, 3, 0, 0.16, -9, 9, { skip: '-y' });
+      if (v === 'basin') {
+        K.ink(0xcbb994).cyl([0, 0, 0], [0, 0.18, 0], 7.4, 7.4, 20, true);
+        K.ink(0xb9b4a8).cyl([0, 0, 0], [0, 0.65, 0], 4.6, 4.6, 20, true);
+        K.ink(0x5f8f9e).cyl([0, 0.6, 0], [0, 0.68, 0], 4.1, 4.1, 20, true);
+        K.ink(0xb9b4a8).cyl([0, 0.6, 0], [0, 1.7, 0], 0.5, 0.3, 8, false);
+        K.cyl([0, 1.6, 0], [0, 1.9, 0], 0.5, 1.3, 10, true);
+      }
+      for (const s of [-1, 1]) {
+        const cols = [0xc8414b, 0xe6b93a, 0xd985b5];
+        for (let i = 0; i < 3; i++)
+          if (v === 'walk' || i !== 1)
+            K.ink(cols[(i + (s > 0 ? 1 : 0)) % 3]).slab(s * 4.6 - 0.8, s * 4.6 + 0.8, 0.1, 0.42, i * 6 - 8, i * 6 - 4, {
+              skip: '-y',
+              t: [0.12, 0.12],
+            });
+        // a clipped hedge at the lawn's edge, a lamp
+        K.ink(0x3f6b33).slab(s * 11.6 - 0.5, s * 11.6 + 0.5, 0.1, 1.1, -8.6, 8.6, { skip: '-y' });
+        BUILD.lamp(K, s * 3.4, s * 8, 0.1, 'lantern');
+        // a bench toward the walk
+        if (v === 'walk') {
+          K.ink(0x7a5a3a).slab(s * 3.7 - 0.25, s * 3.7 + 0.25, 0.42, 0.5, -s * 3 - 1, -s * 3 + 1);
+          K.slab(s * 3.98 - 0.04, s * 3.98 + 0.04, 0.5, 0.95, -s * 3 - 1, -s * 3 + 1);
+          K.ink(0x33363a).slab(s * 3.7 - 0.2, s * 3.7 + 0.2, 0.1, 0.42, -s * 3 - 0.8, -s * 3 - 0.7);
+          K.slab(s * 3.7 - 0.2, s * 3.7 + 0.2, 0.1, 0.42, -s * 3 + 0.7, -s * 3 + 0.8);
+        }
+      }
+      return { len: 25 };
+    },
+  });
   /* 10 m of a side street along x (z = 0 its middle): the generator turns it across and stretches it between two
      streets */
   INFRA.def('town-cross', {

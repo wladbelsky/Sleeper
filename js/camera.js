@@ -3,8 +3,8 @@
    right-hand side (+Z), looking across the line. The locomotive stands about a third in from the left, the train runs
    to the right. Two poses, eased on a critically damped spring, never cut:
    - cruise: low, nearly level — the land, the horizon and the sky;
-   - high: at a station — a little higher and further off, so that the platforms, the building and its roofs stand
-     in the frame (the user, 2026-12-22: the steep pose was meant for trains standing before one's own; as the
+   - high (or `view`, in a city with a landmark): at a station — a little higher and further off, so that the
+     platforms, the building and its roofs stand in the frame (the user, 2026-12-22: the steep pose was meant for trains standing before one's own; as the
      stations are built there are none, and a great station's roof filled the frame).
    `CFG.zoom` (%) scales the distance. Never an OrthographicCamera in the scene pass: three keys shaders by camera type. */
 
@@ -15,6 +15,9 @@ const CAM = (() => {
     // (a little lower and nearer than at first — the user, 2026-12-22: a town's far edge is seen the less)
     cruise: { pitch: 4.0, dist: 132, y: 10.5 },
     high: { pitch: 10, dist: 190, y: 9 },
+    // … where the city has a landmark: as far off and nearly as high, but looking further up, over the station's
+    // roofs — in the other one the frame ends a degree over the horizon, and the landmark is never in it
+    view: { pitch: 4.6, dist: 196, y: 19 },
   };
   const SPRING = 0.9; // s: the time the rise takes, about
   const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge
@@ -59,8 +62,14 @@ const CAM = (() => {
     const ph = JOURNEY.st.phase,
       sx = LINE.stopX();
     // (it rises ahead of a stop: from 450 m before the nose stands, and stays up till the train is away)
-    if (sx != null && sx - TRAIN.st.x < 450 && sx - TRAIN.st.x > -200) return 'high';
-    return ph === 'dwell' || ph === 'arrived' || ph === 'idle' ? 'high' : 'cruise';
+    if (
+      (sx != null && sx - TRAIN.st.x < 450 && sx - TRAIN.st.x > -200) ||
+      ph === 'dwell' ||
+      ph === 'arrived' ||
+      ph === 'idle'
+    )
+      return LINE.sight() ? 'view' : 'high';
+    return 'cruise';
   }
 
   /* a vehicle to look at (its number in the train; null: the locomotive at its usual place) — by a click on it in
@@ -94,7 +103,7 @@ const CAM = (() => {
     if (focused != null && focused >= vs.length) focused = null;
     // (a vehicle looked at stands in the frame's middle: the frame is moved back along the train to it)
     // (at a goods train's stop the frame's middle is its terminal's: that is where the work is — js/line.js)
-    const fx = mode === 'high' ? LINE.frameX() : null,
+    const fx = mode !== 'cruise' ? LINE.frameX() : null,
       shift = focused
         ? vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE)
         : fx != null

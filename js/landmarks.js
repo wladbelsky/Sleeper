@@ -7,7 +7,7 @@
    A landmark's frame: metres, x along the line, y = 0 the ground, **its best-known side toward +z** (the line and
    the camera); the origin under its middle. What it stands on — a rock, a hill — is part of it. Windows are
    `GLASS.room` (lit by night, each by its own chance). Its back is hardly seen: no windows there. A landmark stands
-   0.65–4.5 km from the camera (seven times its height), where the depth buffer is good for decimetres: what lies
+   0.65–3.6 km behind the line (nine times its height), where the depth buffer is good for decimetres: what lies
    on a wall stands 0.15 m off it at the least, 0.3 m on what is over 150 m high, 0.5 m over 400 m.
 
    `LMK.def(slug, { city, title, h, w, budget?, build(K) })`: `city` = name + '|' + country code as in
@@ -257,7 +257,13 @@ const LMK = (() => {
         [xb, yB] = c(i + 1);
       K.quadO([xa, yA, z1], [xb, yB, z1], [xb, yt, z1], [xa, yt, z1], [0, 0, 1]);
       K.quadO([xa, yA, z0], [xb, yB, z0], [xb, yt, z0], [xa, yt, z0], [0, 0, -1]);
-      K.quadO([xa, yA, z0], [xb, yB, z0], [xb, yB, z1], [xa, yA, z1], [cx - (xa + xb) / 2, ys - (yA + yB) / 2 - 0.01, 0]);
+      K.quadO(
+        [xa, yA, z0],
+        [xb, yB, z0],
+        [xb, yB, z1],
+        [xa, yA, z1],
+        [cx - (xa + xb) / 2, ys - (yA + yB) / 2 - 0.01, 0]
+      );
     }
     if (o.top !== false) K.quadO([x0, yt, z0], [x1, yt, z0], [x1, yt, z1], [x0, yt, z1], [0, 1, 0]);
   }
@@ -330,7 +336,8 @@ const LMK = (() => {
         K.quadO(a[j], a[k], b[k], b[j], [(a[j][0] + a[k][0]) / 2 - cx, 0, (a[j][2] + a[k][2]) / 2 - cz]);
       }
       // (a chord that leans starts its own radius over the ground)
-      if (ch) for (let j = 0; j < n; j++) K.ink(col).cyl([a[j][0], Math.max(a[j][1], ch), a[j][2]], b[j], ch, ch, 3, false);
+      if (ch)
+        for (let j = 0; j < n; j++) K.ink(col).cyl([a[j][0], Math.max(a[j][1], ch), a[j][2]], b[j], ch, ch, 3, false);
     }
   }
   /* one face of open ironwork: a quad a, b, c, d that looks toward `out` */
@@ -348,9 +355,15 @@ const LMK = (() => {
       s = Math.sin(o.turn ?? 0);
     (o.arms || []).forEach((d, i) => {
       const sx = i ? -1 : 1,
-        l = h * 0.36 / Math.hypot(d[0], d[1], d[2]),
+        l = (h * 0.36) / Math.hypot(d[0], d[1], d[2]),
         a = [x + sx * h * 0.1 * c, y + h * 0.82, z - sx * h * 0.1 * s];
-      K.cyl(a, [a[0] + (d[0] * c + d[2] * s) * l, a[1] + d[1] * l, a[2] + (d[2] * c - d[0] * s) * l], h * 0.034, h * 0.026, 6);
+      K.cyl(
+        a,
+        [a[0] + (d[0] * c + d[2] * s) * l, a[1] + d[1] * l, a[2] + (d[2] * c - d[0] * s) * l],
+        h * 0.034,
+        h * 0.026,
+        6
+      );
     });
   }
   return {

@@ -142,6 +142,41 @@ const CITY = (() => {
     }
     return f;
   }
+  /* the height of a thing */
+  const TOP = new Map();
+  function topOf(name, variant) {
+    const key = name + '|' + variant;
+    if (!TOP.has(key)) TOP.set(key, INFRA.template(name, variant).max[1]);
+    return TOP.get(key);
+  }
+  /* The view of the city's own landmark (js/line.js: o.sight = { x, d, w, h, front, back }; the user, 2026-12-22:
+     "only small houses or parks before a landmark, so that it is seen, yet looks natural"): how high a thing may be
+     that stands from xa to xb (metres from the station's middle) z behind the line. The camera under way looks from
+     19.7 m up, 132 m before the line: free are the lines from it, while it passes within `PASS` metres of level with
+     the landmark, to an eighth of the way up it. Nothing stands round its foot (0), nor in the park that leads to
+     it (`park`: its half-width; not where a quarter of houses lies across it: `s.built`) but the park; `zr`: the z
+     that says which it is, for what stands in a row (a row is all park or all houses); what stands behind it does not rise over a third of it */
+  const EYE = { y: 19.7, z: 132 },
+    PASS = 300;
+  const SIGHT = {
+    park: s => clamp(s.w * 0.4, 18, 40),
+    /* is it in the park, or on the open ground round the landmark? */
+    houses: (s, z) => !!s.built && s.built.some(b => z >= b[0] && z < b[1]),
+    open: (s, xa, xb, z, zr = z) =>
+      !!s &&
+      ((s.water && s.water((xa + xb) / 2 - s.x, z - s.d, 15)) ||
+        (xb > s.x - SIGHT.park(s) && xa < s.x + SIGHT.park(s) && z < s.d - s.front && !SIGHT.houses(s, zr)) ||
+        (xb > s.x - s.w / 2 - 20 && xa < s.x + s.w / 2 + 20 && z > s.d - s.front - 40 && z < s.d + s.back + 15)),
+    cap(s, xa, xb, z, zr = z) {
+      if (!s) return Infinity;
+      if (SIGHT.open(s, xa, xb, z, zr)) return 0;
+      const t = (EYE.z + z) / (EYE.z + s.d),
+        half = (s.w / 2) * t + PASS * Math.abs(1 - t) + 10;
+      if (xb < s.x - half || xa > s.x + half) return Infinity;
+      return EYE.y + (s.h * (t >= 1 ? 0.33 : s.water ? 0.01 : 0.12) - EYE.y) * t;
+    },
+  };
+  const LOW = ['house-a', 'house-b', 'house-c', 'shop', 'block-low'];
   const pick = (mix, u) => {
     const ks = Object.keys(mix),
       sum = ks.reduce((a, k) => a + mix[k], 0);
@@ -227,6 +262,24 @@ const CITY = (() => {
             f = foot(o.style, kind);
             w = f.x1 - f.x0;
           }
+          // (before the city's landmark: what is low enough, or a gap)
+          if (o.sight) {
+            const X = i * SEG + x,
+              low = (kd, l) => topOf('town-' + o.style, kd) <= SIGHT.cap(o.sight, X, X + l, front);
+            if (!low(kind, w)) {
+              const may = LOW.filter(kd => {
+                const l = foot(o.style, kd).x1 - foot(o.style, kd).x0;
+                return x + l <= xb && low(kd, l);
+              });
+              if (!may.length) {
+                x += 6;
+                continue;
+              }
+              kind = may[Math.floor(rnd() * may.length)];
+              f = foot(o.style, kind);
+              w = f.x1 - f.x0;
+            }
+          }
           if (rnd() < row.fill * (0.3 + 0.7 * fade)) put(kind, x, front);
           x += w + 2 + rnd() * 4 + (kind === 'tower' ? 10 : 0);
         }
@@ -243,6 +296,15 @@ const CITY = (() => {
       }
       z += 2 * ROAD + deepOf(R.rows[k]) + YARD;
     }
+    // (the style's generic one gives way to the city's own)
+    const lmFits = (row, front) => {
+      const f = lmFoot(o),
+        w = f.x1 - f.x0,
+        xa = Math.max(X0 + 4, (SEG - w) / 2);
+      return (
+        topOf(o.landmark || 'town-' + o.style, o.landmark ? '' : 'landmark') <= SIGHT.cap(o.sight, xa, xa + w, front)
+      );
+    };
     let zs = FIRST;
     R.rows.forEach((row, k) => {
       const deep = deepOf(row),
@@ -252,7 +314,7 @@ const CITY = (() => {
       if (!taken) {
         streets.push(zs);
         // the landmark: once a city, in the first segment east of the station
-        if (i === 0 && k === lmRow) {
+        if (i === 0 && k === lmRow && lmFits(row, front)) {
           const f = lmFoot(o),
             w = f.x1 - f.x0,
             xa = Math.max(X0 + 4, (SEG - w) / 2);
@@ -275,7 +337,10 @@ const CITY = (() => {
           kind = pick(R.sky.mix, rnd()),
           f = foot(o.style, kind),
           w = f.x1 - f.x0;
-        put(kind, cx * 50 + rnd() * Math.max(0, 48 - w), zs + 40 + cz * 80 + rnd() * 30);
+        const tx = cx * 50 + rnd() * Math.max(0, 48 - w),
+          tz = zs + 40 + cz * 80 + rnd() * 30;
+        if (topOf('town-' + o.style, kind) > SIGHT.cap(o.sight, i * SEG + tx, i * SEG + tx + w, tz)) continue;
+        put(kind, tx, tz);
         out.depth = Math.max(out.depth, zs + 40 + cz * 80 + 60);
       }
     }
@@ -304,6 +369,62 @@ const CITY = (() => {
         thing('tree-' + sp, variant, livery, x, z, rd() * 6.283, 1, 0.8 + rd() * 0.45);
       },
       any = () => G.garden[Math.floor(rd() * G.garden.length)];
+    /* before the city's landmark: whatever stands too high there, or in the park, is taken away again, and the park
+       laid in its place — from the first street back to the landmark, a row of trees down each side */
+    const park = () => {
+      const S = o.sight,
+        zb = zs - ROAD + 6,
+        // (the row a thing stands in, by its front; behind the rows by the cell's)
+        rowZ = z =>
+          z >= zb - 7
+            ? zb + Math.floor((z - zb + 7) / 26) * 26
+            : laid.reduce((a, L) => (z >= L.zs - ROAD - 0.1 ? L.front : a), laid.length ? laid[0].front : z),
+        keep = dress.filter(d => {
+          const lane = d.name === 'town-far' && (d.variant === 'lane' || d.variant === 'track'),
+            r = lane ? 0 : d.name.startsWith('works-') ? 40 : 1.5;
+          if (d.name === 'town-cross' || (d.name === 'town-fence' && d.z === LINE)) return true;
+          // (a lane before the landmark's foot, or through it)
+          if (lane)
+            return !(d.z > S.d - S.front - 40 && d.z < S.d + S.back + 15 && SIGHT.open(S, i * SEG, i * SEG + SEG, d.z));
+          return topOf(d.name, d.variant) * d.s <= SIGHT.cap(S, d.x - r, d.x + r, d.z, rowZ(d.z));
+        });
+      dress.length = 0;
+      for (const d of keep) dress.push(d);
+      const pw = SIGHT.park(S),
+        n = Math.max(1, 2 * Math.floor(pw / 25) + 1),
+        W = (2 * pw) / n,
+        end = S.d - Math.max(S.front + 30, S.water ? S.fore + 8 : 0);
+      const lay = (z, deep, k) => {
+        if (z + deep / 2 > end) return;
+        for (let c = 0; c < n; c++) {
+          const X = S.x - pw + (c + 0.5) * W,
+            mid = c === (n - 1) / 2,
+            s = deep / 18;
+          if (Math.floor(X / SEG) !== i) continue;
+          thing('town-park', mid ? (k % 3 === 1 ? 'basin' : 'walk') : 'lawn', '', X - i * SEG, z, 0, W / 25 / s, s);
+        }
+        for (const e of [-1, 1])
+          for (const dz of [-deep / 4, deep / 4]) {
+            const X = S.x + e * (pw - 3.5);
+            if (Math.floor(X / SEG) !== i) continue;
+            const at = dress.length;
+            tree(G.street, X - i * SEG, z + dz);
+            // (no higher than what may stand there)
+            const t = dress[at],
+              cap = SIGHT.cap(S, X + e * 60, X + e * 60, z);
+            if (t) t.s = Math.min(t.s, Math.max(4, Math.min(cap, 9)) / topOf(t.name, t.variant));
+          }
+      };
+      let k = 0;
+      for (const L of laid) {
+        if (SIGHT.houses(S, L.front)) continue;
+        const m = Math.max(1, Math.round((L.deep + YARD - 2) / 20)),
+          deep = (L.deep + YARD - 2) / m;
+        for (let j = 0; j < m; j++) lay(L.front + 0.5 + (j + 0.5) * deep, deep, k++);
+      }
+      for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++)
+        if (!SIGHT.houses(S, z0 + cz * 26)) lay(z0 + cz * 26 + 6, 19, k++);
+    };
     laid.forEach((L, n) => {
       const along = { centre: 0.8, inner: 0.8, suburb: 0.5 }[layer] || 0,
         back = { village: 0.6, edge: 0.5, suburb: 0.55, inner: 0.3, centre: 0.15 }[layer],
@@ -393,7 +514,13 @@ const CITY = (() => {
         if (variant === 'block' && cx === 3) continue;
         if (towers.some(t => Math.abs(i * SEG + x - (t.x0 + t.x1) / 2 - i * SEG) < 40 && Math.abs(z - t.front) < 50))
           continue;
-        thing('town-far', variant, o.style + '-' + 'abcd'[Math.floor(rd() * 4)], x + (variant === 'block' ? 6 : 0), z);
+        // (before the landmark a house in place of a block)
+        const X = i * SEG + x,
+          as = [variant, 'house'].find(
+            q => topOf('town-far', q) <= SIGHT.cap(o.sight, X - 12, X + 12, z, z0 + cz * 26)
+          ),
+          lv = o.style + '-' + 'abcd'[Math.floor(rd() * 4)];
+        if (as) thing('town-far', as, lv, x + (as === 'block' ? 6 : 0), z);
       }
     };
     // a works on the edge of a town, here and there, where its nearest far houses would stand (js/works.js)
@@ -434,6 +561,7 @@ const CITY = (() => {
         continue;
       tree(any(), x, z);
     }
+    if (o.sight) park();
     // (paved as far as the rows go, where the town is whole; the far houses stand in the land's own fields)
     out.paved = fade > 0.8 && layer !== 'edge' && layer !== 'village' ? z0 + 6 : 0;
     out.depth = Math.max(out.depth, z0 + BACK.deep + 10);
@@ -575,6 +703,22 @@ const CITY = (() => {
             [p.i * SEG, 0.02, -17],
             [0, 1, 0]
           );
+      // (under the far houses a town's greens, not the land's fields in strips between the lanes)
+      for (const p of plans)
+        if (p.paved && p.depth > p.paved && o.season !== 'winter') {
+          const z1 = p.depth + 8,
+            end =
+              o.sight && o.sight.water && Math.abs((p.i + 0.5) * SEG - o.sight.x) < o.sight.w
+                ? o.sight.d - o.sight.fore
+                : z1;
+          K.ink(0x788a50).quadO(
+            [p.i * SEG, 0.03, -p.paved],
+            [(p.i + 1) * SEG, 0.03, -p.paved],
+            [(p.i + 1) * SEG, 0.03, -Math.max(p.paved, Math.min(z1, end))],
+            [p.i * SEG, 0.03, -Math.max(p.paved, Math.min(z1, end))],
+            [0, 1, 0]
+          );
+        }
       const gm = KIT.mesh(KIT.close(), {}, 0);
       gm.castShadow = false;
       gm.userData.kitA.z = 1;
@@ -631,5 +775,114 @@ const CITY = (() => {
     };
   }
 
-  return { SEG, SIZES, HALF, STATION, GREEN, CROSS, FIRST, ROAD, recipe, layerOf, plan, make, foot };
+  /* The town further on, to where the land's hills begin (the user, 2026-12-22: "the tower stands in a field where
+     the town is long over; as there is the blur, draw a town of little detail into the distance"): from where
+     `plan` ends, quarters of 100 m by 100 (`town-quarter`) in stretches of FAR.LEN — denser and taller toward the
+     middle, thinning out toward the sides and the back. Before the city's landmark only what is low enough, a
+     boulevard on from the park, lawn under its foot; none in the water under a bridge. */
+  const FAR = {
+    LEN: 800,
+    DEPTH: { village: 0, town: 0, city: 1500, big: 2600, metropolis: 3500 },
+    HIGH: { town: 0, city: 0.03, big: 0.09, metropolis: 0.16 },
+  };
+  /* how far back the town goes */
+  function depthOf(o) {
+    const s = o.sight,
+      d = FAR.DEPTH[o.size] || 0;
+    if (!s) return d;
+    return s.hill ? Math.max(1200, Math.min(d, s.d - s.front - 60)) : Math.max(d, s.d + s.back + 500);
+  }
+  function far(o, k) {
+    const D = depthOf(o),
+      s = o.sight,
+      half = o.half || HALF[o.size],
+      rnd = seeded(hash(o.seed >>> 0, k + 0x4000, 91)),
+      by = new Map(),
+      add = (v, x, z, sc) => {
+        if (!by.has(v)) by.set(v, []);
+        by.get(v).push(x, z, sc);
+      },
+      // (the columns stand so that one of them is the boulevard)
+      off = s ? ((s.x % 100) + 100) % 100 : 50,
+      tops = Object.fromEntries(['low', 'mid', 'high'].map(q => [q, topOf('town-quarter', o.style + '-' + q + '-a')]));
+    for (let c = 0; c < FAR.LEN / 100 && D; c++) {
+      const x = k * FAR.LEN + c * 100 + off,
+        near = plan(o, Math.floor(x / SEG)),
+        z0 = (near ? near.depth : 700) + 55,
+        dx = s ? Math.abs(x - s.x) : Infinity;
+      for (let z = z0; z < D; z += 100) {
+        const u = rnd(),
+          v = rnd(),
+          l = rnd() < 0.5 ? 'a' : 'b',
+          jx = rnd() * 16 - 8,
+          jz = rnd() * 16 - 8;
+        if (s) {
+          if (s.water && s.water(x - s.x, z - s.d, 60)) continue;
+          if (dx < s.w / 2 + 50 && z > s.d - s.front - 60 && z < s.d + s.back + 50) {
+            if (!s.water && !s.hill) add('lawn', x, z, 1);
+            continue;
+          }
+          if (dx < 1 && z < s.d - s.front && !s.hill && !SIGHT.houses(s, z)) {
+            add('green', x, z, 1);
+            continue;
+          }
+        }
+        const e = (x / half) ** 2 + 0.85 * (z / D) ** 2;
+        if (u > 1.02 - smoothstep(0.45, 1.05, e)) continue;
+        const cap = SIGHT.cap(s && !SIGHT.open(s, x - 50, x + 50, z) ? s : null, x - 50, x + 50, z),
+          high = FAR.HIGH[o.size] * (1.3 - e),
+          mid = 0.75 - 0.6 * e,
+          want = v < high ? 'high' : v < high + mid ? 'mid' : 'low',
+          q = ['high', 'mid', 'low']
+            .slice(['high', 'mid', 'low'].indexOf(want))
+            .find(t => tops[t] <= Math.max(cap, tops.low));
+        add(o.style + '-' + q + '-' + l, x + jx, z + jz, 0.92 + (u % 0.1) * 1.6);
+      }
+    }
+    const group = new THREE.Group(),
+      meshes = [],
+      M = new THREE.Matrix4(),
+      stats = { quarters: 0, draws: 0, tris: 0 };
+    for (const [v, at] of by) {
+      const t = INFRA.template('town-quarter', v),
+        n = at.length / 3,
+        m = KIT.instances(t, {}, n, (meshes.length * 0.31 + Math.abs(k) * 0.17) % 1);
+      for (let i = 0; i < n; i++)
+        m.setMatrixAt(
+          i,
+          M.makeScale(at[3 * i + 2], at[3 * i + 2], at[3 * i + 2]).setPosition(at[3 * i], 0, -at[3 * i + 1])
+        );
+      m.instanceMatrix.needsUpdate = true;
+      m.userData.kitA.z = 1;
+      m.castShadow = m.receiveShadow = false;
+      m.computeBoundingSphere();
+      group.add(m);
+      meshes.push(m);
+      stats.quarters += n;
+      stats.draws++;
+      stats.tris += n * t.tris;
+    }
+    return { group, meshes, stats, dispose: () => meshes.forEach(m => m.dispose()) };
+  }
+
+  return {
+    FAR,
+    far,
+    depthOf,
+    SEG,
+    SIZES,
+    HALF,
+    STATION,
+    GREEN,
+    CROSS,
+    FIRST,
+    ROAD,
+    recipe,
+    layerOf,
+    plan,
+    make,
+    foot,
+    SIGHT,
+    topOf,
+  };
 })();

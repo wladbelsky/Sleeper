@@ -298,6 +298,42 @@ const PLACE = (() => {
     });
   }
 
+  /* tracks at the z of Y (nearest first) off the line: a ladder that leaves its far track and crosses the ground at
+     the slope M, a track turning off it at each. d = 1: they run on toward +x, −1: the same the other way round →
+     its length, the origin in its middle */
+  function ladder(K, d, Y, M = 0.25) {
+    const D = 9.6, // a curve's length
+      last = Y[Y.length - 1],
+      back = last - 2.6, // the back of the ballast
+      zs = -TZ - 1.2,
+      len = Math.ceil((2 * D + (zs - last - 1.2) / M + 25) / 10) * 10,
+      L = len / 2,
+      xs = -L + 3,
+      xl = xs + D,
+      front = -(TZ + 1.9),
+      ladZ = x => zs - M * Math.max(0, x - xl),
+      xk = z => xl + (zs - z - 1.2) / M, // where the track at z turns off
+      X = pts => pts.map(p => [d * p[0], p[1], p[2]]),
+      five = fn => Array.from({ length: 5 }, (_, i) => fn(i / 4));
+    // the ground: ballast from the line's bed back to behind the ladder
+    for (let x = -L; x < L; x += 10) {
+      const zb = x => Math.max(back, Math.min(front - 0.5, ladZ(x) - 3.2)),
+        [a, b] = d > 0 ? [x, x + 10] : [-x - 10, -x],
+        [za, zc] = d > 0 ? [zb(x), zb(x + 10)] : [zb(x + 10), zb(x)];
+      K.ink(BALLAST).quadO([a, BT, za], [b, BT, zc], [b, BT, front], [a, BT, front], [0, 1, 0]);
+      K.ink(SHOULDER).quadO([a, 0, za - 1.5], [b, 0, zc - 1.5], [b, BT, zc], [a, BT, za], [0, 1, -1]);
+    }
+    // the ladder: off the line's far track in a curve, then straight across the yard
+    path(K, X([...five(t => [xs + D * t, RT, -TZ - (M * D * t * t) / 2]), [xk(last), RT, last + 1.2]]));
+    for (const z of Y) {
+      // a track turns off the ladder and runs on along the line; a point machine by its blades
+      path(K, X([...five(t => [xk(z) + D * t, RT, z + 1.2 - M * D * (t - (t * t) / 2)]), [L, RT, z]]));
+      K.ink(DARK).slab(d * xk(z) - 0.45, d * xk(z) + 0.45, BT, BT + 0.3, z + 3.1, z + 3.6, { skip: '-y' });
+    }
+    K.ink(DARK).slab(d * xs - 0.45, d * xs + 0.45, BT, BT + 0.3, -TZ - 2.2, -TZ - 1.7, { skip: '-y' });
+    return len;
+  }
+
   /* how a yard begins and ends: a ladder that leaves the line's far track and crosses the yard, a track turning
      off it at every 4.6 m (`in`; `out`: the same the other way round, back into the line), and the `neck`: all the
      tracks into the one that climbs the hump. A yard is a row of these units: throat, tracks, (neck, hump,
@@ -322,37 +358,35 @@ const PLACE = (() => {
         siding(K, L - 4, L, ZH(n), { bed: false });
         return { len: 2 * L };
       }
-      const d = kind === 'in' ? 1 : -1,
-        M = 0.25, // the ladder's slope
-        D = 9.6, // a curve's length
-        zs = -TZ - 1.2,
-        len = Math.ceil((2 * D + (zs - YZ(n - 1) - 1.2) / M + 25) / 10) * 10,
-        L = len / 2,
-        xs = -L + 3,
-        xl = xs + D,
-        front = -(TZ + 1.9),
-        ladZ = x => zs - M * Math.max(0, x - xl),
-        xk = k => xl + (zs - YZ(k) - 1.2) / M, // where track k turns off
-        X = pts => pts.map(p => [d * p[0], p[1], p[2]]),
-        five = fn => Array.from({ length: 5 }, (_, i) => fn(i / 4));
-      // the ground: ballast from the line's bed back to behind the ladder
-      for (let x = -L; x < L; x += 10) {
-        const zb = x => Math.max(YB(n), Math.min(front - 0.5, ladZ(x) - 3.2)),
-          [a, b] = d > 0 ? [x, x + 10] : [-x - 10, -x],
-          [za, zc] = d > 0 ? [zb(x), zb(x + 10)] : [zb(x + 10), zb(x)];
-        K.ink(BALLAST).quadO([a, BT, za], [b, BT, zc], [b, BT, front], [a, BT, front], [0, 1, 0]);
-        K.ink(SHOULDER).quadO([a, 0, za - 1.5], [b, 0, zc - 1.5], [b, BT, zc], [a, BT, za], [0, 1, -1]);
-      }
-      // the ladder: off the line's far track in a curve, then straight across the yard
-      path(K, X([...five(t => [xs + D * t, RT, -TZ - (M * D * t * t) / 2]), [xk(n - 1), RT, YZ(n - 1) + 1.2]]));
-      for (let k = 0; k < n; k++) {
-        // a track turns off the ladder and runs on along the line; a point machine by its blades
-        path(K, X([...five(t => [xk(k) + D * t, RT, YZ(k) + 1.2 - M * D * (t - (t * t) / 2)]), [L, RT, YZ(k)]]));
-        K.ink(DARK).slab(d * xk(k) - 0.45, d * xk(k) + 0.45, BT, BT + 0.3, YZ(k) + 3.1, YZ(k) + 3.6, { skip: '-y' });
-      }
-      K.ink(DARK).slab(d * xs - 0.45, d * xs + 0.45, BT, BT + 0.3, -TZ - 2.2, -TZ - 1.7, { skip: '-y' });
-      mast(K, d * (L - 70), YB(n) - 1.5, 0, 30, { lattice: true, n: 5 });
-      mast(K, d * (-L + 45), ladZ(-L + 45) - 9, 0, 24, { n: 3 });
+      const len = ladder(K, kind === 'in' ? 1 : -1, all(n)),
+        d = kind === 'in' ? 1 : -1;
+      mast(K, d * (len / 2 - 70), YB(n) - 1.5, 0, 30, { lattice: true, n: 5 });
+      mast(K, d * (-len / 2 + 45), -TZ - 1.2 - 0.25 * 32.4 - 9, 0, 24, { n: 3 });
+      return { len };
+    },
+  });
+  /* the tracks of a station run back into the line, as a yard's do: `in-N` at its west end, `out-N` at its east, N
+     the pairs of tracks it has beyond the line's two (1: a city's, 3, 5: a great one's). js/line.js sets one where
+     there is room for it, by chance at the other end; an end without one: buffer stops */
+  INFRA.def('station-throat', {
+    group: 'yard',
+    title: 'A station’s throat: its tracks run into the line',
+    place: 'line',
+    join: 'station',
+    variants: ['in', 'out'].flatMap(k => [1, 3, 5].map(n => k + '-' + n)),
+    len: 350,
+    budget: 9000,
+    clean: 1,
+    tracks(v) {
+      const [k, n] = v.split('-');
+      return k === 'in' ? { w: [], e: STATION.lines(+n) } : { w: STATION.lines(+n), e: [] };
+    },
+    build(K, o) {
+      const [kind, n] = o.variant.split('-'),
+        d = kind === 'in' ? 1 : -1,
+        Y = STATION.lines(+n),
+        len = ladder(K, d, Y, +n > 3 ? 0.3 : 0.25);
+      mast(K, d * (len / 2 - 14), Y[Y.length - 1] - 5, 0, 18, { n: 3 });
       return { len };
     },
   });
@@ -370,7 +404,6 @@ const PLACE = (() => {
       return { len: 50 };
     },
   });
-
   yard('yard-hump', {
     title: 'Marshalling yard: the hump and the fan',
     variants: NS.map(String),

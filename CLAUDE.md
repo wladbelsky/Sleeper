@@ -69,7 +69,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/station-big.js` | the great stations: `station-big` (1–5M: eight tracks, 100 m) and `station-hub` (> 5M: twelve, 125 m) — the platforms, their roof by `STYLE[k].shed` (`arch`: a vault of iron and glass, two over a hub; `slab`: one flat roof on tall columns; `canopies`), subways, and the building (`GRAND`: the style's blocks grown, a tower in stages, a campanile, a great dome, minarets) — and `station-big-hall` / `station-hub-hall` (25 m of platforms under the roof); `st.end` 'w' / 'e' closes a vault's end with a screen |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/line.js` | `LINE`: the towns of the route laid along the visible track — a city of the route becomes a **place** (its metres `x`, its size by its people, its style by its country: `styleOf`) when the journey says it is near; its town in stretches of 400 m (`CITY.make`, built ahead of the camera, let go behind), its station (a row of the style's units by the size), the land level under it (`LAND.zone`); `stopX()`: where the nose is to stand — the train brakes to it |
-| `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `LENS.sharp(mesh)` keeps a mesh in focus however far (a city's landmark: a layer of its own, drawn once more and laid back over the blur); `CFG.dof`, `?dof=0` |
+| `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `set(d, k, near)`: blurred less (65 %) by a city's landmark — which is out of focus like all round it (the user: kept sharp it looked pasted on); `CFG.dof`, `?dof=0` |
 | `js/terminal.js` | `TERMINAL`: which freight terminal a wagon belongs to (`of`, by its cargo or its kind: container / bulk / grain / oil / timber / cars / goods), what happens to the loads there (`turn`: the loaded unloaded, or the empty loaded), a terminal's units, a yard's row of modules by a place's size and by chance (`yard`) |
 | `js/board.js` | `BOARD`: a station's departure board of split flaps (`station-flap` + a canvas): the name in two scripts by turns, one's own train, trains to cities the graph joins |
 | `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
@@ -80,15 +80,16 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of 4 / 8 / 12 / 16 tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower; on the yard's first two tracks), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
 | `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
 | `js/place-border.js` | `border-post` (three variants — `house`: the customs house with a gantry; `gate`: an arch over the line, barracks, a concrete tower, two fences; `halt`: a hut and a lookout far from anywhere —; the customs house, inspection platforms and gantry, a barrier across both tracks, the two flags — stand-ins of three bands in the livery's colours until stage 5 —, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, spare bogies; `changer`: the small shed of variable-gauge trains) |
-| `js/town.js` | what a town is built of: `town-<style>` for each of the ten styles, its variants the nine **kinds** (`house-a/b/c`, `block-low/mid/high`, `shop`, `landmark`, `tower`), its liveries the style's palette of four (slot `wall`); `TOWN.house` (a house from a table of options), `TOWN.flats` (`BUILD.block` under a rule of its own: `panel(...)`, `plain(R)`), `TOWN.shops`, `TOWN.tower`, the ten landmarks; `TOWN.BUDGET` (triangles a kind) |
-| `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: every species has the livery `snow`, those that turn `autumn` and a variant `bare`; `field` (50 m by 50: nine crops); `town-fence` (picket / board / wall / hedge / rail / panel, 4 m), `town-garden`, `town-cross` (a side street, stretched between two streets) |
+| `js/town.js` | what a town is built of: `town-<style>` for each of the ten styles, its variants the nine **kinds** (`house-a/b/c`, `block-low/mid/high`, `shop`, `landmark`, `tower`), its liveries the style's palette of four (slot `wall`); `town-quarter` (100 m by 100 of the town far off, under 240 triangles: low / mid / high by style, `green`, `lawn`); `TOWN.house` (a house from a table of options), `TOWN.flats` (`BUILD.block` under a rule of its own: `panel(...)`, `plain(R)`), `TOWN.shops`, `TOWN.tower`, the ten landmarks; `TOWN.BUDGET` (triangles a kind) |
+| `js/landmarks.js`, `js/landmark-*.js` | the landmarks of 280 cities, by region (`LMK.def`, `LANDMARKS.of(city)`) |
+| `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: every species has the livery `snow`, those that turn `autumn` and a variant `bare`; `field` (50 m by 50: nine crops); `town-fence` (picket / board / wall / hedge / rail / panel, 4 m), `town-garden`, `town-park` (walk / basin / lawn: what leads to a landmark), `town-cross` (a side street, stretched between two streets) |
 | `js/road.js` | `ROADS`: road vehicles — `car-<kind>` (sedan, hatch, wagon, suv, pickup, van, minibus, bus, truck, tractor, rickshaw: generic forms of ~200–300 triangles, paints as liveries, lamps that burn by night), `road-country` (100 m: asphalt, earth, a highway), `FLEET` (what a style's streets carry) and `LEFT` (where one keeps left) |
 | `js/works.js` | `WORKS`: industry and what floats — group `works`: `works-factory` (hall / plant / power / mill), `works-warehouse`, `works-chimney`, `works-cooling`, `works-turbine` (the rotor turns), `works-pumpjack` (the beam nods), `port-crane` (slews); group `water`: `boat-barge` (coal / sand / empty / tug), `boat-small` (row / motor / sail), `boat-fishing`, `boat-ship` (a coaster), `port-quay`. A works' front is z = 0 and it reaches back; a vessel's y = 0 is the water (`under`) |
 | `js/front.js` | what stands on the camera's side by a town, all of it low (group `front`): `front-yard` (paved; one a car park), `front-garages`, `front-workshop` (saw-tooth roof), `front-depot`, `front-tanks`, `front-boxes` (containers), `front-heaps`, `front-piles`, `front-fuel` (a filling station), `front-bungalow` (for the styles whose own houses are all tall) |
 | `js/fauna.js` | `FAUNA`: animals — `animal-<kind>` (cow, horse, sheep, goat, camel, deer, reindeer, elephant: `beast` from a table; kangaroo), stances `stand` / `graze`, coats as liveries, legs and head as bones (`st.walk` sets them walking; a standing herd is instanced), `bird-flock` (seven birds, every wing a bone) — and group `sky`: `sky-airliner`, `sky-helicopter` (rotors turn), `sky-balloon` |
-| `js/city.js` | `CITY`: the generator of the town round a station — `plan(o, i)` lays one 100 m segment from its own seed (its layer by the distance from the station: centre / inner / suburb / edge, or a village; rows of buildings along streets by the layer's `recipe` for the city's size; the skyline behind; the landmark once), `plan().dress` what the rows are dressed with and what stands behind them (trees, fences, beds, side streets, the railway's fence; `town-far`: the rest of the town in a few faces a building, thinning out with the distance: a stream of its own, so the buildings stay put), `make(o, i0, i1)` a group of instanced meshes (`KIT.instances`: one draw a kind and colour), the streets (`town-street`) and the ground |
+| `js/city.js` | `CITY`: the generator of the town round a station — `plan(o, i)` lays one 100 m segment from its own seed (its layer by the distance from the station: centre / inner / suburb / edge, or a village; rows of buildings along streets by the layer's `recipe` for the city's size; the skyline behind; the landmark once), `plan().dress` what the rows are dressed with and what stands behind them (trees, fences, beds, side streets, the railway's fence; `town-far`: the rest of the town in a few faces a building, thinning out with the distance: a stream of its own, so the buildings stay put), `make(o, i0, i1)` a group of instanced meshes (`KIT.instances`: one draw a kind and colour), `far(o, k)` 800 m of the town further on (`town-quarter`, from the rows' end to 1.5–3.5 km), `SIGHT` (what may stand before the city's landmark), the streets (`town-street`) and the ground |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
-| `js/camera.js` | `CAM`: perspective 22°, cruise and high poses on a critically damped spring, the locomotive a third in from the left |
+| `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
 | `js/main.js` | WE property listener (+ cache: WE sends properties once), HUD, the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
@@ -99,7 +100,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=51`.
+  (WE's CEF caches aggressively). Current: `v=52`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -392,9 +393,16 @@ what was done, and what comes next — and wait for their word before the next s
    takes at most 45 % of the visible way to its neighbour (at a high time scale the stretches are short: the
    compression), one with no room and no stop is run past; the land is level and bare under a town. A journey
    with none kept begins in a city drawn by chance (`?from=Name,CC`, `?from=default`: Moscow / Chicago — the tests).
+   **A station's tracks run on** (the user, 2026-12-22: "a station always ends in dead ends"): `station-throat`
+   (js/place.js `ladder`, the yard's own) takes them back into the line — at the end away from the yard always, where
+   there is room, at the other by chance; an end without one has buffer stops (`STATION.lines`, `INFRA.deadEnds`).
    **A city's own landmark** (280 cities, the helper session builds them: js/landmarks.js + js/landmark-*.js,
    `LANDMARKS.of(city)` → a thing's name; true size in metres, front toward +z, any width): one mesh far behind the
-   town (`LINE` `buildLandmark`: 650 m … 4.5 km by its height), the style's generic one stays among the houses.
+   town (`LINE` `sightOf` / `buildLandmark`): nine times its height off, or its width / 0.6; what would stand over
+   3600 m off stands there, smaller by as much. Floodlit by night (`kitA.y` = 2) but the hills (`HILLS`). Before it
+   only what is low (`CITY.SIGHT.cap`) and, by turns and by chance (`s.built`), a park and quarters of low houses —
+   a park all the way looked strange (the user). Round it the town goes on (`CITY.far`). **A bridge spans water**
+   (`bay`: `s.water`, a headland at each end as high as its deck); told by the word "Bridge" in its title.
    (`CITY` `o.landmark` can set one in the first rows instead — not used.) **Part 2 ✅ — a place by the train** (`LINE` `layout`): rows of units along the line — the station where the
    coaches come to stand, the terminal of the cargo most of the wagons carry where those stand (a unit a 100 m of
    them, three at most; a train with no coaches: the station out of its way), a yard beyond (4–16 tracks, its
@@ -421,27 +429,22 @@ what was done, and what comes next — and wait for their word before the next s
    the train standing still on it (property `linestrip`); the hour at a stop is `JOURNEY.eta(km)` from now, in that
    city's zone. `js/board.js`: one board for the whole wallpaper, moved to the station nearest to the train; the
    other trains on it go to cities the graph really joins, seeded by the city and the clock; writing whose letters
-   join is one flap. **To do: native names** — GeoNames' first alternate name is sometimes wrong (Tver is «Твер»,
-   Xuchang a suburb's name); the board makes it plain. The language-tagged `alternateNamesV2` would put it right (a
-   download: ask). **Fields in relief** (`KIND.crop`, `KIT.crop(col, pitch, deep, ragged)`; the user, 2026-12-22): a field is still one
+   join is one flap. Native names come from the language-tagged `alternateNamesV2` (`local_name` in tools/build_world.py). **Fields in relief** (`KIND.crop`, `KIT.crop(col, pitch, deep, ragged)`; the user, 2026-12-22): a field is still one
    box — in the pixel shader the eye's ray goes on down into the crop (12 steps at most, in a branch only a field's
    pixels take) till it meets a row: rows hide one another, are lit from the sun's side (`U.sun`), gusts run over
    them; where a row is narrower than a pixel its mean is left. Not yet measured on a real GPU, nor watched for
    shimmer in motion. Dull surfaces (`clean` > 0.55) are rougher in the kit's material: a low sun turned roads white.
 5. **The land** — all biomes from Köppen + elevation (bake the climate grid), region dressing, real far ridges, rivers
    and bridges at real crossings, lakes and coasts, seasons by hemisphere, weather by climate.
+   **Look at Almaty in particular** (the user, 2026-12-22): what its mountains come out like — the Trans-Ili Alatau, a
+   wall of 4–5 km with snow on it right behind the town (review sheet `mark-almaty`).
 6. **Themes & borders** — `auto` theme by region, border posts with flags, gauge breaks (bogie exchange), locomotive
    changes (catenary ends), marshalling yards, train ferries and long bridges, junctions with the switch fan.
 7. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE
    audio); browser-only sound.
 8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
-9. **Landmarks** (estimate first) — recognisable silhouettes for the ≥ 1M cities in the skyline / station view.
-   To do when the branch `landmarks` is merged (measured by the helper session, 2026-12-22): **only small houses or
-   parks before a landmark** (the user's wish, passed on by it): a wedge opening from the landmark toward the line, nothing
-   over ~9–15 m in it, and the landmark to one side of the station, whose roof hides all under ~35 m; the distance
-   by width too (max of height × 9 and width / 0.6, giants further than 4500 m); the hills' feet seated in the land;
-   the lens: a dark fringe and a halo round what is kept sharp (weigh by the marks pass's alpha, keep the marks out of
-   what is blurred); a hidden mesh with `KIND.lattice` for the warm-up.
+9. **Landmarks ✅** (2026-12-22, built by the helper session, merged) — see "A city's own landmark" in stage 4. Not yet
+   checked: their cost and shimmer on a real GPU, most of the 280 in their place.
 10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the
     end of the plan, before the optimisations): every panel — the depot, the map, the HUD, the settings — for looks,
     for fit on small and large screens (the depot covers the train under ~900 px of height), for what a click does.
@@ -456,4 +459,6 @@ what was done, and what comes next — and wait for their word before the next s
     - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
       auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.
+    - **A shorter detailed town** (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
+      could end sooner and the quarters of little detail (`CITY.far`) begin nearer.
     - **Measure it on the user's other PC (Intel UHD 770)** — not available yet; the target there is 30 fps.

@@ -1203,6 +1203,14 @@ const KIT = (() => {
         warm = mix(vec3(1.0, 0.7, 0.36), vec3(0.9, 0.78, 0.58), curtain).mul(mix(float(0.9), float(0.5), curtain));
       e.addAssign(warm.mul(one(people)).mul(litS).mul(U.night));
       e.addAssign(vec3(0.8, 0.66, 0.46).mul(0.2).mul(frosted).mul(U.night));
+      // a landmark by night: floodlights at its foot (`kitA.y` over 1: no vehicle's), the front the most
+      e.addAssign(
+        C.mul(vec3(1.0, 0.78, 0.5))
+          .mul(max(A.y.sub(1), 0).mul(0.42))
+          .mul(abs(G.z).mul(0.7).add(0.3))
+          .mul(one(max(max(isGlass, isLamp), isDark)))
+          .mul(U.night)
+      );
       // a room: its lamp's warm light, or a screen's
       e.addAssign(
         mix(vec3(1.0, 0.72, 0.4), vec3(0.62, 0.78, 1.0), step(0.86, fract(gr.mul(11.7))))
@@ -1252,7 +1260,10 @@ const KIT = (() => {
            would be a line of wrong pixels) */
         const bars = (t, t0, bw) => {
           const f = max(fwidth(t0).mul(sc), 1e-4),
-            I = x => floor(x).mul(bw).add(min(fract(x), bw)),
+            I = x =>
+              floor(x)
+                .mul(bw)
+                .add(min(fract(x), bw)),
             c = t.add(bw.mul(0.5));
           return I(c.add(f.mul(0.5)))
             .sub(I(c.sub(f.mul(0.5))))
@@ -1265,7 +1276,9 @@ const KIT = (() => {
             .mul(one(bars(q.x.sub(q.y), q0.x.sub(q0.y), w.mul(1.414)).mul(diag)))
             .mul(one(bars(q.y, q0.y, w).mul(rails)))
             .mul(one(bars(q.x, q0.x, w).mul(posts))),
-          ign = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189)),
+          ign = fract(
+            fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189)
+          ),
           a = mix(float(1), max(one(open), shut).add(ign.sub(0.5).mul(U.cut)), is(KIND.lattice)).toVar();
         a.lessThan(U.cut.mul(0.5)).discard();
         return min(a, 1);

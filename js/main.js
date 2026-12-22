@@ -163,22 +163,13 @@ function initRenderer() {
 }
 
 /* the scene pass (multisampled), then a guard against a pixel that is not a number (bloom, later, would spread it) */
-const PIPE = { rp: null, scene: null, marks: null };
+const PIPE = { rp: null, scene: null };
 function initPipeline() {
   const { Fn, vec4, uint, floatBitsToUint, select, min, max } = THREE.TSL;
   PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: 4 });
   PIPE.rp = new THREE.RenderPipeline(renderer);
-  /* the lens (js/lens.js): the distance out of focus — and a pass of the layer of what is never blurred (a city's
-     landmark; the lights are on that layer too, or it would be drawn unlit) */
-  let pic = PIPE.scene;
-  if (CFG.dof) {
-    const L = new THREE.Layers();
-    L.set(LENS.LAYER);
-    scene.traverse(o => o.isLight && o.layers.enable(LENS.LAYER));
-    PIPE.marks = THREE.TSL.pass(scene, CAM.view, { samples: 4 });
-    PIPE.marks.setLayers(L);
-    pic = LENS.build(PIPE.scene, PIPE.marks);
-  }
+  // the lens (js/lens.js): the distance out of focus
+  const pic = CFG.dof ? LENS.build(PIPE.scene) : PIPE.scene;
   const pass = pic,
     INF = 0x7f800000;
   PIPE.rp.outputNode = Fn(() => {
@@ -191,9 +182,8 @@ function initPipeline() {
 /* the only place a frame is drawn (the tests' harness uses it too) */
 function renderFrame() {
   PIPE.scene.camera = CAM.view;
-  if (PIPE.marks) PIPE.marks.camera = CAM.view;
   // (in focus: the train and the first streets behind it; the blur grows beyond)
-  LENS.set(CAM.cur.dist * 1.3 + 60, 0.8);
+  LENS.set(CAM.cur.dist * 1.3 + 60, 0.8, LINE.markNear(CAM.view.position.x));
   SKY.place(CAM.view, CAM.target);
   PIPE.rp.render();
 }

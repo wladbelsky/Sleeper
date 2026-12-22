@@ -37,7 +37,9 @@
     isl = k => PE + k * PITCH,
     mid = k => isl(k) + 3.75,
     sideF = n => PE + n * PITCH,
-    sideB = n => sideF(n) + 5.5;
+    sideB = n => sideF(n) + 5.5,
+    // the z of the tracks a station has of its own, nearest first
+    lines = n => Array.from({ length: 2 * n }, (_, i) => -isl(i >> 1) - (i % 2 ? 13.5 : 9.4));
   /* the platforms and the tracks between them, x0 to x1: the near platform, n islands, n pairs of tracks (their
      rails are the station's own), the side platform */
   function yard(K, S, x0, x1, n = 1) {
@@ -631,7 +633,19 @@
 
   /* ---------- the units ---------- */
   const unit = (name, title, len, budget, build) =>
-    INFRA.def(name, { group: 'station', title, place: 'line', variants: STYLES, len, budget, clean: 0.6, build });
+    INFRA.def(name, {
+      group: 'station',
+      title,
+      place: 'line',
+      variants: STYLES,
+      len,
+      budget,
+      clean: 0.6,
+      ...(name.startsWith('station-people')
+        ? {}
+        : { join: 'station', pairs: 1, tracks: () => ({ w: lines(1), e: lines(1) }) }),
+      build,
+    });
   /* the canopy on a bone of its own: `st.canopy: 0` takes it away */
   function roofed(K, S, x0, x1, y, more) {
     const b = K.bone('canopy', [0, y, -IM]);
@@ -729,5 +743,5 @@
     };
   });
   /* what the greater stations (js/station-big.js) take from here */
-  Object.assign(STATION, { yard, canopy, well, body, clockGable, balusters, PITCH, isl, mid, sideF, sideB });
+  Object.assign(STATION, { yard, canopy, well, body, clockGable, balusters, PITCH, isl, mid, sideF, sideB, lines });
 })();

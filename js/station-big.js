@@ -548,6 +548,12 @@
       budget,
       clean: 0.6,
       ends: true,
+      join: 'station',
+      pairs: name.startsWith('station-hub') ? 5 : 3,
+      tracks() {
+        const l = STATION.lines(this.pairs);
+        return { w: l, e: l };
+      },
       build,
     });
   unit('station-big', 'Station of a big city', 100, 22000, (K, o) => great(K, o.variant, 3, 100));

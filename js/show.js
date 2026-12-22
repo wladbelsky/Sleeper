@@ -195,7 +195,9 @@ const SHOW = (() => {
     }
     // what joins end to end (a bridge's spans and abutments, a tunnel's portal and lining) stands without a gap
     const joins = (a, b) =>
-        (a.def.join && a.def.join === b.def.join) ||
+        (a.def.join &&
+          a.def.join === b.def.join &&
+          (a.def.group !== 'station' || b.def.group !== 'station' || a.variant === b.variant)) ||
         (a.def.group === b.def.group &&
           (a.def.group === 'bridge' ||
             a.def.group === 'ferry' ||

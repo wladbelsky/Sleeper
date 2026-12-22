@@ -109,9 +109,13 @@
         S2 = 0xcdb88f,
         DK = 0x4a4032;
       for (const ry of [0, Math.PI])
-        K.at([0, 0, 0, ry], () => B.arcade(K, -10.5, 10.5, 11, 0, 20, 1, ST, { pw: 4.6, ya: 17, th: 3, arch: 'pointed' }));
+        K.at([0, 0, 0, ry], () =>
+          B.arcade(K, -10.5, 10.5, 11, 0, 20, 1, ST, { pw: 4.6, ya: 17, th: 3, arch: 'pointed' })
+        );
       for (const ry of [Math.PI / 2, -Math.PI / 2])
-        K.at([0, 0, 0, ry], () => B.arcade(K, -10.9, 10.9, 10.65, 0, 20, 1, ST, { pw: 6.4, ya: 12.5, th: 2, arch: 'pointed' }));
+        K.at([0, 0, 0, ry], () =>
+          B.arcade(K, -10.9, 10.9, 10.65, 0, 20, 1, ST, { pw: 6.4, ya: 12.5, th: 2, arch: 'pointed' })
+        );
       K.ink(S2).slab(-11.3, 11.3, 20, 20.9, -11.8, 11.8);
       const at = box(0, 0, 21, 22);
       mass(K, at, 20.9, 23.5, ST);
@@ -233,9 +237,40 @@
       const oct = (x, y, k = 1) => {
         const r = R * k,
           yd = y + 2 * k;
-        B.turned(K, x, 0, y + 0.05, [[0.3 * k, 0], [r, 0.5 * k]], 8, P2, { caps: 'none', facet: true });
-        B.turned(K, x, 0, y + 0.05 + 0.5 * k, [[r, 0], [r, 1.5 * k]], 8, PK, { caps: 'none', facet: true });
-        LMK.glazed(K, x, 0, y + 0.85 * k, y + 1.75 * k, r * 0.924, r * 0.924, 3, 9, { a0: Math.PI / 8, a1: (7 * Math.PI) / 8, off: 0.15, pw: 0.5, gap: 0, tint: TINT });
+        B.turned(
+          K,
+          x,
+          0,
+          y + 0.05,
+          [
+            [0.3 * k, 0],
+            [r, 0.5 * k],
+          ],
+          8,
+          P2,
+          { caps: 'none', facet: true }
+        );
+        B.turned(
+          K,
+          x,
+          0,
+          y + 0.05 + 0.5 * k,
+          [
+            [r, 0],
+            [r, 1.5 * k],
+          ],
+          8,
+          PK,
+          { caps: 'none', facet: true }
+        );
+        LMK.glazed(K, x, 0, y + 0.85 * k, y + 1.75 * k, r * 0.924, r * 0.924, 3, 9, {
+          a0: Math.PI / 8,
+          a1: (7 * Math.PI) / 8,
+          off: 0.15,
+          pw: 0.5,
+          gap: 0,
+          tint: TINT,
+        });
         drum(K, x, 0, yd + 0.05, r + 0.22, 0.12, 8, WH);
         dome(K, x, 0, yd + 0.17, r + 0.05, 0.75 * k, 8, PK, { m: 2 });
         ink(K, GOLD).cyl([x, yd + 0.17 + 0.7 * k, 0], [x, yd + 0.17 + 1.25 * k, 0], 0.07 * k, 0.02, 3, false);
@@ -252,7 +287,13 @@
       mass(K, [-10.8, 10.8, -3, 0], 2 * SH, 3 * SH, PK);
       mass(K, [-8.4, 8.4, -2.5, 0], 3 * SH, 4 * SH, PK);
       mass(K, [-3.6, 3.6, -2, 0], 4 * SH, 5 * SH, PK);
-      for (const [y, x] of [[SH, 18], [2 * SH, 18], [3 * SH, 10.8], [4 * SH, 8.4], [5 * SH, 3.6]])
+      for (const [y, x] of [
+        [SH, 18],
+        [2 * SH, 18],
+        [3 * SH, 10.8],
+        [4 * SH, 8.4],
+        [5 * SH, 3.6],
+      ])
         K.ink(WH).slab(-x, x, y - 0.09, y + 0.09, 0, 0.2);
       for (let i = 0; i < 15; i++) flat((i - 7) * BW, 0, false);
       tier(15, SH, i => i === 0 || i === 14 || (i > 2 && i < 12 && i % 2 === 1));
@@ -265,7 +306,8 @@
         dome(K, x, -1, 5 * SH, 0.95, 0.75, 8, PK, { m: 2 });
         ink(K, GOLD).cyl([x, 5 * SH + 0.7, -1], [x, 5 * SH + 1.3, -1], 0.07, 0.02, 3, false);
       }
-      for (const s of [-1, 1]) B.merlons(K, s < 0 ? [-18, -11, -5, 0] : [11, 18, -5, 0], 2 * SH, WH, { w: 0.4, h: 0.5 });
+      for (const s of [-1, 1])
+        B.merlons(K, s < 0 ? [-18, -11, -5, 0] : [11, 18, -5, 0], 2 * SH, WH, { w: 0.4, h: 0.5 });
     },
   });
 
@@ -346,12 +388,28 @@
           gold();
           B.row(-4.6, 4.6, 7, x => dome(K, x, 5.75, 12.5, 0.42, 0.55, 6, null, { m: 2 }));
         });
-      for (const x of [-5.5, 5.5]) for (const z of [-5.5, 5.5]) chhatri(K, x, z, 12.5, 1.15, 1.25, GOLD, GOLD, 4, { onion: true, pr: 0.11 });
+      for (const x of [-5.5, 5.5])
+        for (const z of [-5.5, 5.5]) chhatri(K, x, z, 12.5, 1.15, 1.25, GOLD, GOLD, 4, { onion: true, pr: 0.11 });
       gold().slab(-3.4, 3.4, 12.5, 14.4, -3.4, 3.4);
       K.slab(-3.9, 3.9, 14.4, 14.6, -3.9, 3.9);
       wins(K, box(0, 0, 6.8, 6.8), 'flr', 12.9, 14.2, 1, 3, 0.8, 1.1, { arch: 'round' });
       gold();
-      B.turned(K, 0, 0, 14.6, [[3.1, 0], [3.5, 0.5], [3.3, 1.3], [2.3, 2.1], [1, 2.6], [0.3, 2.7]], 12, null);
+      B.turned(
+        K,
+        0,
+        0,
+        14.6,
+        [
+          [3.1, 0],
+          [3.5, 0.5],
+          [3.3, 1.3],
+          [2.3, 2.1],
+          [1, 2.6],
+          [0.3, 2.7],
+        ],
+        12,
+        null
+      );
       K.cyl([0, 17.2, 0], [0, 18.6, 0], 0.3, 0.05, 6);
       LMK.ball(K, 0, 17.7, 0, 0.42, null, 6, 4);
     },
@@ -383,7 +441,8 @@
             hx = u => (W / 2) * (1 - 0.58 * u ** 0.85),
             hz = u => (D / 2) * (1 - 0.62 * u ** 0.85);
           mass(K, box(0, 0, W, D), 0, hb, GR);
-          for (const r of [0, Math.PI]) K.at([0, 0, 0, r], () => hole(K, 0, 0, W * 0.13, hb * 0.72, null, D / 2 + 0.15, DK));
+          for (const r of [0, Math.PI])
+            K.at([0, 0, 0, r], () => hole(K, 0, 0, W * 0.13, hb * 0.72, null, D / 2 + 0.15, DK));
           for (let i = 0; i < n; i++) {
             const y0 = hb + ((yt - hb) * i) / n,
               y1 = hb + ((yt - hb) * (i + 1)) / n,
@@ -392,7 +451,10 @@
               a1 = hx((i + 1) / n) - 0.35,
               c1 = hz((i + 1) / n) - 0.35;
             K.ink(CR).slab(-a0 - 0.45, a0 + 0.45, y0, y0 + 0.5, -c0 - 0.45, c0 + 0.45);
-            K.ribs(TC[(i + sd) % TC.length], 1.1, ax, 0.8).slab(-a0, a0, y0 + 0.5, y1, -c0, c0, { t: [a0 - a1, c0 - c1], skip: '-y' });
+            K.ribs(TC[(i + sd) % TC.length], 1.1, ax, 0.8).slab(-a0, a0, y0 + 0.5, y1, -c0, c0, {
+              t: [a0 - a1, c0 - c1],
+              skip: '-y',
+            });
             if (big)
               for (const r of [0, Math.PI])
                 K.at([0, 0, 0, r], () => {
@@ -411,7 +473,8 @@
             -L,
             L
           );
-          for (const s of [-1, 1]) K.ink(CR).cyl([s * L, yc + rr * 0.1, 0], [s * (L + 0.5), yc + rr * 0.1, 0], rr * 1.22, rr * 1.22, 10, true);
+          for (const s of [-1, 1])
+            K.ink(CR).cyl([s * L, yc + rr * 0.1, 0], [s * (L + 0.5), yc + rr * 0.1, 0], rr * 1.22, rr * 1.22, 10, true);
           B.row(-L, L, Math.max(3, Math.round(L / 0.9)), xk =>
             ink(K, GOLD).cyl([xk, yc + rr * 1.1, 0], [xk, yc + rr * 1.15 + kal, 0], kal * 0.2, 0.06, 4, false)
           );
@@ -432,8 +495,14 @@
       gop(74, -52, Math.PI / 2, 15, 10, 24, 5, 3, false);
       gop(-84, -44, -Math.PI / 2, 15, 10, 24, 5, 0, false);
       // the two gilded shrines
-      for (const [x, z, k] of [[-40, -6, 1], [22, -44, 0.8]]) {
-        ink(K, GOLD).slab(x - 5 * k, x + 5 * k, 5.6, 5.6 + 5 * k, z - 5 * k, z + 5 * k, { t: [1.2 * k, 1.2 * k], skip: '-y' });
+      for (const [x, z, k] of [
+        [-40, -6, 1],
+        [22, -44, 0.8],
+      ]) {
+        ink(K, GOLD).slab(x - 5 * k, x + 5 * k, 5.6, 5.6 + 5 * k, z - 5 * k, z + 5 * k, {
+          t: [1.2 * k, 1.2 * k],
+          skip: '-y',
+        });
         dome(K, x, z, 5.6 + 5 * k, 3.6 * k, 4 * k, 8, null, { m: 3 });
         K.cyl([x, 5.6 + 8.8 * k, z], [x, 5.6 + 10.4 * k, z], 0.3, 0.05, 4, false);
       }
@@ -459,8 +528,35 @@
         YEL = 0xd8b23c,
         DK = 0x4a3a2a,
         ZF = 115;
-      LMK.hill(K, 0, 0, 330, 168, [[1, 0], [0.93, 22], [0.88, 48], [0.86, 58]], SC, { n: 22, rough: 0.07 });
-      LMK.hill(K, 0, 0, 280, 140, [[1, 48], [0.985, 72], [0.97, 91]], CL, { n: 22, rough: 0.07, seed: 3.9, crease: 60 });
+      LMK.hill(
+        K,
+        0,
+        0,
+        330,
+        168,
+        [
+          [1, 0],
+          [0.93, 22],
+          [0.88, 48],
+          [0.86, 58],
+        ],
+        SC,
+        { n: 22, rough: 0.07 }
+      );
+      LMK.hill(
+        K,
+        0,
+        0,
+        280,
+        140,
+        [
+          [1, 48],
+          [0.985, 72],
+          [0.97, 91],
+        ],
+        CL,
+        { n: 22, rough: 0.07, seed: 3.9, crease: 60 }
+      );
       // the ramparts along the edge, a bastion at every turn; the palace stands between 102° and 78°
       const pt = d => [236 * Math.cos((d * Math.PI) / 180), 118 * Math.sin((d * Math.PI) / 180)];
       for (let d = 174; d > 12; d -= 12) {
@@ -518,7 +614,23 @@
         W2 = 0xc69a6c,
         PAL = 0xd3ae7e,
         DK = 0x4a3324;
-      LMK.hill(K, 0, 0, 300, 150, [[1, 0], [0.88, 30], [0.76, 65], [0.7, 95], [0.66, 116], [0.64, 122]], RK, { n: 20, rough: 0.06, seed: 3 });
+      LMK.hill(
+        K,
+        0,
+        0,
+        300,
+        150,
+        [
+          [1, 0],
+          [0.88, 30],
+          [0.76, 65],
+          [0.7, 95],
+          [0.66, 116],
+          [0.64, 122],
+        ],
+        RK,
+        { n: 20, rough: 0.06, seed: 3 }
+      );
       mass(K, [-165, 165, -40, 46], 96, 128, WL, { t: [2.5, 2.5] });
       B.merlons(K, [-162.5, 5, -37.5, 43.5], 128, W2, { w: 2.2, h: 2.4 });
       for (const x of [-150, -98, -46]) {
@@ -547,7 +659,13 @@
         const a = ((40 + 100 * rnd(i)) * Math.PI) / 180,
           f = 1.08 + 0.12 * rnd(i + 50),
           w = 6 + 5 * rnd(i + 100);
-        mass(K, box(300 * f * Math.cos(a), 150 * f * Math.sin(a), w, w * 0.9), 0, 4 + 6 * rnd(i + 150), [0x6f9fd0, 0x86b2dc, 0x5f8cc6, 0xe4dfd2][i % 4]);
+        mass(
+          K,
+          box(300 * f * Math.cos(a), 150 * f * Math.sin(a), w, w * 0.9),
+          0,
+          4 + 6 * rnd(i + 150),
+          [0x6f9fd0, 0x86b2dc, 0x5f8cc6, 0xe4dfd2][i % 4]
+        );
       }
     },
   });
@@ -578,7 +696,14 @@
             // the edge beam's underside, back to the glazed wall
             K.ink(W2).quadO(C, M, [0, YM, ZW], [s * HW, Y0, ZW], [-s * 2, -3, 0]);
           }
-          K.ink(WH).poly([[-HW, Y0], [HW, Y0], [0, YM]], ZW);
+          K.ink(WH).poly(
+            [
+              [-HW, Y0],
+              [HW, Y0],
+              [0, YM],
+            ],
+            ZW
+          );
           for (let r = 0; r < 5; r++) {
             const ya = Y0 + 1 + r * 4.4,
               yb = ya + 3.4,
@@ -593,7 +718,24 @@
       ink(K, GOLD).cyl([0, Y0 + 39.6, 0], [0, Y0 + 43, 0], 0.5, 0.08, 5);
       for (const x of [-37, 37])
         for (const z of [-37, 37]) {
-          B.turned(K, x, z, Y0, [[4.6, 0], [3.5, 58], [4.2, 58.4], [4.2, 60.5], [3.1, 60.9], [2.7, 70], [0.3, 88]], 4, WH, { facet: true });
+          B.turned(
+            K,
+            x,
+            z,
+            Y0,
+            [
+              [4.6, 0],
+              [3.5, 58],
+              [4.2, 58.4],
+              [4.2, 60.5],
+              [3.1, 60.9],
+              [2.7, 70],
+              [0.3, 88],
+            ],
+            4,
+            WH,
+            { facet: true }
+          );
           ink(K, GOLD).cyl([x, Y0 + 87.6, z], [x, Y0 + 90, z], 0.3, 0.05, 4);
         }
     },
@@ -619,7 +761,12 @@
       rdrum(K, 0, 0, 0, 36, 44, 8, CON);
       rdrum(K, 0, 0, 44, 31, 3, 8, C2);
       // the office blocks on the diagonals: a great circle cut in each
-      for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]])
+      for (const [sx, sz] of [
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1],
+      ])
         K.at([sx * 35, 0, sz * 35, Math.atan2(sx, sz)], () => {
           const b = box(0, 0, 34, 18);
           mass(K, b, 0, H, CON);
@@ -627,7 +774,8 @@
             B.face(K, b, 'f', () => {
               K.ink(DK).circ(0, 17.5, 10.5, 0.3, 20);
               K.ink(IN).rect(-6.4, 10, 6.4, 25, 0.5);
-              for (const y of [11, 16, 21]) for (const x of [-4.2, 0, 4.2]) K.glass(GLASS.room, y).rect(x - 1.5, y, x + 1.5, y + 3, 0.7);
+              for (const y of [11, 16, 21])
+                for (const x of [-4.2, 0, 4.2]) K.glass(GLASS.room, y).rect(x - 1.5, y, x + 1.5, y + 3, 0.7);
               for (const x of [-14.5, 14.5]) K.ink(DK).rect(x - 0.9, 6, x + 0.9, 29, 0.3);
             });
         });
@@ -636,7 +784,16 @@
         K.at([s * 52, 0, 0, (s * Math.PI) / 2], () => {
           const b = box(0, 0, 28, 18);
           mass(K, b, 0, H, CON);
-          B.face(K, b, s > 0 ? 'l' : 'r', () => K.ink(DK).poly([[-6, 5], [6, 5], [0, 29]], 0.3));
+          B.face(K, b, s > 0 ? 'l' : 'r', () =>
+            K.ink(DK).poly(
+              [
+                [-6, 5],
+                [6, 5],
+                [0, 29],
+              ],
+              0.3
+            )
+          );
           B.face(K, b, 'f', () => K.ink(DK).circ(0, 17.5, 9, 0.3, 16));
         });
       mass(K, box(0, -52, 26, 18), 0, H, CON);
@@ -671,22 +828,83 @@
         WHT = 0xe6e4de,
         TINT = 0x27323e,
         N = 24;
-      LMK.turned(K, 0, 0, 0, [[29, 0], [35.5, 12], [31, 12.6], [36, 25], [22, 27.5], [8.5, 33]], N, POD, { caps: 'none' });
+      LMK.turned(
+        K,
+        0,
+        0,
+        0,
+        [
+          [29, 0],
+          [35.5, 12],
+          [31, 12.6],
+          [36, 25],
+          [22, 27.5],
+          [8.5, 33],
+        ],
+        N,
+        POD,
+        { caps: 'none' }
+      );
       LMK.glazed(K, 0, 0, 2, 11, 30.1, 35, N, 4.5, { off: 0.4, tint: TINT, pw: 0.7 });
       LMK.glazed(K, 0, 0, 14, 24, 31.5, 35.6, N, 5, { off: 0.4, tint: TINT, pw: 0.7 });
-      LMK.turned(K, 0, 0, 33, [[8.5, 0], [7.6, 182]], 16, GRN, { caps: 'none' });
-      LMK.glazed(K, 0, 0, 43, 208, 8.45, 7.63, 3, 16.5, { a0: Math.PI / 2 - 1.2, a1: Math.PI / 2 + 1.2, pw: 0.12, gap: 0.1, off: 0.5, tint: TINT });
+      LMK.turned(
+        K,
+        0,
+        0,
+        33,
+        [
+          [8.5, 0],
+          [7.6, 182],
+        ],
+        16,
+        GRN,
+        { caps: 'none' }
+      );
+      LMK.glazed(K, 0, 0, 43, 208, 8.45, 7.63, 3, 16.5, {
+        a0: Math.PI / 2 - 1.2,
+        a1: Math.PI / 2 + 1.2,
+        pw: 0.12,
+        gap: 0.1,
+        off: 0.5,
+        tint: TINT,
+      });
       // the bud: sepals, then petals of two shades; two floors of windows round its widest
-      const prof = [[7.6, 215], [11, 220], [16.5, 227], [20.5, 235], [21.6, 243], [20, 251], [16, 258], [10.5, 263], [6, 266]];
+      const prof = [
+        [7.6, 215],
+        [11, 220],
+        [16.5, 227],
+        [20.5, 235],
+        [21.6, 243],
+        [20, 251],
+        [16, 258],
+        [10.5, 263],
+        [6, 266],
+      ];
       K.loft(
-        prof.map(([r, y]) => ({ pts: Array.from({ length: N }, (_, j) => [r * Math.cos((j / N) * TAU), y, r * Math.sin((j / N) * TAU)]) })),
+        prof.map(([r, y]) => ({
+          pts: Array.from({ length: N }, (_, j) => [r * Math.cos((j / N) * TAU), y, r * Math.sin((j / N) * TAU)]),
+        })),
         { crease: 40, cell: (i, j) => void K.ink(i < 2 ? GRN : (j + (i > 4 ? 1 : 0)) % 4 < 2 ? PK1 : PK2) }
       );
       LMK.glazed(K, 0, 0, 236.5, 242, 20.7, 21.46, N, 6, { off: 0.5, tint: TINT, pw: 0.7, gap: 0 });
       LMK.glazed(K, 0, 0, 244, 250, 21.4, 20.2, N, 6, { off: 0.5, tint: TINT, pw: 0.7, gap: 0 });
       rdrum(K, 0, 0, 266, 6, 5, 12, WHT);
       // the mast: open steelwork, then a needle
-      LMK.frame(K, [[271, 3], [300, 2.1], [322, 1.3]].map(([y, r]) => [[-r, y, -r], [r, y, -r], [r, y, r], [-r, y, r]]), WHT, { pitch: 3, bar: 0.16, chord: 0.3 });
+      LMK.frame(
+        K,
+        [
+          [271, 3],
+          [300, 2.1],
+          [322, 1.3],
+        ].map(([y, r]) => [
+          [-r, y, -r],
+          [r, y, -r],
+          [r, y, r],
+          [-r, y, r],
+        ]),
+        WHT,
+        { pitch: 3, bar: 0.16, chord: 0.3 }
+      );
       K.ink(0xc8493a).cyl([0, 322, 0], [0, 351.5, 0], 1, 0.25, 6);
     },
   });
@@ -714,7 +932,12 @@
             K.ink(WH).slab(-a1 / 2, a1 / 2, y0, y1, S / 2, S / 2 + p1, { skip: '-y-z' });
             K.slab(-a2 / 2, a2 / 2, y0, y1, S / 2 + p1, S / 2 + p1 + p2, { skip: '-y-z' });
             K.ink(RD);
-            for (const [w, z] of [[S, S / 2], [a1, S / 2 + p1], [a2, S / 2 + p1 + p2]]) K.rect(-w / 2, y0, w / 2, y0 + 0.55, z + 0.15);
+            for (const [w, z] of [
+              [S, S / 2],
+              [a1, S / 2 + p1],
+              [a2, S / 2 + p1 + p2],
+            ])
+              K.rect(-w / 2, y0, w / 2, y0 + 0.55, z + 0.15);
           });
       };
       terr(60, 44, 6, 28, 6, 0, 2.6);
@@ -725,7 +948,11 @@
       const N = 24;
       K.loft(
         P.dome(18.5, 11.5, 6).map(([r, dy]) => ({
-          pts: Array.from({ length: N }, (_, j) => [Math.max(r, 0.02) * Math.cos((j / N) * TAU), 9.6 + dy, Math.max(r, 0.02) * Math.sin((j / N) * TAU)]),
+          pts: Array.from({ length: N }, (_, j) => [
+            Math.max(r, 0.02) * Math.cos((j / N) * TAU),
+            9.6 + dy,
+            Math.max(r, 0.02) * Math.sin((j / N) * TAU),
+          ]),
         })),
         { crease: 40, cell: (i, j) => void K.ink(i === 3 || (i === 2 && j % 2) ? SAF : WH) }
       );
@@ -735,7 +962,15 @@
         K.at([0, 0, 0, (k * Math.PI) / 2], () => {
           for (const s of [-1, 1]) {
             const cx = s * 1.2;
-            K.ink(0xf6f4ec).poly([[cx - 0.85, 23.2], [cx, 22.92], [cx + 0.85, 23.2], [cx, 23.5]], 2.75);
+            K.ink(0xf6f4ec).poly(
+              [
+                [cx - 0.85, 23.2],
+                [cx, 22.92],
+                [cx + 0.85, 23.2],
+                [cx, 23.5],
+              ],
+              2.75
+            );
             K.ink(0x1f2f52).circ(cx, 23.22, 0.25, 2.9, 8);
             K.rect(cx - 0.9, 23.72, cx + 0.9, 23.9, 2.75);
           }
