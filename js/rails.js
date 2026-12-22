@@ -9,7 +9,8 @@
    neighbours are.
 
    **What pulls.** `dress(list, state)`: the train as it was put together → as it runs there. An electric locomotive
-   does not leave the wires: without them a diesel of its theme stands in for it, a set that drives itself is towed.
+   gives nothing without wires: a diesel anywhere in the train pulls on alone, and the electric runs along with its
+   pantograph down (the user, 2026-12-22); with none a diesel of its theme stands in, a set that drives itself is towed.
    A train that is to be the country's (`CFG.train.auto`) is pulled by the locomotives of the country it is in; its
    coaches go through to the end of the trip — the next trip begins with a train of that country (js/train.js). */
 const RAILS = (() => {
@@ -217,6 +218,7 @@ const RAILS = (() => {
 
   /* ---------- what pulls ---------- */
   const electric = q => D()[q.name].power === 'electric',
+    diesel = q => D()[q.name].power === 'diesel',
     engine = q => D()[q.name].kind === 'loco' && !D()[q.name].set;
   /* a list as the consist has it → the same train as it runs in a state { wire, theme }; o = { auto: pulled by the
      country's own, made: put together by hand (its locomotives are left alone where they can run), seed } → its
@@ -234,10 +236,10 @@ const RAILS = (() => {
       rest = list.slice(n).map((q, i) => ({ ...q, item: n + i }));
     let head = eng.map((q, i) => ({ ...q, item: i, eng: true }));
     if (!n) {
-      if (!state.wire && list.some(electric)) head = other();
+      if (!state.wire && list.some(electric) && !list.some(diesel)) head = other();
     } else if (
       T !== own ||
-      (!state.wire && eng.some(electric)) ||
+      (!state.wire && !list.some(diesel)) ||
       (state.wire && !o.made && !eng.every(electric) && CONSIST.powered(T, kind))
     )
       head = other();

@@ -173,7 +173,7 @@ const DEPOT = (() => {
         .join('')}<span class="gap"></span>${btn(
         'auto',
         '',
-        'Local trains: ' + (CFG.train.auto ? 'on' : 'off'),
+        'Follow the country: ' + (CFG.train.auto ? 'on' : 'off'),
         false,
         CFG.train.auto ? 'on' : ''
       )}<span class="t">A whole train:</span>${CONSIST.PRESETS.map(k => btn('preset', k, CONSIST.TITLES[k])).join(

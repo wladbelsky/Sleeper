@@ -109,7 +109,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=58`.
+  (WE's CEF caches aggressively). Current: `v=59`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -522,7 +522,9 @@ what was done, and what comes next — and wait for their word before the next s
      end or begin, or another theme's railways do (a checked border), the train stops — also in a city that was no
      stop — and its locomotive is changed (`TRAIN.shunting`: wait → off → gap → on → couple, ~75 s, the journey's
      clock waits; at least 100 s of a stop, 8 min / √scale); the coaches do not move, the frame stays at the coupling.
-     A diesel stands in for an electric without wires, a set that drives itself is towed. **Local trains**
+     A diesel stands in for an electric without wires, a set that drives itself is towed; with a diesel anywhere in the
+     train nothing is changed, its electrics lower their pantographs before the wires end and run along (the user,
+     2026-12-22; `v.panto` by `WIRES.at` over each). **Follow the country**
      (`CFG.train.auto`, on by default; a button in the depot): the locomotive is the country's; a trip that begins in
      another theme's country begins with its train (the old one leaves, the other draws in). A train put together by
      hand turns that off: only what cannot run is replaced. Oncoming trains likewise. Pantographs reach the wire

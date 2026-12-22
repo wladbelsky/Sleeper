@@ -62,8 +62,7 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
               const l = RAILS.dress(list, { wire, theme: T }, { auto, made: false, seed: 5 }),
                 eng = l.filter(q => q.eng),
                 say = [theme, preset, T, wire, auto].join(' ');
-              if (!wire && (eng.length ? eng : l).some(q => D[q.name].power === 'electric'))
-                bad.push('electric ' + say);
+              if (!wire && !l.some(q => D[q.name].power === 'diesel')) bad.push('electric ' + say);
               if (!l.some(q => D[q.name].power)) bad.push('nothing pulls ' + say);
               if (l.findIndex(q => !q.eng) >= 0 && l.slice(eng.length).some(q => q.eng)) bad.push('order ' + say);
               for (const q of l) if (!q.eng && list[q.item].name !== q.name) bad.push('cars ' + say);
@@ -80,6 +79,17 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
       bad,
       own: RAILS.headKey(RAILS.dress(own, { wire: true, theme: 'soviet' }, o)),
       el: RAILS.headKey(RAILS.dress(el, { wire: false, theme: 'asian' }, o)),
+      // (a diesel in the train: it pulls on alone, wherever it is)
+      mixed: [
+        [{ name: 'sov-electric' }, { name: 'sov-freight-diesel' }, { name: 'sov-sleeper' }],
+        [{ name: 'sov-freight-diesel' }, { name: 'sov-electric' }, { name: 'sov-sleeper' }],
+        [{ name: 'sov-electric' }, { name: 'sov-sleeper' }, { name: 'sov-freight-diesel' }],
+      ].map(
+        l =>
+          RAILS.dress(l, { wire: false, theme: 'asian' }, o)
+            .map(q => q.name)
+            .join() === l.map(q => q.name).join()
+      ),
       stay: RAILS.headKey(RAILS.dress(el, { wire: true, theme: 'asian' }, o)),
     };
   });
@@ -87,6 +97,7 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
   expect(r.own).toBe('sov-freight-diesel');
   expect(r.el).toContain('sov-freight-diesel');
   expect(r.stay).toBe('sov-electric');
+  expect(r.mixed).toEqual([true, true, true]);
 });
 
 /* on to `short` km before the route's mark `n` at which the locomotive is changed */
@@ -273,4 +284,61 @@ test("the country's trains: on by default, off with a train of one's own; kept o
     [true, true],
     [false, true],
   ]);
+});
+
+test('a diesel beside the electric: no change where the wires end, the pantographs go down in time and up again', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=60' });
+  const o = await wp.eval(() => {
+    // (an electric at the head, one in the middle)
+    TRAIN.set({
+      auto: false,
+      custom: ['sov-electric', 'sov-freight-diesel', 'sov-sleeper', 'sov-electric', 'sov-sleeper'].map(name => ({
+        name,
+      })),
+    });
+    __t.sim(3);
+    const E = () => TRAIN.vehicles().filter(v => v.def.power === 'electric'),
+      out = { start: E().map(v => v.panto), bare: 0, stops: [], shunt: false, seen: [] };
+    JOURNEY.go(WORLD.byName('Beijing', 'CN').id);
+    const marks = RAILS.along(JOURNEY.route).filter((m, i, l) => i && m.wire !== l[i - 1].wire);
+    out.wires = marks.map(m => m.wire);
+    out.swaps = marks.filter(m => JOURNEY.swap(m.ev)).length;
+    for (const m of marks) {
+      for (let i = 0; i < 40000 && JOURNEY.st.km < m.km - 3; i++)
+        skip(Math.max(1, Math.min(600, ((m.km - 2.6 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+      const before = E().map(v => v.panto);
+      let p = null;
+      for (let i = 0; i < 4000; i++) {
+        __t.sim(0.1);
+        p = p || LINE.places.find(q => q.wire && q.wire.after === m.wire);
+        if (TRAIN.shunting) out.shunt = true;
+        for (const v of E()) if (v.panto > 0.02 && !WIRES.at(TRAIN.st.x + v.mesh.position.x)) out.bare++;
+        if (p && TRAIN.st.x - TRAIN.length() > p.wire.x + 60) break;
+      }
+      out.seen.push([before, E().map(v => v.panto)]);
+    }
+    out.names = TRAIN.vehicles().map(v => v.name);
+    return out;
+  });
+  expect(o.start).toEqual([1, 1]);
+  expect(o.wires).toEqual([false, true]);
+  expect(o.swaps).toBe(0);
+  expect(o.shunt).toBe(false);
+  expect(o.bare).toBe(0);
+  expect(o.seen).toEqual([
+    [
+      [1, 1],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [1, 1],
+    ],
+  ]);
+  // (the diesel is of two units)
+  expect([...new Set(o.names)]).toEqual(['sov-electric', 'sov-freight-diesel', 'sov-sleeper']);
+  expect(o.names.length).toBe(6);
 });

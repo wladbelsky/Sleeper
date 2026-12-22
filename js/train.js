@@ -50,10 +50,9 @@ const TRAIN = (() => {
     // every coupling stretched: a train that stands was brought to a stand under power
     slack = train.vehicles.map(() => 1);
     st.pull = 1;
-    // (its pantographs up under the wires — but for a set that is towed)
     for (const v of train.vehicles) {
-      v.up = v.def.power === 'electric' && state.wire && (v.eng || !train.vehicles[0].eng) ? 1 : 0;
-      v.panto = v.up;
+      v.electric = v.def.power === 'electric';
+      v.panto = v.electric && state.wire ? 1 : 0;
     }
     scene.add(train.group);
   }
@@ -241,7 +240,13 @@ const TRAIN = (() => {
           if (i === 1 || Math.abs(slack[i - 1] - st.pull) < 0.25)
             slack[i] += Math.max(-RUN * dt, Math.min(RUN * dt, st.pull - slack[i]));
       place();
-      for (const v of train.vehicles) v.panto += Math.max(-PANTO * dt, Math.min(PANTO * dt, v.up - v.panto));
+      // (each electric's pantograph is up where there is a wire over it, and will be till it could be down)
+      for (const v of train.vehicles) {
+        if (!v.electric) continue;
+        const x = st.x + v.mesh.position.x,
+          up = WIRES.at(x) && WIRES.at(x + 20 + (st.v * 1.1) / PANTO) ? 1 : 0;
+        v.panto += Math.max(-PANTO * dt, Math.min(PANTO * dt, up - v.panto));
+      }
       /* every vehicle rolls a little on its springs, each in its own time, the faster the more (and nods as the
          train brakes or gathers way) */
       st.t += dt * (0.4 + st.v / 30);
