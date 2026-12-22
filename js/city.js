@@ -151,8 +151,16 @@ const CITY = (() => {
   const layerOf = (size, s, jitter = 0, half) => {
     if (size === 'village') return Math.abs(s) < HALF.village ? 'village' : null;
     // (half: the city's half-length as it is laid — shorter than its size's where the line's stretches are short)
-    const u = Math.abs(s) / (half || HALF[size]) + jitter;
-    return u < EDGE[0] ? 'centre' : u < EDGE[1] ? 'inner' : u < EDGE[2] ? 'suburb' : u < 1 ? 'edge' : null;
+    const h = half || HALF[size],
+      a = Math.abs(s) + jitter * h;
+    if (a >= h) return null;
+    /* a city laid shorter than its size keeps what it is: its centre and its inner town as long as they are (up to
+       400 m and 800 m each way), and only what is left for the suburbs and the edge — at a high time scale a
+       metropolis is a kilometre of towers, not a kilometre of outskirts (the user, 2026-12-22) */
+    const c = Math.max(EDGE[0] * h, Math.min(0.6 * h, 400)),
+      n = Math.max(EDGE[1] * h, Math.min(0.85 * h, 800)),
+      b = Math.max(EDGE[2] * h, Math.min(0.95 * h, 1200));
+    return a < c ? 'centre' : a < n ? 'inner' : a < b ? 'suburb' : 'edge';
   };
 
   /* segment i of a city → { i, layer, items: [{ kind, livery, x: s along the line, z: its origin's distance behind

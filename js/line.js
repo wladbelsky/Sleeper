@@ -74,6 +74,25 @@ const LINE = (() => {
     p.platform = total;
     if (typeof SKY.fresh === 'function') SKY.fresh();
   }
+  /* a city's own landmark (the user, 2026-12-22: "they stand far off: of middling detail, but known at a glance"):
+     one mesh behind the town, level with the station's middle, the further the taller it is — a hundred metres are
+     read from 650 m, a tower of 470 m from four kilometres (the helper's trial) —, on the land as it lies there */
+  function buildLandmark(p) {
+    const u = INFRA.make(p.landmark, {}),
+      t = u.mesh.userData.tpl,
+      d = Math.max(650, Math.min(4500, t.max[1] * 7)) + Math.max(0, t.max[2]);
+    u.mesh.position.set(0, LAND.height(p.x, -d), -d);
+    u.mesh.frustumCulled = false;
+    p.group.add(u.mesh);
+    p.mark = u;
+    if (typeof SKY.fresh === 'function') SKY.fresh();
+  }
+  function dropLandmark(p) {
+    if (!p.mark) return;
+    p.group.remove(p.mark.mesh);
+    forget(p.mark.mesh);
+    p.mark = null;
+  }
   function dropStation(p) {
     for (const u of p.units || []) {
       p.group.remove(u.mesh);
@@ -100,13 +119,10 @@ const LINE = (() => {
         platform: 0,
       };
     p.o = { style: p.style, size, half, seed: 1 + (((city * 2654435761) >>> 0) % 100000) };
-    // the city's own landmark, if one is modelled (js/landmark-*.js: `LANDMARKS.of(city)` → a thing's name) and
-    // fits a segment's frontage; else the style's generic one
+    // the city's own landmark, if one is modelled (js/landmark-*.js: `LANDMARKS.of(city)` → a thing's name): it
+    // stands far off, behind the town (`buildLandmark`) — the style's generic one stays among the houses
     const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;
-    if (lm && INFRA.DEFS[lm]) {
-      const t = INFRA.template(lm, (INFRA.DEFS[lm].variants || [''])[0]);
-      if (t.max[0] - t.min[0] <= 84) p.o.landmark = lm;
-    }
+    p.landmark = lm && INFRA.DEFS[lm] ? lm : null;
     // the land under it: level and bare as deep as the town reaches
     p.zone = LAND.zone({ x0: x - p.half - 100, x1: x + p.half + 100, depth: 900 });
     p.group.position.x = x - ORIGIN.x;
@@ -117,6 +133,7 @@ const LINE = (() => {
   function drop(p) {
     for (const c of p.chunks.values()) dropChunk(p, c);
     dropStation(p);
+    dropLandmark(p);
     scene.remove(p.group);
     LAND.unzone(p.zone);
     places.splice(places.indexOf(p), 1);
@@ -159,7 +176,8 @@ const LINE = (() => {
         let h = CITY.HALF[size];
         for (const q of places) h = Math.min(h, Math.abs(x - q.x) * 0.45);
         if (h < 250 && !stops) continue;
-        h = Math.max(h, 250);
+        // (where the train stops there is a town to stop in: 600 m each way at the least)
+        h = Math.max(h, stops ? 600 : 250);
         for (const q of places) {
           const room = Math.max(250, Math.abs(x - q.x) - h - 50);
           if (q.half > room) {
@@ -190,6 +208,8 @@ const LINE = (() => {
       if (near && !p.units) buildStation(p);
       else if (!near && p.units && Math.abs(cx - p.x) > 2300) dropStation(p);
       if (p.units) for (const u of p.units) u.tick(dt, { ...u.st, t: T });
+      // its landmark: seen from far off, built as soon as the place is in reach
+      if (p.landmark && !p.mark && Math.abs(cx - p.x) < 6000) buildLandmark(p);
       // the town, in stretches
       const lim = Math.ceil(p.half / (SEG * CHUNK)),
         a = Math.max(-lim, Math.floor((cx - BEHIND - p.x) / (SEG * CHUNK))),
