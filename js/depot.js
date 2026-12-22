@@ -34,7 +34,7 @@ const DEPOT = (() => {
     const c = CONSIST.custom(list);
     why = c.ok ? '' : c.why === 'empty' ? 'Add a locomotive' : 'Nothing pulls it: put a locomotive at the head';
     if (c.ok) {
-      const o = { custom: list.map(v => ({ ...v })) };
+      const o = { custom: list.map(v => ({ ...v })), made: what !== 'preset' };
       if (what !== 'preset' || tab !== CFG.train.theme) o.auto = false;
       if (what === 'preset')
         Object.assign(o, { theme: tab, preset, cars: list.filter(v => D()[v.name].kind !== 'loco').length });

@@ -494,8 +494,8 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.groups.freight.sort()).toEqual(
     ['container', 'grain', 'coal', 'oil', 'timber', 'cars', 'goods'].map(k => 'freight-' + k).sort()
   );
-  // (a station's throat with the yard's three)
-  expect(r.groups.yard.length).toBe(4);
+  // (a station's throat and a wagon with the yard's three)
+  expect(r.groups.yard.length).toBe(5);
   expect(r.groups.depot.length).toBe(5);
   expect(r.groups.border.sort()).toEqual(['border-guard', 'border-open', 'border-post', 'gauge-shed']);
   expect(r.offices).toBe(10);

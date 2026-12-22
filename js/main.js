@@ -106,22 +106,27 @@ const HUD = (() => {
       cn = WORLD.countries[WORLD.countryAt(r, st.km)],
       ns = JOURNEY.nextStop,
       bogies = ev => `Changing gauge: ${ev.g[0]} → ${ev.g[1]} mm`,
+      wagons =
+        TRAIN.exchanging &&
+        `${TRAIN.exchanging.to ? 'Leaving wagons at' : 'Taking on wagons at'} ${C[JOURNEY.origin()].name}`,
       trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`,
       phase = {
         run: GAUGE.now()
           ? bogies(GAUGE.now())
           : STRAIT.text() || (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way'),
-        dwell: JOURNEY.gauge
-          ? bogies(JOURNEY.gauge)
-          : JOURNEY.port
-            ? STRAIT.text()
-            : JOURNEY.border
-              ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
-                `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
-              : TRAIN.shunting || TRAIN.wrong()
-                ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
-                : 'Stopped at ' + C[JOURNEY.origin()].name,
-        arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
+        dwell: TRAIN.exchanging
+          ? wagons
+          : JOURNEY.gauge
+            ? bogies(JOURNEY.gauge)
+            : JOURNEY.port
+              ? STRAIT.text()
+              : JOURNEY.border
+                ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
+                  `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
+                : TRAIN.shunting || TRAIN.wrong()
+                  ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
+                  : 'Stopped at ' + C[JOURNEY.origin()].name,
+        arrived: TRAIN.exchanging ? wagons : r.from === r.to ? 'Waiting for a destination' : 'Arrived',
         idle: 'Waiting',
       }[st.phase],
       next = ns
@@ -408,6 +413,7 @@ function init() {
   if (kept && !URLQ.has('train')) {
     for (const k of ['theme', 'preset', 'cars']) if (kept[k]) CFG.train[k] = kept[k];
     if (Array.isArray(kept.custom)) CFG.train.custom = kept.custom;
+    CFG.train.made = !!kept.custom && (kept.made ?? !kept.auto);
     // (one kept from before there was such a choice was made by hand)
     CFG.train.auto = kept.auto ?? !kept.custom;
     CFG.train.kept = true;

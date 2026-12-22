@@ -298,21 +298,64 @@ const PLACE = (() => {
     });
   }
 
+  /* where the hump's unit has its crest (XC) and its fan (XF, FL long), how high its track is at x */
+  function humpOf(n) {
+    const FL = fanLen(n),
+      L = 49 + FL / 2,
+      XF = L - FL - 2,
+      XC = XF - 36;
+    return { FL, L, XF, XC, y: x => 3.4 * (x < XC ? smoothstep(-L, XC, x) : 1 - smoothstep(XC, XF, x)) };
+  }
+  /* **the ways through a yard**, for what rolls on them (js/yard.js): the z of a track of n, `s` m into the fan from
+     its one end; of the ladder `in-n` that leads to it, at x from the unit's middle (mirrored: `out-n`), and from
+     which x on that track is its own */
+  function fanZ(n, k, s) {
+    let a = 0;
+    if (s <= 0) return ZH(n);
+    for (let i = 0; i < STAGES[n].length; i++) {
+      const l = stageLen(n, i),
+        g = q => Math.floor(k / (n / groups(n, q)));
+      if (s < a + l) return lerp(lvl(n, i, g(i)), lvl(n, i + 1, g(i + 1)), smoothstep(0, l - 8, s - a));
+      a += l;
+    }
+    return YZ(k);
+  }
+  function ladderZ(n, k, x) {
+    const { xs, xl, xk, ladZ } = rungs(all(n), 0.25),
+      z = YZ(k),
+      t = clamp((x - xs) / 9.6, 0, 1),
+      u = clamp((x - xk(z)) / 9.6, 0, 1);
+    return x < xl ? -TZ - 1.2 * t * t : x < xk(z) ? ladZ(x) : z + 1.2 - 2.4 * (u - (u * u) / 2);
+  }
+  const ladderX = (n, k) => rungs(all(n), 0.25).xk(YZ(k));
+
+  /* a ladder's measures: how long it is, where it leaves the line (xs), where it runs straight (from xl), where the
+     track at z turns off it (xk) */
+  function rungs(Y, M) {
+    const D = 9.6, // a curve's length
+      last = Y[Y.length - 1],
+      zs = -TZ - 1.2,
+      len = Math.ceil((2 * D + (zs - last - 1.2) / M + 25) / 10) * 10,
+      xs = -len / 2 + 3,
+      xl = xs + D;
+    return {
+      D,
+      len,
+      xs,
+      xl,
+      ladZ: x => zs - M * Math.max(0, x - xl),
+      xk: z => xl + (zs - z - 1.2) / M,
+    };
+  }
   /* tracks at the z of Y (nearest first) off the line: a ladder that leaves its far track and crosses the ground at
      the slope M, a track turning off it at each. d = 1: they run on toward +x, −1: the same the other way round →
      its length, the origin in its middle */
   function ladder(K, d, Y, M = 0.25) {
-    const D = 9.6, // a curve's length
+    const { D, len, xs, xl, ladZ, xk } = rungs(Y, M),
       last = Y[Y.length - 1],
       back = last - 2.6, // the back of the ballast
-      zs = -TZ - 1.2,
-      len = Math.ceil((2 * D + (zs - last - 1.2) / M + 25) / 10) * 10,
       L = len / 2,
-      xs = -L + 3,
-      xl = xs + D,
       front = -(TZ + 1.9),
-      ladZ = x => zs - M * Math.max(0, x - xl),
-      xk = z => xl + (zs - z - 1.2) / M, // where the track at z turns off
       X = pts => pts.map(p => [d * p[0], p[1], p[2]]),
       five = fn => Array.from({ length: 5 }, (_, i) => fn(i / 4));
     // the ground: ballast from the line's bed back to behind the ladder
@@ -413,11 +456,7 @@ const PLACE = (() => {
     build(K, o) {
       const n = +o.variant,
         zh = ZH(n),
-        FL = fanLen(n),
-        L = 49 + FL / 2,
-        XF = L - FL - 2, // where the fan begins
-        XC = XF - 36, // the crest
-        hump = x => 3.4 * (x < XC ? smoothstep(-L, XC, x) : 1 - smoothstep(XC, XF, x));
+        { FL, L, XF, XC, y: hump } = humpOf(n); // (the fan begins at XF, the crest is at XC)
       field(K, -L, L, YB(n));
       // the hump: a bank that carries one track up to its crest and down the steep side
       const rings = [],
@@ -488,6 +527,118 @@ const PLACE = (() => {
       for (const x of [XF - 66, XF - 6, XF + FL / 2, L - 8]) mast(K, x, YB(n) - 1.5, 0, 30, { lattice: true, n: 5 });
       mast(K, XF + 34, -6.9, 0, 24, { ry: Math.PI, n: 3 });
       return { len: 2 * L };
+    },
+  });
+
+  /* A wagon as it stands in a yard, by the dozen (js/yard.js): its outline, its colour, its load — a tenth of the
+     triangles of one of js/stock-*.js, which stand on the nearest track and roll down the hump. y = 0: the rails' top */
+  INFRA.def('yard-wagon', {
+    group: 'yard',
+    title: 'A wagon in the yard',
+    place: 'track',
+    variants: ['box', 'hopper', 'tank', 'coal', 'ore', 'container', 'flat', 'logs'],
+    liveries: {
+      brown: { body: 0x6b3a2a },
+      grey: { body: 0x7d8286 },
+      green: { body: 0x3f5a45 },
+      blue: { body: 0x2f4f78 },
+      black: { body: 0x2c2e30 },
+      ochre: { body: 0xa8803a },
+      red: { body: 0x8c2f28 },
+    },
+    len: 14.6,
+    budget: 560,
+    clean: 0.35,
+    build(K, o) {
+      const v = o.variant,
+        dark = 0x26282a;
+      // the frame, its bogies with their wheels, the buffers
+      K.ink(dark).slab(-6.9, 6.9, 0.85, 1.12, -1.3, 1.3);
+      for (const s of [-1, 1]) {
+        K.slab(s * 4.7 - 1.3, s * 4.7 + 1.3, 0.35, 0.8, -1.05, 1.05);
+        for (const w of [-0.92, 0.92])
+          K.ink(0x3a3c3e).cyl([s * 4.7 + w, 0.46, -0.8], [s * 4.7 + w, 0.46, 0.8], 0.46, 0.46, 8, true);
+        K.ink(dark).slab(s * 7.1 - 0.2, s * 7.1 + 0.2, 0.9, 1.1, -0.2, 0.2);
+      }
+      const walls = (y0, y1, w = 1.42, x = 6.8) =>
+        K.ribs('body', 0.8, RIB.x, 0.9).slab(-x, x, y0, y1, -w, w, { skip: '-y' });
+      if (v === 'box') {
+        walls(1.12, 3.6);
+        K.ink('body*0.8').slab(-1.5, 1.5, 1.3, 3.35, -1.47, 1.47, { skip: '-y' });
+        K.ink('body*1.15').loft(
+          [-6.85, 6.85].map(x => ({
+            pts: [
+              [x, 3.6, 1.45],
+              [x, 3.95, 0.8],
+              [x, 4.05, 0],
+              [x, 3.95, -0.8],
+              [x, 3.6, -1.45],
+            ],
+          })),
+          { caps: 'both', crease: 30 }
+        );
+      } else if (v === 'hopper') {
+        walls(1.9, 3.7);
+        K.ink('body*0.85').loft(
+          [
+            {
+              pts: [
+                [-6.8, 1.9, 1.42],
+                [-6.8, 1.9, -1.42],
+                [6.8, 1.9, -1.42],
+                [6.8, 1.9, 1.42],
+              ],
+            },
+            {
+              pts: [
+                [-4.4, 1.12, 0.9],
+                [-4.4, 1.12, -0.9],
+                [4.4, 1.12, -0.9],
+                [4.4, 1.12, 0.9],
+              ],
+            },
+          ],
+          { crease: 20 }
+        );
+        K.ink('body*1.15').slab(-6.5, 6.5, 3.7, 3.95, -1.1, 1.1, { skip: '-y' });
+        K.ink(dark).slab(-6, 6, 3.95, 4.05, -0.35, 0.35, { skip: '-y' });
+      } else if (v === 'tank') {
+        K.ink('body').cyl([-6.5, 2.55, 0], [6.5, 2.55, 0], 1.42, 1.42, 14, true);
+        K.ink(dark).cyl([0, 3.9, 0], [0, 4.3, 0], 0.5, 0.5, 8, true).slab(-1.6, 1.6, 4, 4.06, -0.7, 0.7);
+        for (const s of [-1, 1]) K.ink('body*0.7').slab(s * 4.7 - 0.12, s * 4.7 + 0.12, 1.12, 2.6, -1.46, 1.46);
+      } else if (v === 'coal' || v === 'ore') {
+        walls(1.12, v === 'coal' ? 3 : 2.5);
+        const y = v === 'coal' ? 2.95 : 2.45;
+        K.ink(v === 'coal' ? 0x1d1e20 : 0x6e4334);
+        for (const x of [-4.4, 0, 4.4]) K.at([x, y, 0], () => K.cyl([0, 0, 0], [0, 0.75, 0], 1.9, 0.3, 8, true));
+        K.slab(-6.65, 6.65, y, y + 0.12, -1.3, 1.3, { skip: '-y' });
+      } else {
+        K.ink('body').slab(-6.9, 6.9, 1.12, 1.28, -1.42, 1.42, { skip: '-y' });
+        if (v === 'container') {
+          const c = [0x2f5f8a, 0xa24a2c, 0x7a8288, 0x3f7050];
+          [-3.12, 3.12].forEach((x, i) =>
+            K.ribs(c[(i * 3 + 1) % 4], 0.55, RIB.x, 0.9).slab(x - 3.02, x + 3.02, 1.28, 3.87, -1.22, 1.22, {
+              skip: '-y',
+            })
+          );
+        } else if (v === 'logs') {
+          for (const x of [-3.3, 3.3])
+            for (let r = 0; r < 2; r++)
+              for (let k = 0; k < 3 - r; k++)
+                K.ink(k % 2 ? 0x8a6a48 : 0x77593a).cyl(
+                  [x - 3, 1.7 + r * 0.74, (k - (2 - r) / 2) * 0.86],
+                  [x + 3, 1.7 + r * 0.74, (k - (2 - r) / 2) * 0.86],
+                  0.42,
+                  0.42,
+                  6,
+                  true
+                );
+          K.ink(dark);
+          for (const x of [-5.4, -1.2, 1.2, 5.4])
+            for (const z of [-1.4, 1.4]) K.slab(x - 0.07, x + 0.07, 1.28, 3.3, z - 0.06, z + 0.06);
+        }
+      }
+      return { len: 14.6 };
     },
   });
 
@@ -1119,6 +1270,8 @@ const PLACE = (() => {
     pile,
     fence,
     sh,
+    /* js/yard.js: the yard's ways */
+    ways: { ZH, humpOf, fanZ, fanLen, ladderZ, ladderX, rungs: n => rungs(all(n), 0.25) },
     YZ,
     FAR,
     PAVE,

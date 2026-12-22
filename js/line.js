@@ -20,6 +20,8 @@ const LINE = (() => {
     BEHIND = 900,
     FAR_SIDE = 2000, // metres each way of the town far off
     MARGIN = 1500; // a place is given its metres this far before its edge comes into sight
+  // how often a goods train stops beside the yard, where there is one
+  const SHUNT = { town: 0, city: 0.35, big: 0.5, metropolis: 0.5 };
   const places = [];
   let scene,
     stop = null;
@@ -67,7 +69,14 @@ const LINE = (() => {
     let off = 0;
     return TRAIN.vehicles().map(v => {
       const q = list[v.item] || v,
-        o = { a: off, b: off + v.length, kind: v.def.kind, term: TERMINAL.of(q), cargo: q.cargo ?? v.cargo };
+        o = {
+          a: off,
+          b: off + v.length,
+          kind: v.def.kind,
+          term: TERMINAL.of(q),
+          cargo: q.cargo ?? v.cargo,
+          item: v.eng ? -1 : v.item,
+        };
       off += v.length;
       return o;
     });
@@ -80,8 +89,10 @@ const LINE = (() => {
        room, at the other by chance; an end without one has buffer stops;
      - the **terminal** of the cargo most of the wagons carry, where those wagons come to stand, a unit for every
        100 m of them (three at most) — never over the platforms; a place run through may have one by chance;
-     - a **yard** beyond them, as `TERMINAL.yard` draws it, if there is room for it in the town.
-     → { rows: [{ kind, x0, x1, units: [{ name, variant, livery, x }] }], term, clear (for `CITY`), people, sig } */
+     - a **yard** beyond them, as `TERMINAL.yard` draws it, if there is room for it in the town — or, by chance, a
+       goods train stops **beside the yard** instead of at a terminal: some of its wagons are left there, others put
+       on (`shunt`: where it is uncoupled); the station is out of the way then.
+     → { rows: [{ kind, x0, x1, units: [{ name, variant, livery, x }] }], term, shunt, clear (for `CITY`), people, sig } */
   function layout(p) {
     const len = TRAIN.length(),
       nose = isHere(p) ? TRAIN.st.x - p.x : Math.min(len, 400) / 2,
@@ -122,7 +133,29 @@ const LINE = (() => {
       })),
       sLen = W(sUnits);
     let sx = cs ? at((cs[0] + cs[1]) / 2) : 0,
-      term = null;
+      term = null,
+      shunt = null;
+    // beside the yard: its hump a little behind where the train is uncoupled
+    const cut = kind && !cs ? TERMINAL.swap(TRAIN.list(), seeded(1)) : null;
+    if (cut && seeded(p.o.seed * 7 + 9 + JOURNEY.route.from)() < SHUNT[p.size]) {
+      const x = at(sp.find(v => v.item >= cut.from).a),
+        far = p.half - 60,
+        room = sLen + 60 + 360,
+        yu = TERMINAL.yard(p.size, seeded(p.o.seed * 7 + 6), 2 * far - room, true);
+      if (yu) {
+        const l = W(yu),
+          h = yu.findIndex(u => u.name === 'yard-hump'),
+          to = h < 0 ? l / 2 : W(yu.slice(0, h)) + W([yu[h]]) * 0.42,
+          x0 = Math.max(-far, Math.min(far - l, x - to));
+        for (const d of [side, -side])
+          if (!shunt && (d > 0 ? x0 + l + room < far : x0 - room > -far)) {
+            put('yard', yu, x0);
+            sx = d > 0 ? x0 + l + 60 + sLen / 2 : x0 - 60 - sLen / 2;
+            shunt = { x };
+            kind = null;
+          }
+      }
+    }
     if (kind) {
       const m = sp.filter(v => v.term === kind),
         a = m[0].a,
@@ -166,7 +199,7 @@ const LINE = (() => {
       if (r3() < 0.6 || !there) end(side);
     }
     // a terminal by chance, once a city
-    if (!kind && p.size !== 'town') {
+    if (!kind && !shunt && p.size !== 'town') {
       const r2 = seeded(p.o.seed * 7 + 5);
       if (r2() < 0.5) {
         const tu = TERMINAL.units(Object.keys(TERMINAL.KINDS)[Math.floor(r2() * 7)], 1, r2),
@@ -176,7 +209,7 @@ const LINE = (() => {
       }
     }
     // the yard
-    const yu = TERMINAL.yard(p.size, seeded(p.o.seed * 7 + 6), lim - Math.abs(edge()) - 50);
+    const yu = shunt ? null : TERMINAL.yard(p.size, seeded(p.o.seed * 7 + 6), lim - Math.abs(edge()) - 50);
     if (yu) put('yard', yu, side > 0 ? edge() + 50 : edge() - 50 - W(yu));
     // people on the platforms: where the coaches stand (ten lots at most), a few at a station run through
     const people = [],
@@ -188,6 +221,7 @@ const LINE = (() => {
     return {
       rows,
       term,
+      shunt,
       people,
       board,
       clear: rows.flatMap(r => {
@@ -210,7 +244,9 @@ const LINE = (() => {
           depth: Math.min(deep, 8 + (deep * 1.15 * (r.x0 < sRow.x0 ? i + 1 : N - i)) / N) + 4,
         }));
       }),
-      sig: JSON.stringify(rows.map(r => [Math.round(r.x0), ...r.units.map(u => u.name + u.variant + u.livery)])),
+      sig:
+        JSON.stringify(rows.map(r => [Math.round(r.x0), ...r.units.map(u => u.name + u.variant + u.livery)])) +
+        (shunt ? Math.round(shunt.x) : ''),
     };
   }
   function buildStation(p) {
@@ -264,6 +300,7 @@ const LINE = (() => {
       add(u, x);
     }
     p.units = units;
+    YARD.build(p);
     if (typeof SKY.fresh === 'function') SKY.fresh();
   }
   /* a city's own landmark (the user, 2026-12-22: "they stand far off: of middling detail, but known at a glance"):
@@ -467,6 +504,7 @@ const LINE = (() => {
     if (p.landmark !== WARM[0] && p.landmark !== WARM[1]) INFRA.release(p.landmark);
   }
   function dropStation(p) {
+    YARD.drop(p);
     for (const u of p.units || []) {
       p.group.remove(u.mesh);
       forget(u.mesh);
@@ -510,7 +548,8 @@ const LINE = (() => {
     INFRA.template('station-people', p.style);
     for (const v of INFRA.DEFS['town-' + p.style].variants) INFRA.template('town-' + p.style, v);
     if (p.landmark) INFRA.template(p.landmark);
-    return p;
+    // (its yard's wagons: null, there are more to be made)
+    return YARD.prepare(p) ? p : null;
   }
   function add(city, x, stops, half) {
     const p = draft(city, x, stops, half);
@@ -800,6 +839,7 @@ const LINE = (() => {
       if (near && !p.units) buildStation(p);
       else if (!near && p.units && Math.abs(cx - p.x) > 2300) dropStation(p);
       work(p, dt);
+      YARD.update(p, dt);
       if (p.units)
         for (const u of p.units) {
           if (u.row === 'station' || u.row === 'people') u.st.crowd = p.crowd;
@@ -872,7 +912,16 @@ const LINE = (() => {
       if (j.t >= j.dur) p.job = null;
       return;
     }
-    if (!here || !p.came || p.done || !p.lay.term) return;
+    if (!here || !p.came || p.done || !(p.lay.term || p.lay.shunt)) return;
+    if (p.lay.shunt) {
+      // (first the locomotive, if it is to be another)
+      if (TRAIN.shunting || TRAIN.wrong()) return;
+      p.done = true;
+      // (the days fly by: no time for it)
+      if (CFG.timeScale <= 60)
+        TRAIN.exchange(TERMINAL.swap(TRAIN.list(), seeded(p.o.seed + TRAIN.gen() * 31), CFG.train.made));
+      return;
+    }
     p.done = true;
     const list = TRAIN.list(),
       ops = TERMINAL.turn(list, p.lay.term.kind, seeded(p.o.seed + list.length), p.lay.term.cargo),
@@ -887,7 +936,7 @@ const LINE = (() => {
     });
     if (ops.length) {
       // (a wagon to be loaded is another model: the train is made anew where it stands, those wagons empty)
-      if (ops.some(o => o.to !== 'none')) TRAIN.set({ custom: list });
+      if (ops.some(o => o.to !== 'none')) TRAIN.set({ custom: list, made: !!CFG.train.made });
       else CFG.train.custom = list;
       for (const q of list) delete q.load;
       TRAIN.keep();
@@ -945,7 +994,7 @@ const LINE = (() => {
     /* the train stands at its stop; its cars are being loaded there; its nose is `d` metres further on (another
        locomotive: its cars have not moved) */
     standing: () => !!stop && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - stop.x) < 1.5,
-    working: () => places.some(p => p.job),
+    working: () => places.some(p => p.job) || !!TRAIN.exchanging,
     moved: d => void (stop && (stop.x += d)),
     metres,
     kmAt,
@@ -972,6 +1021,7 @@ const LINE = (() => {
       const p = stop && places.find(q => q.id === stop.id),
         t = p && p.lay.term;
       if (p && p.border) return p.gauge ? GAUGE.frameX(p) : p.x + 6;
+      if (p && p.lay.shunt) return p.x + p.lay.shunt.x;
       return t ? p.x + (t.x0 + t.x1) / 2 : null;
     },
     stats: () => ({

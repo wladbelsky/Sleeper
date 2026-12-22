@@ -89,14 +89,14 @@ const TERMINAL = (() => {
     big: { p: 0.9, n: [8, 12], k: [4, 9] },
     metropolis: { p: 1, n: [12, 16], k: [6, 12] },
   };
-  function yard(size, rnd, room) {
+  function yard(size, rnd, room, must) {
     const Y = YARD[size];
-    if (!Y || rnd() > Y.p) return null;
+    if (!Y || (rnd() > Y.p && !must)) return null;
     const n = pick(Y.n, rnd),
       e = rnd(),
       shed = pick(INFRA.DEFS['depot-shed'].variants, rnd),
       fuel = rnd() < 0.5,
-      hump = n >= 8 && (size === 'big' || size === 'metropolis') && rnd() < 0.5,
+      hump = n >= 8 && (must || ((size === 'big' || size === 'metropolis') && rnd() < 0.5)),
       tr = { name: 'yard-tracks', variant: String(n) };
     let k = Y.k[0] + Math.floor(rnd() * (Y.k[1] - Y.k[0] + 1)),
       tail =
@@ -128,5 +128,53 @@ const TERMINAL = (() => {
     return null;
   }
 
-  return { KINDS, of, shows, turn, units, yard, variantOf, lenOf, depthOf };
+  /* What a yard does to a goods train (js/train.js `exchange`): its last wagons — two to six, a third of them — are
+     left there and as many others put on. A train of one kind of wagon stays one: they come back empty for loaded, or
+     loaded for empty; a mixed one gets whatever the yard has — unless it was put together by hand (`made`): then the
+     same kinds. What closes it (a caboose) comes back with them. →
+     { from: the first entry that goes, list: the train afterwards }, or null: too few wagons at its end */
+  function swap(list, rnd, made) {
+    const D = STOCK.DEFS,
+      freight = v => !!D[v.name] && D[v.name].kind === 'freight';
+    let i = list.length;
+    while (i > 0 && freight(list[i - 1])) i--;
+    const m = list.length - i;
+    if (m < 4) return null;
+    const from = list.length - Math.max(2, Math.min(6, Math.round(m * 0.35))),
+      T = CONSIST.THEMES[CONSIST.themeBy(list[from].name)],
+      van = v => v.name === T.tail,
+      cut = list.slice(from),
+      body = list.slice(i).filter(v => !van(v)),
+      same = made || body.every(v => v.name === body[0].name),
+      own = Object.keys(D).filter(k => k.startsWith(T.prefix) && D[k].kind === 'freight' && k !== T.tail),
+      was = cut.filter(v => shows(v)),
+      full = was.filter(loaded).length * 2 >= was.length,
+      paint = d => pick(Object.keys(d.liveries), rnd);
+    let q = null,
+      left = 0;
+    const next = v => {
+      if (van(v)) return { ...v };
+      if (same) {
+        const d = D[v.name],
+          o = { name: v.name, livery: paint(d) };
+        if (v.flip) o.flip = true;
+        if (d.cargo) {
+          const l = d.cargo.filter(c => c !== 'none');
+          o.cargo = full && d.cargo.includes('none') ? 'none' : v.cargo && v.cargo !== 'none' ? v.cargo : pick(l, rnd);
+        }
+        return o;
+      }
+      if (!left--) {
+        const name = pick(own, rnd),
+          d = D[name];
+        q = { name, livery: paint(d) };
+        if (d.cargo) q.cargo = pick(d.cargo, rnd);
+        left = Math.floor(rnd() * 3);
+      }
+      return { ...q };
+    };
+    return { from, list: [...list.slice(0, from).map(v => ({ ...v })), ...cut.map(next)] };
+  }
+
+  return { KINDS, of, shows, turn, swap, units, yard, variantOf, lenOf, depthOf };
 })();

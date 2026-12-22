@@ -1641,3 +1641,62 @@ for (const [name, q, a, b, stage, run] of [
     console.log(name, JSON.stringify(at));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });
+/* the yards at work (js/yard.js): on to a city, to a moment there — 'come': the train stands beside the yard, 'off':
+   its last wagons are drawn away, 'on': the others come, 'left': the yard's diesel goes, 'pass': `run` m before the
+   yard's middle —: -g yards- */
+for (const [name, q, a, b, stage, run] of [
+  ['yards-come', 'hour=13&ts=1&train=soviet:mixed:16', 'Khimki,RU', 'Moscow,RU', 'come', 3],
+  ['yards-off', 'hour=13&ts=1&train=soviet:mixed:16', 'Khimki,RU', 'Moscow,RU', 'off', 10],
+  ['yards-on', 'hour=13&ts=1&train=soviet:mixed:16', 'Khimki,RU', 'Moscow,RU', 'on', 22],
+  ['yards-left', 'hour=16&ts=1&train=soviet:mixed:16', 'Khimki,RU', 'Moscow,RU', 'left', 6],
+  ['yards-tokyo', 'hour=10&ts=1&train=asian:box:14', 'Saitama,JP', 'Tokyo,JP', 'come', 40],
+  ['yards-delhi', 'hour=15&ts=1&train=indian:bulk:18', 'Gurugram,IN', 'Delhi,IN', 'off', 5],
+  ['yards-night', 'hour=23&ts=1&train=soviet:mixed:16', 'Khimki,RU', 'Moscow,RU', 'come', 30],
+  ['yards-pass', 'hour=13&ts=1&train=soviet:express:9', 'Khimki,RU', 'Moscow,RU', 'pass', 0],
+  ['yards-pass-hump', 'hour=11&ts=1&train=asian:express:9', 'Saitama,JP', 'Tokyo,JP', 'pass', 0],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(300000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q + '&from=' + a });
+    const at = await wp.eval(
+      ([b, stage, run]) => {
+        const c = WORLD.byName(...b.split(',')).id;
+        JOURNEY.go(c);
+        const r = JOURNEY.route,
+          to = r.length - 4;
+        for (let i = 0; i < 9000 && JOURNEY.st.km < to; i++)
+          skip(Math.max(1, Math.min(600, ((to + 0.01 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+        const P = () => LINE.places.find(q => q.city === c),
+          E = () => TRAIN.exchanging,
+          is = {
+            come: () => P() && P().came && LINE.standing(),
+            off: () => E() && E().stage === 'off',
+            on: () => E() && E().stage === 'on',
+            left: () => E() && E().stage === 'leave',
+            pass: () => P() && P().yard && P().x + P().yard.mid - TRAIN.st.x < run,
+          }[stage];
+        let n = 0;
+        while (n++ < 9000 && !is()) __t.sim(0.25);
+        if (stage !== 'pass') __t.sim(run);
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        const Y = P() && P().yard;
+        return {
+          n,
+          phase: JOURNEY.st.phase,
+          shunt: P() && P().lay.shunt,
+          rows: P() && P().lay.rows.map(q => [q.kind, Math.round(q.x0), Math.round(q.x1)].join(' ')),
+          job: Y && [Y.job, Y.cut.length, Y.moving.length, !!Y.w.hump],
+          ex: E() && [E().stage, E().off, E().d],
+          calls: renderer.info.render.drawCalls,
+          tris: renderer.info.render.triangles,
+        };
+      },
+      [b, stage, run]
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
