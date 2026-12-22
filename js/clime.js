@@ -2,7 +2,7 @@
 /* The land's nature along the scene's line (stage 5): BIOME's samples laid out in the scene's metres. The route's km
    and the scene's metres run at different speeds (js/line.js: at a high time scale the stretch between two cities is
    compressed), so what the land is like is *laid*, a node a kilometre, when something first asks for it — at the km
-   the train will be at there, by the speed it runs at now — and stays: the segments of js/land.js and the stretches of
+   the train will be at there (`LINE.kmAt`: by the places laid ahead, then by the speed it runs at now) — and stays: the segments of js/land.js and the stretches of
    js/country.js, whenever they are built, find the same land. When the train is not where its nodes say (made up a
    long gap; the time scale changed) all of it is laid anew.
    `at(x)` → BIOME.mix's object at world x; `here` → at the train; `?biome=savanna&relief=<near>,<far>&month=1` for
@@ -44,9 +44,7 @@ const CLIME = (() => {
     if (!n) {
       const r = JOURNEY.route,
         k = pace();
-      n = r
-        ? BIOME.mix(BIOME.at(r, JOURNEY.st.km + (i * D - TRAIN.st.x) * k, k * D), day())
-        : BIOME.mix(BIOME.plain('mixed'), day());
+      n = r ? BIOME.mix(BIOME.at(r, LINE.kmAt(i * D, k), k * D), day()) : BIOME.mix(BIOME.plain('mixed'), day());
       n.span = k * D;
       nodes.set(i, n);
     }
@@ -80,8 +78,23 @@ const CLIME = (() => {
       span = Math.max(n.span, pace() * D);
     return WORLD.gcKm(p.lat, p.lon, n.lat, n.lon) > Math.max(30, 6 * span);
   }
+  /* a new trip: what was laid ahead of the train was the last one's way (or, before the first, the city it stood in):
+     from 6 km on (out of sight as far as the mountains are) it is laid anew */
+  let of = null;
+  function turn() {
+    const r = JOURNEY.route;
+    if (of === r) return;
+    if (of && nodes.size && !forced()) {
+      const a = Math.ceil((TRAIN.st.x + 6000) / D);
+      for (const i of nodes.keys()) if (i >= a) nodes.delete(i);
+      cache.clear();
+      LAND.relay((a - 1) * D, Infinity, true);
+    }
+    of = r;
+  }
   let shown = -1;
   function update(dt) {
+    if (typeof JOURNEY !== 'undefined') turn();
     const P = at(TRAIN.st.x);
     // the snow on what stands (js/kit.js), and how far one sees: it changes as the train goes, not at once
     const k = shown < 0 ? 1 : 1 - Math.exp(-dt / 6),

@@ -58,7 +58,8 @@ test('the train runs at the time scale, stops on the way, arrives, and the autop
     const arrived = JOURNEY.st.phase,
       at = WORLD.cities[JOURNEY.st.to].name,
       stops = JOURNEY.st.stops.length;
-    __t.sim(65);
+    // (its minute at the end begins when the train has come to its stand)
+    for (let i = 0; i < 40 && JOURNEY.route.to === r.to; i++) __t.sim(10);
     return { per, arrived, at, phases: [...phases], stops, next: JOURNEY.route.to !== r.to, len: r.length };
   });
   // (the first minute may end at a stop)

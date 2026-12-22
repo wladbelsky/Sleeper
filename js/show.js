@@ -163,6 +163,7 @@ const SHOW = (() => {
     for (const t of S.things) {
       scene.remove(t.mesh);
       forget(t.mesh);
+      if (t.flags) BORDER.strike(t.flags);
     }
     S.things = [];
     const list = [];
@@ -185,6 +186,15 @@ const SHOW = (() => {
           livery: livery || lvs[S.livery % (lvs.length || 1)],
           seed: list.length * 0.37,
         });
+        // (`@DE-FR`: whose border it is)
+        if (t.dress) {
+          const names = new Intl.DisplayNames(['en'], { type: 'region' });
+          t.flags = BORDER.hoist(
+            name + '|' + v,
+            t.dress,
+            ...(livery || 'DE-FR').split('-').map(iso => ({ iso, name: names.of(iso) }))
+          );
+        }
         t.flip = flip;
         t.st = {};
         t.overs = [];
@@ -240,6 +250,7 @@ const SHOW = (() => {
       scene.add(t.mesh);
       S.things.push(t);
     });
+    for (const t of list) if (t.flags) t.flags.mesh.position.copy(t.mesh.position);
     S.cut = null;
     if (sea) {
       // the land's track ends at the slip: the whole scene is moved so that this is where a segment of it ends
@@ -492,6 +503,7 @@ const SHOW = (() => {
     S.cam = new THREE.PerspectiveCamera(22, 1, 2, 90000);
     SKY.init(scene);
     LAND.init(scene);
+    BORDER.init(scene);
     S.doorsTo = st.doors;
     S.pantoTo = st.pantograph;
     S.loadTo = st.load;

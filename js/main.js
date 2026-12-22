@@ -101,20 +101,25 @@ const HUD = (() => {
       r = JOURNEY.route;
     if (!r) return;
     const C = WORLD.cities,
+      name = c => (WORLD.countries[c] || {}).name || '',
       cn = WORLD.countries[WORLD.countryAt(r, st.km)],
       ns = JOURNEY.nextStop,
       trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`,
       phase = {
         run: WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way',
-        dwell: 'Stopped at ' + C[JOURNEY.origin()].name,
+        dwell: JOURNEY.border
+          ? `At the border: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
+          : 'Stopped at ' + C[JOURNEY.origin()].name,
         arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
         idle: 'Waiting',
       }[st.phase],
       next = ns
-        ? // (its names are on the line strip)
-          CFG.strip
-          ? `Next stop in ${fmtKm(ns.km - st.km)}`
-          : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
+        ? ns.kind === 'border'
+          ? `Border of ${name(ns.to)} in ${fmtKm(ns.km - st.km)}`
+          : // (its names are on the line strip)
+            CFG.strip
+            ? `Next stop in ${fmtKm(ns.km - st.km)}`
+            : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
         : '',
       left = r.legs.length
         ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
@@ -124,7 +129,7 @@ const HUD = (() => {
     if (!force && s === last) return;
     last = s;
     set('trip', trip);
-    set('phase', phase + (cn ? ' · ' + cn.name : ''));
+    set('phase', phase + (cn && !JOURNEY.border ? ' · ' + cn.name : ''));
     set('next', next);
     set('left', left);
     set('clock', clock);
@@ -298,6 +303,25 @@ function setSky(p) {
   SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
   KIT.light(1 - smoothstep(-5, 3, SKY.state.el), SKY.P.zen, SKY.P.hor, SKY.sun);
 }
+/* the scene laid anew where the train is; `towns`: its places too (the town it was in is far behind) */
+function anew(towns) {
+  WATER.reset();
+  WEATHER.reset();
+  LAND.renew();
+  if (towns) LINE.reset();
+  COUNTRY.reset();
+  DRESS.reset();
+}
+/* a gap made up at once: `sec` seconds of the journey. When it has gone further than the scene is laid, nothing of
+   the scene is true any more */
+function skip(sec) {
+  const km = JOURNEY.st.km,
+    r = JOURNEY.route;
+  JOURNEY.advance(sec);
+  if (JOURNEY.route === r && LINE.metres(JOURNEY.st.km - km) < 3000) return;
+  CLIME.reset();
+  anew(true);
+}
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;
 function step(dt) {
@@ -308,15 +332,7 @@ function step(dt) {
   KIT.U.run.value = Math.abs(TRAIN.st.v) / 60;
   rebase();
   // (the train is somewhere else than the land shows: the land is laid anew)
-  if (CLIME.update(dt)) {
-    WATER.reset();
-    WEATHER.reset();
-    LAND.renew();
-    // (the town it was in is far behind)
-    if (JOURNEY.st.phase === 'run') LINE.reset();
-    COUNTRY.reset();
-    DRESS.reset();
-  }
+  if (CLIME.update(dt)) anew(JOURNEY.st.phase === 'run');
   CAM.update(dt);
   WEATHER.update(dt, CAM.view, CAM.target);
   WATER.update(dt, CAM.view);
@@ -343,7 +359,7 @@ function frame() {
   if (paused) return;
   // a long gap (hidden, asleep, paused by WE) is made up at once, capped
   if (dt > 30) {
-    JOURNEY.advance(Math.min(dt, CFG.maxAway * 3600));
+    skip(Math.min(dt, CFG.maxAway * 3600));
     dt = 0;
   }
   dt = Math.min(dt, 0.25);
@@ -377,6 +393,7 @@ function init() {
   WEATHER.init(scene);
   TRAIN.init(scene);
   ONCOMING.init(scene);
+  BORDER.init(scene);
   LINE.init(scene);
   COUNTRY.init(scene);
   DRESS.init(scene);

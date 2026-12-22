@@ -2,7 +2,8 @@
 /* The line strip (stage 4): the route as a line of a metro's plan, over the scene. The train stands still on it, a
    little in from the left — as it does in the scene —, and the line runs past under it: every city of the route a
    dot, evenly spaced whatever the kilometres between; a stop a ring with its name, its name in the country's own
-   script and the hour the train is there; a border a bar with the two countries' codes; a bridge and a ferry drawn
+   script and the hour the train is there; a border a bar with the two countries' codes and flags (longer where the
+   train is stopped and looked at); a bridge and a ferry drawn
    on the line itself. The end of the line is pinned at the right while it is out of sight.
    Drawn on a canvas of its own, only when the line has moved by a third of a pixel or something on it has changed. */
 const STRIP = (() => {
@@ -155,9 +156,17 @@ const STRIP = (() => {
       if (n.ev.kind === 'border') {
         const [f, t] = [n.ev.from, n.ev.to].map(c => (WORLD.countries[c] || {}).iso || '?');
         g.fillStyle = COL.ink;
-        g.fillRect(x - 1.5, LINE_Y - 10, 3, 20);
+        const l = n.ev.check ? 10 : 6;
+        g.fillRect(x - 1.5, LINE_Y - l, 3, 2 * l);
+        // (code and flag, flag and code)
         g.font = '600 10px "Segoe UI", system-ui, sans-serif';
-        g.fillText(f + ' | ' + t, x, LINE_Y - 14);
+        FLAGS.paint(g, f, x - 18, 3, 15, 10);
+        FLAGS.paint(g, t, x + 3, 3, 15, 10);
+        g.textAlign = 'right';
+        g.fillText(f, x - 21, 12);
+        g.textAlign = 'left';
+        g.fillText(t, x + 21, 12);
+        g.textAlign = 'center';
       } else {
         // (the line's own stretch over the water: a ferry's waves, a bridge's two rails)
         const col = n.ev.kind === 'ferry' ? COL.water : COL.bridge;

@@ -460,7 +460,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
         load: bone(yard, 'load').sx,
         boom: bone(border, 'boom').rx,
         lamps: border.mesh.userData.kitL.toArray(),
-        flag: bone(border, 'flag0').ry,
+        flags: !!border.flags && border.flags.mesh.visible,
         near: [bone(g1, 'near').y, bone(g1, 'near').sz, bone(g1, 'mid').y],
         ends: [g1, g2].map(t => [bone(t, 'endW').sx, bone(t, 'endE').sx]),
         table: bone(round, 'table').ry,
@@ -496,7 +496,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   // (a station's throat with the yard's three)
   expect(r.groups.yard.length).toBe(4);
   expect(r.groups.depot.length).toBe(5);
-  expect(r.groups.border.sort()).toEqual(['border-post', 'gauge-shed']);
+  expect(r.groups.border.sort()).toEqual(['border-guard', 'border-open', 'border-post', 'gauge-shed']);
   expect(r.offices).toBe(10);
   for (const d of r.joined) expect(Math.abs(d)).toBeLessThan(0.01);
   // at rest: the container on its stack, nothing let down, the barrier across the line and its lamp red
@@ -523,7 +523,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   // the border is open, the flags fly, the jacks have come in under the train and lifted, the table has turned
   expect(r.over.boom).toBeCloseTo(0, 5);
   expect(r.over.lamps[0]).toBe(1);
-  expect(r.over.flag).not.toBe(r.rest.flag);
+  expect(r.over.flags).toBe(true);
   expect(r.over.near[0]).toBeCloseTo(1.7, 5);
   expect(r.over.near[1]).toBeCloseTo(1.8, 5);
   expect(r.over.near[2]).toBeCloseTo(1.7, 5);

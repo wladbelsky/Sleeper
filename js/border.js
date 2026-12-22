@@ -1,0 +1,607 @@
+'use strict';
+/* Where the line comes out of one country into another (stage 6): a place of the line, like a town (js/line.js lays
+   it at its metres and asks here for all else). Two kinds, by `WORLD.borderKind`:
+   - an **open** border (Schengen and the like): only a sign, two flags, the boundary's posts — run past at speed;
+   - a **post**: the train stops before the barrier (`NOSE`), two guards walk along it, one each side, and look at
+     every wagon; a few seconds before its time is up the barrier lifts and the signal turns green. It stays up till
+     the last wagon is through — and goes up for whatever comes the other way.
+   From a post a **fence** runs away on both sides of the line, over the hills to the horizon (the user, 2026-12-22):
+   wire on posts — and at a guarded border (`gate`) a wall of steel, a raked strip and a second fence beside it, lamps
+   and towers along it. Trees and fields keep off it (`clear`).
+   What says which countries they are — two flags on their masts, the striped posts, the board with the names (the
+   country's own first) — is one mesh over the model with a picture of its own, painted when the place is built
+   (`js/flags.js`): four of them (`SETS`), used again and again. */
+const BORDER = (() => {
+  const NOSE = 32, // where the train's nose stands, metres from the post's middle; the barrier is at BOOM
+    BOOM = 38,
+    HALF = { post: 160, open: 60 },
+    SETS = 4,
+    LIFT = 4, // s: how long the barrier takes
+    READY = 8, // s before the stop is over it begins to lift
+    W = 1024, // the picture: two flags, the posts' stripes, the board
+    H = 512,
+    FW = 384,
+    FH = 256;
+  const { PE, YP } = { PE: LAND.TRACKS.ours + 1.9, YP: LAND.RAIL_Y + 0.25 };
+
+  /* ---------- the flags, the posts and the board ---------- */
+  const GEO = new Map();
+  let sets = null,
+    scene = null;
+  /* d = { flags: [[x, top, z], …2], fw (a flag's width, m), posts: [[x, z, side 0 | 1, height], …],
+     board: { x, y (its middle), z, w, h, one: only the country ahead }} → the geometry, one for each model */
+  function geometry(key, d) {
+    let g = GEO.get(key);
+    if (g) return g;
+    const P = [],
+      N = [],
+      UV = [],
+      A = [],
+      I = [],
+      quad = (p, uv, n, a = [0, 0, 0, 0]) => {
+        const b = P.length / 3;
+        p.forEach((q, i) => (P.push(...q), N.push(...n), UV.push(uv[i][0] / W, 1 - uv[i][1] / H), A.push(a[i])));
+        I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      },
+      // a rectangle facing +z from (x0, y0) up to (x1, y1), its picture u0 v0 (left, top) … u1 v1
+      rect = (x0, y0, x1, y1, z, [u0, v0, u1, v1], n = [0, 0, 1]) =>
+        quad(
+          [
+            [x0, y0, z],
+            [x1, y0, z],
+            [x1, y1, z],
+            [x0, y1, z],
+          ],
+          [
+            [u0, v1],
+            [u1, v1],
+            [u1, v0],
+            [u0, v0],
+          ],
+          n
+        );
+    d.flags.forEach(([x, y, z], i) => {
+      const fw = d.fw,
+        fh = fw / 1.5,
+        M = 10;
+      for (let k = 0; k < M; k++) {
+        const a = k / M,
+          b = (k + 1) / M,
+          xa = x + 0.07 + a * fw,
+          xb = x + 0.07 + b * fw,
+          u = q => i * FW + 1 + q * (FW - 2);
+        quad(
+          [
+            [xa, y - fh, z],
+            [xb, y - fh, z],
+            [xb, y, z],
+            [xa, y, z],
+          ],
+          [
+            [u(a), FH - 1],
+            [u(b), FH - 1],
+            [u(b), 1],
+            [u(a), 1],
+          ],
+          [0, 0, 1],
+          [a, b, b, a]
+        );
+      }
+    });
+    for (const [x, z, s, h] of d.posts) {
+      const r = 0.115,
+        u = [2 * FW + s * 128 + 4, 2, 2 * FW + s * 128 + 124, FH - 2],
+        side = (ax, az, bx, bz, n) =>
+          quad(
+            [
+              [x + ax, 0.3, z + az],
+              [x + bx, 0.3, z + bz],
+              [x + bx, h, z + bz],
+              [x + ax, h, z + az],
+            ],
+            [
+              [u[0], u[3]],
+              [u[2], u[3]],
+              [u[2], u[1]],
+              [u[0], u[1]],
+            ],
+            n
+          );
+      side(-r, r, r, r, [0, 0, 1]);
+      side(r, r, r, -r, [1, 0, 0]);
+      side(-r, -r, -r, r, [-1, 0, 0]);
+      quad(
+        [
+          [x - r, h, z + r],
+          [x + r, h, z + r],
+          [x + r, h, z - r],
+          [x - r, h, z - r],
+        ],
+        [
+          [u[0], 6],
+          [u[2], 6],
+          [u[2], 2],
+          [u[0], 2],
+        ],
+        [0, 1, 0]
+      );
+    }
+    const b = d.board;
+    if (b)
+      rect(b.x - b.w / 2, b.y - b.h / 2, b.x + b.w / 2, b.y + b.h / 2, b.z, [
+        b.one ? W / 2 + 1 : 1,
+        FH + 1,
+        W - 1,
+        H - 1,
+      ]);
+    g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+    g.setAttribute('wave', new THREE.Float32BufferAttribute(A, 1));
+    g.setIndex(I);
+    GEO.set(key, g);
+    return g;
+  }
+  function material(tex) {
+    const { attribute, positionLocal, sin, cos, vec3, vec4, texture, float } = THREE.TSL,
+      m = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide }),
+      w = attribute('wave', 'float'),
+      t = texture(tex),
+      // (two waves run down the cloth, each mast's a little apart; the fly hangs a little)
+      p = KIT.U.time.mul(5.2).sub(w.mul(6.5)).add(positionLocal.x.mul(0.35)),
+      q = KIT.U.time.mul(3.1).sub(w.mul(3.7)).add(positionLocal.x);
+    m.positionNode = positionLocal.add(
+      vec3(w.mul(w).mul(-0.18), w.mul(w).mul(sin(q).mul(0.12).sub(0.22)), w.mul(sin(p).mul(0.2).add(sin(q).mul(0.16))))
+    );
+    const shade = float(1).add(w.min(0.35).mul(cos(p)).mul(0.42));
+    m.colorNode = vec4(t.rgb.mul(shade), 1);
+    // (floodlit by night)
+    m.emissiveNode = t.rgb.mul(shade).mul(KIT.U.night).mul(0.42);
+    return m;
+  }
+  /* a country's name in its own first language ('' if it is not known, or the same) */
+  const OWN = new Map([['KP', '조선']]);
+  function native(code, name) {
+    if (!OWN.has(code)) {
+      let s = '';
+      try {
+        const l = new Intl.Locale('und-' + code).maximize();
+        s = new Intl.DisplayNames([l.language + '-' + l.script], { type: 'region' }).of(code) || '';
+      } catch (e) {
+        s = '';
+      }
+      OWN.set(code, s === code || s.toLowerCase() === name.toLowerCase() ? '' : s);
+    }
+    return OWN.get(code);
+  }
+  function paint(s, from, to) {
+    const g = s.g;
+    g.clearRect(0, 0, W, H);
+    [from, to].forEach(({ iso: c, name }, i) => {
+      FLAGS.paint(g, c, i * FW, 0, FW, FH);
+      const t = FLAGS.trio(c);
+      for (let k = 0; k < 6; k++) {
+        g.fillStyle = '#' + t[k % 3].toString(16).padStart(6, '0');
+        g.fillRect(2 * FW + i * 128, FH - ((k + 1) * FH) / 6, 128, FH / 6 + 1);
+      }
+      // its half of the board
+      const x = (i * W) / 2,
+        w = W / 2,
+        own = native(c, name);
+      g.fillStyle = '#17458f';
+      g.fillRect(x, FH, w, FH);
+      g.strokeStyle = '#f4f4f0';
+      g.lineWidth = 6;
+      g.strokeRect(x + 11, FH + 11, w - 22, FH - 22);
+      g.fillStyle = '#f4f4f0';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const line = (t, y, px) => {
+        g.font = `600 ${px}px "Segoe UI", "Noto Sans", system-ui, sans-serif`;
+        const k = Math.min(1, (w - 60) / g.measureText(t).width);
+        if (k < 1) g.font = `600 ${Math.floor(px * k)}px "Segoe UI", "Noto Sans", system-ui, sans-serif`;
+        g.fillText(t, x + w / 2, y);
+      };
+      if (own) (line(own, FH + 96, 92), line(name, FH + 190, 54));
+      else line(name, FH + FH / 2, 92);
+    });
+    s.tex.needsUpdate = true;
+  }
+  /* the flags and the names for a thing that has a place for them (`def.build` → { dress }), each
+     country as { iso, name }: a set of its own, or null */
+  function hoist(key, d, from, to) {
+    const s = sets.find(q => !q.used);
+    if (!s) return null;
+    s.used = true;
+    paint(s, from, to);
+    s.mesh.geometry = geometry(key, d);
+    s.mesh.visible = true;
+    return s;
+  }
+  function strike(s) {
+    if (!s) return;
+    s.used = s.mesh.visible = false;
+  }
+
+  /* ---------- the fence ---------- */
+  /* where it runs, metres from the post's middle: x at z — behind the post straight off, then winding a little to
+     the right, so that it is seen from its side and stays in the frame as far as it goes; toward the camera to the
+     left. `R`: from … to, on the far side and on the camera's */
+  const R = { far: [-35, -3200], near: [PE + 9, 138] },
+    WIDE = 13, // m: how far off the second fence of a guarded border stands
+    fences = []; // { x (world), gate }
+  const trail = z => {
+    const d = z < 0 ? -z + R.far[0] : z - R.near[0];
+    if (d <= 0) return 0;
+    return z < 0 ? 0.2 * d + 24 * Math.sin(d / 210) * smoothstep(0, 260, d) : -0.3 * d;
+  };
+  /* does a thing m metres wide at world x, z stand clear of every fence */
+  function clear(x, z, m) {
+    for (const f of fences) {
+      if (z < R.far[1] || Math.abs(x - f.x) > 900) continue;
+      const d = x - f.x - trail(z);
+      if (d > -m - 5 && d < m + (f.gate ? WIDE + 6 : 5)) return false;
+    }
+    return true;
+  }
+  /* built a piece a step: all of it at once would be a stall of 60 ms */
+  const PIECES = [
+    [R.near[0], R.near[1]],
+    [R.far[0], -180],
+    [-180, -420],
+    [-420, -1000],
+    [-1000, R.far[1]],
+  ];
+  /* a piece's own geometry, laid on the land as it is, in the post's metres */
+  function fenceMesh(p, [from, to]) {
+    const gate = p.variant === 'gate',
+      K = KIT.open(17),
+      far = z => 230 - z, // m from the camera, as it stands at a stop
+      thick = (r, z) => Math.max(r, 0.00013 * far(z)), // (nothing thinner than a third of a pixel)
+      ground = (x, z) => LAND.height(p.x + x, z),
+      row = (from, to, off, fn) => {
+        const s = Math.sign(to - from);
+        let a = null;
+        for (let z = from, end = false; !end;) {
+          end = z === to;
+          const x = trail(z) + off,
+            y = ground(x, z),
+            b = { x, y, z };
+          // (not through a river or a sea)
+          if (y < -1.2) a = null;
+          else {
+            fn(a, b);
+            a = b;
+          }
+          const d = far(z);
+          z += s * (d < 420 ? 4 : d < 1100 ? 8 : 16);
+          if ((to - z) * s < 0) z = to;
+        }
+      },
+      quad = (a, b, y0, y1, dx) => {
+        // (its two faces: the camera sees one or the other)
+        const q = [
+            [a.x + dx, a.y + y0, a.z],
+            [b.x + dx, b.y + y0, b.z],
+            [b.x + dx, b.y + y1, b.z],
+            [a.x + dx, a.y + y1, a.z],
+          ],
+          l = Math.hypot(b.x - a.x, b.z - a.z),
+          n = [(b.z - a.z) / l, 0, -(b.x - a.x) / l];
+        K.quadO(...q, n).quadO(
+          ...q,
+          n.map(v => -v)
+        );
+      },
+      wire = (from, to, off, h) =>
+        row(from, to, off, (a, b) => {
+          const r = thick(0.05, b.z);
+          K.ink(0x7d8386, KIND.metal).slab(b.x - r, b.x + r, b.y - 1, b.y + h, b.z - r, b.z + r, { skip: '-y' });
+          if (a)
+            for (const t of [0.3, 0.65, 1]) {
+              const w = thick(0.014, b.z);
+              K.ink(0x6f7477, KIND.metal);
+              quad(a, b, h * t - w, h * t + w, 0);
+            }
+        });
+    if (!gate) wire(from, to, 0, 2.4);
+    else {
+      const H = 4.2;
+      row(from, to, 0, (a, b) => {
+        const r = thick(0.11, b.z);
+        K.ink(0x4e5558, KIND.metal).slab(b.x - r, b.x + r, b.y - 1, b.y + H + 0.5, b.z - r, b.z + r, { skip: '-y' });
+        if (!a) return;
+        K.ribs(0xa6adae, 0.28, RIB.x, 0.9);
+        quad(a, b, -1, H, 0);
+        // (the coil along its top)
+        const w = thick(0.09, b.z);
+        K.ink(0x5d6568, KIND.metal);
+        quad(a, b, H + 0.42 - w, H + 0.42 + w, 0);
+        // the strip that is raked every day
+        if (far(b.z) < 1500) {
+          K.ink(0xb39a6c).quadO(
+            [a.x + 3, ground(a.x + 3, a.z) + 0.16, a.z],
+            [b.x + 3, ground(b.x + 3, b.z) + 0.16, b.z],
+            [b.x + 9.5, ground(b.x + 9.5, b.z) + 0.16, b.z],
+            [a.x + 9.5, ground(a.x + 9.5, a.z) + 0.16, a.z],
+            [0, 1, 0]
+          );
+        }
+      });
+      wire(from, to, WIDE, 2.6);
+      // lamps on their masts, a tower now and then
+      const start = from < 0 ? R.far[0] : R.near[0],
+        d0 = Math.abs(from - start);
+      let lamp = Math.ceil(d0 / 45) * 45,
+        tower = Math.ceil(Math.max(0, d0 - 170) / 420) * 420;
+      row(from, to, 11, (a, b) => {
+        const d = Math.abs(b.z - start),
+          r = thick(0.06, b.z);
+        if (d >= lamp) {
+          lamp += 45;
+          const q = thick(0.2, b.z);
+          K.ink(0x7d8386, KIND.metal).slab(b.x - r, b.x + r, b.y - 1, b.y + 7.4, b.z - r, b.z + r, { skip: '-y' });
+          K.lampInk(0xffe2b0, LAMP.night, 2.4).slab(
+            b.x - 0.5 - q,
+            b.x + 0.2,
+            b.y + 7.4,
+            b.y + 7.4 + q,
+            b.z - q,
+            b.z + q
+          );
+        }
+        if (d >= tower + 170 && from < 0) {
+          tower += 420;
+          const x = b.x + 9,
+            y = ground(x, b.z);
+          K.ink(0xa9a89f).slab(x - 1.4, x + 1.4, y - 2, y + 9, b.z - 1.4, b.z + 1.4, { skip: '-y' });
+          K.ink(0x8a8a82).slab(x - 2.3, x + 2.3, y + 9, y + 10, b.z - 2.3, b.z + 2.3);
+          K.lampInk(0x9a8a62, LAMP.night, 0.9).slab(x - 2.1, x + 2.1, y + 10, y + 11.3, b.z - 2.1, b.z + 2.1, {
+            skip: '-y+y',
+          });
+          K.ink(0x55595c).slab(x - 2.6, x + 2.6, y + 11.3, y + 11.7, b.z - 2.6, b.z + 2.6);
+        }
+      });
+    }
+    const m = KIT.mesh(KIT.close(), {}, 0);
+    m.castShadow = false;
+    m.frustumCulled = false;
+    m.userData.kitA.set(0, gate ? 1.6 : 1.25, 1, 0);
+    return m;
+  }
+  /* the land under it at a few points: when it has changed (a village laid beside it) the fence is laid anew */
+  const lie = p => [-45, -90, -170, -300, -480, -800, 40, 110].map(z => LAND.height(p.x + trail(z), z));
+  function fence(p, dt) {
+    if (p.fence && p.fence.length < PIECES.length) {
+      const m = fenceMesh(p, PIECES[p.fence.length]);
+      p.fence.push(m);
+      p.group.add(m);
+      return;
+    }
+    p.look = (p.look || 0) - dt;
+    if (p.look > 0) return;
+    p.look = 1;
+    const l = lie(p);
+    if (p.fence && l.every((h, i) => Math.abs(h - p.lie[i]) < 0.12)) return;
+    unfence(p);
+    p.lie = l;
+    p.fence = [];
+  }
+  function unfence(p) {
+    if (!p.fence) return;
+    for (const m of p.fence) {
+      p.group.remove(m);
+      forget(m);
+      m.geometry.dispose();
+    }
+    p.fence = null;
+  }
+  /* the ground a border takes, from the moment it is laid till it is let go (js/line.js) */
+  function claim(p) {
+    if (!p.stops) return;
+    p.claim = { x: p.x, gate: p.variant === 'gate' };
+    fences.push(p.claim);
+    LAND.relay(p.x - 60, p.x + 700);
+  }
+  function leave(p) {
+    unbuild(p);
+    if (p.claim) fences.splice(fences.indexOf(p.claim), 1);
+    p.claim = null;
+  }
+
+  /* ---------- a place of the line ---------- */
+  const guarded = (a, b) => WORLD.borderKind(a, b) === 'gate';
+  /* what stands at a border event: { name, variant } */
+  function what(ev) {
+    if (!ev.check) return { name: 'border-open', variant: '' };
+    if (guarded(ev.from, ev.to)) return { name: 'border-post', variant: 'gate' };
+    // (far from any city: a hut and a lookout; the same whichever way it is crossed)
+    const near = Math.min(...JOURNEY.route.events.filter(e => e.kind === 'city').map(e => Math.abs(e.km - ev.km))),
+      h = ((ev.from + ev.to) * 131 + ev.from * ev.to * 7) % 10;
+    return { name: 'border-post', variant: near > 45 && h < 6 ? 'halt' : 'house' };
+  }
+  const idOf = ev => 'b' + ev.from + '-' + ev.to + '@' + Math.round(ev.km * 10);
+  const halfOf = ev => (ev.check ? HALF.post : HALF.open);
+  function draft(ev, x) {
+    const w = what(ev);
+    return {
+      id: idOf(ev),
+      border: ev,
+      city: -1,
+      x,
+      half: halfOf(ev),
+      name: w.name,
+      variant: w.variant,
+      stops: !!ev.check,
+      group: new THREE.Group(),
+      lay: { rows: [], people: [] },
+      units: null,
+      chunks: new Map(),
+      fars: new Map(),
+      lift: 0,
+      guards: [],
+      set: null,
+    };
+  }
+  function prepare(p) {
+    INFRA.template(p.name, p.variant);
+    if (p.stops) for (const v of INFRA.DEFS['border-guard'].variants) INFRA.template('border-guard', v);
+  }
+  function build(p) {
+    const u = INFRA.make(p.name, { variant: p.variant });
+    p.units = [u];
+    p.group.add(u.mesh);
+    p.set = hoist(p.name + '|' + p.variant, u.dress, ...[p.border.from, p.border.to].map(c => WORLD.countries[c]));
+    p.guards = [];
+    if (p.stops)
+      for (const [z, variant] of [
+        [-PE - 1.1, 'guard'],
+        [PE + 1.2, 'dog'],
+      ]) {
+        const g = INFRA.make('border-guard', { variant });
+        g.at = { x: NOSE + 4 - p.guards.length * 3, z, dir: -1, t: 0, walk: 0, ry: 0, i: -1 };
+        p.guards.push(g);
+        p.units.push(g);
+        p.group.add(g.mesh);
+      }
+    // (a post is floodlit by night)
+    if (p.stops) for (const q of p.units) q.mesh.userData.kitA.y = 1.6;
+    if (typeof SKY.fresh === 'function') SKY.fresh();
+  }
+  function unbuild(p) {
+    for (const u of p.units || []) {
+      p.group.remove(u.mesh);
+      forget(u.mesh);
+    }
+    strike(p.set);
+    unfence(p);
+    p.look = 0;
+    p.units = p.set = null;
+    p.guards = [];
+  }
+  /* the guards: along the standing train, a stop at the middle of every wagon to look at it — to the end of the
+     post's platforms and back —; with no train there they stand by the barrier */
+  const BEAT = 44,
+    PACE = 1.25,
+    LOOK = 3.2;
+  function walk(p, g, dt, here) {
+    const a = g.at,
+      home = NOSE + 4 - p.guards.indexOf(g) * 3;
+    let to = home,
+      stop = false;
+    if (here) {
+      // the wagons beside the platform: their middles, from the nose back
+      const mids = TRAIN.vehicles()
+        .map(v => TRAIN.st.x + v.x - p.x)
+        .filter(x => x > -BEAT + 2 && x < NOSE);
+      if (a.i < 0) ((a.i = 0), (a.way = 1));
+      if (mids.length) {
+        a.i = Math.min(a.i, mids.length - 1);
+        to = mids[a.i];
+        stop = Math.abs(a.x - to) < 0.05;
+        if (stop && (a.t += dt) > LOOK) {
+          a.t = 0;
+          if (a.i + a.way < 0 || a.i + a.way >= mids.length) a.way = -a.way;
+          a.i = Math.max(0, Math.min(mids.length - 1, a.i + a.way));
+        }
+      }
+    } else a.i = -1;
+    const d = to - a.x,
+      go = Math.abs(d) > 0.05 && !stop;
+    if (go) a.x += Math.sign(d) * Math.min(Math.abs(d), PACE * dt);
+    a.walk += ((go ? 1 : 0) - a.walk) * Math.min(1, dt * 6);
+    // (looking the way it walks; at a wagon: at the wagon; else down the line)
+    const ry = go ? (d > 0 ? Math.PI / 2 : -Math.PI / 2) : here ? (a.z < 0 ? 0 : Math.PI) : -Math.PI / 2;
+    let turn = (ry - a.ry) % (2 * Math.PI);
+    if (turn > Math.PI) turn -= 2 * Math.PI;
+    if (turn < -Math.PI) turn += 2 * Math.PI;
+    a.ry += turn * Math.min(1, dt * 5);
+    g.mesh.position.set(a.x, p.variant === 'halt' ? 0.1 : YP, a.z);
+    g.mesh.rotation.y = a.ry;
+    g.tick(dt, { t: T, walk: a.walk });
+  }
+  /* o = { standing: the train stands here at its stop, coming: it is to stop here and has not left yet } */
+  function update(p, dt, o) {
+    const cx = CAM.view.position.x + ORIGIN.x,
+      near = Math.abs(cx - p.x) < 1500;
+    if (near && !p.units) build(p);
+    else if (!near && p.units && Math.abs(cx - p.x) > 1900) unbuild(p);
+    if (!p.units) return;
+    if (p.set) p.set.mesh.position.x = p.x - ORIGIN.x;
+    if (!p.stops) return p.units[0].tick(dt, { t: T });
+    fence(p, dt);
+    const nose = TRAIN.st.x - p.x,
+      tail = nose - TRAIN.length(),
+      ours = o.coming
+        ? o.standing && JOURNEY.st.phase === 'dwell' && JOURNEY.st.wait < READY
+        : nose > -500 && tail < BOOM + 4,
+      q = ONCOMING.st,
+      other = q.on && q.x - p.x < BOOM + 420 && q.x + ONCOMING.length() - p.x > BOOM - 4,
+      up = ours || other;
+    p.lift = up ? Math.min(1, p.lift + dt / LIFT) : Math.max(0, p.lift - dt / LIFT);
+    p.units[0].tick(dt, { t: T, open: p.lift, go: ours && p.lift >= 0.97 ? 1 : 0 });
+    for (const g of p.guards) walk(p, g, dt, o.standing && !ours);
+  }
+
+  /* the country the line is in at world x: what the journey says, but for the metres between it and the posts laid
+     (js/country.js: the villages beyond a border are the other country's before the train has crossed it) */
+  function countryAt(x) {
+    const r = JOURNEY.route;
+    if (!r) return -1;
+    const km = JOURNEY.st.km;
+    let c = WORLD.countryAt(r, km);
+    // the posts ahead, and those the journey has passed and the train has not yet
+    let ahead = null,
+      behind = null;
+    for (const p of LINE.places) {
+      if (!p.border) continue;
+      if (x > p.x && p.border.km > km - 1e-6 && (!ahead || p.x > ahead.x)) ahead = p;
+      if (x < p.x && p.border.km <= km && p.x > TRAIN.st.x && (!behind || p.x < behind.x)) behind = p;
+    }
+    if (ahead) c = ahead.border.to;
+    else if (behind) c = behind.border.from;
+    return c;
+  }
+
+  function init(sc) {
+    scene = sc;
+    sets = Array.from({ length: SETS }, () => {
+      const cv = document.createElement('canvas');
+      cv.width = W;
+      cv.height = H;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      const mesh = new THREE.Mesh(
+        geometry('warm', { flags: [[0, 12, -9]], fw: 4, posts: [], board: null }),
+        material(tex)
+      );
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      scene.add(mesh);
+      return { g: cv.getContext('2d'), tex, mesh, used: false };
+    });
+  }
+
+  return {
+    init,
+    hoist,
+    strike,
+    idOf,
+    halfOf,
+    draft,
+    prepare,
+    claim,
+    leave,
+    clear,
+    update,
+    countryAt,
+    native,
+    NOSE,
+    BOOM,
+    HALF,
+    used: () => sets.filter(s => s.used).length,
+  };
+})();

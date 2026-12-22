@@ -403,6 +403,7 @@ const DRESS = (() => {
       if (!M || r() > M.many || n[g] >= MAX) continue;
       // (none over a town, none in water)
       if (LAND.zones.some(q => !q.soft && q.depth + 260 > -z && x > q.x0 - 300 && x < q.x1 + 300)) continue;
+      if (!BORDER.clear(x, z, 110 * k)) continue;
       const h = Math.min(LAND.height(x, z), LAND.height(x - 90 * k, z), LAND.height(x + 90 * k, z));
       if (h < -4) continue;
       _m.compose(

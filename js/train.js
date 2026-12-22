@@ -97,7 +97,8 @@ const TRAIN = (() => {
       });
     }
     // a passenger train's doors open once it stands at a station, and close before it leaves
-    const open = kind === 'pass' && JOURNEY.st.phase === 'dwell' && st.v < 0.01 && LINE.stopX() != null ? 1 : 0;
+    const open =
+      kind === 'pass' && JOURNEY.st.phase === 'dwell' && st.v < 0.01 && LINE.stopX() != null && !LINE.border() ? 1 : 0;
     st.doors = open ? Math.min(1, st.doors + DOORS * dt) : Math.max(0, st.doors - DOORS * dt);
     train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors, pantograph: 1 });
   }
@@ -169,6 +170,8 @@ const ONCOMING = (() => {
     if (!st.on) {
       if (theme !== region()) make();
       st.wait -= dt;
+      // (none passes a train that is being looked at at a border)
+      if (LINE.border()) st.wait = Math.max(st.wait, 12);
       if (st.wait > 0) return;
       // it comes in from beyond the right edge of the frame
       st.on = true;

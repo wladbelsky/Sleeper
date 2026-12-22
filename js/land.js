@@ -122,11 +122,11 @@ const LAND = (() => {
     }
     return q;
   }
-  /* the land between x0 and x1 is another: what stands there is built again, a few a frame */
-  function relay(x0, x1) {
+  /* the land between x0 and x1 is another: what stands there is built again, a few a frame (`far`: the mountains too) */
+  function relay(x0, x1, far = false) {
     for (const s of slots) {
       const a = s.seg === null ? NaN : s.seg * s.band.len;
-      if (a < x1 && a + s.band.len > x0 && s.band.key !== 'far') s.stale = true;
+      if (a < x1 && a + s.band.len > x0 && (far || s.band.key !== 'far')) s.stale = true;
     }
   }
   /* the land is another: every segment is built again, a few a frame, the nearest first */
@@ -573,6 +573,7 @@ const LAND = (() => {
           // (nor do these stand near: there js/country.js plants its own, which are made to be looked at)
           if (z > -(b.key === 'near' ? 165 : FLAT + 6)) continue;
           if (zones.length && (zoneK(x, z) > 0.05 || zoneK(x, z, true) > 0.4)) continue;
+          if (!BORDER.clear(x, z, 3)) continue;
           const P = CLIME.at(x),
             h = height(x, z, P),
             up = above(P, z, h),

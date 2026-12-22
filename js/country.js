@@ -57,10 +57,9 @@ const COUNTRY = (() => {
     return (h ^ (h >>> 12)) >>> 0;
   };
   const u01 = (a, b) => seeded(hash(a, b))();
-  /* the style of the country the train is in */
-  function style() {
-    const r = JOURNEY.route,
-      c = r && WORLD.countries[WORLD.countryAt(r, JOURNEY.st.km)];
+  /* the style of the country at world x */
+  function style(x) {
+    const c = WORLD.countries[BORDER.countryAt(x)];
     return c ? LINE.styleOf(c.iso, c.cont) : 'northern';
   }
 
@@ -80,7 +79,7 @@ const COUNTRY = (() => {
       r = rnd(),
       // (a river runs through it: js/water.js; along a shore more of it is left wild: the water comes near)
       river = !!WATER.over(k * LEN - 10, (k + 1) * LEN + 10),
-      own = style(),
+      own = style((k + 0.5) * LEN),
       // (a hillside of terraces is two stretches long at the least)
       only = river || P.wet > 0.2 ? '' : DRESS.kindOf(P, own, u01(k >> 1, salt + 6)),
       kind =
@@ -155,10 +154,12 @@ const COUNTRY = (() => {
      2026-12-22: it broke off, the cars turned on the spot). So a stretch by a river has none unless a town makes it —
      the bend has to go somewhere —, and one stretch without a road between two with one has it too. Only by a town
      that ends at a river's bank does it turn off short (`corner`) */
-  const riverAt = k => !!stretches.get(k)?.river,
+  // (by a border, as by a river, there is no road beside the line: js/border.js)
+  const postAt = k => LINE.places.some(p => p.border && k * LEN < p.x + p.half + 5 && (k + 1) * LEN > p.x - p.half - 5),
+    riverAt = k => !!stretches.get(k)?.river || postAt(k),
     wants = k => {
       const s = stretches.get(k);
-      if (!s || s.river) return false;
+      if (!s || s.river || postAt(k)) return false;
       return free(s).some(f => !f) || (s.road && !riverAt(k - 1) && !riverAt(k + 1));
     },
     roadAt = k => wants(k) || (stretches.has(k) && !riverAt(k) && wants(k - 1) && wants(k + 1)),
@@ -507,7 +508,9 @@ const COUNTRY = (() => {
        pieces are mostly of one kind, so that a street runs on; a village at the line has a few houses too */
     const what = [0, 1, 2, 3].map(() => ''),
       placeOf = i =>
-        LINE.places.find(p => s.x0 + i * SEG < p.x + p.half + 5 && s.x0 + (i + 1) * SEG > p.x - p.half - 5);
+        LINE.places.find(
+          p => !p.border && s.x0 + i * SEG < p.x + p.half + 5 && s.x0 + (i + 1) * SEG > p.x - p.half - 5
+        );
     let kindWas = '';
     for (let i = 0; i < 4; i++) {
       const p = town(i) ? placeOf(i) : null,
@@ -669,7 +672,10 @@ const COUNTRY = (() => {
           });
       if (road) low('road-country', 'asphalt', '', xa + 50, ROAD_Z);
       const byTown = town(i);
-      if (what[i]) built(what[i], i, low, bush);
+      if (byTown && !placeOf(i)) {
+        // (before a border post the land is left alone: js/border.js)
+        for (let n = 0; n < 14; n++) bush(xa + rnd() * SEG, NEAR + 6 + Math.pow(rnd(), 1.3) * 60);
+      } else if (what[i]) built(what[i], i, low, bush);
       else if (byTown || !['wild', 'meadow', 'oasis', 'camp'].includes(s.kind)) {
         // fields: up to 200 m of a crop, a low one before a high one; by a town a fence before them (no small
         // allotments there: the user, 2026-12-22 — the fields before a station were too small)
@@ -721,7 +727,9 @@ const COUNTRY = (() => {
             up: 0.02,
           });
       }
-    if (!way.length) return { items, singles, cross };
+    // (what is small enough to stand in a border's fence does not: its fields end before it)
+    const kept = items.filter(it => it.fit || BORDER.clear(s.x0 + it.x, it.z, 4));
+    if (!way.length) return { items: kept, singles, cross };
     const M = new THREE.Matrix4(),
       B = new THREE.Box3(),
       blocks = it => {
@@ -733,7 +741,7 @@ const COUNTRY = (() => {
         B.applyMatrix4(M);
         return way.some(([x, z]) => x > B.min.x - 5.5 && x < B.max.x + 5.5 && z > B.min.z - 5.5 && z < B.max.z + 5.5);
       };
-    return { items: items.filter(it => !blocks(it)).concat(paved), singles, cross };
+    return { items: kept.filter(it => !blocks(it)).concat(paved), singles, cross };
   }
 
   const _m = new THREE.Matrix4(),

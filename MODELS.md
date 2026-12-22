@@ -370,11 +370,11 @@ so that thousands of unique buildings need not be modelled. What was found:
      silo or a tipple by its headframe —, an oil rack with the tank farm, a sawmill with its log piles and loader,
      a car park with its ramp, goods — a brick or a boarded shed, a warehouse, an open yard under a crane); the
      marshalling yard's hump, fan and bowl; the depot (a straight shed, a roundhouse with a turntable), the
-     fuelling point, four water towers, an office in the ten styles; the border post (flags as three bands until
-     stage 5 draws them); the gauge-change hall with its jacks, and the small shed of variable-gauge trains. What
+     fuelling point, four water towers, an office in the ten styles; the border post (its flags and
+     names are painted by `js/border.js`); the gauge-change hall with its jacks, and the small shed of variable-gauge trains. What
      loads moves with `st.work`. Left for later stages: stage 4 places the terminals by the train's cargo and
      runs the loading with the wagons' loads (the crane sets its container where a wagon is), puts wagons on the
-     yard's and the depot's tracks; stage 6 lifts the cars on the jacks and rolls the bogies, draws the flags.
+     yard's and the depot's tracks; stage 6 lifts the cars on the jacks and rolls the bogies; the flags are `js/flags.js`.
 6. **Cities** (§6, "Cities"), in parts:
    - **part 1** ✅ — `js/town.js`: the kinds a town is laid out from, in every style — three houses, three blocks
      of flats (low, mid, high), a row of shop fronts, the landmark (a church, a pagoda, a shrine, a temple, a

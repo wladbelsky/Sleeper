@@ -11,6 +11,7 @@ const JOURNEY = (() => {
     [5e6, 10],
     [Infinity, 20],
   ]; // population up to → minutes at 1×
+  const CHECK = 5; // minutes at 1× a train stands at a border post
   const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
   let route = null,
     stopSet = new Set(),
@@ -21,14 +22,20 @@ const JOURNEY = (() => {
     return Math.max(60, (min * 60) / Math.sqrt(Math.max(1, ts)));
   };
 
+  const checkFor = ts => Math.max(60, (CHECK * 60) / Math.sqrt(Math.max(1, ts)));
+  /* does the train stop at an event of its route: a city it was given as a stop, a border it is looked at */
+  const halts = ev => (ev.kind === 'city' ? stopSet.has(ev.city) : ev.kind === 'border' && ev.check),
+    waitAt = ev => (ev.kind === 'city' ? dwellFor(ev.city, CFG.timeScale) : checkFor(CFG.timeScale));
+
   function findNext() {
-    nextStop = null;
-    for (const ev of route.events)
-      if (ev.kind === 'city' && ev.km > st.km + 1e-6 && stopSet.has(ev.city)) {
-        nextStop = ev;
-        break;
-      }
+    nextStop = route.events.find(ev => ev.km > st.km + 1e-6 && halts(ev)) || null;
   }
+  /* the border event the train is held at, or null */
+  const atBorder = () =>
+    (st.phase === 'dwell' &&
+      route &&
+      route.events.find(e => e.kind === 'border' && e.check && Math.abs(e.km - st.km) < 1e-6)) ||
+    null;
 
   function begin(from, to, keep) {
     const r = WORLD.route(from, to);
@@ -96,7 +103,11 @@ const JOURNEY = (() => {
     if (st.phase !== 'run') return;
     const target = nextStop ? nextStop.km : route.length;
     st.km = Math.min(target, st.km + (speed() * dt) / 3600);
-    if (st.km >= target - 1e-9) {
+    if (st.km >= target - 1e-9 && nextStop && nextStop.kind === 'border') {
+      st.phase = 'dwell';
+      st.wait = waitAt(nextStop);
+      findNext();
+    } else if (st.km >= target - 1e-9) {
       const city = nextStop ? nextStop.city : st.to;
       if (!st.visited.includes(city)) st.visited.push(city);
       if (city === st.to) {
@@ -122,7 +133,7 @@ const JOURNEY = (() => {
       const ev = route.events.find(e => e.kind === 'city' && Math.abs(e.km - st.km) < 1e-6);
       if (ev) return ev.city;
     }
-    if (st.phase === 'run') {
+    if (st.phase === 'run' || atBorder()) {
       const ev = route.events.find(e => e.kind === 'city' && e.km >= st.km);
       if (ev) return ev.city;
     }
@@ -132,7 +143,7 @@ const JOURNEY = (() => {
   /* a new destination: mid-route the train first runs on to the next city, and the new trip starts there */
   function go(to) {
     const from = origin();
-    if (route && st.phase === 'run') {
+    if (route && (st.phase === 'run' || atBorder())) {
       const ev = route.events.find(e => e.kind === 'city' && e.city === from && e.km >= st.km);
       if (ev && ev.km - st.km > 1e-6) {
         // finish the way to that city first: the new trip starts there
@@ -193,8 +204,8 @@ const JOURNEY = (() => {
       k += l.e.km;
     }
     for (const ev of route.events)
-      if (ev.kind === 'city' && stopSet.has(ev.city) && ev.city !== st.to && ev.km > st.km + 1e-6 && ev.km < end - 1e-6)
-        h += dwellFor(ev.city, CFG.timeScale) / 3600;
+      if (halts(ev) && (ev.kind !== 'city' || ev.city !== st.to) && ev.km > st.km + 1e-6 && ev.km < end - 1e-6)
+        h += waitAt(ev) / 3600;
     return h;
   };
 
@@ -206,6 +217,10 @@ const JOURNEY = (() => {
     get nextStop() {
       return nextStop;
     },
+    get border() {
+      return atBorder();
+    },
+    halts,
     step: tick,
     advance,
     go,

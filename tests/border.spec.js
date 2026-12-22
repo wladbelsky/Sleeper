@@ -1,0 +1,198 @@
+// Borders (stage 6): a flag for every country, which borders the train is looked at at, and the post on the line — the
+// train stops before the barrier, is walked along, the barrier lifts, it goes on, and nothing is left behind
+const { test, expect } = require('./support/harness');
+
+test('every country of the map has its flag, and its three colours', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const iso = new Set(WORLD.cities.map(c => (WORLD.countries[c.country] || {}).iso));
+    for (const e of WORLD.edges) for (const [, a, b] of e.bx) for (const c of [a, b]) iso.add(WORLD.countries[c].iso);
+    iso.delete(undefined);
+    const cv = Object.assign(document.createElement('canvas'), { width: 30, height: 20 }),
+      g = cv.getContext('2d', { willReadFrequently: true }),
+      seen = new Map(),
+      twins = [],
+      holes = [];
+    for (const c of Object.keys(FLAGS.SPEC)) {
+      g.clearRect(0, 0, 30, 20);
+      FLAGS.paint(g, c, 0, 0, 30, 20);
+      const d = g.getImageData(0, 0, 30, 20).data,
+        k = d.join();
+      for (let i = 3; i < d.length; i += 4) if (d[i] < 250) (holes.push(c), (i = d.length));
+      if (seen.has(k)) twins.push(seen.get(k) + '=' + c);
+      seen.set(k, c);
+    }
+    return {
+      n: iso.size,
+      without: [...iso].filter(c => !FLAGS.SPEC[c]),
+      trio: Object.keys(FLAGS.SPEC).filter(c => {
+        const t = FLAGS.trio(c);
+        return t.length !== 3 || t.some(q => !(q >= 0));
+      }),
+      twins,
+      holes,
+    };
+  });
+  expect(r.n).toBeGreaterThan(160);
+  expect(r.without).toEqual([]);
+  expect(r.trio).toEqual([]);
+  expect(r.holes).toEqual([]);
+  // (Monaco's and Indonesia's are the same at 3 : 2)
+  expect(r.twins).toEqual(['ID=MC']);
+});
+
+test('which borders the train is stopped at', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const id = c => WORLD.countries.findIndex(q => q.iso === c),
+      kind = (a, b) => [WORLD.borderKind(id(a), id(b)), WORLD.borderKind(id(b), id(a))],
+      route = WORLD.route(WORLD.byName('Paris', 'FR').id, WORLD.byName('Minsk', 'BY').id),
+      sea = WORLD.route(WORLD.byName('London', 'GB').id, WORLD.byName('Paris', 'FR').id);
+    return {
+      kinds: [kind('FR', 'DE'), kind('BY', 'PL'), kind('KP', 'CN'), kind('KZ', 'CN'), kind('IN', 'NP')],
+      route: route.events
+        .filter(e => e.kind === 'border')
+        .map(e => WORLD.countries[e.to].iso + (e.check ? '!' : '') + (e.land ? '' : '~')),
+      sea: sea.events.filter(e => e.kind === 'border').map(e => [e.check, e.land]),
+    };
+  });
+  expect(r.kinds).toEqual([
+    ['open', 'open'],
+    ['gate', 'gate'],
+    ['gate', 'gate'],
+    ['post', 'post'],
+    ['open', 'open'],
+  ]);
+  expect(r.route[r.route.length - 1]).toBe('BY!');
+  expect(r.route.slice(0, -1).some(c => c.endsWith('!'))).toBe(false);
+  // (in the middle of a sea there is nothing to stop at)
+  expect(r.sea).toEqual([[false, false]]);
+});
+
+test('at a border post: a stand before the barrier, the guards along the train, up it goes, and on', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=20&from=Warsaw,PL' });
+  const o = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Minsk', 'BY').id);
+    const ev = JOURNEY.route.events.find(e => e.kind === 'border'),
+      out = { eta: JOURNEY.eta() * 3600, run: 0 };
+    for (const l of JOURNEY.route.legs) out.run += (l.e.km / (70 * 20)) * 3600;
+    JOURNEY.advance(Math.max(0, ((ev.km - 5 - JOURNEY.st.km) / JOURNEY.speed()) * 3600));
+    const post = () => LINE.places.find(p => p.border);
+    for (let i = 0; i < 600 && !(JOURNEY.st.phase === 'dwell' && TRAIN.st.v < 0.01); i++) __t.sim(0.5);
+    const p = post();
+    __t.sim(6);
+    out.hud = document.getElementById('phase').textContent;
+    HUD.update(true);
+    out.hud = document.getElementById('phase').textContent;
+    out.nose = TRAIN.st.x - p.x;
+    out.lift = p.lift;
+    out.lamps = p.units[0].mesh.userData.kitL.toArray();
+    out.sets = BORDER.used();
+    out.doors = TRAIN.st.doors;
+    out.mode = CAM.mode;
+    // the fence: from the post over the hills, its foot on the land, no tree on it; seen in the frame far off
+    const P = p.fence.flatMap(m => [...m.geometry.attributes.position.array]),
+      v = new THREE.Vector3();
+    out.fence = {
+      far: 0,
+      near: 0,
+      tris: p.fence.reduce((a, m) => a + m.geometry.index.count / 3, 0),
+      off: 0,
+      trees: 0,
+    };
+    for (let i = 0; i < P.length; i += 3) {
+      out.fence.far = Math.min(out.fence.far, P[i + 2]);
+      out.fence.near = Math.max(out.fence.near, P[i + 2]);
+      if (P[i + 2] < -1500 && P[i + 2] > -1530) {
+        v.set(P[i] + p.x - ORIGIN.x, P[i + 1], P[i + 2]).project(CAM.view);
+        out.fence.off = Math.max(out.fence.off, Math.abs(v.x));
+      }
+    }
+    const M = new THREE.Matrix4();
+    for (const s of LAND.slots)
+      for (const t of s.trees || []) {
+        if (!t.visible || s.seg === null) continue;
+        for (let i = 0; i < t.count; i++) {
+          t.getMatrixAt(i, M);
+          v.setFromMatrixPosition(M);
+          if (M.elements[0] && !BORDER.clear(v.x + s.group.position.x + ORIGIN.x, v.z, 1)) out.fence.trees++;
+        }
+      }
+    const x0 = p.guards.map(g => g.at.x);
+    __t.sim(20);
+    out.walked = p.guards.map((g, i) => Math.abs(g.at.x - x0[i]));
+    // another destination while it is held here: first on to the next city
+    const next = JOURNEY.origin();
+    out.origin = WORLD.cities[next].cc;
+    out.held = JOURNEY.st.phase;
+    while (JOURNEY.st.wait > 0.5) __t.sim(0.25);
+    out.up = [p.lift, p.units[0].mesh.userData.kitL.x];
+    // through: the barrier stays up over the train, and comes down behind it
+    let low = 1;
+    for (let i = 0; i < 900 && TRAIN.st.x - TRAIN.length() < p.x + BORDER.BOOM; i++) {
+      __t.sim(0.25);
+      low = Math.min(low, p.lift);
+    }
+    out.low = low;
+    __t.sim(12);
+    out.down = [p.lift, ONCOMING.st.on];
+    __t.sim(120);
+    out.left = [LINE.places.includes(p), BORDER.used(), p.units, p.fence, BORDER.clear(p.x, -100, 1)];
+    return out;
+  });
+  expect(o.eta).toBeGreaterThan(o.run + 59);
+  expect(o.hud).toBe('At the border: Poland → Belarus');
+  expect(Math.abs(o.nose - 32)).toBeLessThan(0.5);
+  expect(o.lift).toBe(0);
+  expect(o.lamps[2]).toBe(1);
+  expect(o.sets).toBe(1);
+  expect(o.doors).toBe(0);
+  expect(['high', 'view']).toContain(o.mode);
+  for (const d of o.walked) expect(d).toBeGreaterThan(5);
+  expect(o.origin).toBe('BY');
+  expect(o.held).toBe('dwell');
+  expect(o.up).toEqual([1, 1]);
+  expect(o.low).toBe(1);
+  if (!o.down[1]) expect(o.down[0]).toBe(0);
+  expect(o.left).toEqual([false, 0, null, null, true]);
+  expect(o.fence.far).toBeLessThan(-3000);
+  expect(o.fence.near).toBeGreaterThan(130);
+  expect(o.fence.off).toBeLessThan(1);
+  expect(o.fence.trees).toBe(0);
+  expect(o.fence.tris).toBeLessThan(30000);
+});
+
+test('a great journey at 240×: the places stand in the order of the route, every post is stopped at', async ({
+  wp,
+}) => {
+  test.setTimeout(400000);
+  await wp.boot({ query: 'ts=240&from=Vienna,AT' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Istanbul', 'TR').id);
+    const route = JOURNEY.route,
+      checks = route.events.filter(e => e.check).map(e => BORDER.idOf(e)),
+      met = new Set(),
+      bad = [];
+    let used = 0;
+    for (let i = 0; i < 12000 && JOURNEY.st.phase !== 'arrived'; i++) {
+      __t.sim(0.25);
+      used = Math.max(used, BORDER.used());
+      const q = LINE.border();
+      if (q && JOURNEY.st.phase === 'dwell' && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - q.x - BORDER.NOSE) < 1)
+        met.add(q.id);
+      const l = LINE.places.filter(p => p.of === route).sort((a, b) => a.km - b.km);
+      for (let k = 1; k < l.length; k++) {
+        if (l[k].x <= l[k - 1].x) bad.push(['order', l[k - 1].id, l[k].id]);
+        if ((l[k].border || l[k - 1].border) && l[k].x - l[k].half < l[k - 1].x + l[k - 1].half - 1)
+          bad.push(['over', l[k - 1].id, l[k].id, Math.round(l[k].x - l[k - 1].x)]);
+      }
+    }
+    return { checks, met: [...met], bad: [...new Set(bad.map(b => b.join(' ')))], end: JOURNEY.st.phase, used };
+  });
+  expect(r.end).toBe('arrived');
+  expect(r.checks.length).toBeGreaterThan(0);
+  expect(r.met.sort()).toEqual(r.checks.sort());
+  expect(r.bad).toEqual([]);
+  expect(r.used).toBeLessThanOrEqual(4);
+});

@@ -1342,3 +1342,88 @@ test('models-on-the-line', async ({ wp }) => {
   });
   await wp.page.screenshot({ path: path.join(OUT, 'models-on-the-line.png') });
 });
+/* every flag, with its country's code: -g flags */
+test('flags', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1920, height: 1560 });
+  await wp.page.setContent(
+    '<body style="margin:0;background:#24313d"><canvas id="f" width="1920" height="1560"></canvas>'
+  );
+  await wp.page.addScriptTag({ path: path.resolve(__dirname, '..', 'js/flags.js') });
+  await wp.page.evaluate(() => {
+    const g = document.getElementById('f').getContext('2d');
+    Object.keys(FLAGS.SPEC).forEach((iso, i) => {
+      const x = 10 + (i % 15) * 127,
+        y = 8 + Math.floor(i / 15) * 129;
+      FLAGS.paint(g, iso, x, y + 14, 117, 78);
+      g.fillStyle = '#e8eef3';
+      g.font = '12px sans-serif';
+      g.fillText(iso, x, y + 10);
+      FLAGS.trio(iso).forEach((c, k) => {
+        g.fillStyle = '#' + c.toString(16).padStart(6, '0');
+        g.fillRect(x + 30 + k * 14, y, 13, 11);
+      });
+    });
+  });
+  await wp.page.screenshot({ path: path.join(OUT, 'flags.png') });
+});
+/* the border's things in the showroom, and a border on the line: the train looked at, by day and by night; an open
+   one run past: -g border- */
+for (const [name, q] of [
+  ['border-models-a', 'm=none&i=border-post:house@BY-PL&view=high&hour=13'],
+  ['border-models-b', 'm=none&i=border-post:gate@KR-KP&view=high&hour=13'],
+  ['border-models-c', 'm=none&i=border-post:halt@AR-CL&view=high&hour=13'],
+  ['border-models-d', 'm=none&i=border-open@FR-DE&az=90&el=9&d=140&look=0,4,-6&hour=13'],
+  ['border-models-e', 'm=none&i=border-guard:*&az=70&el=8&d=16&look=0,1,-8&hour=13'],
+])
+  test(name, async ({ wp }) => {
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ page: 'models.html', query: q });
+    await wp.eval(() => {
+      __t.sim(4);
+      __t.render();
+      document.getElementById('bar').style.display = 'none';
+    });
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
+for (const [name, q, a, b, from, to, wait] of [
+  ['border-poland', 'hour=13&ts=20', ['Berlin', 'DE'], ['Minsk', 'BY'], 'PL', 'BY', 20],
+  ['border-poland-night', 'hour=23&ts=20', ['Berlin', 'DE'], ['Minsk', 'BY'], 'PL', 'BY', 20],
+  ['border-lifting', 'hour=16&ts=20&train=european:box:14', ['Berlin', 'DE'], ['Minsk', 'BY'], 'PL', 'BY', 'go'],
+  ['border-guards', 'hour=11&ts=20&zoom=300', ['Berlin', 'DE'], ['Minsk', 'BY'], 'PL', 'BY', 30],
+  ['border-korea', 'hour=17&ts=20', ['Seoul', 'KR'], ['Pyongyang', 'KP'], 'KR', 'KP', 12],
+  ['border-mongolia', 'hour=15&ts=20', ['Ulan Bator', 'MN'], ['Beijing', 'CN'], 'MN', 'CN', 20],
+  ['border-open', 'hour=13&ts=20', ['Berlin', 'DE'], ['Warsaw', 'PL'], 'DE', 'PL', 0],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q + '&from=' + a.join(',') });
+    const at = await wp.eval(
+      ([b, from, to, wait]) => {
+        const iso = i => WORLD.countries[i].iso,
+          B = WORLD.byName(...b);
+        if (wait === 30) CFG.zoom = 260;
+        JOURNEY.go(B.id);
+        const r = JOURNEY.route,
+          ev = r.events.find(e => e.kind === 'border' && iso(e.from) === from && iso(e.to) === to);
+        for (let i = 0; i < 40000 && JOURNEY.st.km < ev.km - 2; i++)
+          skip(Math.max(1, Math.min(600, ((ev.km - 1.6 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+        const p = () => LINE.places.find(q => q.border && iso(q.border.from) === from);
+        for (let i = 0; i < 1200; i++) {
+          __t.sim(0.25);
+          if (!p()) continue;
+          if (wait === 0 ? TRAIN.st.x > p().x + 18 : TRAIN.st.v < 0.01 && JOURNEY.st.phase === 'dwell') break;
+        }
+        if (wait === 'go') while (JOURNEY.st.wait > 3) __t.sim(0.25);
+        else __t.sim(wait);
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        return { wait: JOURNEY.st.wait, phase: JOURNEY.st.phase, x: TRAIN.st.x - (p() ? p().x : 0) };
+      },
+      [b, from, to, wait]
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });

@@ -1,10 +1,12 @@
 'use strict';
 /* Where one country's railway meets another's (see js/place.js for what the places share):
    - `border-post`: the line through a border — the customs house, low platforms to inspect a train from, a gantry
-     to look down on its roofs, a barrier across both tracks (`st.open`: 1 lifted) with its signal, the two flags
-     on their masts, the boundary's striped posts, the fence, a watchtower. **The flags are stand-ins**: three level
-     bands each in the livery's colours (`a1…a3`: the country one leaves, `b1…b3`: the one ahead); the flags drawn
-     in code come with stage 5.
+     to look down on its roofs, a barrier across both tracks (`st.open`: 1 lifted) with its signal (green by
+     `st.go`, or by the barrier), two masts, the boundary's posts, the fence, a watchtower. What tells which
+     countries they are — the flags, the posts' stripes, the names on the board — is not the model's: it returns
+     where they go (`dress`), js/border.js paints them.
+   - `border-open`: where nobody stops any more: a sign, two masts, the posts, the old customs hut boarded up.
+   - `border-guard`: who looks at the train (`guard`, or with a `dog`), walking by `st.walk`.
    - `gauge-shed`: where the gauge changes. `jacks`: the hall in which a train is lifted off its bogies — cut open
      toward the camera: the far wall and the far half of the roof, the rest of it in frames, so the train in it is
      seen from any height; a row of jacks each side of both tracks, ours on bones (`st.lift` 0–1: their arms come in
@@ -19,6 +21,143 @@
     L = 50,
     show = (bone, v) => (bone.sx = bone.sy = bone.sz = v ? 1 : 0);
 
+  /* a boundary post's foot and its shield (js/border.js paints the post) → where it stands: [x, z, side, height] */
+  const foot = (K, x, z, side) => {
+    K.ink(0x8a8a84).slab(x - 0.25, x + 0.25, 0, 0.3, z - 0.25, z + 0.25, { skip: '-y' });
+    K.ink(0xd8b23a).slab(x - 0.16, x + 0.16, 1.7, 2.05, z + 0.12, z + 0.15);
+    return [x, z, side, 2.28];
+  };
+  /* a mast for a flag whose top is at y → [x, y, z] */
+  const flagpole = (K, x, z, y) => {
+    K.ink(0xd9d9d6, KIND.metal).cyl([x, 0, z], [x, y + 0.3, z], 0.09, 0.05, 6, false);
+    K.ink(0xd8b23a).cyl([x, y + 0.3, z], [x, y + 0.5, z], 0.1, 0.02, 6, true);
+    return [x, y, z];
+  };
+
+  INFRA.def('border-open', {
+    group: 'border',
+    title: 'Open border',
+    place: 'line',
+    len: 60,
+    budget: 1500,
+    clean: 0.5,
+    build(K) {
+      const flags = [-3.4, 3.4].map(x => flagpole(K, x, -9.4, 10.6)),
+        posts = [];
+      for (const i of [0, 1]) posts.push(foot(K, i ? 0.6 : -0.6, -5.5, i), foot(K, i ? 0.6 : -0.6, 5.7, i));
+      // the sign of the country ahead
+      K.ink(0x8f9396, KIND.metal);
+      for (const x of [10.2, 13.8]) K.slab(x - 0.09, x + 0.09, 0, 7.1, -9.16, -8.98, { skip: '-y' });
+      K.ink(0x17458f).slab(9.3, 14.7, 4.4, 7.1, -8.98, -8.9);
+      // what is left of the customs: a hut with its windows boarded up, a platform the grass has nearly taken
+      const cu = [-24, -13, -15.5, -10.4];
+      K.ink(0x8f8d80).slab(-27, -9.5, 0, 0.32, -9.9, -7.4, { skip: '-y' });
+      hall(K, cu, 0.1, 3.3, 0xc4bca6, { rh: 1.5, roof: 0x7a5a4a, ov: 0.6 });
+      face(K, cu, 'f', w => {
+        B.row(-w / 2 + 0.6, w / 2 - 0.6, 5, (x, i) => {
+          if (i === 2) door(K, x, 0.14, 1.1, 2.2, { col: 0x5a5348, frame: 0xa8a294, leaves: 1 });
+          else {
+            K.ink(0x8a7a60).rect(x - 0.6, 1.1, x + 0.6, 2.3, 0.03);
+            for (const y of [1.3, 1.7, 2.1]) K.ink(0x6f6250).rect(x - 0.7, y - 0.07, x + 0.7, y + 0.07, 0.05);
+          }
+        });
+      });
+      return {
+        len: 60,
+        dress: { flags, fw: 3.6, posts, board: { x: 12, y: 5.75, z: -8.88, w: 5.2, h: 2.6, one: true } },
+      };
+    },
+  });
+
+  INFRA.def('border-guard', {
+    group: 'border',
+    title: 'Border guard',
+    place: 'side',
+    z: 8,
+    variants: ['guard', 'dog'],
+    len: 2,
+    budget: 420,
+    clean: 1,
+    build(K, o) {
+      const COAT = 0x2f4438,
+        LEG = 0x23292c,
+        SKIN = 0xc99a78,
+        bones = {};
+      for (const [n, s] of [
+        ['legL', -1],
+        ['legR', 1],
+      ]) {
+        bones[n] = K.bone(n, [s * 0.1, 0.9, 0]);
+        K.rig(bones[n], () => {
+          K.ink(LEG).slab(s * 0.1 - 0.08, s * 0.1 + 0.08, 0.08, 0.92, -0.09, 0.09, { skip: '+y' });
+          K.ink(0x15171a).slab(s * 0.1 - 0.085, s * 0.1 + 0.085, 0, 0.12, -0.1, 0.17);
+        });
+      }
+      K.ink(COAT).slab(-0.22, 0.22, 0.8, 1.48, -0.13, 0.13, { t: [0.03, 0.015] });
+      // (a bright vest over it)
+      K.ink(0xd8e03a).slab(-0.235, 0.235, 0.98, 1.4, -0.145, 0.145, { t: [0.03, 0.01], skip: '-y' });
+      K.ink(0xe8e8e0).slab(-0.24, 0.24, 1.12, 1.18, -0.15, 0.15, { skip: '-y+y' });
+      for (const [n, s] of [
+        ['armL', -1],
+        ['armR', 1],
+      ]) {
+        bones[n] = K.bone(n, [s * 0.27, 1.42, 0]);
+        K.rig(bones[n], () => {
+          K.ink(COAT).slab(s * 0.27 - 0.05, s * 0.27 + 0.05, 0.84, 1.46, -0.07, 0.07);
+          if (s > 0) {
+            // a torch in the right hand, lit by night
+            K.ink(0x15171a).slab(0.23, 0.31, 0.72, 0.86, -0.04, 0.16);
+            K.lampInk(GLOW, LAMP.night, 3).slab(0.235, 0.305, 0.73, 0.85, 0.16, 0.2);
+          }
+        });
+      }
+      K.ink(SKIN).slab(-0.1, 0.1, 1.49, 1.72, -0.105, 0.105, { t: [0.015, 0.015], skip: '-y' });
+      K.ink(COAT).slab(-0.14, 0.14, 1.7, 1.8, -0.15, 0.15, { t: [-0.02, -0.02] });
+      K.ink(0x15171a).slab(-0.1, 0.1, 1.685, 1.71, 0.1, 0.22);
+      if (o.variant === 'dog') {
+        // at its left: a shepherd dog on a lead
+        const X = -0.62,
+          fur = 0x4a3a2a;
+        K.ink(0x8a6a42).slab(X - 0.12, X + 0.12, 0.36, 0.64, -0.42, 0.4, { t: [0.02, 0.03] });
+        K.ink(fur).slab(X - 0.125, X + 0.125, 0.52, 0.66, -0.44, 0.36, { t: [0.02, 0.03] });
+        for (const [n, z] of [
+          ['dogF', 0.3],
+          ['dogH', -0.32],
+        ]) {
+          bones[n] = K.bone(n, [X, 0.4, z]);
+          K.rig(bones[n], () => {
+            for (const s of [-1, 1])
+              K.ink(0x8a6a42).slab(X + s * 0.08 - 0.03, X + s * 0.08 + 0.03, 0, 0.42, z - 0.04, z + 0.04, {
+                skip: '+y',
+              });
+          });
+        }
+        K.ink(0x8a6a42).slab(X - 0.07, X + 0.07, 0.6, 0.84, 0.32, 0.5);
+        K.ink(fur).slab(X - 0.08, X + 0.08, 0.76, 0.94, 0.4, 0.62, { t: [0.01, 0.01] });
+        K.ink(0x1b1a19).slab(X - 0.045, X + 0.045, 0.76, 0.86, 0.62, 0.78);
+        for (const s of [-1, 1]) K.ink(fur).slab(X + s * 0.055 - 0.02, X + s * 0.055 + 0.02, 0.93, 1.04, 0.42, 0.46);
+        bar(K, [X, 0.58, -0.42], [X, 0.3, -0.62], 0.07, 0.07);
+        K.ink(0x15171a).cyl([X, 0.72, 0.42], [-0.27, 0.86, 0.02], 0.012, 0.012, 3, false);
+      }
+      return {
+        pose(b, st) {
+          const w = st.walk ?? 0,
+            a = Math.sin((st.t || 0) * 5.6) * 0.55 * w,
+            d = Math.sin((st.t || 0) * 9.5) * 0.5 * w;
+          b[bones.legL].rx = a;
+          b[bones.legR].rx = -a;
+          b[bones.armL].rx = o.variant === 'dog' ? -0.25 : -a * 0.7;
+          // (standing before a wagon: the torch held up to it)
+          b[bones.armR].rx = -1.15 * (1 - w) + a * 0.5 * w;
+          if (bones.dogF !== undefined) {
+            b[bones.dogF].rx = d;
+            b[bones.dogH].rx = -d;
+          }
+        },
+      };
+    },
+  });
+
   INFRA.def('border-post', {
     group: 'border',
     title: 'Border post',
@@ -26,11 +165,6 @@
     len: 100,
     budget: 9000,
     clean: 0.6,
-    liveries: {
-      'ru-ee': { a1: 0xf2f2f2, a2: 0x1f4fa8, a3: 0xd52b1e, b1: 0x2a6fc0, b2: 0x141414, b3: 0xf2f2f2 },
-      'de-nl': { a1: 0x141414, a2: 0xd4121a, a3: 0xf2c400, b1: 0xb4151e, b2: 0xf2f2f2, b3: 0x1f4a90 },
-      'at-hu': { a1: 0xd0202c, a2: 0xf2f2f2, a3: 0xd0202c, b1: 0xc8303c, b2: 0xf2f2f2, b3: 0x3f7f4f },
-    },
     variants: ['house', 'gate', 'halt'],
     build(K, o) {
       const v = o.variant,
@@ -135,18 +269,8 @@
       B.turned(K, 41, -7.2, 2.5, P.cone(1.15, 0.8), 4, 0x55595c, { facet: true });
       K.ink(0x1b1a19, KIND.dark).at([0, 0, -6.48], () => K.rect(40.65, 0.15, 41.35, 2.1, 0.01));
       // the boundary: a striped post of each country on both sides of the line, the fence along it and behind
-      const stripes = (x, z, s) => {
-        for (let k = 0; k < 6; k++)
-          K.ink(s + (1 + (k % 3))).slab(x - 0.11, x + 0.11, 0.3 + k * 0.33, 0.63 + k * 0.33, z - 0.11, z + 0.11, {
-            skip: '-y',
-          });
-        K.ink(0x8a8a84).slab(x - 0.25, x + 0.25, 0, 0.3, z - 0.25, z + 0.25, { skip: '-y' });
-        K.ink(0xd8b23a).slab(x - 0.16, x + 0.16, 1.7, 2.05, z + 0.11, z + 0.14);
-      };
-      for (const z of [-5.5, PE + 3.4]) {
-        stripes(-0.6, z, 'a');
-        stripes(0.6, z, 'b');
-      }
+      const posts = [];
+      for (const z of [-5.5, PE + 3.4]) for (const i of [0, 1]) posts.push(foot(K, i ? 0.6 : -0.6, z, i));
       fence(
         K,
         [
@@ -169,38 +293,18 @@
         K,
         [
           [0, PE + 4.2],
-          [0, PE + 16],
+          [0, PE + 9],
         ],
         0,
         3
       );
-      // the flags: the country one leaves, the country ahead
-      const flags = [-3, 3].map((x, i) => {
-        const y = YP + 12,
-          b = K.bone('flag' + i, [x, y, -8.6]);
-        K.ink(0xd9d9d6, KIND.metal).cyl([x, 0.1, -8.6], [x, y + 0.3, -8.6], 0.09, 0.05, 6, false);
-        K.ink(0xd8b23a).cyl([x, y + 0.3, -8.6], [x, y + 0.5, -8.6], 0.1, 0.02, 6, true);
-        K.rig(b, () => {
-          for (let j = 0; j < 3; j++)
-            for (let k = 0; k < 5; k++) {
-              const p = (u, v) => [x + 0.06 + u * 0.78, y - v * 0.8, -8.6 + 0.16 * Math.sin(u * 1.5) * (u / 5)],
-                q = [p(k, j), p(k + 1, j), p(k + 1, j + 1), p(k, j + 1)];
-              K.ink('ab'[i] + (j + 1))
-                .quadO(...q, [0, 0, 1])
-                .quadO(...q, [0, 0, -1]);
-            }
-        });
-        return b;
-      });
+      // the masts: the country one leaves, the country ahead
+      const flags = [-2.8, 2.8].map(x => flagpole(K, x, -8.6, YP + 13.6));
       if (v !== 'halt') {
         // the board with the two names, the watchtower, floodlights
         K.ink(0x8f9396, KIND.metal);
-        for (const x of [16.2, 21.8]) K.slab(x - 0.07, x + 0.07, 0.1, 5.2, -10.07, -9.93, { skip: '-y' });
-        K.at(K.frame(19, 0, -9.9), () => {
-          K.ink(0x1f4f9c).rect(-3, 2.9, 3, 5.2, 0);
-          K.ink(WHITE).greek(-2.4, 4.1, 4.8, 0.8, 1, 0.012).greek(-2.4, 3.2, 4.8, 0.7, 1, 0.012);
-        });
-        K.ink(0x1f4f9c).at(K.frame(19, 0, -9.94, Math.PI), () => K.rect(-3, 2.9, 3, 5.2, 0));
+        for (const x of [16.2, 24.8]) K.slab(x - 0.09, x + 0.09, 0.1, 7.7, -10.12, -9.94, { skip: '-y' });
+        K.ink(0x17458f).slab(14.6, 26.4, 4.7, 7.7, -9.94, -9.86);
         const wt = [27.5, 30.5, -29.5, -26.5];
         K.ink(0x5a4634);
         for (const [sx, sz] of [
@@ -273,7 +377,7 @@
         K.ink(0xb9b7ae);
         for (const s of [-1, 1]) K.slab(-15.2, -12.8, 0, 11.6, s * 6.6 - 1, s * 6.6 + 1, { skip: '-y' });
         K.slab(-15, -13, 8.4, 11.2, -7.6, 7.6);
-        K.ink('a2').slab(-15.25, -12.75, 11.2, 11.7, -7.8, 7.8);
+        K.ink(0x8a3a34).slab(-15.25, -12.75, 11.2, 11.7, -7.8, 7.8);
         for (const [x, ry] of [
           [-15.02, -Math.PI / 2],
           [-12.98, Math.PI / 2],
@@ -325,13 +429,15 @@
       mast(K, 46, -10, 0.1, 18, { n: 3, ry: 0.8 });
       return {
         len: 100,
-        lamps: st => ((st.open ?? 0) >= 0.97 ? [1, 0, 0, 0] : [0, 0, 1, 0]),
+        dress: {
+          flags,
+          fw: 4.8,
+          posts,
+          board: v === 'halt' ? null : { x: 20.5, y: 6.2, z: -9.84, w: 11.6, h: 2.9 },
+        },
+        lamps: st => ((st.go ?? st.open ?? 0) >= 0.97 ? [1, 0, 0, 0] : [0, 0, 1, 0]),
         pose(bones, st) {
           bones[boom].rx = (1 - (st.open ?? 0)) * (Math.PI / 2);
-          flags.forEach((b, i) => {
-            bones[b].ry = 0.12 * Math.sin((st.t || 0) * 1.7 + i * 2);
-            bones[b].rz = -0.06 + 0.05 * Math.sin((st.t || 0) * 2.3 + i);
-          });
         },
       };
     },

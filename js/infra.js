@@ -127,6 +127,7 @@ const INFRA = (() => {
       len: meta.len ?? d.len,
       depth: meta.depth ?? d.depth ?? 0,
       seat: meta.seat ?? d.seat ?? 0,
+      dress: meta.dress || null,
       set(st = {}) {
         const L = st.lamps || (meta.lamps ? meta.lamps(st) : ASPECT[st.aspect] || ASPECT.off);
         mesh.userData.kitL.set(L[0] || 0, L[1] || 0, L[2] || 0, L[3] || 0);

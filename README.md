@@ -6,9 +6,13 @@ Pick any point on your hemisphere and the train finds its way to the nearest cit
 cities of 100,000 people and more — stopping on the way now and then, crossing borders, and crossing the seas by
 train ferry. By default it travels in real time (Moscow to Vladivostok takes about six days); it can go faster.
 
-**Status: stage 2, the models** — the world data, the rail network, the map, the endless line with its sky and
-camera, and the first real rolling stock (a Soviet-style electric, sleepers, gondolas, flat wagons with their loads).
-More trains, stations and the rest of the scenery come in the next stages (see `CLAUDE.md`, "Plan").
+At a border the train stops before the barrier, under the two countries' flags, and guards walk along it, with a fence running off
+to the horizon on both sides; free
+borders, as within the Schengen area, are only a sign it runs past.
+
+**Status: stage 6, themes and borders** — trains of five themes, cities with their stations and landmarks, the land,
+its rivers and its weather are there; locomotive changes, gauge breaks, ferries and long bridges, then lights and
+sound come next (see `CLAUDE.md`, "Plan").
 
 ## Properties
 

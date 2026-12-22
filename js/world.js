@@ -131,6 +131,29 @@ const WORLD = (() => {
     return legs.reverse();
   }
 
+  /* What a border between two countries (indices into `countries`) is: `open` — nobody stops there (Schengen, the
+     common travel areas) —, `gate` — closely guarded —, `post`: the train is looked at */
+  const OPEN = [
+      'AT BE BG HR CZ DK EE FI FR DE GR HU IS IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH MC SM VA',
+      'GB IE',
+      'BY RU',
+      'IN NP',
+      'IN BT',
+    ].map(s => new Set(s.split(' '))),
+    GATE = new Set(
+      (
+        'IN-PK AM-AZ AM-TR DZ-MA EH-MA RU-UA BY-UA EE-RU LV-RU LT-RU FI-RU NO-RU PL-RU BY-PL BY-LT BY-LV GE-RU ' +
+        'SA-YE IQ-IR IQ-KW AF-IR AF-PK AF-TJ AF-UZ ER-ET SD-SS RS-XK MX-US CU-US'
+      ).split(' ')
+    );
+  function borderKind(a, b) {
+    const x = (DATA_COUNTRIES[a] || {}).iso,
+      y = (DATA_COUNTRIES[b] || {}).iso;
+    if (OPEN.some(s => s.has(x) && s.has(y))) return 'open';
+    if ([x, y].some(c => c === 'KP' || c === 'IL') || GATE.has([x, y].sort().join('-'))) return 'gate';
+    return 'post';
+  }
+
   /* A route: the cities in order, one polyline with the km at every point, and the events along it (cities, borders,
      bridges and ferries) by km */
   function route(a, b) {
@@ -164,6 +187,9 @@ const WORLD = (() => {
           kind: 'border',
           from: fwd ? ca : cb,
           to: fwd ? cb : ca,
+          // (the train stops there — at sea there is nothing to stop at)
+          check: l.e.kind === 'land' && borderKind(ca, cb) !== 'open',
+          land: l.e.kind === 'land',
         });
       }
       const rv = DATA_WATER.r[l.e.id] || [];
@@ -258,6 +284,7 @@ const WORLD = (() => {
     adj,
     countries: DATA_COUNTRIES,
     gcKm,
+    borderKind,
     nearest,
     path,
     route,
