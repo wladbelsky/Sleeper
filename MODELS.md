@@ -144,7 +144,7 @@ Per region style where the real world differs (Soviet, European, North American,
 
 ## 5. Stations and railway places
 
-### Region styles — ten (the user's wish; the list is a proposal until the user confirms it)
+### Region styles — ten (the user's wish and choice, 2026-12)
 
 What is built — stations, towns, houses, the things in a street — has a **region style**. It is not the rolling
 stock's theme: there are five themes of trains and **ten styles of building**, and a country has one of each (the
@@ -236,6 +236,30 @@ what lies between cities:
 - Per style: three or four kinds of house, two or three of block, a shop front, the landmark, a tower for the
   centre; tables of density and height for every size. Instanced: a kind is one template, a town thousands of
   instances — the budget is draw calls a segment, not buildings.
+
+### Landmarks — looked into, not decided (2026-12)
+
+The user's idea: a city's real landmarks as **photographs cut out of their background**, standing in the far band,
+so that thousands of unique buildings need not be modelled. What was found:
+- **The list exists.** Wikidata gives a city's buildings with a picture, coordinates and a count of Wikipedia
+  articles to rank them by (tried: Jerusalem 81 above eight articles, Bangalore 11, Omsk 4 — and Omsk's first are
+  an airport and an arena: below the famous cities the "landmarks" are not postcards). The Google Landmarks
+  Dataset v2 is a ready index of ~200k landmarks with the licence of every picture. Heights are mostly missing.
+- **The pictures exist, cut-outs do not.** Wikimedia Commons has the photographs (mostly CC BY-SA: every one needs
+  its author and licence in the credits, and a cut-out stays CC BY-SA); no free collection of cut-outs was found —
+  they would be made by a background-removal model, which is good at a tower against the sky and poor at a
+  building in a street (trees, people, neighbours, a cropped corner). Every picture would be checked by hand.
+- **What speaks against the photograph itself**: it is lit as it was taken (the scene has dawn, dusk and night, and
+  a photograph cannot light its windows); it is drawn in perspective from the street, not from a train a kilometre
+  off; it is a photograph in a world of flat-shaded models; hundreds of pictures are tens of megabytes loaded at
+  run time, against "nothing is loaded"; and in some countries a photograph of a modern building is not free to
+  reuse even under a free licence.
+- **Other ways** to the same end: the picture's **outline alone** (a silhouette, a few hundred numbers a landmark,
+  drawn by the kit in the far band's haze, lit windows by night — the famous ones are known by their outline);
+  **OpenStreetMap's 3D building parts** baked into low-poly models (right in style and light, uneven in coverage,
+  share-alike data); a **hand-made set** of the hundred best known, and the style's generic landmark elsewhere.
+- Proposed next step: a trial on ten landmarks — photograph, outline and model side by side in the scene — before
+  choosing. It needs downloads (pictures, a model's weights): to be confirmed by the user.
 
 ## 7. Showroom, review, tests
 

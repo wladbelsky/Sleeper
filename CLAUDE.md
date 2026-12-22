@@ -255,8 +255,7 @@ what was done, and what comes next — and wait for their word before the next s
    Asian ✅** (3 locomotives, a high-speed set of 3, a commuter set of 2, a night train of 4, 7 freight wagons), **Indian ✅** (2 locomotives, 5 passenger cars, 4 freight
    wagons and the brake van) — all five themes done —, 2.4 infrastructure — **part 1 ✅** (the register, the track kit, the overhead line, signals, lineside), **part 2 ✅**
    (level crossings, bridges, tunnel portals and the cut-open tunnel), **part 3 ✅** (the train ferry and its slip) —
-   2.4 done —, 2.5 **ten region styles** (the user's wish, 2026-12; the list in `MODELS.md` §5 is a proposal until
-   confirmed) as kits of parts and the stations put together from them, 2.6 **cities by size and style** (village /
+   2.4 done —, 2.5 **ten region styles** (the user's wish and choice, 2026-12; the list in `MODELS.md` §5) as kits of parts and the stations put together from them, 2.6 **cities by size and style** (village /
    town / city / big city / metropolis round the station; `MODELS.md` §6), 2.7 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
