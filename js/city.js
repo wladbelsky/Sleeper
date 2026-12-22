@@ -67,7 +67,8 @@ const CITY = (() => {
       only = m => Object.fromEntries(Object.entries(m).filter(e => e[1] > 0));
     // (five streets of a village, four to six of a town's houses: built in full — a house is a few hundred triangles
     // and a row of them one draw; what stands behind them is `BACK`)
-    if (layer === 'village') return { ground: 0x7a8450, rows: [0.55, 0.5, 0.45, 0.4, 0.3].map(f => row(HOUSES, f)) };
+    if (layer === 'village')
+      return { ground: 0x7a8450, rows: [0.55, 0.5, 0.5, 0.45, 0.4, 0.3].map(f => row(HOUSES, f)) };
     if (layer === 'edge')
       return {
         ground: 0x7a8450,
@@ -319,7 +320,8 @@ const CITY = (() => {
           [a, b] = [pickCell(), pickCell()],
           at = cells[a][1] <= cells[b][1] ? a : b,
           [cx, cz] = cells.splice(at, 1)[0],
-          x = cx * 25 + 3 + rd() * 6 + (variant === 'block' ? 9 : variant === 'tall' ? 7 : 2),
+          x =
+            cx * 25 + 3 + rd() * 6 + (variant === 'block' ? 9 : variant === 'tall' ? 7 : 2) + (cx === 0 ? X0 * 0.6 : 0),
           z = z0 + cz * 26 + rd() * 6;
         if (variant === 'block' && cx === 3) continue;
         if (towers.some(t => Math.abs(i * SEG + x - (t.x0 + t.x1) / 2 - i * SEG) < 40 && Math.abs(z - t.front) < 50))
@@ -327,6 +329,11 @@ const CITY = (() => {
         thing('town-far', variant, o.style + '-' + 'abcd'[Math.floor(rd() * 4)], x + (variant === 'block' ? 6 : 0), z);
       }
     };
+    // its roads: one before every row of cells, and the side street runs on through them
+    const lane = homes && layer !== 'suburb' ? 'track' : 'lane';
+    for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++)
+      thing('town-far', lane, o.style + '-a', SEG / 2, z0 + cz * 26 - 7);
+    if (X0) thing('town-far', lane, o.style + '-a', CROSS / 2, z0 + BACK.deep / 2 - 8, Math.PI / 2, BACK.deep / 100);
     far('tall', BACK.tall);
     far('block', BACK.blocks);
     far('house', Math.ceil(BACK.homes * 0.6));

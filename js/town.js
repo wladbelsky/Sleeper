@@ -1364,7 +1364,7 @@ const TOWN = (() => {
     title: 'A building far off',
     place: 'side',
     z: 30,
-    variants: ['house', 'house-b', 'block', 'tall'],
+    variants: ['house', 'house-b', 'block', 'tall', 'lane', 'track'],
     liveries: Object.fromEntries(
       STYLES.flatMap(k => PALETTE[k].map((c, i) => [k + '-' + 'abcd'[i], { wall: c, roof: ROOFS[k] }]))
     ),
@@ -1373,6 +1373,11 @@ const TOWN = (() => {
     clean: 1,
     build(K, o) {
       const v = o.variant;
+      // (100 m of a road in two triangles — asphalt, or a village's earth: what runs between the far houses)
+      if (v === 'lane' || v === 'track') {
+        K.ink(v === 'lane' ? 0x55575a : 0x8f7f62).slab(-50, 50, 0, 0.07, -2.6, 2.6, { skip: '-y' });
+        return { len: 100 };
+      }
       // (z = 0 its front, toward the line)
       if (v === 'house' || v === 'house-b') {
         const [w, d, h, rh] = v === 'house' ? [9, 7, 3.2, 2.6] : [8, 10, 5.8, 3];
