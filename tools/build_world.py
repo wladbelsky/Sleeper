@@ -978,6 +978,60 @@ def land_along(edges, grid):
     return {'step': LAND_KM, 'ring': RING_M, 'e': out}
 
 
+# ---------- the crossings of the sea ----------
+def sea_along(edges, grid):
+    """Where along its crossing edges a line is over the sea: { edge: [km0, km1, km0, km1, …] }. A bridge: every
+    stretch of water of 2 km and more (land under 2 km between two is an island it runs over); a ferry: one passage,
+    from the shore it leaves to the shore it comes to — over whatever islands the straight line has in between (the
+    ship goes round them), but not over a bay or a lake far from the sea it is there for"""
+    log('sea')
+    out = {}
+    for i, e in enumerate(edges):
+        if e['kind'] == 'land':
+            continue
+        pts = edge_points(e['p'])
+        km = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            km.append(km[-1] + gc_km(a, b))
+        n = max(2, int(round(e['km'])))
+        runs = []
+        j = 0
+        for q in range(n):
+            k = km[-1] * (q + 0.5) / n
+            while j < len(km) - 2 and km[j + 1] < k:
+                j += 1
+            t = (k - km[j]) / max(1e-9, km[j + 1] - km[j])
+            la = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t
+            lo = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t
+            r, c = cell_of(la, lo)
+            if not grid.land[r, c]:
+                x = e['km'] * q / n
+                y = e['km'] * (q + 1) / n
+                if runs and x - runs[-1][1] < 2:
+                    runs[-1][1] = y
+                else:
+                    runs.append([x, y])
+        size = lambda r: r[1] - r[0]
+        if e['kind'] == 'ferry':
+            m = max(runs, key=size)
+            a, b = m
+            for r in reversed([r for r in runs if r[1] <= m[0]]):
+                if size(r) >= 25 or a - r[1] < 30:
+                    a = r[0]
+            for r in [r for r in runs if r[0] >= m[1]]:
+                if size(r) >= 25 or r[0] - b < 30:
+                    b = r[1]
+            runs = [[a, b]]
+        else:
+            runs = [r for r in runs if size(r) >= 2] or [max(runs, key=size)]
+        # (a city on the shore: the line has some way to go to the water)
+        near = min(4, e['km'] * 0.08)
+        runs = [[max(r[0], near), min(r[1], e['km'] - near)] for r in runs]
+        out[i] = [round(v, 1) for r in runs for v in r if r[1] > r[0]]
+    log(f'  {len(out)} crossings')
+    return out
+
+
 # ---------- the water along the lines ----------
 FINE = 40  # cells per degree of the mask the shores are looked up in
 SHORE_KM = (14, 45)  # km: how near water counts as beside the line; how far off its other shore is looked for
@@ -1206,7 +1260,7 @@ def main():
     kept = [{**e, 'a': remap[e['a']], 'b': remap[e['b']]} for e in edges if e['a'] in remap and e['b'] in remap]
     write_js('graph.js', 'DATA_GRAPH', kept)
     write_js('land.js', 'DATA_LAND', land_along(kept, grid))
-    write_js('water.js', 'DATA_WATER', water_along(kept, meta))
+    write_js('water.js', 'DATA_WATER', {**water_along(kept, meta), 'sea': sea_along(kept, grid)})
     write_js(
         'countries.js',
         'DATA_COUNTRIES',

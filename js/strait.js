@@ -1,0 +1,589 @@
+'use strict';
+/* The straits (stage 6, part 3): where the line comes to the sea (js/world.js: a route's `seas`, from shore to shore,
+   and an event of the kind 'shore' at either), the land ends across the whole of the scene and begins again on the
+   other side. Up to 60 km of water the line crosses on a bridge; over a wider sea the train is carried by a ferry.
+   - A shore is a place of js/line.js (the interface is js/border.js's); `list`: the seas that are laid — `x0` … `x1`
+     (Infinity till the far shore is near enough to be laid), `a` and `b` their two shores. `cut` is what js/water.js
+     takes from every height of the land there; a coast laid nearer than the mountains are seen from bends away behind
+     the edge of the frame (`lean`), so that nothing changes in the picture.
+   - **The bridge**: an abutment at each shore, spans of 60 m between them, a stayed one in every 1500 m; only those near
+     the camera stand, the same few moved on ahead of it. The land's track and the wires run on over it.
+   - **The ferry**: the slip and a harbour at each shore, the ship as long as the train (js/infra-ferry.js). The train rolls aboard
+     at a walk and stops; the ramps go up, and the ship carries it (`ride`: how far the train is moved — it stands,
+     its wheels still), all of them one body on the swell (`tilt`), to the slip on the other side; the ramps come
+     down, it rolls ashore. There is no wire over the ship: the pantographs come down before it. */
+const STRAIT = (() => {
+  const SPAN = 60,
+    BLOCK = 25, // spans' lengths from one stayed span to the next
+    STAYED = [10, 14], // which of them it takes
+    FEW = 17, // of them at the least
+    SLIP = 60, // m of the slip, before the ship begins
+    SEA = 1400, // m of open water at the least (at a high time scale the sea is as narrow as that)
+    SLOW = 6, // m/s: on to the ship, and off it
+    RAMP = 8, // s: up, or down
+    CAST = 14, // s before it leaves the ramps go up
+    GO = 0.16, // m/s²: the ship gathers way
+    HALT = 0.11, // … and loses it
+    WALK = 6; // m: an abutment
+  const list = [];
+  let scene,
+    ship = null,
+    wake = null,
+    U = null,
+    swell = 0;
+  const pool = { span: [], stayed: [] };
+
+  /* ---------- the ship's measures ---------- */
+  const long = () => (TRAIN.ready() ? TRAIN.length() : 260),
+    /* its lengths of deck, for the train there is */
+    decks = () => Math.max(3, Math.ceil((long() - 48) / 25)),
+    shipLen = (n = decks()) => 78 + 25 * n,
+    /* where the train's nose stands on it, from its stern */
+    berth = () => (shipLen() + long()) / 2;
+
+  /* ---------- a shore as a place ---------- */
+  /* (what it takes of the line: some land, the slip, the ship's length) */
+  const reach = () => SLIP + shipLen() + 30,
+    idOf = ev => 's' + ev.sea.edge + ev.way + '@' + Math.round(ev.km * 10),
+    halfOf = ev => (ev.port ? (reach() + 40) / 2 : 120),
+    /* the shore's own x (the slip's or the abutment's landward end), from the place's middle x */
+    shoreOf = (ev, x, h) =>
+      ev.port ? (ev.way === 'on' ? x - h + 40 : x + h - 40) : ev.way === 'on' ? x - WALK : x + WALK,
+    middle = (ev, s, h) =>
+      ev.port ? (ev.way === 'on' ? s + h - 40 : s - h + 40) : ev.way === 'on' ? s + WALK : s - WALK,
+    of = ev => list.find(L => L.sea === ev.sea);
+  /* where the nose stands, from the place's middle */
+  function noseAt(ev, p) {
+    if (!ev.port) return 0;
+    const h = p ? p.half : halfOf(ev),
+      s = p ? p.shore : shoreOf(ev, 0, h),
+      stern = ev.way === 'on' ? s + SLIP : s - SLIP - shipLen();
+    return stern + berth() - (p ? p.x : 0);
+  }
+  /* a slip begins on the hundreds (the land's track and the wires end there), a bridge has whole spans */
+  function snap(ev, x) {
+    const h = halfOf(ev),
+      L = of(ev);
+    let s = shoreOf(ev, x, h);
+    // (as many metres of the scene from shore to shore as the journey takes for it: the near one may have been moved on)
+    const far = ev.way === 'off' && L && L.a ? LINE.metres(ev.sea.km1 - ev.sea.km0) : 0;
+    if (ev.port) {
+      if (ev.way === 'off' && L) s = Math.max(s, L.x0 + 2 * SLIP + shipLen() + Math.max(SEA, far));
+      return middle(ev, Math.ceil(s / 100 - 1e-6) * 100, h);
+    }
+    if (ev.way === 'on' || !L) return Math.ceil(x / 20 - 1e-6) * 20;
+    let n = Math.max(FEW, Math.ceil(Math.max(x - L.x0 - WALK, far) / SPAN - 1e-6));
+    while (n % BLOCK > STAYED[0] && n % BLOCK < STAYED[1]) n++;
+    return L.x0 + WALK + n * SPAN;
+  }
+  function draft(ev, x) {
+    const half = halfOf(ev),
+      p = {
+        id: idOf(ev),
+        border: ev,
+        city: -1,
+        x,
+        half,
+        sea: ev.sea,
+        shore: shoreOf(ev, x, half),
+        way: ev.way,
+        port: ev.port,
+        stops: ev.port,
+        group: new THREE.Group(),
+        lay: { rows: [], people: [] },
+        units: null,
+        chunks: new Map(),
+        fars: new Map(),
+      };
+    return p;
+  }
+  /* the level land it wants */
+  const zoneOf = p =>
+    p.way === 'on'
+      ? { x0: p.shore - 190, x1: p.shore + 10, depth: p.port ? 130 : 24, poles: true }
+      : { x0: p.shore - 10, x1: p.shore + 190, depth: p.port ? 130 : 24, poles: true };
+  const SHIP = ['ferry-end|stern', 'ferry-end|bow', 'ferry-deck|house', 'ferry-deck|open', 'ferry-bridge|'],
+    HARBOUR = ['ferry-slip|', 'port-crane|', 'works-warehouse|brick', 'works-warehouse|steel', 'front-boxes|a'],
+    BRIDGE = ['bridge-sea|span', 'bridge-sea|stayed', 'bridge-abutment|concrete'];
+  function prepare(p) {
+    for (const k of p.port ? [...HARBOUR, ...SHIP] : BRIDGE) INFRA.template(...k.split('|'));
+    return p;
+  }
+  /* it is given its ground: the sea begins there, or ends */
+  function claim(p) {
+    let L = list.find(q => q.sea === p.sea);
+    if (!L) list.push((L = open(p.sea, p.way === 'on' ? p.shore : p.shore - 6000)));
+    const d = p.shore - (CAM.view ? CAM.view.position.x + ORIGIN.x : TRAIN.st.x);
+    if (p.way === 'on') Object.assign(L, { a: p, d0: d });
+    else Object.assign(L, { b: p, x1: p.shore, d1: d });
+    for (const r of [...WATER.rivers]) if (r.x1 > L.x0 - 60 && r.x0 < L.x1 + 60) WATER.drop(r);
+    relay(p.shore);
+  }
+  function relay(x) {
+    LAND.relay(x - 900, Infinity, true);
+    COUNTRY.relay(x - 250, Infinity);
+  }
+  const open = (sea, x0) => ({
+    sea,
+    of: JOURNEY.route,
+    kind: sea.kind,
+    x0,
+    x1: Infinity,
+    d0: 1e6,
+    d1: 1e6,
+    a: null,
+    b: null,
+    seed: ((sea.edge * 37) % 97) + 0.5,
+    spans: new Map(),
+    ends: [],
+  });
+  /* is its shore still to be laid, though the journey has come by it */
+  function pending(ev) {
+    if (ev.kind !== 'shore') return false;
+    const L = of(ev);
+    return ev.way === 'off' ? !!L && !L.b : !L && JOURNEY.st.km < ev.sea.km1 - 1e-6;
+  }
+  /* the scene is laid anew: is the train at sea? then there is one round it */
+  function find() {
+    const r = JOURNEY.route,
+      js = JOURNEY.st;
+    if (!r) return;
+    const s = r.seas.find(
+      s => js.km > s.km0 + 1e-6 && (js.km < s.km1 - 1e-6 || (js.km < s.km1 + 1e-6 && js.phase === 'dwell'))
+    );
+    if (!s || list.some(L => L.sea === s)) return;
+    const gone = Math.max(2500, LINE.metres(js.km - s.km0)),
+      ferry = s.kind === 'ferry';
+    list.push(open(s, Math.floor((TRAIN.st.x - gone - (ferry ? SLIP + berth() : 0)) / 100) * 100));
+    if (ferry) ship = Object.assign(build(s, 'sea'), { on: true });
+  }
+
+  /* ---------- the land's cut ---------- */
+  /* how far the coast lies from where the line leaves it, at z; `d`: how far ahead of the camera it was laid */
+  function coast(L, z, k, d) {
+    const f = Math.abs(z);
+    return (
+      smoothstep(60, 300, f) * (LAND.noise(z / 190, L.seed + k, 91) - 0.5) * 130 +
+      smoothstep(300, 2600, f) * (LAND.noise(z / 1500, L.seed + k, 92) - 0.5) * 1100 +
+      Math.max(0, 0.42 * f - d + 350)
+    );
+  }
+  function cut(x, z, h) {
+    const f = Math.abs(z);
+    for (const L of list) {
+      if (x < L.x0 - 700 || (f < 800 && (x < L.x0 - 150 || x > L.x1 + 1100))) continue;
+      const in0 = L.kind === 'ferry' ? 4 : WALK,
+        t = Math.min(
+          x - L.x0 - in0 - coast(L, z, 0, L.d0),
+          L.x1 === Infinity ? Infinity : L.x1 - in0 + coast(L, z, 3, L.d1) - x
+        );
+      if (t <= 0) continue;
+      const bank = 26 + 0.16 * Math.min(f, 500),
+        u = Math.min(1, t / bank),
+        L0 = WATER.LEVEL - 0.4;
+      let g =
+        u < 1
+          ? lerp(h, L0, f < 60 ? 1 - Math.pow(1 - u, 1.6) : u * u * (3 - 2 * u))
+          : Math.max(WATER.BED, L0 - (t - bank) * 0.3) - 14 * smoothstep(1500, 4000, f);
+      // (the wall of the abutment, the quay stand in it)
+      if (f < 14) g = Math.min(g, -3.2);
+      // an island, now and then: near ones low, one on the horizon higher
+      if (z < -600 && t > 900) {
+        const i =
+          smoothstep(0.8, 0.88, LAND.noise(x / 1500, z / 900, 85)) *
+          smoothstep(700, 1100, f) *
+          (1 - smoothstep(9500, 12000, f)) *
+          smoothstep(900, 1800, t);
+        if (i > 0) g = lerp(g, Math.max(h, 0) + 5, i);
+      }
+      h = Math.min(h, g);
+    }
+    return h;
+  }
+  /* a sea between xa and xb, or null */
+  const over = (xa, xb) => list.find(L => xa < L.x1 && xb > L.x0) || null,
+    /* … that all of xa … xb lies in */
+    within = (xa, xb) => list.some(L => xa > L.x0 && xb < L.x1),
+    /* … that a ferry crosses: no track there, no wires */
+    ferry = x => list.some(L => L.kind === 'ferry' && x > L.x0 && x < L.x1);
+
+  /* ---------- the bridge ---------- */
+  const variantAt = m => {
+    const q = m % BLOCK;
+    return q === STAYED[0] ? 'stayed' : q > STAYED[0] && q < STAYED[1] ? '' : 'span';
+  };
+  function bridge(L, cx, side) {
+    const xs = L.x0 + WALK,
+      last = L.x1 === Infinity ? Infinity : Math.round((L.x1 - L.x0 - 2 * WALK) / SPAN),
+      a = Math.max(0, Math.floor((cx - side - xs) / SPAN) - 3),
+      b = Math.min(last - 1, Math.floor((cx + side - xs) / SPAN));
+    for (const [m, u] of L.spans)
+      if (m < a || m > b) {
+        L.spans.delete(m);
+        u.mesh.visible = false;
+        pool[u.variant].push(u);
+      }
+    let budget = 2;
+    for (let m = a; m <= b && budget > 0; m++) {
+      const v = variantAt(m);
+      if (!v || L.spans.has(m)) continue;
+      let u = pool[v].pop();
+      if (!u) {
+        u = INFRA.make('bridge-sea', { variant: v });
+        scene.add(u.mesh);
+      }
+      u.set({ depth: -WATER.BED, pier: m ? 1 : 0 });
+      u.mesh.visible = true;
+      u.x = xs + (m + (v === 'stayed' ? 2 : 0.5)) * SPAN;
+      L.spans.set(m, u);
+      budget--;
+      SKY.fresh();
+    }
+    for (const u of L.spans.values()) u.mesh.position.x = u.x - ORIGIN.x;
+    // the abutments
+    for (const e of [0, 1]) {
+      const x = e ? L.x1 - WALK / 2 : L.x0 + WALK / 2;
+      let u = L.ends[e];
+      if (!u && Math.abs(x - cx) < 1500) {
+        u = L.ends[e] = INFRA.make('bridge-abutment', { variant: 'concrete' });
+        u.set({ depth: -WATER.BED, seat: INFRA.template('bridge-sea', 'span').meta.seat });
+        u.mesh.rotation.y = e ? Math.PI : 0;
+        scene.add(u.mesh);
+        SKY.fresh();
+      } else if (u && Math.abs(x - cx) > 2000) {
+        lose(u.mesh);
+        u = L.ends[e] = null;
+      }
+      if (u) u.mesh.position.x = x - ORIGIN.x;
+    }
+  }
+  function lose(mesh) {
+    mesh.removeFromParent();
+    forget(mesh);
+  }
+
+  /* ---------- the harbour ---------- */
+  function buildPort(p) {
+    const on = p.way === 'on',
+      d = on ? 1 : -1,
+      rnd = seeded(p.sea.edge * 13 + (on ? 1 : 2)),
+      any = l => l[Math.floor(rnd() * l.length)],
+      put = (name, variant, x, z, ry, st) => {
+        const lv = Object.keys(INFRA.DEFS[name].liveries || {}),
+          u = INFRA.make(name, { variant, livery: any(lv.length ? lv : ['']), seed: rnd() });
+        u.st = st || {};
+        u.set(u.st);
+        u.mesh.position.set(p.shore + d * x - p.x, 0, z);
+        u.mesh.rotation.y = ry;
+        if (name === 'ferry-slip') u.mesh.userData.kitA.y = 1.35;
+        p.group.add(u.mesh);
+        p.units.push(u);
+        return u;
+      };
+    p.units = [];
+    put('ferry-slip', '', SLIP / 2, 0, on ? 0 : Math.PI, { open: 0 });
+    // (the cranes at the water's edge, their jibs out over it)
+    for (const z of [-34, -66]) put('port-crane', '', -9, z, (d * Math.PI) / 2, { phase: rnd() * 6 });
+    put('works-warehouse', any(['brick', 'steel']), -62, -30, 0);
+    put('works-warehouse', any(['brick', 'steel']), -128, -34, 0);
+    for (const x of [-34, -88]) put('front-boxes', any(['a', 'b']), x, -72 - rnd() * 14, rnd() < 0.5 ? 0 : Math.PI);
+    SKY.fresh();
+  }
+  function leave(p) {
+    for (const u of p.units || []) lose(u.mesh);
+    p.units = null;
+  }
+  function update(p, dt) {
+    if (!p.port) return;
+    const cx = CAM.view.position.x + ORIGIN.x,
+      far = Math.abs(cx - p.shore);
+    if (far < 1700 && !p.units) buildPort(p);
+    else if (far > 2200 && p.units) leave(p);
+    if (!p.units) return;
+    const here = ship && (p.way === 'on' ? ship.at === 'a' : ship.at === 'b' || (ship.at === 'sea' && ship.open > 0));
+    for (const u of p.units)
+      u.tick(dt, u.name === 'ferry-slip' ? { t: T, open: here ? ship.open : 0 } : { ...u.st, t: T });
+  }
+
+  /* ---------- the ship ---------- */
+  function build(sea, at) {
+    const n = decks(),
+      group = new THREE.Group(),
+      lv = Object.keys(INFRA.DEFS['ferry-deck'].liveries),
+      s = JOURNEY.route ? JOURNEY.route.from * 7 + JOURNEY.route.to : 0,
+      livery = lv[s % lv.length],
+      units = [];
+    // (the bridge stands near the bow: where it is in the frame)
+    const row = [['ferry-end', 'stern']];
+    for (let i = 0; i < n - 2; i++) row.push(['ferry-deck', i % 3 === 1 ? 'open' : 'house']);
+    row.push(['ferry-bridge', ''], ['ferry-deck', 'house'], ['ferry-deck', 'open'], ['ferry-end', 'bow']);
+    let x = 0;
+    for (const [name, variant] of row) {
+      const u = INFRA.make(name, { variant, livery, seed: ((units.length * 37) % 89) / 89 });
+      u.mesh.position.x = x + u.len / 2;
+      // (her lamps light her deck by night, as a post's do)
+      u.mesh.userData.kitA.y = 1.35;
+      x += u.len;
+      SKY.moving(u.mesh);
+      group.add(u.mesh);
+      units.push(u);
+    }
+    scene.add(group);
+    /* at: a (at the slip it leaves from), sea, b (at the other one); on: the train is aboard */
+    return { sea, at, on: false, n, len: x, x: 0, v: 0, open: at === 'a' ? 1 : 0, group, units };
+  }
+  function scrap() {
+    if (!ship) return;
+    for (const u of ship.units) lose(u.mesh);
+    scene.remove(ship.group);
+    ship = null;
+  }
+  /* the train is on it: it goes where the ship goes */
+  const aboard = () => !!ship && ship.on;
+  /* dt seconds of it → how far the train is carried (m), or null: it is not aboard */
+  function ride(dt) {
+    if (!aboard()) return null;
+    const sx = LINE.stopX(),
+      left = ship.at === 'a' || sx == null ? Infinity : Math.max(0, sx - TRAIN.st.x),
+      { land, ferry } = JOURNEY.KMH;
+    // (tied up: at the slip, or till the ramps are up)
+    let w = Math.min((TRAIN.VMAX * ferry) / land, (ferry * CFG.timeScale) / 3.6);
+    if (ship.at === 'a' && (JOURNEY.st.phase !== 'run' || ship.open > 0.01)) w = 0;
+    else ship.at = 'sea';
+    if (left < Infinity) w = left < 0.05 ? 0 : Math.min(w, Math.sqrt(2 * HALT * 0.8 * left) + 0.12);
+    ship.v = left < 0.05 ? 0 : ship.v < w ? Math.min(w, ship.v + GO * dt) : Math.max(w, ship.v - HALT * dt);
+    return Math.min(ship.v * dt, left);
+  }
+  /* a group whose place in the scene is x, y, z (standing upright) as the ship's motion has it */
+  const R = new THREE.Matrix4(),
+    _e = new THREE.Euler(),
+    _v = new THREE.Vector3();
+  const sway = { y: 0, rx: 0, rz: 0, px: 0 };
+  function tilt(g, x, y, z) {
+    _e.set(sway.rx, 0, sway.rz);
+    R.makeRotationFromEuler(_e);
+    _v.set(x - sway.px, y, z).applyMatrix4(R);
+    g.position.set(_v.x + sway.px, _v.y + sway.y, _v.z);
+    g.rotation.copy(_e);
+  }
+  function sail(dt, cx) {
+    const js = JOURNEY.st,
+      stands = LINE.standing();
+    if (!ship) {
+      const L = list.find(L => L.a && L.a.port && L.of === JOURNEY.route && js.km < L.sea.km0 + 1e-6);
+      if (!L || Math.abs(L.x0 + SLIP - cx) > 1700) return;
+      ship = build(L.sea, 'a');
+    }
+    // (the train is another, and longer or shorter: so is the ship)
+    if (ship.n !== decks()) {
+      const old = ship;
+      scrap();
+      ship = Object.assign(build(old.sea, old.at), { on: old.on, v: old.v, open: old.open });
+    }
+    const L = list.find(L => L.sea === ship.sea);
+    if (!L) return scrap();
+    if (ship.at === 'a' && stands && JOURNEY.port && JOURNEY.port.sea === ship.sea) ship.on = true;
+    if (ship.at === 'sea' && js.phase === 'run' && js.km > ship.sea.km1 - 1e-6)
+      Object.assign(ship, { at: 'b', on: false });
+    const on = ship.on;
+    if (on) ship.x = TRAIN.st.x - berth();
+    else ship.x = ship.at === 'a' ? L.x0 + SLIP : L.x1 - SLIP - ship.len;
+    if (ship.at === 'b' && cx > ship.x + ship.len + 1000) return scrap();
+    // the ramps
+    const down =
+      ship.at === 'a' ? !(on && (js.phase === 'run' || js.wait < CAST)) : ship.at === 'b' || (ship.v === 0 && stands);
+    ship.open = clamp(ship.open + (down ? dt : -dt) / RAMP, 0, 1);
+    // the swell: none at the slip, more in a wind
+    const to = ship.at === 'sea' ? smoothstep(1.5, 6, ship.v) * (0.55 + 0.4 * WEATHER.cur.wind) : 0;
+    swell += clamp(to - swell, -dt / 7, dt / 12);
+    sway.y = swell * (0.2 * Math.sin(T * 0.62) + 0.09 * Math.sin(T * 0.97 + 1));
+    sway.rx = swell * (0.0052 * Math.sin(T * 0.47 + 0.6) + 0.0022 * Math.sin(T * 0.81));
+    sway.rz = swell * 0.0012 * Math.sin(T * 0.38 + 2);
+    sway.px = ship.x + ship.len / 2 - ORIGIN.x;
+    tilt(ship.group, ship.x - ORIGIN.x, 0, 0);
+    if (on) TRAIN.carried(tilt);
+    for (const u of ship.units) u.tick(dt, { open: ship.open, t: T });
+    wake.visible = ship.v > 0.3;
+    if (wake.visible) {
+      wake.position.x = ship.x + ship.len - ORIGIN.x;
+      U.len.value = ship.len;
+      U.way.value = smoothstep(0.3, 8, ship.v);
+    }
+  }
+  /* the foam along its sides, the waves from its bow, the wake behind it */
+  function foam() {
+    const {
+      uniform,
+      float,
+      positionLocal,
+      positionWorld,
+      vec2,
+      abs,
+      exp,
+      max,
+      smoothstep: ss,
+      mx_noise_float,
+    } = THREE.TSL;
+    U = { len: uniform(300), way: uniform(0) };
+    const g = new THREE.PlaneGeometry(1300, 260, 1, 1);
+    g.rotateX(-Math.PI / 2);
+    g.translate(-640, 0, 0);
+    const u = positionLocal.x.negate(), // m from the bow aft
+      z = abs(positionLocal.z),
+      t = KIT.U.time,
+      hull = ss(-1, 26, u).mul(8),
+      side = z.sub(hull),
+      aft = u.sub(U.len),
+      begun = ss(4, 14, u),
+      by = exp(max(side, 0).mul(-0.75))
+        .mul(exp(u.mul(-0.02)).mul(0.6).add(0.6))
+        .mul(ss(6, -4, aft)),
+      arm = exp(
+        abs(z.sub(u.mul(0.27).add(3)))
+          .div(u.mul(0.022).add(1.1))
+          .pow(2)
+          .negate()
+      )
+        .mul(exp(u.mul(-0.009)))
+        .mul(1.1),
+      trail = ss(-6, 10, aft)
+        .mul(ss(aft.mul(0.03).add(10), aft.mul(0.02).add(4), z))
+        .mul(exp(max(aft, 0).mul(-0.005)))
+        .mul(0.8),
+      much = max(max(by, arm), trail).mul(begun).mul(U.way),
+      p = positionWorld.xz,
+      grain = mx_noise_float(vec2(p.x.mul(0.33), p.y.mul(0.75).add(t.mul(0.25))))
+        .mul(0.6)
+        .add(mx_noise_float(vec2(p.x.mul(1.1).add(9), p.y.mul(1.9).sub(t.mul(0.4)))).mul(0.4))
+        .mul(0.5)
+        .add(0.5);
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    mat.colorNode = WATER.U.light.mul(0.95);
+    mat.opacityNode = ss(float(0.92).sub(much.mul(0.75)), float(1.2).sub(much.mul(0.75)), grain.add(much.mul(0.2)))
+      .mul(ss(0, 0.12, much))
+      .mul(0.9);
+    wake = new THREE.Mesh(g, mat);
+    wake.position.y = WATER.LEVEL + 0.12;
+    wake.frustumCulled = false;
+    wake.visible = false;
+    wake.renderOrder = 6;
+    scene.add(wake);
+  }
+
+  /* how fast the train may run here (m/s): on to the ship, and off it */
+  function limit(brake) {
+    let v = Infinity;
+    const nose = TRAIN.st.x;
+    for (const L of list) {
+      if (L.kind !== 'ferry') continue;
+      if (L.a && nose < L.x0 + SLIP + shipLen() && nose > L.x0 - 3000)
+        v = Math.min(v, Math.sqrt(SLOW * SLOW + 2 * brake * Math.max(0, L.x0 - 20 - nose)));
+      if (L.b && nose > L.x1 - SLIP - shipLen() && nose - long() < L.x1 + 20) v = Math.min(v, SLOW);
+    }
+    return v;
+  }
+  /* the light of her lamps on what stands on her, by night, at world x (as GAUGE.lit) */
+  const lit = x =>
+    ship
+      ? 1.4 *
+        smoothstep(ship.x + 4, ship.x + 24, x) *
+        (1 - smoothstep(ship.x + ship.len - 24, ship.x + ship.len - 4, x))
+      : 0;
+  /* is the train at it, or on it: the camera shows the ship */
+  function shown() {
+    if (!ship) return false;
+    const x = TRAIN.st.x;
+    return (
+      aboard() || (ship.at === 'a' ? x > ship.x - SLIP - 160 : ship.at === 'b' && x < ship.x + ship.len + SLIP + 40)
+    );
+  }
+  /* what the train is doing there, in words, or '' */
+  function text() {
+    const js = JOURNEY.st,
+      ev = JOURNEY.port,
+      s = JOURNEY.route && js.phase === 'run' ? WORLD.seaAt(JOURNEY.route, js.km) : null;
+    if (ev)
+      return ev.way === 'on'
+        ? 'Boarding the ferry'
+        : aboard() && !LINE.standing()
+          ? 'Coming into harbour'
+          : 'Leaving the ferry';
+    return !s ? '' : s.kind === 'ferry' ? 'At sea, aboard the ferry' : 'Crossing the sea bridge';
+  }
+
+  /* ---------- the step ---------- */
+  function step(dt) {
+    const cam = CAM.view,
+      cx = cam.position.x + ORIGIN.x,
+      side = Math.max(330, cam.position.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.3 + 150);
+    for (const L of [...list]) {
+      // (another trip before its far shore was laid)
+      if (L.x1 === Infinity && L.of !== JOURNEY.route) {
+        Object.assign(L, { x1: Math.round((cx + 9000) / 100) * 100, d1: 9000 });
+        relay(L.x1);
+      }
+      if (cx > L.x1 + 9000) {
+        shut(L);
+        continue;
+      }
+      if (L.kind === 'bridge') bridge(L, cx, side);
+    }
+    sail(dt, cx);
+  }
+  function shut(L) {
+    for (const u of L.spans.values()) ((u.mesh.visible = false), pool[u.variant].push(u));
+    for (const u of L.ends) if (u) lose(u.mesh);
+    list.splice(list.indexOf(L), 1);
+  }
+  function reset() {
+    for (const L of [...list]) shut(L);
+    scrap();
+    swell = 0;
+    if (wake) wake.visible = false;
+    find();
+  }
+  function init(sc) {
+    scene = sc;
+    foam();
+    find();
+  }
+  return {
+    list,
+    init,
+    step,
+    reset,
+    cut,
+    over,
+    within,
+    ferry,
+    pending,
+    ride,
+    limit,
+    lit,
+    aboard,
+    shown,
+    text,
+    decks,
+    shipLen,
+    berth,
+    /* the bridges' units: js/wires.js finds room for its masts between them */
+    spans: () => list.flatMap(L => [...L.spans.values()]),
+    get ship() {
+      return ship;
+    },
+    get sway() {
+      return sway;
+    },
+    // (a place's interface)
+    idOf,
+    halfOf,
+    noseAt,
+    snap,
+    draft,
+    prepare,
+    claim,
+    leave,
+    update,
+    zoneOf,
+  };
+})();

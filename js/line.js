@@ -527,12 +527,18 @@ const LINE = (() => {
     places.push(p);
     return p;
   }
-  /* a border's, or the hall's where the gauge changes: level land, nothing on it but that */
-  const kindOf = ev => (ev.kind === 'gauge' ? GAUGE : BORDER),
-    held = ev => (ev.kind === 'gauge' ? ev.jacks : ev.check);
+  /* a border's, the hall's where the gauge changes, a shore's: level land, nothing on it but that. `held`: the train
+     stops there; `must`: it is laid wherever there is room for it */
+  const kindOf = ev => (ev.kind === 'gauge' ? GAUGE : ev.kind === 'shore' ? STRAIT : BORDER),
+    held = ev => (ev.kind === 'gauge' ? ev.jacks : ev.kind === 'shore' ? ev.port : ev.check),
+    must = ev => held(ev) || ev.kind === 'shore';
   function addBorder(ev, x) {
     const p = kindOf(ev).draft(ev, x);
-    p.zone = LAND.zone({ x0: x - p.half, x1: x + p.half, depth: p.stops ? 70 : 24, poles: !p.stops && !p.gauge });
+    p.zone = LAND.zone(
+      p.sea
+        ? STRAIT.zoneOf(p)
+        : { x0: x - p.half, x1: x + p.half, depth: p.stops ? 70 : 24, poles: !p.stops && !p.gauge }
+    );
     kindOf(ev).claim(p);
     p.group.position.x = x - ORIGIN.x;
     scene.add(p.group);
@@ -558,8 +564,8 @@ const LINE = (() => {
 
   /* the metres of the scene that `dk` km of the route take: at the speed shown, for as long as the journey takes */
   function metres(dk) {
-    const kmh = JOURNEY.speed() || 70 * CFG.timeScale;
-    return (Math.min(TRAIN.VMAX, kmh / 3.6) * dk * 3600) / kmh;
+    // (as many everywhere, over a strait too: `TRAIN.cap`)
+    return dk * 1000 * Math.min(1, (TRAIN.VMAX * 3.6) / (JOURNEY.KMH.land * CFG.timeScale));
   }
   /* the km of the route at world x: between the train and the places laid ahead of it by where they stand (the train
      may be behind the journey: it brakes, gathers way, a place was moved on), beyond them at `k` km a metre */
@@ -578,7 +584,8 @@ const LINE = (() => {
     return km0 + (x - x0) * k;
   }
   /* the events of a route that are given a place, and what a place is known by */
-  const isPlace = ev => ev.kind === 'city' || ev.kind === 'gauge' || (ev.kind === 'border' && ev.land),
+  const isPlace = ev =>
+      ev.kind === 'city' || ev.kind === 'gauge' || ev.kind === 'shore' || (ev.kind === 'border' && ev.land),
     idOf = ev => (ev.kind === 'city' ? ev.city : kindOf(ev).idOf(ev));
   /* the towns there are and will be within `m` metres ahead: [{ x, half }] (js/water.js keeps clear of them) */
   function towns(m) {
@@ -608,8 +615,9 @@ const LINE = (() => {
      → its place, or null: not yet (its model is still being made) */
   /* where the nose stands at a border post, from its middle: where the locomotive is changed it stands back, the
      other may be longer */
-  const noseAt = (ev, p) => (ev.kind === 'gauge' ? GAUGE.noseAt(ev, p) : BORDER.NOSE - (JOURNEY.swap(ev) ? 17 : 0)),
-    snap = (ev, x) => (ev.kind === 'gauge' ? GAUGE.snap(ev, x) : x);
+  const noseAt = (ev, p) =>
+      ev.kind === 'border' ? BORDER.NOSE - (JOURNEY.swap(ev) ? 17 : 0) : kindOf(ev).noseAt(ev, p),
+    snap = (ev, x) => (ev.kind === 'border' ? x : kindOf(ev).snap(ev, x));
   function planBorder(ev, d, here) {
     const id = idOf(ev),
       h = kindOf(ev).halfOf(ev);
@@ -621,7 +629,7 @@ const LINE = (() => {
       for (const q of places) {
         // (never before what the route comes to first: a stop may have been moved on)
         if (!here && q.of === JOURNEY.route && q.km < ev.km - 1e-6 && x < q.x) {
-          if (!held(ev)) return undefined;
+          if (!must(ev)) return undefined;
           x = snap(ev, q.x + q.half + h + 45);
           again = true;
         }
@@ -634,7 +642,7 @@ const LINE = (() => {
           if (q.half > room) shrink(q, room);
         }
         if (Math.abs(x - q.x) < q.half + h + 40 && !here) {
-          if (!held(ev)) return undefined;
+          if (!must(ev)) return undefined;
           x = snap(ev, q.x + q.half + h + 45);
           again = true;
         }
@@ -643,7 +651,7 @@ const LINE = (() => {
         if (Math.abs(x - q.x) >= q.L / 2 + h + 30) continue;
         if (here) WATER.drop(q);
         else {
-          if (!held(ev)) return undefined;
+          if (!must(ev)) return undefined;
           x = snap(ev, q.x + q.L / 2 + h + 35);
           again = true;
         }
@@ -662,7 +670,7 @@ const LINE = (() => {
       js = JOURNEY.st;
     if (!r) return;
     const kmh = JOURNEY.speed(),
-      w = Math.min(TRAIN.VMAX, kmh / 3.6),
+      w = Math.min(TRAIN.cap(), kmh / 3.6),
       target = JOURNEY.nextStop ? idOf(JOURNEY.nextStop) : js.to,
       // (while the journey stands somewhere the train stops there — it may not have come to it yet)
       next = js.phase === 'run' ? target : null,
@@ -671,9 +679,12 @@ const LINE = (() => {
       if (!isPlace(ev)) continue;
       const dk = ev.km - js.km,
         id = idOf(ev);
-      if (dk < -1e-6) continue;
+      // (a shore the journey came by before it could be laid is laid ahead of the train all the same)
+      const late = STRAIT.pending(ev) && dk < 1e-6 && places.some(q => q.of === r && q.km < ev.km - 1e-6);
+      if (dk < -1e-6 && !late) continue;
       const chg = RAILS.change(r, ev),
-        here = dk < 1e-6 && js.phase !== 'run',
+        at = Math.abs(dk) < 1e-6 && js.phase !== 'run',
+        here = at && !late,
         stops = ev.kind !== 'city' ? held(ev) : here || ev.city === target,
         // (a stop, if not the next one yet: it is given the room of one)
         // (… and where the wires end or begin)
@@ -682,7 +693,7 @@ const LINE = (() => {
       // (what there was no room for once is not squeezed in later, behind what has been laid since)
       if (!halt && places.some(q => q.of === r && q.km > ev.km + 1e-6) && !places.some(q => q.id === id)) continue;
       // the metres to it: at the speed shown, for as long as the journey takes; a stop: less what braking saves
-      let d = here ? 0 : (w * dk * 3600) / kmh;
+      let d = here ? 0 : late ? 1500 : metres(dk);
       if (!here && stops) d = Math.max(0, d - (w * w) / (2 * TRAIN.brake()));
       if (ev.kind !== 'city') {
         // (as far ahead as any town is laid: the places are laid in the order of the route)
@@ -691,16 +702,20 @@ const LINE = (() => {
         if (p === null) break;
         const nose = noseAt(ev, p);
         if (p && chg) wire(p, r, chg, p.x + nose);
-        if (p && held(ev) && (here || id === next) && (!stop || stop.id !== id)) stop = { id, x: p.x + nose };
+        if (p && held(ev) && (at || id === next) && (!stop || stop.id !== id)) stop = { id, x: p.x + nose };
         continue;
       }
       const size = sizeOf(WORLD.cities[ev.city].pop);
       if (d > CITY.HALF[size] + MARGIN) break;
       // (the nose stands half a train ahead of the station's middle)
       let x = TRAIN.st.x + d - (stops ? half : 0);
-      // (its place, if it has one — not the one behind the train: a city come back to at a high time scale)
+      // (its place, if it has one — not the one behind the train: a city come back to at a high time scale; however
+      // far on it was moved, by a sea before it)
       let p = places.find(
-        q => q.city === ev.city && Math.abs(q.x - x) < q.half + 4000 && (here || q.x + 250 > TRAIN.st.x)
+        q =>
+          q.city === ev.city &&
+          (here || q.x + 250 > TRAIN.st.x) &&
+          ((q.of === r && Math.abs(q.km - ev.km) < 1e-6) || Math.abs(q.x - x) < q.half + 4000)
       );
       if (!p) {
         // (never before what the route comes to first: a border that has moved on, a town by it)
@@ -898,8 +913,8 @@ const LINE = (() => {
     for (const p of places) if (!p.job && !p.border && !(ahead && stop && stop.id === p.id)) relay(p);
     if (ahead) return;
     const p = stop && places.find(q => q.id === stop.id);
-    if (p && !isHere(p) && (!p.border || p.gauge))
-      stop.x = p.x + (p.gauge ? noseAt(p.border, p) : Math.min(TRAIN.length(), 400) / 2);
+    if (p && !isHere(p) && (!p.border || p.gauge || p.sea))
+      stop.x = p.x + (p.gauge || p.sea ? noseAt(p.border, p) : Math.min(TRAIN.length(), 400) / 2);
   }
 
   function init(sc) {
@@ -918,6 +933,7 @@ const LINE = (() => {
   function reset() {
     for (const p of [...places]) drop(p);
     stop = null;
+    STRAIT.reset();
     plan();
   }
 

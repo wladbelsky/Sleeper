@@ -13,6 +13,7 @@ const JOURNEY = (() => {
   ]; // population up to → minutes at 1×
   const CHECK = 5; // minutes at 1× a train stands at a border post
   const SWAP = 8; // … where its locomotive is changed
+  const PORT = 8; // … on to a ferry, and off it (js/strait.js)
   const BOGIES = 10; // … where it is lifted off its bogies (js/gauge.js)
   const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
   let route = null,
@@ -29,6 +30,8 @@ const JOURNEY = (() => {
   const swapFor = ts => Math.max(100, (SWAP * 60) / Math.sqrt(Math.max(1, ts)));
   /* … where its bogies are changed too: about 130 s */
   const gaugeFor = ts => Math.max(150, (BOGIES * 60) / Math.sqrt(Math.max(1, ts)));
+  /* … at a port: the train rolls aboard, the ramps go up; or down, and it rolls ashore */
+  const portFor = ts => Math.max(60, (PORT * 60) / Math.sqrt(Math.max(1, ts)));
   /* the events at which it is, for the train as it is (js/rails.js: the wires end, another country's railways) */
   let swaps = null;
   function swap(ev) {
@@ -42,31 +45,34 @@ const JOURNEY = (() => {
     return swaps.has(ev);
   }
   /* does the train stop at an event of its route: a city it was given as a stop, a border it is looked at, the
-     hall where the gauge changes, a place where its locomotive is changed */
+     hall where the gauge changes, a ferry's port, a place where its locomotive is changed */
   const halts = ev =>
       (ev.kind === 'city'
         ? stopSet.has(ev.city)
-        : (ev.kind === 'border' && ev.check) || (ev.kind === 'gauge' && ev.jacks)) || swap(ev),
+        : (ev.kind === 'border' && ev.check) ||
+          (ev.kind === 'gauge' && ev.jacks) ||
+          (ev.kind === 'shore' && ev.port)) || swap(ev),
     waitAt = ev =>
       Math.max(
         ev.kind === 'gauge'
           ? gaugeFor(CFG.timeScale)
           : ev.kind === 'border'
             ? checkFor(CFG.timeScale)
-            : stopSet.has(ev.city)
-              ? dwellFor(ev.city, CFG.timeScale)
-              : 0,
+            : ev.kind === 'shore'
+              ? portFor(CFG.timeScale)
+              : stopSet.has(ev.city)
+                ? dwellFor(ev.city, CFG.timeScale)
+                : 0,
         swap(ev) ? swapFor(CFG.timeScale) : 0
       );
 
   function findNext() {
     nextStop = route.events.find(ev => ev.km > st.km + 1e-6 && halts(ev)) || null;
   }
-  /* the border, or the change of gauge, the train is held at, or null */
+  /* the border, the change of gauge or the port the train is held at, or null */
+  const HOLDS = { border: 'check', gauge: 'jacks', shore: 'port' };
   const heldAt = () =>
-      (st.phase === 'dwell' &&
-        route &&
-        route.events.find(e => (e.kind === 'border' ? e.check : e.jacks) && Math.abs(e.km - st.km) < 1e-6)) ||
+      (st.phase === 'dwell' && route && route.events.find(e => e[HOLDS[e.kind]] && Math.abs(e.km - st.km) < 1e-6)) ||
       null,
     heldBy = kind => {
       const ev = heldAt();
@@ -119,14 +125,8 @@ const JOURNEY = (() => {
 
   const speed = () => {
     if (!route || !route.legs.length) return 0;
-    let k = 0,
-      leg = route.legs[0];
-    for (const l of route.legs) {
-      k += l.e.km;
-      leg = l;
-      if (k >= st.km) break;
-    }
-    return KMH[leg.e.kind] * CFG.timeScale;
+    const s = WORLD.seaAt(route, st.km);
+    return KMH[s ? s.kind : 'land'] * CFG.timeScale;
   };
 
   /* dt seconds of visible time */
@@ -231,19 +231,17 @@ const JOURNEY = (() => {
     }
   }
 
-  /* hours of real time till the train is at km `to` of the route (its end): the way there, each leg at its speed,
+  /* hours of real time till the train is at km `to` of the route (its end): the way there, the straits at theirs,
      what is left of the stop it stands at, and the stops between */
   const KMH = { land: 70, bridge: 60, ferry: 28 };
   const eta = to => {
     if (!route) return 0;
     const end = to ?? route.length;
-    let h = st.phase === 'dwell' ? Math.max(0, st.wait) / 3600 : 0,
-      k = 0;
-    for (const l of route.legs) {
-      const a = Math.max(k, st.km),
-        b = Math.min(k + l.e.km, end);
-      if (b > a) h += (b - a) / (KMH[l.e.kind] * CFG.timeScale);
-      k += l.e.km;
+    let h = st.phase === 'dwell' ? Math.max(0, st.wait) / 3600 : 0;
+    h += Math.max(0, end - st.km) / (KMH.land * CFG.timeScale);
+    for (const s of route.seas) {
+      const over = Math.min(s.km1, end) - Math.max(s.km0, st.km);
+      if (over > 0) h += (over / CFG.timeScale) * (1 / KMH[s.kind] - 1 / KMH.land);
     }
     for (const ev of route.events)
       if (halts(ev) && (ev.kind !== 'city' || ev.city !== st.to) && ev.km > st.km + 1e-6 && ev.km < end - 1e-6)
@@ -265,6 +263,10 @@ const JOURNEY = (() => {
     get gauge() {
       return heldBy('gauge');
     },
+    get port() {
+      return heldBy('shore');
+    },
+    KMH,
     halts,
     swap,
     /* the train is another: where it stops may be too */

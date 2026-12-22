@@ -35,6 +35,7 @@ const STRIP = (() => {
     let x = 0,
       prev = null;
     for (const ev of r.events) {
+      if (ev.kind === 'shore') continue;
       if (ev.kind !== 'city') {
         nodes.push({ ev, km: ev.km, x: null });
         continue;

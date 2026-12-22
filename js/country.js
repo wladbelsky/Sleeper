@@ -78,7 +78,9 @@ const COUNTRY = (() => {
       few = Math.min(1, P.farm * 2.5),
       r = rnd(),
       // (a river runs through it: js/water.js; along a shore more of it is left wild: the water comes near)
-      river = !!WATER.over(k * LEN - 10, (k + 1) * LEN + 10),
+      // (… or it lies on a strait's shore, or in it: js/strait.js)
+      river = !!WATER.over(k * LEN - 10, (k + 1) * LEN + 10) || !!STRAIT.over(k * LEN - 10, (k + 1) * LEN + 10),
+      sea = !!STRAIT.within(k * LEN - 60, (k + 1) * LEN + 60),
       own = style((k + 0.5) * LEN),
       // (a hillside of terraces is two stretches long at the least)
       only = river || P.wet > 0.2 ? '' : DRESS.kindOf(P, own, u01(k >> 1, salt + 6)),
@@ -112,6 +114,7 @@ const COUNTRY = (() => {
       // (the road beside the line comes and goes by the kilometre)
       road: !river && u01(Math.floor(k / 4), salt + 3) < 0.25 + 0.5 * few,
       river,
+      sea,
       zones: [],
       made: null,
       sig: '',
@@ -176,6 +179,7 @@ const COUNTRY = (() => {
   /* → items { name, variant, livery, x (from the stretch's start), z (the world's: the far side negative), ry, sx,
      sz, s, fit: half its size along and across — it is laid on the land's slope }, and what is not instanced */
   function plan(s, fr) {
+    if (s.sea) return { items: [], singles: [], cross: 0 };
     const items = [],
       singles = [],
       rnd = seeded(s.seed),

@@ -166,7 +166,9 @@ const LAND = (() => {
     if (z > 0) h = Math.min(h, 2 + (z - FLAT) * 0.04) * rise;
     // the formation a little lower than the land round it where that rises (a cutting), never above it
     // … but where water lies (js/water.js)
-    return WATER.cut(x, z, Math.max(h, -6), P);
+    const g = WATER.cut(x, z, Math.max(h, -6), P);
+    // (models.html has no journey: no straits)
+    return typeof STRAIT === 'undefined' ? g : STRAIT.cut(x, z, g);
   }
   const forest = (x, z) => fbm(x / 340 + 50, z / 340, 3, 3);
   /* the metres above the sea a point stands for: what is drawn far off is drawn smaller */
@@ -628,7 +630,8 @@ const LAND = (() => {
       const mx = x0 + b.len / 2;
       s.poles.visible =
         !zones.some(q => !q.soft && !q.poles && mx > q.x0 - 100 && mx < q.x1 + 100) &&
-        !WATER.over(x0 + 20, x0 + b.len - 20);
+        !WATER.over(x0 + 20, x0 + b.len - 20) &&
+        !(typeof STRAIT !== 'undefined' && STRAIT.over(x0 + 20, x0 + b.len - 20));
     }
     s.seg = seg;
     s.stale = false;
@@ -663,8 +666,13 @@ const LAND = (() => {
   /* every stretch has the rails of where it lies */
   function regauge() {
     if (typeof GAUGE === 'undefined') return;
-    for (const s of slots)
-      if (s.track && s.seg !== null) s.track.geometry = trackGeo(GAUGE.at((s.seg + 0.5) * s.band.len));
+    for (const s of slots) {
+      if (!s.track || s.seg === null) continue;
+      const x = (s.seg + 0.5) * s.band.len;
+      s.track.geometry = trackGeo(GAUGE.at(x));
+      // (none where a ferry goes)
+      s.track.visible = !STRAIT.ferry(x);
+    }
   }
 
   /* the segments a band needs: those the camera can see at the band's far edge, and one more each way */

@@ -80,7 +80,7 @@ const TRAIN = (() => {
       v.mesh.position.y = y;
       // (its bogies may be far from it)
       v.mesh.frustumCulled = !rolls;
-      v.lit = GAUGE.lit(st.x + v.mesh.position.x);
+      v.lit = Math.max(GAUGE.lit(st.x + v.mesh.position.x), STRAIT.lit(st.x + v.mesh.position.x));
       v.wheels.forEach((w, k) => {
         const x = st.x + v.mesh.position.x + (v.flip ? -w.x : w.x);
         let g = st.gauge,
@@ -298,9 +298,17 @@ const TRAIN = (() => {
     LINE.refit(true);
   }
 
+  /* the most there is to be seen of a speed: slower where the journey is (over a sea: js/strait.js), so that a
+     kilometre of the route is as many metres everywhere */
+  const cap = () => (VMAX * (JOURNEY.speed() || JOURNEY.KMH.land * CFG.timeScale)) / (JOURNEY.KMH.land * CFG.timeScale);
   /* the speed the journey asks for, in m/s on screen */
   function want() {
-    const cruise = Math.min(VMAX, JOURNEY.speed() / 3.6, GAUGE.limit(BRAKE[kind] * 0.7)),
+    const cruise = Math.min(
+        cap(),
+        JOURNEY.speed() / 3.6,
+        GAUGE.limit(BRAKE[kind] * 0.7),
+        STRAIT.limit(BRAKE[kind] * 0.7)
+      ),
       sx = LINE.stopX();
     // a station ahead (js/line.js): the train brakes to the point its nose is to stand at, and stands there
     // whatever the journey's clock says — till it is under way to another city
@@ -312,15 +320,21 @@ const TRAIN = (() => {
     return JOURNEY.st.phase === 'run' ? cruise : 0;
   }
 
+  const stand = () => {
+    train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.ours);
+    train.group.rotation.set(0, 0, 0);
+  };
   function update(dt) {
     if (dt > 0) shunt(dt);
     // (it is through a changer, or the change was not seen: it is on the rails there are)
     if (!sh.stage && st.gauge !== rails() && !due() && !GAUGE.changer()) st.gauge = rails();
-    const w = sh.stage ? 0 : want(),
+    // (aboard a ferry it stands, and goes where the ship goes)
+    const carried = STRAIT.ride(dt),
+      w = sh.stage || carried !== null ? 0 : want(),
       v0 = st.v;
     st.v = st.v < w ? Math.min(w, st.v + ACC[kind] * dt) : Math.max(w, st.v - BRAKE[kind] * dt);
-    st.x += st.v * dt;
-    train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.ours);
+    st.x += st.v * dt + (carried || 0);
+    stand();
     /* the couplings' play: under power the train is drawn out, on the brake it runs in — one coupling after another
        from the locomotive back (a long freight takes seconds to do it) */
     if (dt > 0) {
@@ -369,6 +383,10 @@ const TRAIN = (() => {
     set,
     keep,
     update,
+    /* the origin has moved */
+    rebase: stand,
+    /* it lies on what moves: tilt(group, x, y, z) puts it there (js/strait.js) */
+    carried: tilt => tilt(train.group, st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.ours),
     st,
     ready: () => !!train,
     /* its locomotive (or all of it) being changed: null, or { stage, off, all } */
@@ -393,6 +411,7 @@ const TRAIN = (() => {
     list: () => listed().map(q => ({ ...q })),
     gen: () => gen,
     VMAX,
+    cap,
     brake: () => BRAKE[kind] * 0.7,
   };
 })();
@@ -459,7 +478,11 @@ const ONCOMING = (() => {
       st.wait -= dt;
       // (none passes a train that is being looked at at a border)
       // (… nor comes through where the gauge changes: its bogies would be the wrong ones on one side of it)
-      if (LINE.border() || LINE.places.some(p => p.gauge && Math.abs(p.x - cx) < p.half + half + 500))
+      if (
+        LINE.border() ||
+        LINE.places.some(p => p.gauge && Math.abs(p.x - cx) < p.half + half + 500) ||
+        STRAIT.list.some(L => L.kind === 'ferry' && L.x0 < cx + half + 700 && L.x1 > cx - half - 300)
+      )
         st.wait = Math.max(st.wait, 12);
       if (st.wait > 0) return;
       // it comes in from beyond the right edge of the frame

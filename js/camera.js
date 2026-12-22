@@ -21,9 +21,12 @@ const CAM = (() => {
     view: { pitch: 4.6, dist: 196, y: 19 },
     // … at the hall where the gauge changes: near, for what is done under the cars
     work: { pitch: 7, dist: 122, y: 6.5 },
+    // … aboard a ferry: the ship from the bridge aft, the sea before it and behind it
+    sea: { pitch: 5.5, dist: 215, y: 11 },
   };
   const PEAKS = 700; // m: mountains this high behind a city are looked at from its station, as a landmark is
   const SPRING = 0.9; // s: the time the rise takes, about
+  const ABOARD = 42; // m behind the nose the frame's middle is, aboard a ferry
   const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge
   let view;
   const cur = {
@@ -65,6 +68,7 @@ const CAM = (() => {
     if (URLQ.get('cam') === 'cruise') return 'cruise';
     const ph = JOURNEY.st.phase,
       sx = LINE.stopX();
+    if (STRAIT.shown()) return 'sea';
     if (LINE.border() && LINE.border().gauge && sx - TRAIN.st.x < 60) return 'work';
     // (it rises ahead of a stop: from 450 m before the nose stands, and stays up till the train is away)
     if (
@@ -116,7 +120,7 @@ const CAM = (() => {
     // (a vehicle looked at stands in the frame's middle: the frame is moved back along the train to it)
     // (at a goods train's stop the frame's middle is its terminal's: that is where the work is — js/line.js)
     // (while its locomotive is changed: where that is coupled)
-    const fx = mode !== 'cruise' ? LINE.frameX() : null,
+    const fx = mode === 'sea' ? TRAIN.st.x - ABOARD : mode !== 'cruise' ? LINE.frameX() : null,
       cx = TRAIN.couplingX(),
       // (what is looked at runs off, another comes: the frame stays by the train, it does not go along)
       gone = TRAIN.shunting && focused < TRAIN.shunting.n,

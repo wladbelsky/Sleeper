@@ -7,7 +7,7 @@
    - The ship is a row of units joined end to end, as long as the train needs: `ferry-end:stern`, `ferry-deck` × n
      (`house`: a deckhouse and a lifeboat along the far side; `open`), `ferry-bridge`, `ferry-deck` × n,
      `ferry-end:bow`. They are one body (stage 6 moves them together on the swell). Its rails are its own, their
-     top at `INFRA.RT` when it lies at the slip; its waterline 2.6 m under y = 0. One livery for all of a ship's
+     top at `INFRA.RT` when it lies at the slip; its waterline 9 m under y = 0 (the sea of the scene: `WATER.LEVEL`). One livery for all of a ship's
      units: slots `hull`, `boot` (under the waterline), `super`, `funnel`, `band`.
    - `ferry-slip`: the quay's head with the track paved into it, the link span on its hinge, the gantry it hangs
      from, the fender walls the ship's end comes in between. The sea at x = +len / 2, where the ship's first unit
@@ -18,8 +18,9 @@
   const { RT, TZ, G, CH, COL, bar, head, post, lattice, column, railing, handed } = INFRA,
     B = 8, // half the beam
     DK = RT - 0.04, // the rail deck: the rails stand a hand's breadth out of it
-    WL = -2.6,
-    KEEL = -6.4,
+    WL = -9, // the water: as far under the line as js/water.js has it
+    KEEL = -13.2,
+    RISE = 9.4, // m: how much higher than amidships the bottom is at the ship's ends
     HZ0 = -B + 0.25, // the houses along the far side, from here …
     HZ1 = -5.4, // … to here: a walkway's width from the far track's wagons
     RAIL = 0x7d838a,
@@ -35,12 +36,12 @@
     red: { hull: 0x8f2a22, boot: 0x23262a, super: 0xeeece4, funnel: 0x23262a, band: 0x8f2a22 },
   };
   const ship = (name, d) =>
-    INFRA.def(name, { group: 'ferry', place: 'line', clean: 1, liveries: LIVERY, depth: 3, under: 6.6, ...d });
+    INFRA.def(name, { group: 'ferry', place: 'line', clean: 1, liveries: LIVERY, depth: 9, under: 13.4, ...d });
 
   /* the hull's section, `w` half its beam, its bottom at `bot` (the keel amidships; it rises toward an end): from
      the deck's edge on the far side down to the waterline, the bilge, across the bottom and up again */
   function ring(w, bot) {
-    const t = (bot - KEEL) / 5.1,
+    const t = (bot - KEEL) / RISE,
       yb = bot + 1.4 - 0.95 * t,
       yw = Math.max(WL, yb + 0.45),
       kw = Math.max(0.3, w - 1.5 + 1.1 * t);
@@ -122,15 +123,21 @@
     bar(K, [x, y + h, z], [x, y + h + 0.15, z + 0.9], 0.05);
     K.lampInk(0xffe9c0, LAMP.night, 1.7).slab(x - 0.22, x + 0.22, y + h + 0.06, y + h + 0.14, z + 0.6, z + 1.0);
   }
-  /* along both sides: a rubbing strake, and under it a row of portholes (lit by night, here and there) */
+  /* along both sides: a rubbing strake, and under it two rows of portholes (lit by night, here and there) */
   const belt = (K, x0, x1) =>
     K.sym(() => {
       K.ink(0x23262a).slab(x0, x1, -0.4, -0.1, B - 0.02, B + 0.1);
       K.at(K.frame(0, 0, B), () => {
         for (let x = x0 + 1.25; x < x1; x += 2.5) {
-          K.ink('hull*1.5').circ(x, -1.25, 0.24, 0.006, 10);
-          K.glass(GLASS.saloon, -1.45).circ(x, -1.25, 0.17, 0.014, 10);
+          K.ink('hull*1.5').circ(x, -1.25, 0.24, 0.006, 8);
+          K.glass(GLASS.saloon, -1.45).circ(x, -1.25, 0.17, 0.014, 8);
         }
+        // (the lower deck's: fewer; a line along the hull between the two)
+        for (let x = x0 + 2.5; x < x1; x += 5) {
+          K.ink('hull*1.5').circ(x, -5.4, 0.24, 0.006, 8);
+          K.glass(GLASS.saloon, -5.6).circ(x, -5.4, 0.17, 0.014, 8);
+        }
+        K.ink('super*0.95').rect(x0, -3.5, x1, -3.15, 0.008);
       });
     });
   /* an ellipse in plan about (x, z) */
@@ -319,7 +326,7 @@
         st = [];
       for (let i = 0; i <= NS; i++) {
         const u = i / NS;
-        st.push({ x: L - 2 * L * u, w: B * (1 - 0.45 * u ** 2.2), bot: KEEL + 5.1 * u ** 2 });
+        st.push({ x: L - 2 * L * u, w: B * (1 - 0.45 * u ** 2.2), bot: KEEL + RISE * u ** 2 });
       }
       let ramp;
       const mx = handed(K, o.variant === 'bow', () => {
@@ -378,7 +385,7 @@
     liveries: null,
     len: 60,
     budget: 4600,
-    under: 8.1,
+    under: 13.6,
     over: 0.4,
     build(K) {
       const QX = -8, // the quay's face, and the hinge
@@ -386,7 +393,7 @@
         HW = 4.6,
         STEEL = 0x55636e;
       // the quay's head: a block of concrete, a coping, a yellow line along its edges
-      K.ribs(CONCRETE, 1.25, RIB.y, 0.18).slab(-30, QX, -8, 0, -9, 9, { skip: '-y' });
+      K.ribs(CONCRETE, 1.25, RIB.y, 0.18).slab(-30, QX, -13.5, 0, -9, 9, { skip: '-y' });
       K.ink(0xb9b7ae).slab(-30, QX + 0.12, -0.3, 0.02, -9.12, 9.12, { skip: '-y' });
       K.ink(0xd8b23a);
       for (const s of [-1, 1])
@@ -406,7 +413,7 @@
       // fenders down its sides, bollards along its edges
       K.sym(() => {
         K.ink(0x23262a, KIND.dark);
-        for (const x of [-27, -21, -15, -10]) K.slab(x - 0.35, x + 0.35, -3.4, -0.4, 9, 9.3);
+        for (const x of [-27, -21, -15, -10]) K.slab(x - 0.35, x + 0.35, -8.6, -0.4, 9, 9.3);
         for (const x of [-26, -12]) {
           K.ink(0x2e3032).cyl([x, 0.02, 7.9], [x, 0.55, 7.9], 0.2, 0.2, 7, false);
           K.cyl([x, 0.55, 7.9], [x, 0.7, 7.9], 0.3, 0.3, 7, true);
@@ -457,7 +464,7 @@
       });
       // the gantry it hangs from: a lattice tower each side on its own pier, a girder across, the ropes, the weights
       for (const s of [-1, 1]) {
-        K.ribs(CONCRETE, 1.25, RIB.y, 0.18).slab(15.6, 18.4, -8, 0.3, s * 7.3 - 1.4, s * 7.3 + 1.4, { skip: '-y' });
+        K.ribs(CONCRETE, 1.25, RIB.y, 0.18).slab(15.6, 18.4, -13.5, 0.3, s * 7.3 - 1.4, s * 7.3 + 1.4, { skip: '-y' });
         K.ink(0x9aa0a4, KIND.metal);
         lattice(K, 17, s * 7.3, 0.3, 15, 1.9, 1.5, 8, 0.06);
         K.ink(0x3a3c3e).slab(16.6, 17.4, 5.2, 7.4, s * 7.3 - 0.45, s * 7.3 + 0.45);
@@ -479,8 +486,8 @@
       K.sym(() => {
         K.ink(0x4a3c30);
         for (let k = 0; k < 4; k++)
-          K.cyl([21.6 + k * 2.7, -8, 5.7 + k * 0.72], [21.6 + k * 2.7, 1.7, 5.7 + k * 0.72], 0.3, 0.3, 7, true);
-        for (const y of [1.2, -0.6]) bar(K, [21.2, y, 5.26], [30, y, 7.6], 0.26, 0.34);
+          K.cyl([21.6 + k * 2.7, -13.5, 5.7 + k * 0.72], [21.6 + k * 2.7, 1.7, 5.7 + k * 0.72], 0.3, 0.3, 7, true);
+        for (const y of [1.2, -2.6, -6.4]) bar(K, [21.2, y, 5.26], [30, y, 7.6], 0.26, 0.34);
       });
       return {
         len: 60,

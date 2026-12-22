@@ -108,27 +108,33 @@ const HUD = (() => {
       bogies = ev => `Changing gauge: ${ev.g[0]} → ${ev.g[1]} mm`,
       trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`,
       phase = {
-        run: GAUGE.now() ? bogies(GAUGE.now()) : WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way',
+        run: GAUGE.now()
+          ? bogies(GAUGE.now())
+          : STRAIT.text() || (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way'),
         dwell: JOURNEY.gauge
           ? bogies(JOURNEY.gauge)
-          : JOURNEY.border
-            ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
-              `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
-            : TRAIN.shunting || TRAIN.wrong()
-              ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
-              : 'Stopped at ' + C[JOURNEY.origin()].name,
+          : JOURNEY.port
+            ? STRAIT.text()
+            : JOURNEY.border
+              ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
+                `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
+              : TRAIN.shunting || TRAIN.wrong()
+                ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
+                : 'Stopped at ' + C[JOURNEY.origin()].name,
         arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
         idle: 'Waiting',
       }[st.phase],
       next = ns
         ? ns.kind === 'gauge'
           ? `The gauge changes in ${fmtKm(ns.km - st.km)}`
-          : ns.kind === 'border'
-            ? `Border of ${name(ns.to)} in ${fmtKm(ns.km - st.km)}`
-            : // (its names are on the line strip)
-              CFG.strip
-              ? `Next stop in ${fmtKm(ns.km - st.km)}`
-              : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
+          : ns.kind === 'shore'
+            ? `${ns.way === 'on' ? 'The ferry' : 'Ashore'} in ${fmtKm(ns.km - st.km)}`
+            : ns.kind === 'border'
+              ? `Border of ${name(ns.to)} in ${fmtKm(ns.km - st.km)}`
+              : // (its names are on the line strip)
+                CFG.strip
+                ? `Next stop in ${fmtKm(ns.km - st.km)}`
+                : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
         : '',
       left = r.legs.length
         ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
@@ -272,6 +278,7 @@ function rebase() {
   if (!dx) return;
   ORIGIN.x += dx;
   LAND.rebase(dx);
+  TRAIN.rebase();
   CAM.rebase(dx);
   ONCOMING.rebase();
 }
@@ -327,7 +334,9 @@ function skip(sec) {
   const km = JOURNEY.st.km,
     r = JOURNEY.route;
   JOURNEY.advance(sec);
-  if (JOURNEY.route === r && LINE.metres(JOURNEY.st.km - km) < 3000) return;
+  // (nor when it went aboard a ship meanwhile, or ashore)
+  const ports = r && r.events.some(e => e.port && e.km > km - 1e-6 && e.km < JOURNEY.st.km + 1e-6);
+  if (JOURNEY.route === r && !ports && LINE.metres(JOURNEY.st.km - km) < 3000) return;
   CLIME.reset();
   anew(true);
 }
@@ -340,6 +349,7 @@ function step(dt) {
   TRAIN.update(dt);
   KIT.U.run.value = Math.abs(TRAIN.st.v) / 60;
   rebase();
+  STRAIT.step(dt);
   // (the train is somewhere else than the land shows: the land is laid anew)
   if (CLIME.update(dt)) anew(JOURNEY.st.phase === 'run');
   CAM.update(dt);
@@ -412,6 +422,7 @@ function init() {
   ONCOMING.init(scene);
   BORDER.init(scene);
   WIRES.init(scene);
+  STRAIT.init(scene);
   LINE.init(scene);
   COUNTRY.init(scene);
   DRESS.init(scene);

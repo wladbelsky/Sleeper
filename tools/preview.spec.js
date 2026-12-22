@@ -1564,3 +1564,80 @@ for (const [name, q, a, b, stage, run] of [
     console.log(name, JSON.stringify(at));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });
+/* the straits (js/strait.js): on to the first of a route (?ts small: the sea is as wide as it is), to a moment of it
+   — 'come' to the port, 'roll' aboard, 'stand', 'up' the ramps, 'sail': `run` s after it has cast off, 'mid': in the
+   middle of it (laid anew there), 'land': the other slip near, 'off': rolling ashore, 'gone': ashore; 'shore': the
+   bridge's first spans, 'stay': its stayed one —: -g strait- */
+for (const [name, q, a, b, stage, run] of [
+  ['strait-come', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'come', 0],
+  ['strait-roll', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'roll', 0],
+  ['strait-stand', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'stand', 5],
+  ['strait-sail', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'sail', 45],
+  ['strait-mid', 'hour=10&ts=1', 'Hakodate,JP', 'Aomori,JP', 'mid', 60],
+  ['strait-mid-evening', 'hour=16.4&ts=1', 'Glasgow,GB', 'Belfast,GB', 'mid', 60],
+  ['strait-mid-night', 'hour=23&ts=1', 'Glasgow,GB', 'Belfast,GB', 'mid', 60],
+  ['strait-land', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'land', 0],
+  ['strait-off', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'off', 25],
+  ['strait-gone', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'gone', 0],
+  ['strait-freight', 'hour=15&ts=20&train=european:box:16', 'Barcelona,ES', 'Palma,ES', 'sail', 60],
+  ['strait-port-night', 'hour=23&ts=20', 'Barcelona,ES', 'Palma,ES', 'stand', 5],
+  ['strait-shore', 'hour=13&ts=5', 'Novorossiysk,RU', 'Kerch,UA', 'shore', 0],
+  ['strait-bridge', 'hour=16&ts=1', 'Haikou,CN', 'Zhanjiang,CN', 'mid', 30],
+  ['strait-stay', 'hour=13&ts=5', 'Haikou,CN', 'Zhanjiang,CN', 'stay', 0],
+  ['strait-stay-night', 'hour=23&ts=5', 'Haikou,CN', 'Zhanjiang,CN', 'stay', 0],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q + '&from=' + a });
+    const at = await wp.eval(
+      ([b, stage, run]) => {
+        JOURNEY.go(WORLD.byName(...b.split(',')).id);
+        const s = JOURNEY.route.seas[0],
+          to = stage === 'mid' ? (s.km0 + s.km1) / 2 : s.km0 - (stage === 'come' || s.kind === 'ferry' ? 3 : 1.5);
+        for (let i = 0; i < 40000 && JOURNEY.st.km < to; i++)
+          skip(Math.max(1, Math.min(600, ((to + 0.01 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+        const L = () => STRAIT.list.find(q => q.sea === s),
+          S = () => STRAIT.ship,
+          x = () => TRAIN.st.x,
+          is = {
+            come: () => S() && x() > L().x0 - 60,
+            roll: () => S() && x() > L().x0 + 190,
+            stand: () => S() && STRAIT.aboard(),
+            sail: () => S() && S().at === 'sea',
+            mid: () => true,
+            land: () => S() && L().b && L().x1 - x() < 160,
+            off: () => S() && S().at === 'b',
+            gone: () => L() && L().b && x() > L().x1 + 330,
+            shore: () => L() && x() > L().x0 + 40,
+            stay: () => L() && x() > L().x0 + 735,
+          }[stage];
+        let n = 0;
+        while (n++ < 9000 && !is()) __t.sim(0.25);
+        __t.sim(run);
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        return {
+          n,
+          km: JOURNEY.st.km,
+          sea: [s.km0, s.km1],
+          phase: JOURNEY.st.phase,
+          at: S() && S().at,
+          open: S() && S().open,
+          len: S() && S().len,
+          nose: L() && x() - L().x0,
+          wide: L() && L().x1 - L().x0,
+          train: TRAIN.length(),
+          v: S() && S().v,
+          boats: WATER.boats.length,
+          calls: renderer.info.render.drawCalls,
+          tris: renderer.info.render.triangles,
+        };
+      },
+      [b, stage, run]
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });

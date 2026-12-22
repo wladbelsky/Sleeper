@@ -295,7 +295,7 @@ test('a ferry: one hull of joined units at the slip, the ramps and the link span
   for (let i = 0; i < 5; i++) expect(r.x[i + 1] - r.x[i]).toBeCloseTo((r.lens[i] + r.lens[i + 1]) / 2, 5);
   expect(r.cut[0]).toBeCloseTo(r.x[0] - r.lens[0] / 2, 5);
   expect(Math.abs(r.cut[0] % 100)).toBeLessThan(1e-6);
-  expect(r.sea).toBe(3);
+  expect(r.sea).toBe(9);
   expect(r.tracks.length).toBeGreaterThan(3);
   for (const [x, seen] of r.tracks) expect(seen, 'the track at ' + x).toBe(x + 100 <= r.cut[0] + 0.01);
   // one set of liveries, the same slots, for every unit of a ship

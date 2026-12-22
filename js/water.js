@@ -263,7 +263,11 @@ const WATER = (() => {
           continue;
         }
         const w = DATA_WATER.width[q.river],
-          x = room(Math.max(min + w, x0 + d), w / 2 + 40, towns, min);
+          at = Math.max(min + w, x0 + d);
+        // (none in a strait; beyond one whose far shore is not laid yet: later)
+        const sea = STRAIT.over(at - w - TOWN, at + w + TOWN);
+        if (sea && sea.x1 === Infinity) continue;
+        const x = sea ? null : room(at, w / 2 + 40, towns, min);
         if (x === null) {
           done.add(i);
           continue;
@@ -280,7 +284,7 @@ const WATER = (() => {
         rnd = seeded(hash(nextK, (js.from * 31 + js.to * 7 + CFG.seed) | 0)),
         P = CLIME.at(x),
         p = 0.13 * clamp(1.05 - 1.3 * P.bare - 0.3 * P.S.dry, 0.04, 1) * (0.7 + 0.5 * smoothstep(100, 700, P.near));
-      if (rnd() > p || x < min) continue;
+      if (rnd() > p || x < min || STRAIT.over(x - 300, x + 300)) continue;
       const w = rnd() < 0.7 ? 7 + rnd() * 9 : 20 + rnd() * 30;
       if (room(x, w, towns, min) === x) lay(x, w, '', hash(nextK, 77));
     }
@@ -326,13 +330,14 @@ const WATER = (() => {
     cell++;
     const x = cell * 260,
       P = CLIME.at(x);
-    if (P.wet < 0.3 || !free(P) || boats.length >= AFLOAT) return;
+    const strait = STRAIT.over(x - 500, x + 500);
+    if ((P.wet < 0.3 && !strait) || !free(P) || boats.length >= AFLOAT) return;
     const rnd = seeded(hash(cell, 1213));
     if (rnd() > 0.5) return;
     let v = rnd() * FLEET.reduce((a, f) => a + f[5], 0);
     const f = FLEET.find(q => (v -= q[5]) < 0) || FLEET[0],
-      z = shoreAt(x, P) + 80 + f[3] + (f[4] - f[3]) * rnd() * rnd();
-    if (LAND.height(x, -z, P) > LEVEL - 2) return;
+      z = (strait ? 0 : shoreAt(x, P)) + 80 + f[3] + (f[4] - f[3]) * rnd() * rnd();
+    if (LAND.height(x, -z, P) > LEVEL - 1.5) return;
     launch(f[0], f[1], x, -z, rnd() < 0.5 ? 1 : -1, true, f[2] * (0.8 + 0.4 * rnd()), rnd);
   }
   /* on a wide river: a barge under way, a boat or two at anchor */
@@ -447,9 +452,11 @@ const WATER = (() => {
   const DEEP = { sea: BIOME.hex(0x1f5068), lake: BIOME.hex(0x2a5c60), river: BIOME.hex(0x3e5648) };
   let frozen = -1;
   function light(P, dt) {
-    const sea = smoothstep(0.1, 0.4, P.wet),
+    const strait = STRAIT.over(TRAIN.st.x - 400, TRAIN.st.x + 700),
+      sea = strait ? 1 : smoothstep(0.1, 0.4, P.wet),
+      shut = strait ? 0 : P.shut,
       day = lerp(0.05, 1, SKY.state.day),
-      c = [0, 1, 2].map(i => lerp(DEEP.river[i], lerp(DEEP.sea[i], DEEP.lake[i], P.shut), sea) * day);
+      c = [0, 1, 2].map(i => lerp(DEEP.river[i], lerp(DEEP.sea[i], DEEP.lake[i], shut), sea) * day);
     U.body.value.setRGB(c[0], c[1], c[2]);
     // (what snow is lit by: the sky and the sun on level ground)
     const L = SKY.P,
@@ -459,7 +466,7 @@ const WATER = (() => {
     );
     // the sea stays open but in the far north
     const cold = smoothstep(0.3, 0.8, P.S.frost),
-      ice = cold * (P.shut > 0.5 || P.wet < 0.1 ? 1 : smoothstep(58, 63, Math.abs(P.lat)));
+      ice = cold * (!strait && (P.shut > 0.5 || P.wet < 0.1) ? 1 : smoothstep(58, 63, Math.abs(P.lat)));
     frozen = frozen < 0 ? ice : lerp(frozen, ice, 1 - Math.exp(-dt / 6));
     U.ice.value = frozen;
     U.swept.value = smoothstep(0.97, 0.75, P.S.snow);
@@ -474,7 +481,7 @@ const WATER = (() => {
       plan(cx);
       let wet = P.wet;
       for (let d = -4000; d <= 12000; d += 2000) wet = Math.max(wet, CLIME.at(cx + d).wet);
-      wide.visible = wet > 0.1;
+      wide.visible = wet > 0.1 || STRAIT.list.length > 0;
       near.visible = wide.visible || rivers.length > 0;
     }
     near.position.x = wide.position.x = cam.position.x;
@@ -511,5 +518,22 @@ const WATER = (() => {
     return r ? r.name : '';
   };
 
-  return { LEVEL, init, update, reset, cut, over, shoreAt, open, drop, crossing, rivers, boats };
+  return {
+    LEVEL,
+    BED,
+    get U() {
+      return U;
+    },
+    init,
+    update,
+    reset,
+    cut,
+    over,
+    shoreAt,
+    open,
+    drop,
+    crossing,
+    rivers,
+    boats,
+  };
 })();

@@ -258,6 +258,7 @@ const WORLD = (() => {
     const pts = [[cities[a].lat, cities[a].lon]],
       km = [0],
       events = [{ km: 0, kind: 'city', city: a }],
+      seas = [], // the straits: { km0, km1 (from shore to shore), kind: bridge | ferry, edge }
       rivers = []; // what the line crosses: { km, river (a number in DATA_WATER) }
     let hoursTotal = 0;
     for (const l of legs) {
@@ -274,8 +275,31 @@ const WORLD = (() => {
       for (let i = km.length - p.length + 1; i < km.length; i++) km[i] = k0 + (km[i] - k0) * s;
       const end = km[km.length - 1],
         span = end - k0;
-      if (l.e.kind !== 'land') events.push({ km: k0 + span * 0.5, kind: l.e.kind, water: l.e.water, edge: l.e.id });
       const fwd = l.e.a === l.from;
+      if (l.e.kind !== 'land') {
+        const w = DATA_WATER.sea[l.e.id],
+          at = q => k0 + ((fwd ? q : l.e.km - q) / l.e.km) * span,
+          here = [];
+        for (let i = 0; i < w.length; i += 2) {
+          const [km0, km1] = [at(w[i]), at(w[i + 1])].sort((x, y) => x - y);
+          here.push({ km0, km1, kind: l.e.kind, edge: l.e.id });
+        }
+        here.sort((x, y) => x.km0 - y.km0);
+        seas.push(...here);
+        events.push({
+          km: (here[0].km0 + here[here.length - 1].km1) / 2,
+          kind: l.e.kind,
+          water: l.e.water,
+          edge: l.e.id,
+        });
+        // (its two shores: js/strait.js; a ferry's are ports, where the train stops)
+        for (const sea of here)
+          for (const [way, km] of [
+            ['on', sea.km0],
+            ['off', sea.km1],
+          ])
+            events.push({ km, kind: 'shore', way, sea, port: l.e.kind === 'ferry' });
+      }
       for (const [bk, ca, cb] of l.e.bx) {
         const at = fwd ? bk : l.e.km - bk;
         events.push({
@@ -289,11 +313,11 @@ const WORLD = (() => {
         });
       }
       const rv = DATA_WATER.r[l.e.id] || [];
-      for (let i = 0; i < rv.length; i += 2)
-        rivers.push({
-          km: k0 + ((fwd ? rv[i] : l.e.km - rv[i]) / Math.max(1e-6, l.e.km)) * span,
-          river: rv[i + 1],
-        });
+      for (let i = 0; i < rv.length; i += 2) {
+        const at = k0 + ((fwd ? rv[i] : l.e.km - rv[i]) / Math.max(1e-6, l.e.km)) * span;
+        // (its mouth lies in the sea)
+        if (!seas.some(s => at > s.km0 - 1 && at < s.km1 + 1)) rivers.push({ km: at, river: rv[i + 1] });
+      }
       events.push({ km: end, kind: 'city', city: l.to });
       hoursTotal += hours(l.e);
     }
@@ -303,6 +327,8 @@ const WORLD = (() => {
     const g0 = gauge(cities[a].country);
     events.push(...breaks({ events, gauge: g0 }));
     events.sort(byKm);
+    // (whose shore it is)
+    for (const ev of events) if (ev.kind === 'shore') ev.from = ev.to = countryAt({ from: a, events }, ev.km);
     return {
       gauge: g0,
       from: a,
@@ -312,6 +338,7 @@ const WORLD = (() => {
       pts,
       km,
       events,
+      seas,
       rivers,
       length: km[km.length - 1],
       hours: hoursTotal,
@@ -367,6 +394,9 @@ const WORLD = (() => {
     return c;
   }
 
+  /* the strait the line is over at km k of a route, or null */
+  const seaAt = (r, k) => r.seas.find(s => k >= s.km0 - 1e-6 && k < s.km1 - 1e-6) || null;
+
   /* the last city passed at km k of a route (or the start) */
   function lastCity(r, k) {
     let c = r.from;
@@ -394,6 +424,7 @@ const WORLD = (() => {
     pickStops,
     along,
     countryAt,
+    seaAt,
     lastCity,
     byName,
     hours,

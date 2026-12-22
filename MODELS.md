@@ -350,7 +350,8 @@ so that thousands of unique buildings need not be modelled. What was found:
      bridge over the line with the stations (§5);
    - **part 3** ✅ — the train ferry (`js/infra-ferry.js`): a double-ended ship with an open rail deck, of joined
      units (two ends with their ramps, lengths of deck with or without a deckhouse, the bridge), five liveries; the
-     slip (quay, link span, gantry, berth). Infrastructure is complete: 40 things, 77 with their variants.
+     slip (quay, link span, gantry, berth). Its side is 9 m high over the water since stage 6 part 3 (the sea of the
+     scene lies there). Infrastructure is complete: 40 things, 77 with their variants.
 5. **Region styles and stations** (§5): the ten styles' kits first (walls, roofs, windows, ornaments, palettes,
    rules), then the stations of four sizes put together from them, then the railway places (freight terminals,
    yard, depot, border post, gauge-change shed). In parts, each stopped for review:

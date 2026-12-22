@@ -36,8 +36,8 @@ const WIRES = (() => {
     at0 = NaN,
     ox = NaN;
 
-  /* (none in the hall where the trains are lifted: js/gauge.js) */
-  const gap = x => LINE.places.some(p => p.gap && x > p.gap[0] && x < p.gap[1]);
+  /* (none in the hall where the trains are lifted: js/gauge.js; none over a ferry: js/strait.js) */
+  const gap = x => LINE.places.some(p => p.gap && x > p.gap[0] && x < p.gap[1]) || STRAIT.ferry(x);
   /* is there a wire over the line at world x: by the places laid where that changes, else by the journey */
   function at(x) {
     if (gap(x)) return false;
@@ -107,6 +107,7 @@ const WIRES = (() => {
       };
     for (const p of LINE.places) for (const u of p.units || []) put(u, p.x, 180);
     for (const r of WATER.rivers) for (const u of r.units) if (!/abutment/.test(u.name)) put(u, r.x, 60);
+    for (const u of STRAIT.spans()) put(u, ORIGIN.x, 130);
     return out;
   }
   function stands(x, all) {

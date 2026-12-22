@@ -36,8 +36,7 @@ const CLIME = (() => {
   }
   /* km of the route per metre of the scene */
   function pace() {
-    const kmh = JOURNEY.speed() || 70 * CFG.timeScale;
-    return kmh / (Math.min(TRAIN.VMAX, kmh / 3.6) * 3600);
+    return 1 / LINE.metres(1);
   }
   function node(i) {
     let n = nodes.get(i);

@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → front → fauna → city → consist → rails → terminal → board → border → gauge → train → depot → wires → line → country → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → train → depot → wires → line → country → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -31,7 +31,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | File | Contents |
 |---|---|
 | `js/data/*.js` | **generated** by `tools/build_world.py` — never edit: `DATA_CITIES` (columns: name, native name, country, lat/lon ×1e4, population, capital, hemisphere), `DATA_GRAPH` (edges: `a b kind km water p bx top`), `DATA_COUNTRIES`, `DATA_OUTLINES` (map polygons) |
-| `js/world.js` | **pure** `WORLD`: cities, edges (decoded polylines), `nearest`, `path` (Dijkstra on hours), `route` (polyline + km + events: city / border / bridge / ferry / gauge: `breaks`), `gauge(country)`, `gaugeAt(r, km)`, `pickStops`, `along`, `countryAt`, `borderKind` (`open` — Schengen and other free borders —, `post`, `gate`: guarded; a border event's `check`: the train stops there, `land`: not at sea) |
+| `js/world.js` | **pure** `WORLD`: cities, edges (decoded polylines), `nearest`, `path` (Dijkstra on hours), `route` (polyline + km + events: city / border / bridge / ferry / gauge: `breaks` / shore) and `seas` (`seaAt(r, km)`), `gauge(country)`, `gaugeAt(r, km)`, `pickStops`, `along`, `countryAt`, `borderKind` (`open` — Schengen and other free borders —, `post`, `gate`: guarded; a border event's `check`: the train stops there, `land`: not at sea) |
 | `js/sun.js` | **pure** `SUN.at(ms, lat, lon)` → elevation / azimuth; `SUN.dir(s, heading)` → the sun in the scene's axes |
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, `halts(ev)` (a stop, a border that is checked), `border` (the one it is held at), `swap(ev)` (the locomotive is changed there; `refresh()` when the train is another), save / load per hemisphere, `advance` (time away) |
@@ -75,6 +75,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/flags.js` | `FLAGS`: the flag of every country with a city, a line of short commands each (its head comment), `paint(g, iso, x, y, w, h)`, `trio(iso)` — `tests/border.spec.js` finds a country without one |
 | `js/border.js` | `BORDER`: a border as a place of the line — the open one (a sign, run past), the post (`NOSE`: where the train stands, the guards' walk, the barrier's lift, `countryAt(x)`), the painted mesh of flags, posts and board (`hoist` / `strike`, four `SETS` made at start) |
 | `js/gauge.js` | `GAUGE`: where the gauge changes, as a place of the line — the hall (`jacks`: as many units as the cars are long, on the hundreds, no wires in it) or the changer an open border has; `at(x)`: the rails' width there (js/land.js `regauge`), `limit` (how fast the train may run), `frameX`, `lit` (the hall's light on the cars by night) |
+| `js/strait.js` | `STRAIT`: the seas a line crosses, `list` of those laid — their two shores are places of the line —: `cut` (the land ends across the whole scene), the bridge (abutments, spans streamed round the camera), the slips and harbours, the ship: `ride` (how far it carries the train), `aboard`, `tilt` (the swell), `limit`, its wake |
 | `js/line.js` | `LINE`: the towns of the route laid along the visible track — a city of the route becomes a **place** (its metres `x`, its size by its people, its style by its country: `styleOf`) when the journey says it is near; its town in stretches of 400 m (`CITY.make`, built ahead of the camera, let go behind), its station (a row of the style's units by the size), the land level under it (`LAND.zone`); `stopX()`: where the nose is to stand — the train brakes to it; `p.wire`: the wires change at this place |
 | `js/wires.js` | `WIRES`: the overhead line over the track where the line is electrified — instanced parts round the camera, the kind by the country, a support only where it has room (`stands`), its ends (`at(x)`: a wire there?) |
 | `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `set(d, k, near)`: blurred less (65 %) by a city's landmark — which is out of focus like all round it (the user: kept sharp it looked pasted on); `CFG.dof`, `?dof=0` |
@@ -110,7 +111,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=60`.
+  (WE's CEF caches aggressively). Current: `v=61`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -297,8 +298,8 @@ Reply to the user in Russian; code, docs and commits stay English.
   - **A ferry** is `[ferry-end:stern, ferry-deck × n, ferry-bridge, ferry-deck × n, ferry-end:bow]`, as long as
     the train; at a shore `ferry-slip` stands before it (turned round on the other shore), the ship's first unit
     beginning where the slip ends. The ship's rails are its own (their top at `INFRA.RT` at the slip; its waterline
-    2.6 m under y = 0): the land's track ends at the slip, at a segment's end. All the units move as one body
-    (stage 6: the swell, the crossing itself; the pantograph comes down aboard).
+    9 m under y = 0, as `WATER.LEVEL`): the land's track ends at the slip, at a segment's end. All the units and the
+    train move as one body (js/strait.js).
   - **A station** is `[station-platform × n, station-small, station-platform × n]` of one style; a platform's edge
     is 1.9 m from its track's middle (a test keeps everything on the line out of a vehicle's room: 1.75 m each way,
     4.8 m up). A building is written in its own frame (y = 0 the platform, its front toward +z) from `BUILD`'s
@@ -542,7 +543,16 @@ what was done, and what comes next — and wait for their word before the next s
      had no border though their cities lie in two countries (js/world.js, `bx`); a post was laid before a town the route
      comes to first; a camera fixed on a locomotive that is changed went off with it (the user, 2026-12-22);
      where a side street met a street the pavement or the verge lay between the two (`town-mouth`; the user, 2026-12-22).
-   - part 3: train ferries and long bridges.
+   - **part 3** ✅ **train ferries and long bridges** (`js/strait.js`): where a bridge or ferry edge lies over the sea is
+     baked (`DATA_WATER.sea`, `sea_along` in tools/build_world.py: 66 crossings, a bridge may have several spans); a route
+     has a 'shore' at either end of each. **The bridge**: spans of 60 m, one stayed in 1500 m; the wires go over it.
+     **The ferry**: the train rolls aboard at 6 m/s and stops (8 min / √scale, 60 s at the least), the ramps go up, the
+     ship carries it — wheels still, both on one swell —, the ramps come down, it rolls ashore; no wires there: an
+     electric creeps on and off by itself (its battery). `JOURNEY.speed()` is by where the train is (the straits at theirs),
+     and a kilometre is as many metres of the scene everywhere (`LINE.metres`, `TRAIN.cap`). Restored at sea, the train is
+     on the ship. Rails aboard are 1520 whatever the gauge; the funnels' smoke waits for stage 7. Mended on the way: a
+     town moved on by what lies before it was laid again and again; the train was drawn 2 km off for a frame when the
+     origin moved (`TRAIN.rebase`).
    - part 4: marshalling yards, junctions with the switch fan.
 7. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE
    audio); browser-only sound.
