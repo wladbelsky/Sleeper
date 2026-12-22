@@ -343,7 +343,10 @@ so that thousands of unique buildings need not be modelled. What was found:
      of three kinds, footbridges of three kinds and subways, the departure board and a clock, people waiting
      (`station-people`, laid over a platform). Left for stage 4, which runs the stations: the board's flaps and
      its text, people walking and boarding, trains standing on tracks 3 and 4;
-   - part 3 — the big station and the hub (train sheds, long canopies, a concourse, many tracks);
+   - **part 3** ✅ — `js/station-big.js`: the station of a big city (eight tracks) and the hub of a metropolis
+     (twelve) in all ten styles; three kinds of roof over the platforms (a vault of iron and glass, a flat roof on
+     tall columns, canopies), the buildings grown from the styles' blocks with their towers and domes. The towers
+     of the city behind a hub come with the cities (§6);
    - part 4 — the railway places: freight terminals, the yard, the depot, the border post, the gauge-change shed.
 6. **Cities** (§6, "Cities"): the houses, blocks, shop fronts, landmarks and towers of every style, and the
    generator that lays a village, a town, a city, a big city, a metropolis round its station.

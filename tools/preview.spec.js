@@ -359,6 +359,79 @@ const MODELS = [
     name: 'station-city-people',
     q: 'm=none&i=station-wide:mediterranean,.station-people:mediterranean&az=66&el=10&d=42&look=0,2.4,0&hour=15',
   },
+  // stage 2.5, part 3: the great stations
+  {
+    name: 'station-big-russian',
+    q: 'm=none&i=station-big-hall:russian,station-big:russian,station-big-hall:russian&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-northern',
+    q: 'm=none&i=station-big-hall:northern,station-big:northern,station-big-hall:northern&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-mediterranean',
+    q: 'm=none&i=station-big-hall:mediterranean,station-big:mediterranean,station-big-hall:mediterranean&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-american',
+    q: 'm=none&i=station-big-hall:american,station-big:american,station-big-hall:american&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-latin',
+    q: 'm=none&i=station-big-hall:latin,station-big:latin,station-big-hall:latin&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-chinese',
+    q: 'm=none&i=station-big-hall:chinese,station-big:chinese,station-big-hall:chinese&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-japanese',
+    q: 'm=none&i=station-big-hall:japanese,station-big:japanese,station-big-hall:japanese&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-indian',
+    q: 'm=none&i=station-big-hall:indian,station-big:indian,station-big-hall:indian&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-arabian',
+    q: 'm=none&i=station-big-hall:arabian,station-big:arabian,station-big-hall:arabian&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-big-african',
+    q: 'm=none&i=station-big-hall:african,station-big:african,station-big-hall:african&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-hub-russian',
+    q: 'm=none&i=station-hub-hall:russian,station-hub:russian,station-hub-hall:russian&az=62&el=18&d=460&look=0,8,-44&hour=11',
+  },
+  {
+    name: 'station-hub-chinese',
+    q: 'm=none&i=station-hub-hall:chinese,station-hub:chinese,station-hub-hall:chinese&az=62&el=18&d=460&look=0,8,-44&hour=11',
+  },
+  {
+    name: 'station-hub-arabian',
+    q: 'm=none&i=station-hub-hall:arabian,station-hub:arabian,station-hub-hall:arabian&az=62&el=18&d=460&look=0,8,-44&hour=11',
+  },
+  {
+    name: 'station-hub-indian',
+    q: 'm=none&i=station-hub-hall:indian,station-hub:indian,station-hub-hall:indian&az=62&el=18&d=460&look=0,8,-44&hour=11',
+  },
+  {
+    name: 'station-big-train',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner,sov-sleeper&mx=-70&i=station-big-hall:russian,.station-people:russian,station-big:russian,station-big-hall:russian,.station-people:russian&az=80&el=7&d=190&look=-10,6,0&hour=16',
+  },
+  {
+    name: 'station-big-back',
+    q: 'm=none&i=station-big:northern,station-big:indian&az=-66&el=14&d=330&look=0,10,-60&hour=11&gap=20',
+  },
+  {
+    name: 'station-big-night',
+    q: 'm=none&i=station-big-hall:latin,station-big:latin,station-big-hall:latin&az=64&el=12&d=330&look=0,8,-30&hour=22.6',
+  },
+  {
+    name: 'station-big-high',
+    q: 'm=eur-electric,eur-coach,eur-coach,eur-coach&mx=-50&i=station-big-hall:northern,station-big:northern,station-big-hall:northern&az=86&el=40&d=330&look=0,2,-24&hour=14',
+  },
   // the Indian theme: -g "ind-"
   { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
   { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },

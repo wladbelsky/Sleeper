@@ -342,7 +342,16 @@ test('nothing that stands on the line stands in a train’s way; every style has
       styles: STYLES,
       small: INFRA.DEFS['station-small'].variants,
       plat: INFRA.DEFS['station-platform'].variants,
-      city: ['station-city', 'station-wide', 'station-cross', 'station-people'].map(n => INFRA.DEFS[n].variants),
+      city: [
+        'station-city',
+        'station-wide',
+        'station-cross',
+        'station-people',
+        'station-big',
+        'station-hub',
+        'station-big-hall',
+        'station-hub-hall',
+      ].map(n => INFRA.DEFS[n].variants),
       rooms: STYLES.map(k => {
         // a station's windows are rooms: lit by night by their own chance
         const t = INFRA.template('station-small', k),
@@ -398,4 +407,30 @@ test('a city’s station: its units join, people are laid over a platform and co
   expect(r.full).toEqual({ people: [1, 1, 1], roof: [1, 1] });
   expect(r.few.people).toEqual([1, 0, 0]);
   expect(r.none).toEqual({ people: [0, 0, 0], roof: [0, 0] });
+});
+
+test('a great station: the roof’s ends are closed where its row of units ends, and nowhere between', async ({ wp }) => {
+  await wp.boot({
+    page: 'models.html',
+    query:
+      'm=none&i=station-big-hall:northern,station-big:northern,station-big-hall:northern,station-hub:chinese&hour=12',
+  });
+  const r = await wp.eval(() => {
+    __t.sim(0.1);
+    return SHOW.things.map(t => ({
+      end: t.st.end,
+      screens: t.mesh.userData.tpl.bones
+        .map((b, i) => (/^end/.test(b.name) ? b.name + t.mesh.userData.bones[i].sx : ''))
+        .filter(Boolean),
+      tris: t.tris,
+    }));
+  });
+  // three units of one style in a row: the first closes its west end, the last its east; the middle neither
+  expect(r.map(t => t.end)).toEqual(['w', '', 'e', 'we']);
+  expect(r[0].screens).toEqual(['endW1', 'endE0']);
+  expect(r[1].screens).toEqual(['endW0', 'endE0']);
+  expect(r[2].screens).toEqual(['endW0', 'endE1']);
+  // (a flat roof has no screens)
+  expect(r[3].screens).toEqual([]);
+  expect(r[1].tris).toBeGreaterThan(4000);
 });

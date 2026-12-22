@@ -524,7 +524,7 @@ const BUILD = (() => {
     return yt;
   }
   /* a square tower on box b from y0 to y1 by the style's rule, a clock on its front at o.clock, and its head:
-     'spire' (a tall tent), 'pyramid', 'dome', 'onion', 'flat' (merlons); o.head: { kind, h, ink } */
+     'spire' (a tall tent), 'pyramid', 'dome', 'onion', 'flat' (merlons), 'slab', 'none'; o.head: { kind, h, ink } */
   function tower(K, S, b, y0, y1, o = {}) {
     const R = S.rule,
       hd = o.head || {},
@@ -550,6 +550,12 @@ const BUILD = (() => {
     const k = hd.kind ?? 'pyramid',
       h = hd.h ?? r * 2,
       col = hd.ink ?? R.roof?.ink ?? 0x5a5d60;
+    // ('none': another stage stands on it; 'slab': a plain cap)
+    if (k === 'none') return y1;
+    if (k === 'slab') {
+      K.ink(hd.ink ?? 0x8f9396).slab(b[0] - 0.3, b[1] + 0.3, y1, y1 + 0.25, b[2] - 0.3, b[3] + 0.3);
+      return y1 + 0.25;
+    }
     if (k === 'flat') {
       parapet(K, b, y1, 0.5, o.wall ?? R.wall, R.trim);
       merlons(K, b, y1 + 0.6, R.trim, { point: true });
@@ -747,14 +753,28 @@ const STYLES = Object.keys(STYLE);
 /* A style's **rule**: how a block of it is built storey by storey (`BUILD.block`) — storey heights, the width of a
    bay, the wall (and the ground floor's own dress), the trim, the windows of the ground floor and of the others,
    the roof. Stations of a city and more are put together from such blocks; so will the towns be. Also: `canopy`,
-   the kind of roof over an island platform ('iron' | 'butterfly' | 'shed'), and `cross`, how one gets from the
-   station's side to the island ('lattice' | 'concrete' | 'covered': a footbridge of that kind; 'subway'). */
+   the kind of roof over an island platform ('iron' | 'butterfly' | 'shed'), `cross`, how one gets from the
+   station's side to the island ('lattice' | 'concrete' | 'covered': a footbridge of that kind; 'subway'), and
+   `shed`, what roofs the platforms of a great station ('arch': a vault of iron and glass; 'slab': one flat roof on
+   tall columns; 'canopies': a canopy over every island). */
 (() => {
   const W = 0xf0eee4,
     D = 0x2a2c2e,
     G = 0x3f6b52,
     pitch = (h, ink, ov = 0.5, o = {}) => ({ prof: BUILD.P.gable(h), ink, ov, ...o }),
-    set = (k, canopy, cross, rule) => Object.assign(STYLE[k], { canopy, cross, rule });
+    SHED = {
+      russian: 'arch',
+      northern: 'arch',
+      mediterranean: 'canopies',
+      american: 'canopies',
+      latin: 'arch',
+      chinese: 'slab',
+      japanese: 'slab',
+      indian: 'arch',
+      arabian: 'slab',
+      african: 'canopies',
+    },
+    set = (k, canopy, cross, rule) => Object.assign(STYLE[k], { canopy, cross, rule, shed: SHED[k] });
   let t;
   t = 0xf6f3e8;
   set('russian', 'iron', 'lattice', {

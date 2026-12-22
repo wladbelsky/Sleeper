@@ -188,6 +188,12 @@ const SHOW = (() => {
       [xa, xb] = [fa + (fa > -FAR ? dx : 0), fb + (fb < FAR ? dx : 0)];
       S.cut = [xa, xb];
     }
+    // a great station's roof is closed with a screen at the ends of its row of units
+    list.forEach((t, i) => {
+      if (!t.def.ends) return;
+      const joined = o => !!o && o.def.ends && joins(t, o);
+      t.st.end = (joined(list[i - 1]) ? '' : 'w') + (joined(list[i + 1]) ? '' : 'e');
+    });
     for (const t of list)
       for (const o of t.overs) {
         o.mesh.position.copy(t.mesh.position);

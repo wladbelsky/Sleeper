@@ -30,23 +30,34 @@
     DARK = 0x2a2c2e,
     IRON = 0x2f4f3f;
 
-  /* the three platforms and the two tracks between the island and the station's side, x0 to x1 */
-  function yard(K, S, x0, x1) {
+  /* Beyond the line's two tracks a station has `n` more pairs of them, an island platform before each pair and the
+     side platform after the last: island k begins `isl(k)` from the line's middle, its own middle is at `mid(k)`,
+     the side platform's edge at `sideF(n)` and its back at `sideB(n)` (all as distances toward −z) */
+  const PITCH = 15.4, // an island (7.5 m) and two tracks
+    isl = k => PE + k * PITCH,
+    mid = k => isl(k) + 3.75,
+    sideF = n => PE + n * PITCH,
+    sideB = n => sideF(n) + 5.5;
+  /* the platforms and the tracks between them, x0 to x1: the near platform, n islands, n pairs of tracks (their
+     rails are the station's own), the side platform */
+  function yard(K, S, x0, x1, n = 1) {
     platform(K, S, x0, x1, PE, PN, -1);
-    platform(K, S, x0, x1, -IB, -PE, 0);
-    const y = platform(K, S, x0, x1, -SB, -SF, 1);
-    K.ink(0x7a7266).slab(x0, x1, 0, BT, -SF, -IB, { skip: '-y' });
-    for (const z of [-Z3, -Z4]) {
-      K.ribs(0x4a3c30, 0.6, RIB.x, 1).slab(x0, x1, BT, BT + 0.1, z - 1.3, z + 1.3, { skip: '-y' });
-      K.ink(0x7d838a, KIND.metal);
-      for (const s of [-1, 1])
-        K.slab(x0, x1, BT + 0.1, RT, z + (s * G) / 2 - 0.0375, z + (s * G) / 2 + 0.0375, { skip: '-y' });
+    for (let k = 0; k < n; k++) {
+      const zi = isl(k) + 7.5;
+      platform(K, S, x0, x1, -zi, -isl(k), 0);
+      K.ink(0x7a7266).slab(x0, x1, 0, BT, -isl(k + 1), -zi, { skip: '-y' });
+      for (const z of [-zi - 1.9, -zi - 6.0]) {
+        K.ribs(0x4a3c30, 0.6, RIB.x, 1).slab(x0, x1, BT, BT + 0.1, z - 1.3, z + 1.3, { skip: '-y' });
+        K.ink(0x7d838a, KIND.metal);
+        for (const s of [-1, 1])
+          K.slab(x0, x1, BT + 0.1, RT, z + (s * G) / 2 - 0.0375, z + (s * G) / 2 + 0.0375, { skip: '-y' });
+      }
     }
-    return y;
+    return platform(K, S, x0, x1, -sideB(n), -sideF(n), 1);
   }
-  /* the roof over the island from x0 to x1, by the style's kind; a lamp under it in every bay */
-  function canopy(K, S, x0, x1, y) {
-    const zc = -IM,
+  /* the roof over island k from x0 to x1, by the style's kind; a lamp under it in every bay */
+  function canopy(K, S, x0, x1, y, k = 0) {
+    const zc = -mid(k),
       n = Math.round((x1 - x0) / 6.25),
       at = i => x0 + ((x1 - x0) * (i + 0.5)) / n;
     let yl = y + 3.6;
@@ -717,4 +728,6 @@
       },
     };
   });
+  /* what the greater stations (js/station-big.js) take from here */
+  Object.assign(STATION, { yard, canopy, well, body, clockGable, balusters, PITCH, isl, mid, sideF, sideB });
 })();
