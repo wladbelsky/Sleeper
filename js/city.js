@@ -492,6 +492,8 @@ const CITY = (() => {
       // (culled as one: a stretch that is out of the camera's sight, or of the sun's shadow box, is not drawn)
       m.computeBoundingSphere();
       m.frustumCulled = true;
+      // (cars that drive: their shadows are drawn every frame, those of what stands are kept)
+      if (movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery)) SKY.moving(m);
       group.add(m);
       meshes.push(m);
       stats.draws++;

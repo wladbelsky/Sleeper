@@ -877,7 +877,7 @@ const STOCK = (() => {
       t = template(name, cargo),
       lk = typeof o.livery === 'string' && d.liveries[o.livery] ? o.livery : Object.keys(d.liveries)[0],
       livery = typeof o.livery === 'object' && o.livery ? o.livery : d.liveries[lk],
-      mesh = KIT.mesh(t, livery, o.seed ?? 0),
+      mesh = SKY.moving(KIT.mesh(t, livery, o.seed ?? 0)),
       meta = t.meta,
       last = { doors: -1, pantograph: -1, load: -1 };
     const v = {
