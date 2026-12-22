@@ -144,7 +144,33 @@ Per region style where the real world differs (Soviet, European, North American,
 
 ## 5. Stations and railway places
 
-- **Passenger stations by population** × region style (5 × 4):
+### Region styles — ten (the user's wish; the list is a proposal until the user confirms it)
+
+What is built — stations, towns, houses, the things in a street — has a **region style**. It is not the rolling
+stock's theme: there are five themes of trains and **ten styles of building**, and a country has one of each (the
+region table: country → theme, gauge, **style**; a few big countries may later be split by a box of lat / lon).
+
+| Style | Where | What it looks like | Trains (theme) |
+|---|---|---|---|
+| `russian` | Russia, the former USSR, Mongolia | wooden houses with carved window frames and picket fences, five- and nine-storey panel blocks, a station in plaster with columns, a clock and a spire | Soviet |
+| `northern` | Germany, France, Benelux, Britain, Poland, Scandinavia, the Alps | brick and timber frames under steep tiled roofs, a church spire, the iron-and-glass train shed | European |
+| `mediterranean` | Spain, Italy, Greece, the Balkans, Turkey's coasts | pale stucco, low roofs of red tile, arcades, shutters, a bell tower, cypresses | European |
+| `american` | the United States, Canada, Australia, New Zealand | clapboard houses with porches, the main street of brick fronts, grain elevators and water towers, a downtown of glass, the union station | North American |
+| `latin` | Mexico to Argentina, the Caribbean | coloured stucco round a plaza, a church with two towers, flat roofs with water tanks, houses climbing a hillside | North American |
+| `chinese` | China, Korea, Vietnam, South-East Asia | tiled roofs with upturned eaves and grey brick, shophouses, forests of identical towers, a vast new station under one roof | East Asian |
+| `japanese` | Japan, Taiwan | small wooden houses under grey tile packed close, poles and wires everywhere, neat little stations, elevated lines among mid-rise blocks | East Asian |
+| `indian` | India, Pakistan, Bangladesh, Sri Lanka, Nepal | flat-roofed concrete houses in colour with water tanks, bazaar fronts, a station of arcades and domes from colonial days | Indian |
+| `arabian` | North Africa, Arabia, the Levant, Iran, inland Turkey, the south of Central Asia | flat-roofed cubes of earth and whitewash round courtyards, domes and a minaret, pointed arches, palms; glass towers in the richest cities | European / Soviet by gauge |
+| `african` | Africa south of the Sahara | low houses under corrugated iron, round huts in the villages, a station with a deep veranda from colonial days, market stalls, few towers | Indian / European by gauge |
+
+- A style is a **kit of parts**, not forty hand-made stations: walls, roofs, windows and doors, ornaments, a
+  palette and a few rules (how steep a roof, how many storeys, what stands on the roof, what the landmark is). The
+  stations and the towns of every size are put together from it by generators — so a new style costs its parts
+  and its tables, and a new size costs nothing per style.
+- The landmark of a style (a church, a mosque, a temple, a pagoda) is a generic form: no real building.
+- Left-hand running and driving follow the country, not the style.
+
+- **Passenger stations by population** × region style (10 × 4, put together from the style's kit):
   - < 300k: halt / small station — one building, two side platforms, a shelter;
   - 300k–1M: city station — building, island platforms, footbridge or underpass stairs, canopies;
   - 1–5M: big station — train shed or long canopies over 6–12 tracks, concourse building;
@@ -175,7 +201,7 @@ camera's distance, not copied blind.
   water tower, suburban houses, Asian tiled-roof houses, Chinese / Japanese mid-rise blocks, Indian flat-roof concrete
   houses with water tanks, small temples / mosques / churches as generic forms (no real buildings).
 - **City skyline** (far band): a generator of blocks and towers, heights by population and region, windows emissive at
-  night.
+  night — the far third of a city (see "Cities" below).
 - **Industry**: factory halls, chimneys, silos, warehouses, power station with cooling towers, wind turbines (rotors
   animated), oil pump jacks (animated), cranes at ports.
 - **Roads and road vehicles**: road ribbons, cars, trucks, buses, tractors — generic, per region (left-hand traffic
@@ -184,6 +210,32 @@ camera's distance, not copied blind.
 - **Animals** per biome (low-poly, a gait or two): cows, horses, sheep, goats, camels, deer, reindeer, kangaroos,
   elephants (India), birds (flocks as instanced sprites or tiny meshes).
 - **Sky things**: airliner on approach, helicopter, hot-air balloon (later stages use them).
+
+### Cities — by size and by style (the user's wish)
+
+Every city of the graph (≥ 100k people) is met on the line, stopped at or passed. What stands round its station is
+generated from its **style** (§5) and its **size** — the same four classes as the stations, and one below them for
+what lies between cities:
+
+| Size | People | Along the line | What it is made of |
+|---|---|---|---|
+| village | — (scenery, not on the graph) | a few hundred metres | a dozen houses and their plots, a landmark, a level crossing |
+| town | < 300k | ~3 km | houses and gardens, a main street by the station, a few blocks of three to five storeys, a works |
+| city | 300k–1M | ~6 km | suburbs of houses, a belt of blocks, a centre of five to nine storeys, an industrial side with sidings |
+| big city | 1–5M | ~12 km | all of that, wider: districts of tall blocks, a centre with towers, a river front or a park, yards and depots |
+| metropolis | > 5M | ~25 km | suburb after suburb, towers of the centre from far off, flyovers, an airport's lights by night |
+
+- A city is passed **through its layers**: outskirts → suburbs → centre (the station) → suburbs → outskirts, each
+  layer as long as the size says (shortened with the stretch when the time scale is high).
+- Three depths: the **near band** beyond the far track (fences, garages, back yards, streets ending at the line,
+  the station square), the **mid band** (the blocks, by the layer's density and height), the **far band** (the
+  skyline: towers by population and style). On the camera's side only what is low — nothing may stand between the
+  camera and the train.
+- By night: windows lit by chance (the kit's glass), street lamps and signs as lamps (emissive: lamps are not
+  lights), a glow over the centre.
+- Per style: three or four kinds of house, two or three of block, a shop front, the landmark, a tower for the
+  centre; tables of density and height for every size. Instanced: a kind is one template, a town thousands of
+  instances — the budget is draw calls a segment, not buildings.
 
 ## 7. Showroom, review, tests
 
@@ -256,5 +308,10 @@ camera's distance, not copied blind.
    - **part 3** ✅ — the train ferry (`js/infra-ferry.js`): a double-ended ship with an open rail deck, of joined
      units (two ends with their ramps, lengths of deck with or without a deckhouse, the bridge), five liveries; the
      slip (quay, link span, gantry, berth). Infrastructure is complete: 40 things, 77 with their variants.
-5. **Stations and railway places** (§5).
-6. **The land kit** (§6).
+5. **Region styles and stations** (§5): the ten styles' kits first (walls, roofs, windows, ornaments, palettes,
+   rules), then the stations of four sizes put together from them, then the railway places (freight terminals,
+   yard, depot, border post, gauge-change shed). In parts, each stopped for review.
+6. **Cities** (§6, "Cities"): the houses, blocks, shop fronts, landmarks and towers of every style, and the
+   generator that lays a village, a town, a city, a big city, a metropolis round its station.
+7. **The land kit** (the rest of §6): vegetation, industry, roads and road vehicles, water and boats, animals, things
+   in the sky.

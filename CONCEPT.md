@@ -118,8 +118,9 @@ Floating origin with `rebase(dx)` on every system that stores positions.
 change aspect as the train passes; level crossings with barriers and waiting cars; mileposts.
 - **Stations by population**: < 300k *town station* (2–3 tracks, side platforms); 300k–1M *city station* (4–6 tracks,
   island platforms, footbridge); 1–5M *big station* (canopy / train shed, many tracks); > 5M *hub* (terminal-sized
-  hall, skyline of towers). Architecture by region (Soviet modernist with a clock and a spire, European brick and
-  steel shed, American union station / modern box, Asian glass concourse, colonial-era stucco in the South).
+  hall, skyline of towers). Architecture by **region style** — ten of them, apart from the five themes of trains
+  (`MODELS.md` §5: Russian, northern European, Mediterranean, North American, Latin American, Chinese, Japanese,
+  Indian, Arabian, African) — and the town round the station by the same style and by its size (`MODELS.md` §6).
   Departure board with split-flap animation; passengers boarding; mail / parcels.
 - **Marshalling yards** before big cities: a fan of 10–30 tracks, a hump, cars rolling down; a yard stop can
   re-shuffle a freight consist (cars dropped, cars picked up — the consist really changes).
