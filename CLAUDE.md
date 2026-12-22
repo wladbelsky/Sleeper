@@ -540,6 +540,11 @@ what was done, and what comes next — and wait for their word before the next s
    where (`meta.smoke`, a point on the roof), nothing is drawn yet; a wisp under way, a darker puff on starting and
    accelerating, blown back by the speed and by `WEATHER`'s wind; one pool of instanced puffs, made at start. The train
    ferry's funnels, works' chimneys and the yurts' stoves could use the same pool.
+   **Traction** (the user, 2026-12-22: after the lights, or when it suits — not in the middle of a stage): how fast the
+   train gathers way by what it is made of — vehicles have a mass (with their load), locomotives a tractive force and a
+   power (less pull the faster it runs); an electric without wires is dead weight; the brake by the mass too, less so.
+   Only what is seen (`ACC` / `BRAKE` in js/train.js now): the journey's clock stays as it is; a floor under the
+   acceleration, so that an overloaded train is at speed within a couple of minutes.
 8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
 9. **Landmarks ✅** (2026-12-22, built by the helper session, merged) — see "A city's own landmark" in stage 4. Not yet
    checked: their cost and shimmer on a real GPU, most of the 280 in their place.
@@ -551,6 +556,8 @@ what was done, and what comes next — and wait for their word before the next s
     - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
     - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
       notebook (the map may keep its present look);
+    - **"Follow the country"** (the depot's button, `CFG.train.auto`; the user, 2026-12-22: "not obvious what it does"):
+      the choice made plain — what it means for the train one has, in words or a picture, not an on / off;
     - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js).
 11. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
