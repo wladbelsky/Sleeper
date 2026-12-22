@@ -5,7 +5,8 @@
    ?m=    what stands on the track, coupled in a row: names separated by commas, each `name[:cargo][@livery][~]`
           (`:*` every cargo of it, `~` turned end for end), or `all` (default), or `theme:soviet`, or `none`
    ?i=    infrastructure laid out along the line: `name[:variant][@livery][~]` (`:*` every variant, `~` turned
-          round), `all`, or `group:catenary` (track | catenary | signal | lineside | crossing | bridge | tunnel | ferry | station);
+          round), `all`, or `group:catenary` (track | catenary | signal | lineside | crossing | bridge | tunnel | ferry | station |
+          yard | depot | freight | border);
           ?aspect=clear|caution|stop|double  ?open=1 (points thrown, a crossing open to the road)
           Bridges and tunnels join end to end; with a bridge the land gives way to a valley ?depth= m deep (the
           deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
@@ -13,7 +14,8 @@
           so that a segment of it ends there). ?gap= m between things that do not join (3). ?mx= m the train's row
           is moved along the line by. `.name` lays a thing over the one before it (people on a platform:
           `i=station-wide:russian,.station-people:russian`); ?crowd=0…1 how many of them, ?canopy=0 no roof over
-          the island platform.
+          the island platform. ?work= where a loading cycle is (its fraction; not given: it runs), ?lift=0…1 the
+          jacks of the gauge-change shed, ?turn= rad the turntable.
    ?view= fit | cruise | high | close | side | front | top   (or ?az= ?el= ?d= ?look=x,y,z)
    ?hour= the sun's hour (12);  ?doors=1  ?panto=0  ?load=0.5  ?kmh=60  ?livery=N (each vehicle's N-th livery)
    Drag turns the view, the wheel zooms, the buttons do the rest. */
@@ -55,6 +57,8 @@ const SHOW = (() => {
     gap: num('gap', 3),
     crowd: num('crowd', 1),
     canopy: num('canopy', 1),
+    work: num('work', -1),
+    lift: num('lift', 0),
     pit: null,
     livery: num('livery', 0),
     hour: num('hour', 12),
@@ -139,7 +143,8 @@ const SHOW = (() => {
     // what joins end to end (a bridge's spans and abutments, a tunnel's portal and lining) stands without a gap
     const joins = (a, b) =>
         a.def.group === b.def.group &&
-        (a.def.group === 'bridge' ||
+        ((a.def.join && a.def.join === b.def.join) ||
+          a.def.group === 'bridge' ||
           a.def.group === 'ferry' ||
           (a.def.group === 'station' && a.variant === b.variant) ||
           (a.def.group === 'tunnel' && (a.name === 'tunnel-lining' || b.name === 'tunnel-lining'))),
@@ -203,7 +208,7 @@ const SHOW = (() => {
     for (const s of LAND.slots) if (s.track) s.track.visible = true;
     valley(xa, xb, list);
     // (the land's telegraph poles and trees would stand in a station's platforms and tracks)
-    if (list.some(t => t.def.group === 'station'))
+    if (list.some(t => ['station', 'yard', 'depot', 'freight', 'border'].includes(t.def.group)))
       for (const s of LAND.slots)
         if (s.poles) {
           s.poles.visible = false;
@@ -433,6 +438,9 @@ const SHOW = (() => {
         depth: S.depthNow,
         crowd: S.crowd,
         canopy: S.canopy,
+        work: S.work >= 0 ? S.work : T / 24,
+        lift: S.lift,
+        turn: URLQ.has('turn') ? num('turn', 0) : undefined,
         ...t.st,
       });
   }

@@ -347,7 +347,16 @@ so that thousands of unique buildings need not be modelled. What was found:
      (twelve) in all ten styles; three kinds of roof over the platforms (a vault of iron and glass, a flat roof on
      tall columns, canopies), the buildings grown from the styles' blocks with their towers and domes. The towers
      of the city behind a hub come with the cities (§6);
-   - part 4 — the railway places: freight terminals, the yard, the depot, the border post, the gauge-change shed.
+   - **part 4** ✅ — `js/place.js`, `js/place-freight.js`, `js/place-border.js`: the freight terminals (containers
+     under a gantry crane, grain — three kinds of elevator —, a bulk loader with heaps in the cargo's colour — a
+     silo or a tipple by its headframe —, an oil rack with the tank farm, a sawmill with its log piles and loader,
+     a car park with its ramp, goods — a brick or a boarded shed, a warehouse, an open yard under a crane); the
+     marshalling yard's hump, fan and bowl; the depot (a straight shed, a roundhouse with a turntable), the
+     fuelling point, four water towers, an office in the ten styles; the border post (flags as three bands until
+     stage 5 draws them); the gauge-change hall with its jacks, and the small shed of variable-gauge trains. What
+     loads moves with `st.work`. Left for later stages: stage 4 places the terminals by the train's cargo and
+     runs the loading with the wagons' loads (the crane sets its container where a wagon is), puts wagons on the
+     yard's and the depot's tracks; stage 6 lifts the cars on the jacks and rolls the bogies, draws the flags.
 6. **Cities** (§6, "Cities"): the houses, blocks, shop fronts, landmarks and towers of every style, and the
    generator that lays a village, a town, a city, a big city, a metropolis round its station.
 7. **The land kit** (the rest of §6): vegetation, industry, roads and road vehicles, water and boats, animals, things

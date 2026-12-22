@@ -1,0 +1,901 @@
+'use strict';
+/* Railway places (see js/infra.js for the register, js/build.js for the building kit): what a railway has beside
+   its line besides stations. Here: what the places share (`PLACE`: the ground of a place, a siding, a track through
+   points, a floodlight mast, a shed of sheet iron, a storage tank, a conveyor's gallery, a lorry) and the railway's
+   own — the marshalling yard (its hump with the fan of tracks, the bowl), the locomotive depot (a straight shed; a
+   roundhouse round its turntable), the fuelling point with its sand tower, water towers, the yard's office in the
+   ten styles, a floodlight mast. The freight terminals are in js/place-freight.js, the border post and the
+   gauge-change shed in js/place-border.js.
+
+   A place that takes the line through it is `place: 'line'` like a station: z = 0 the middle of the double track,
+   **our train on the near track (+TZ)**, the place's own ground beyond the far track (toward −z) from `PLACE.FAR`.
+   What reaches over the line stands on the far side and cantilevers, or on slim legs: nothing may hide the train.
+   `st.work` (a loading cycle: its whole part counts the cycles, its fraction is where in one) moves what loads. */
+const PLACE = (() => {
+  const { RT, BT, TZ, G, bar, lattice } = INFRA,
+    B = BUILD,
+    { ink, face, walls, band, roof, P, win, door } = B,
+    TAU = Math.PI * 2,
+    PAVE = 0x86888a,
+    CONC = 0xa6a49c,
+    STEEL = 0x8f9396,
+    DARK = 0x2a2c2e,
+    WHITE = 0xe6e6e0,
+    YELLOW = 0xd8a82a,
+    WOOD = 0x4a3c30,
+    BALLAST = 0x7a7266,
+    RAIL = 0x7d838a,
+    GLOW = 0xfff0d0,
+    BRICK = [0x8a4a3a, 0.25, RIB.y, 0.4],
+    FAR = 5.5; // where a place's own ground begins, beyond the far track's ballast
+  /* a colour or a livery slot, darker or lighter */
+  const sh = (c, f) => (typeof c === 'number' ? KIT.shade(c, f) : c + '*' + f);
+
+  /* the ground of a place */
+  const ground = (K, x0, x1, z0, z1, col = PAVE, y = 0.1) => ink(K, col).slab(x0, x1, 0, y, z0, z1, { skip: '-y' });
+  /* what ends a siding at x: the track comes from the other side of `d` (1: it ends toward +x) */
+  function buffer(K, x, z, d) {
+    K.ink(0xb23b2a).slab(x - 0.15, x + 0.15, RT + 0.75, RT + 1.2, z - 1.25, z + 1.25);
+    K.ink(DARK);
+    for (const s of [-1, 1]) {
+      K.slab(x - 0.1, x + 0.1, BT, RT + 0.75, z + s * 0.76 - 0.08, z + s * 0.76 + 0.08, { skip: '-y' });
+      bar(K, [x, RT + 0.9, z + s * 0.76], [x + d * 1.5, BT + 0.1, z + s * 0.76], 0.12, 0.12);
+    }
+  }
+  /* a straight siding along x at z: its bed (o.bed === false: it lies on ballast that is there), sleepers, rails;
+     o.stop: 'w', 'e' or 'we' — a buffer stop at those ends */
+  function siding(K, x0, x1, z, o = {}) {
+    if (o.bed !== false) K.ink(BALLAST).slab(x0, x1, 0, BT, z - 1.9, z + 1.9, { skip: '-y' });
+    K.ribs(o.ties ?? WOOD, 0.6, RIB.x, 1).slab(x0, x1, BT, BT + 0.1, z - 1.3, z + 1.3, { skip: '-y' });
+    K.ink(RAIL, KIND.metal);
+    for (const s of [-1, 1])
+      K.slab(x0, x1, BT + 0.1, RT, z + (s * G) / 2 - 0.0375, z + (s * G) / 2 + 0.0375, { skip: '-y' });
+    for (const e of o.stop || '') buffer(K, e === 'w' ? x0 + 0.6 : x1 - 0.6, z, e === 'w' ? -1 : 1);
+  }
+  /* a track through points [[x, y: its rails' top, z], …] (a curve, a slope): sleepers as a ribbed strip, rails */
+  function path(K, pts, axis) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i],
+        b = pts[i + 1],
+        dx = b[0] - a[0],
+        dz = b[2] - a[2],
+        l = Math.hypot(dx, dz) || 1,
+        off = (p, w, dy) => [p[0] - (dz / l) * w, p[1] + dy, p[2] + (dx / l) * w];
+      K.ribs(WOOD, 0.6, axis ?? (Math.abs(dx) >= Math.abs(dz) ? RIB.x : RIB.z), 1).quadO(
+        off(a, -1.3, -0.27),
+        off(b, -1.3, -0.27),
+        off(b, 1.3, -0.27),
+        off(a, 1.3, -0.27),
+        [0, 1, 0]
+      );
+      K.ink(RAIL, KIND.metal);
+      for (const s of [-1, 1])
+        bar(K, off(a, (s * G) / 2, -0.13), off(b, (s * G) / 2, -0.13), 0.075, 0.26, { skip: '-y' });
+    }
+  }
+  /* a floodlight mast at (x, z) from y, h high: a round pole, or o.lattice: a tower of angle iron; at its head a
+     frame of lamps that look down toward o.ry (0: +z) */
+  function mast(K, x, z, y, h, o = {}) {
+    if (o.lattice) {
+      const w = o.w ?? 1.8;
+      K.ink(0x8a8a84).slab(x - w / 2 - 0.3, x + w / 2 + 0.3, y, y + 0.3, z - w / 2 - 0.3, z + w / 2 + 0.3, {
+        skip: '-y',
+      });
+      K.ink(0x9aa0a4, KIND.metal);
+      lattice(K, x, z, y + 0.25, y + h, w, 0.7, Math.max(4, Math.round(h / 3.2)), 0.05);
+    } else K.ink(o.col ?? 0xb4b8ba, KIND.metal).cyl([x, y, z], [x, y + h, z], 0.26, 0.13, 8, false);
+    K.at(K.frame(x, y + h, z, o.ry ?? 0), () => {
+      const n = o.n ?? 4;
+      K.ink(DARK).slab(-1.75, 1.75, -0.06, 0.06, -0.06, 0.06).slab(-1.75, 1.75, 0.74, 0.86, -0.06, 0.06);
+      K.slab(-0.06, 0.06, -0.3, 0.86, -0.06, 0.06);
+      for (let r = 0; r < 2; r++)
+        for (let i = 0; i < n; i++)
+          K.at(K.frame(-1.5 + (3 * i) / (n - 1), r * 0.8, 0.1, 0, 0, 0.6), () => {
+            K.ink(DARK).slab(-0.26, 0.26, -0.2, 0.2, -0.12, 0.02);
+            K.lampInk(GLOW, LAMP.night, 2.2).slab(-0.22, 0.22, -0.16, 0.16, 0.02, 0.05);
+          });
+    });
+    return K;
+  }
+  /* a shed on box b from y0 to its eaves y1 under a pitched roof o.rh high: walls of sheet iron (`wall`: a colour —
+     its ribs stand upright — or an ink of its own: brick, boards). o: { roof: a colour or an ink, ridge, ov, base:
+     a plinth's ink, bh: its height } */
+  function hall(K, b, y0, y1, wall, o = {}) {
+    const [x0, x1, z0, z1] = b,
+      alongX = o.ridge ? o.ridge === 'x' : x1 - x0 >= z1 - z0,
+      rf = o.roof ?? 0x6f7477;
+    if (Array.isArray(wall)) walls(K, b, y0, y1, wall);
+    else {
+      K.ribs(wall, 0.3, RIB.x, 0.55).slab(x0, x1, y0, y1, z0, z1, { skip: '-y+y-x+x' });
+      K.ribs(wall, 0.3, RIB.z, 0.55).slab(x0, x1, y0, y1, z0, z1, { skip: '-y+y-z+z' });
+    }
+    if (o.base != null)
+      ink(K, o.base).slab(x0 - 0.06, x1 + 0.06, y0, y0 + (o.bh ?? 0.8), z0 - 0.06, z1 + 0.06, { skip: '-y' });
+    return roof(K, b, y1, P.gable(o.rh ?? 2.5), Array.isArray(rf) ? rf : [rf, 0.4, alongX ? RIB.x : RIB.z, 0.5], {
+      gable: true,
+      ridge: alongX ? 'x' : 'z',
+      wall,
+      ov: o.ov ?? 0.4,
+      ovg: 0.05,
+    });
+  }
+  /* a storage tank standing on y at (x, z): its shell in rings of plate, a low cone of a roof, a stair winding up
+     the side one sees, a rail round the roof */
+  function tank(K, x, z, y, r, h, col, o = {}) {
+    const n = o.n ?? 20,
+      N = 12,
+      a0 = o.a0 ?? 0.15,
+      pt = (i, rr, dy) => {
+        const a = a0 + (2.3 * i) / N;
+        return [x + rr * Math.cos(a), y + (h * i) / N + dy, z + rr * Math.sin(a)];
+      };
+    K.ribs(col, o.plate ?? 2.3, RIB.y, 0.22).cyl([x, y, z], [x, y + h, z], r, r, n, false);
+    B.turned(K, x, z, y + h, P.cone(r + 0.06, r * 0.1), n, sh(col, 0.93));
+    K.ink(STEEL, KIND.metal);
+    for (let i = 0; i < N; i++) bar(K, pt(i, r + 0.45, 0), pt(i + 1, r + 0.45, 0), 0.8, 0.08);
+    K.tube(
+      Array.from({ length: N + 1 }, (_, i) => pt(i, r + 0.85, 1)),
+      0.03,
+      4
+    );
+    K.tube(
+      Array.from({ length: n + 1 }, (_, i) => [
+        x + (r - 0.1) * Math.cos((i / n) * TAU),
+        y + h + 1,
+        z + (r - 0.1) * Math.sin((i / n) * TAU),
+      ]),
+      0.03,
+      4
+    );
+    for (let i = 0; i < n; i += 2) {
+      const a = (i / n) * TAU;
+      K.cyl(
+        [x + (r - 0.1) * Math.cos(a), y + h, z + (r - 0.1) * Math.sin(a)],
+        [x + (r - 0.1) * Math.cos(a), y + h + 1, z + (r - 0.1) * Math.sin(a)],
+        0.025,
+        0.025,
+        3,
+        false
+      );
+    }
+    return K;
+  }
+  /* a bent of two splayed legs under (x, y, z), across the way (ux, uz) something runs, w wide at its top */
+  function bent(K, x, y, z, ux, uz, w, col = STEEL) {
+    K.ink(col, KIND.metal);
+    const p = (s, k, yy) => [x - uz * s * (w / 2 + k), yy, z + ux * s * (w / 2 + k)],
+      spl = Math.min(2.2, y * 0.14);
+    for (const s of [-1, 1]) {
+      K.ink(0x8a8a84).box(...p(s, spl, 0.2), 0.9, 0.4, 0.9, { skip: '-y' });
+      K.ink(col, KIND.metal);
+      bar(K, p(s, spl, 0.3), p(s, 0, y), 0.22, 0.22, { skip: '-x+x' });
+    }
+    const n = Math.max(1, Math.round(y / 5));
+    for (let k = 0; k < n; k++) {
+      const ya = Math.max(0.5, (y * k) / n),
+        yb = (y * (k + 1)) / n,
+        sa = spl * (1 - k / n),
+        sb = spl * (1 - (k + 1) / n);
+      bar(K, p(-1, sa, ya), p(1, sb, yb), 0.1, 0.1, { skip: '-x+x' });
+      bar(K, p(1, sa, ya), p(-1, sb, yb), 0.1, 0.1, { skip: '-x+x' });
+    }
+  }
+  /* a conveyor's gallery from a to b (its floor's middle): a ribbed box w wide and h high, a bent of legs under
+     it every o.step metres (0: none) */
+  function gallery(K, a, b, w, h, col, o = {}) {
+    const dx = b[0] - a[0],
+      dz = b[2] - a[2],
+      l = Math.hypot(dx, dz) || 1,
+      up = [0, h / 2, 0],
+      mid = (p, q) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
+    K.ribs(col, 0.5, Math.abs(dx) >= Math.abs(dz) ? RIB.x : RIB.z, 0.45);
+    bar(K, mid(a, up), mid(b, up), w, h);
+    const step = o.step ?? 12,
+      n = step ? Math.floor(Math.hypot(dx, b[1] - a[1], dz) / step) : 0;
+    for (let i = 1; i <= n; i++) {
+      const t = i / (n + 1),
+        y = a[1] + (b[1] - a[1]) * t;
+      if (y > 1.5) bent(K, a[0] + dx * t, y, a[2] + dz * t, dx / l, dz / l, w, o.legs);
+    }
+    return K;
+  }
+  /* a lorry standing on y at (x, z), its cab toward `ry` (0: +x); box: the colour of the container on its
+     trailer, or none */
+  function lorry(K, x, z, y, ry, col, box) {
+    K.at(K.frame(x, y, z, ry), () => {
+      K.ink(col).slab(4.5, 6.6, 0.55, 3.1, -1.2, 1.2);
+      K.end(1, 6.61, () => K.glass(GLASS.dark, 2).rect(-1.05, 1.95, 1.05, 2.85, 0));
+      K.sym(() => K.at([0, 0, 1.21], () => K.glass(GLASS.dark, 2).rect(5.2, 1.95, 6.4, 2.85, 0)));
+      K.ink(DARK).slab(-6.2, 4.5, 0.75, 1.02, -1.1, 1.1);
+      K.ink(0x151617, KIND.dark);
+      for (const wx of [5.5, 3.3, -4.1, -5.4]) K.sym(() => K.cyl([wx, 0.5, 0.7], [wx, 0.5, 1.2], 0.5, 0.5, 8, true));
+      if (box != null) K.at([0, 1.02, 0], () => CARGO.container(K, -6.1, 6.09, box));
+    });
+  }
+  /* a mesh fence round a place: posts and three wires */
+  function fence(K, pts, y = 0.1, h = 2.2) {
+    K.ink(0x6f7477, KIND.metal);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i],
+        [bx, bz] = pts[i + 1],
+        n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 5)),
+        at = (k, yy) => [ax + ((bx - ax) * k) / n, yy, az + ((bz - az) * k) / n];
+      for (let k = 0; k <= n; k++) K.cyl(at(k, y), at(k, y + h), 0.035, 0.035, 4, false);
+      for (const t of [0.35, 0.7, 1]) K.cyl(at(0, y + h * t), at(n, y + h * t), 0.014, 0.014, 3, false);
+    }
+  }
+  /* a pile of pipes (or logs: `fn(x0, x1, y, z, r)` writes one) along x on y: `n` in the bottom row */
+  function pile(K, x0, x1, z, y, r, n, fn) {
+    for (let row = 0; row < n; row++)
+      for (let k = 0; k < n - row; k++) fn(x0, x1, y + r + row * r * 1.74, z + (k - (n - row - 1) / 2) * 2 * r, r);
+  }
+
+  /* ---------- the marshalling yard ---------- */
+  const YN = 8,
+    YZ = k => -(10.5 + 4.6 * k), // the bowl's tracks
+    ZH = (YZ(3) + YZ(4)) / 2, // the hump's
+    YB = YZ(YN - 1) - 2.6;
+  const yard = (name, d) => INFRA.def(name, { group: 'yard', place: 'line', join: 'yard', clean: 0.5, ...d });
+
+  yard('yard-tracks', {
+    title: 'Marshalling yard: the bowl, 50 m',
+    len: 50,
+    budget: 1500,
+    build(K) {
+      K.ink(BALLAST).slab(-25, 25, 0, BT, YB, -7.9, { skip: '-y' });
+      for (let k = 0; k < YN; k++) siding(K, -25, 25, YZ(k), { bed: false });
+      return { len: 50 };
+    },
+  });
+
+  yard('yard-hump', {
+    title: 'Marshalling yard: the hump and the fan',
+    len: 200,
+    budget: 9000,
+    build(K) {
+      const hump = x => 3.4 * (x < -40 ? smoothstep(-100, -40, x) : 1 - smoothstep(-40, -4, x)),
+        XF = -4; // where the fan begins
+      K.ink(BALLAST).slab(XF, 100, 0, BT, YB, -7.9, { skip: '-y' });
+      // the hump: a bank that carries one track up to its crest and down the steep side
+      const rings = [],
+        top = [];
+      for (let x = -100; x <= XF + 0.01; x += 6) {
+        const h = hump(x);
+        rings.push({
+          pts: [
+            [x, 0, ZH - 2.4 - 1.5 * h],
+            [x, BT + h, ZH - 1.9],
+            [x, BT + h, ZH + 1.9],
+            [x, 0, ZH + 2.4 + 1.5 * h],
+          ],
+        });
+        top.push([x, RT + h, ZH]);
+      }
+      K.ink(BALLAST).loft(rings, { caps: 'both', crease: 20 });
+      path(K, top);
+      // the fan: one track into two, four, eight, each time through a pair of curves
+      const lvl = (s, g) => ZH - (g - (2 ** s - 1) / 2) * 4.6 * (YN / 2 ** s);
+      for (let s = 1; s <= 3; s++)
+        for (let g = 0; g < 2 ** s; g++) {
+          const x0 = XF + (s - 1) * 34,
+            za = lvl(s - 1, g >> 1),
+            zb = lvl(s, g),
+            pts = [];
+          for (let i = 0; i <= 6; i++) pts.push([x0 + (i * 26) / 6, RT, za + (zb - za) * smoothstep(0, 6, i)]);
+          pts.push([x0 + 34, RT, zb]);
+          path(K, pts);
+        }
+      for (let k = 0; k < YN; k++) siding(K, XF + 102, 100, YZ(k), { bed: false });
+      // retarders: beams that grip the wheels — the master on the hump's slope, one on each of the four groups
+      const retarder = (x0, y0, x1, y1, z) => {
+        for (const s of [-1, 1])
+          for (const d of [-0.16, 0.16]) {
+            K.ink(YELLOW);
+            bar(K, [x0, y0 + 0.08, z + (s * G) / 2 + d], [x1, y1 + 0.08, z + (s * G) / 2 + d], 0.1, 0.16);
+          }
+        K.ink(0x55595c);
+        for (let i = 0; i < 4; i++) {
+          const t = (i + 0.5) / 4;
+          K.slab(
+            x0 + (x1 - x0) * t - 0.25,
+            x0 + (x1 - x0) * t + 0.25,
+            y0 + (y1 - y0) * t - 0.4,
+            y0 + (y1 - y0) * t - 0.05,
+            z - 1.7,
+            z + 1.7
+          );
+        }
+      };
+      retarder(-30, RT + hump(-30), -16, RT + hump(-16), ZH);
+      for (let g = 0; g < 4; g++) retarder(XF + 60.5, RT, XF + 67.5, RT, lvl(2, g));
+      // the tower that works them: a stalk of concrete, a cabin of glass all round under a flat roof
+      const tb = [-24, -18, -14.5, -8.5],
+        cb = [-25.6, -16.4, -16.1, -6.9];
+      walls(K, tb, 0, 13, 0xb9b7ae);
+      face(K, tb, 'f', () => {
+        door(K, 0, 0, 1.2, 2.3, { col: 0x55595c, leaves: 1 });
+        for (const y of [4, 7.5]) win(K, 0, y, 1.1, 1.4, { frame: WHITE });
+      });
+      K.ink(0x8f8d86).slab(cb[0], cb[1], 12.6, 13, cb[2], cb[3]);
+      walls(K, cb, 13, 14, 0xb9b7ae, '-y+y');
+      for (const f of 'flrb')
+        face(K, cb, f, w => K.pane(-w / 2 + 0.3, 14, w / 2 - 0.3, 16.2, { frame: DARK, fw: 0.1, mode: GLASS.room }));
+      walls(K, cb, 14, 16.3, 0x3a3c3e, '-y+y');
+      K.ink(0x6f7477).slab(cb[0] - 0.7, cb[1] + 0.7, 16.3, 16.6, cb[2] - 0.7, cb[3] + 0.7);
+      K.ink(STEEL, KIND.metal).cyl([-21, 16.6, -11.5], [-21, 21, -11.5], 0.05, 0.02, 4, false);
+      // the hump's signal at the crest, floodlights over the fan and the bowl
+      INFRA.post(K, -46, ZH + 4.6, 9.4);
+      INFRA.head(K, -46.16, 8.8, ZH + 4.6, 0.5, 1.5, [
+        { u: 0, v: 0.45, col: INFRA.COL.green, ch: INFRA.CH.green },
+        { u: 0, v: 0, col: INFRA.COL.yellow, ch: INFRA.CH.yellow },
+        { u: 0, v: -0.45, col: INFRA.COL.red, ch: INFRA.CH.red },
+      ]);
+      for (const x of [-70, -10, 45, 92]) mast(K, x, YB - 1.5, 0, 30, { lattice: true, n: 5 });
+      mast(K, 30, -6.9, 0, 24, { ry: Math.PI, n: 3 });
+      return { len: 200 };
+    },
+  });
+
+  /* ---------- the locomotive depot ---------- */
+  INFRA.def('depot-shed', {
+    group: 'depot',
+    title: 'Locomotive depot',
+    place: 'line',
+    variants: ['shed', 'round'],
+    len: 125,
+    budget: 12000,
+    clean: 0.5,
+    build(K, o) {
+      const slate = [0x4a4f55, 0.4, RIB.x, 0.5],
+        st = 0xc9b790;
+      if (o.variant === 'shed') {
+        // four roads into a long shed of brick under two roofs, a ventilator along each ridge; tall arched
+        // windows down its side; its workshop and the chimney of the boiler house at the far end
+        const b = [-12, 36, -33, -11.5],
+          TR = [-15, -20, -25, -30];
+        ground(K, -37.5, 37.5, -45, -FAR, 0x7d7a72);
+        for (const z of TR) siding(K, -37.5, -11.6, z, { bed: false, ties: 0x5a4a3c });
+        walls(K, b, 0, 9, BRICK);
+        band(K, b, 0, 0.9, st, 0.06);
+        band(K, b, 8.7, 0.3, st, 0.1);
+        for (const [z0, z1] of [
+          [-33, -22.25],
+          [-22.25, -11.5],
+        ]) {
+          const rb = [b[0], b[1], z0, z1];
+          roof(K, rb, 9, P.gable(3.4), slate, { gable: true, ridge: 'x', wall: BRICK, ov: 0.3, ovg: 0.05 });
+          hall(K, [b[0] + 3, b[1] - 3, (z0 + z1) / 2 - 1.1, (z0 + z1) / 2 + 1.1], 11.6, 12.9, 0x55595c, {
+            rh: 0.7,
+            roof: 0x4a4f55,
+            ov: 0.25,
+          });
+        }
+        face(K, b, 'f', w => {
+          B.row(-w / 2 + 1, w / 2 - 1, 8, x => {
+            win(K, x, 1.6, 2.6, 5.6, { arch: 'round', frame: st, fw: 0.2, bars: [3, 5], barCol: 0x3a3c3e });
+            K.ink(st).slab(x - 3 + 0.02, x - 3 + 0.6, 0.9, 8.7, 0, 0.14);
+          });
+          K.ink(st).slab(w / 2 - 0.62, w / 2 - 0.02, 0.9, 8.7, 0, 0.14);
+        });
+        face(K, b, 'l', w => {
+          for (const z of TR)
+            door(K, z - (b[2] + b[3]) / 2, 0.5, 4.2, 6, {
+              arch: 'round',
+              col: 0x3f5a4a,
+              frame: st,
+              fw: 0.25,
+              fan: 2.1,
+            });
+          K.ink(st)
+            .circ(-w / 4, 10.3, 0.9, 0.03, 12)
+            .circ(w / 4, 10.3, 0.9, 0.03, 12);
+        });
+        hall(K, [20, 37.3, -44, -33], 0, 5.5, BRICK, { roof: slate, rh: 2.4, base: st, bh: 0.7 });
+        face(K, [20, 37.3, -44, -33], 'r', w =>
+          B.row(-w / 2 + 1, w / 2 - 1, 3, x => win(K, x, 1.5, 1.5, 2.6, { arch: 'segment', frame: st, bars: [2, 3] }))
+        );
+        B.turned(
+          K,
+          14,
+          -39,
+          0,
+          [
+            [1.7, 0],
+            [1.5, 3],
+            [0.95, 24],
+            [1.1, 24.4],
+            [1.1, 25],
+          ],
+          8,
+          BRICK,
+          { caps: 'both' }
+        );
+        K.ink(0x1c1d1f, KIND.dark).cyl([14, 25, -39], [14, 25.05, -39], 0.8, 0.8, 8, true);
+        mast(K, -30, -35, 0, 18, { n: 3 });
+        return { len: 75 };
+      }
+      // a roundhouse: nine stalls in an arc behind the turntable, a door to each from the table, the roof falling
+      // away from a high front wall; smoke jacks over the stalls
+      const C = [0, -26],
+        R0 = 13.4,
+        R1 = 30,
+        R2 = 52,
+        N = 9,
+        A0 = (200 * Math.PI) / 180,
+        DA = ((140 / N) * Math.PI) / 180,
+        H1 = 9,
+        H2 = 6.5;
+      ground(K, -62.5, 62.5, -80, -FAR, 0x7d7a72);
+      siding(K, -62.5, -R0, C[1], { bed: false });
+      for (let i = 0; i < N; i++) {
+        const a = A0 + (i + 0.5) * DA,
+          t = Math.tan(DA / 2);
+        // (a stall's own frame: x out from the table's middle, z across)
+        K.at(K.frame(C[0], 0, C[1], -a), () => {
+          path(
+            K,
+            [
+              [R0, RT, 0],
+              [R1 + 0.6, RT, 0],
+            ],
+            Math.abs(Math.cos(a)) >= Math.abs(Math.sin(a)) ? RIB.x : RIB.z
+          );
+          const w1 = R1 * t,
+            w2 = R2 * t;
+          // the front wall with its door, the back wall, the roof
+          K.ribs(BRICK[0], 0.25, RIB.y, 0.4);
+          K.slab(R1, R1 + 0.5, 0, H1, -w1, -2.3, { skip: '-y' }).slab(R1, R1 + 0.5, 0, H1, 2.3, w1, { skip: '-y' });
+          K.slab(R1, R1 + 0.5, 6, H1, -2.3, 2.3);
+          K.quadO([R2, 0, -w2], [R2, 0, w2], [R2, H2, w2], [R2, H2, -w2], [1, 0, 0]);
+          K.ink(st).slab(R1 - 0.08, R1 + 0.58, H1, H1 + 0.3, -w1, w1);
+          if (i % 3 === 1)
+            K.ink(0x1b1a19, KIND.dark).quadO(
+              [R1 + 0.4, 0.2, -2.3],
+              [R1 + 0.4, 0.2, 2.3],
+              [R1 + 0.4, 6, 2.3],
+              [R1 + 0.4, 6, -2.3],
+              [-1, 0, 0]
+            );
+          else {
+            K.ink(0x3f5a4a).quadO(
+              [R1 + 0.1, 0.2, -2.3],
+              [R1 + 0.1, 0.2, 2.3],
+              [R1 + 0.1, 6, 2.3],
+              [R1 + 0.1, 6, -2.3],
+              [-1, 0, 0]
+            );
+            K.glass(GLASS.room, 3.8).quadO(
+              [R1 + 0.08, 3.8, -1.9],
+              [R1 + 0.08, 3.8, 1.9],
+              [R1 + 0.08, 5.4, 1.9],
+              [R1 + 0.08, 5.4, -1.9],
+              [-1, 0, 0]
+            );
+            K.ink(0x2c4034).slab(R1 + 0.02, R1 + 0.1, 0.2, 6, -0.05, 0.05);
+          }
+          K.ribs(0x4a4f55, 0.5, RIB.y, 0.3).quadO(
+            [R1 + 0.5, H1 - 0.3, -w1],
+            [R1 + 0.5, H1 - 0.3, w1],
+            [R2, H2, w2],
+            [R2, H2, -w2],
+            [0, 1, 0]
+          );
+          K.ink(0x3a3c3e).slab(R1 + 5, R1 + 6.2, H1 - 1.2, H1 + 1.6, -0.6, 0.6, { t: [0.15, 0.15] });
+          // the arc's two ends are walls
+          for (const [e, s] of [
+            [0, -1],
+            [N - 1, 1],
+          ])
+            if (i === e)
+              K.ribs(BRICK[0], 0.25, RIB.y, 0.4).quadO(
+                [R1, 0, s * w1],
+                [R2, 0, s * w2],
+                [R2, H2, s * w2],
+                [R1 + 0.5, H1 - 0.3, s * w1],
+                [0, 0, s]
+              );
+        });
+      }
+      // the turntable: a pit's rim and floor, the bridge that turns on its middle, a cabin at one end
+      B.turned(
+        K,
+        C[0],
+        C[1],
+        0,
+        [
+          [R0 + 0.5, 0],
+          [R0 + 0.5, 0.5],
+          [R0, 0.5],
+          [R0, 0.14],
+          [0, 0.14],
+        ],
+        28,
+        0x8f8d86,
+        { caps: 'none' }
+      );
+      K.ink(0x4a4744).cyl([C[0], 0.14, C[1]], [C[0], 0.16, C[1]], R0 - 0.02, R0 - 0.02, 28, true);
+      const table = K.bone('table', [C[0], 0, C[1]]);
+      K.rig(table, () =>
+        K.at(K.frame(C[0], 0, C[1]), () => {
+          K.ink(0x5a4a3c).slab(-R0 + 0.15, R0 - 0.15, 0.5, RT - 0.14, -1.7, 1.7);
+          K.ink(RAIL, KIND.metal);
+          for (const s of [-1, 1])
+            K.slab(-R0 + 0.15, R0 - 0.15, RT - 0.14, RT, (s * G) / 2 - 0.0375, (s * G) / 2 + 0.0375, { skip: '-y' });
+          K.sym(() => {
+            K.ink(0x3a3c3e).prism(
+              [
+                [0.3, 1.7],
+                [0.3, 1.95],
+                [RT + 0.9, 1.95],
+                [RT + 0.9, 1.7],
+              ],
+              -R0 + 0.3,
+              R0 - 0.3
+            );
+          });
+          K.ink(YELLOW).slab(R0 - 3.4, R0 - 1.2, RT, RT + 2.5, 1.95, 3.6);
+          K.at([0, 0, 3.6], () => K.pane(R0 - 3.1, RT + 1.2, R0 - 1.5, RT + 2.2, { frame: DARK, mode: GLASS.room }));
+          K.ink(0x6f7477).slab(R0 - 3.6, R0 - 1, RT + 2.5, RT + 2.62, 1.8, 3.8);
+        })
+      );
+      mast(K, -40, -50, 0, 22, { lattice: true, n: 4, ry: 0.5 });
+      mast(K, 40, -14, 0, 18, { n: 3, ry: Math.PI });
+      return {
+        len: 125,
+        pose(bones, st) {
+          bones[table].ry = st.turn ?? 0.35 + 0.5 * Math.sin((st.t || 0) * 0.12);
+        },
+      };
+    },
+  });
+
+  /* the fuelling point: two tanks in a bund, the pump house, columns with their hoses by the track, and the sand
+     tower — a bin on a tower of iron, a pipe down to each side */
+  INFRA.def('depot-fuel', {
+    group: 'depot',
+    title: 'Fuelling point and sand tower',
+    place: 'side',
+    z: 9,
+    len: 36,
+    budget: 3500,
+    clean: 0.6,
+    build(K) {
+      ground(K, -18, 18, -13, 2.4, CONC);
+      K.ink(0x8f8d86);
+      for (const [x0, x1, z0, z1] of [
+        [-17, -1, -12.6, -12.3],
+        [-17, -1, -4.9, -4.6],
+        [-17.15, -16.85, -12.6, -4.6],
+        [-1.15, -0.85, -12.6, -4.6],
+      ])
+        K.slab(x0, x1, 0.1, 1.0, z0, z1, { skip: '-y' });
+      for (const [z, col] of [
+        [-10.6, 0xd9d6cc],
+        [-6.9, 0xb9bdbd],
+      ]) {
+        K.at([-9, 2.5, z], () =>
+          K.ink(col).lathe(
+            [
+              [-6.2, 0],
+              [-6, 1.1],
+              [-5.5, 1.5],
+              [5.5, 1.5],
+              [6, 1.1],
+              [6.2, 0],
+            ],
+            12
+          )
+        );
+        K.ink(CONC);
+        for (const x of [-13, -5]) K.slab(x - 0.3, x + 0.3, 0.1, 1.9, z - 1.3, z + 1.3, { skip: '-y' });
+      }
+      K.ink(STEEL, KIND.metal).tube(
+        [
+          [-9, 4, -6.9],
+          [-9, 4.5, -6.9],
+          [-9, 4.5, -3.6],
+          [-9, 0.5, -3.6],
+          [-9, 0.5, 0.9],
+        ],
+        0.07,
+        5
+      );
+      hall(K, [1, 6, -11, -6.5], 0.1, 3, 0xb9b7ae, { rh: 1.1, roof: 0x6a3f2c });
+      face(K, [1, 6, -11, -6.5], 'f', () => {
+        door(K, -1.2, 0.1, 1, 2.1, { col: 0x55595c, leaves: 1 });
+        win(K, 1, 1.1, 1.2, 1.1, { frame: WHITE });
+      });
+      // the columns: a post, a reel, a hose hanging from its arm
+      for (const x of [-13, -9, -5]) {
+        K.ink(0xb23b2a).slab(x - 0.3, x + 0.3, 0.1, 1.7, 0.6, 1.2);
+        K.ink(STEEL, KIND.metal).cyl([x, 1.7, 0.9], [x, 3.6, 0.9], 0.06, 0.06, 5, false);
+        bar(K, [x, 3.5, 0.9], [x, 3.7, 2.2], 0.07, 0.07);
+        K.ink(0x1c1d1f, KIND.dark).tube(
+          [
+            [x, 3.7, 2.2],
+            [x + 0.1, 1.5, 2.25],
+            [x + 0.3, 1.2, 1.9],
+            [x + 0.3, 1.6, 1.3],
+          ],
+          0.035,
+          4
+        );
+      }
+      // the sand tower
+      K.ink(0x9aa0a4, KIND.metal);
+      lattice(K, 12, -1.2, 0.1, 10.5, 2.6, 2.6, 4, 0.06);
+      B.turned(
+        K,
+        12,
+        -1.2,
+        8,
+        [
+          [0.3, 0],
+          [1.7, 2],
+          [1.7, 6],
+          [0.2, 6.9],
+        ],
+        10,
+        0xc9c5ba,
+        { caps: 'none' }
+      );
+      K.ink(STEEL, KIND.metal);
+      for (const s of [-1, 1])
+        K.tube(
+          [
+            [12, 8.3, -1.2],
+            [12 + s * 0.4, 6.6, 1.4],
+            [12 + s * 0.6, 5.9, 2.3],
+          ],
+          0.06,
+          5
+        );
+      K.at(K.frame(12, 0, 0.12), () => PARTS.ladder(K, -0.2, 0.2, 0.3, 10.4, 30, 0.02, 0.016));
+      mast(K, 16, -11, 0, 14, { n: 3 });
+      return { len: 36 };
+    },
+  });
+
+  /* a water tower: of brick with a boarded tank house, a tank of staves on timber legs with its spout, a steel
+     tank with a round belly on legs of iron, a mushroom of concrete */
+  INFRA.def('depot-water', {
+    group: 'depot',
+    title: 'Water tower',
+    place: 'side',
+    z: 11,
+    variants: ['brick', 'wood', 'steel', 'concrete'],
+    len: 12,
+    budget: 2600,
+    clean: 0.8,
+    build(K, o) {
+      const v = o.variant;
+      if (v === 'brick') {
+        B.turned(
+          K,
+          0,
+          0,
+          0,
+          [
+            [3.5, 0],
+            [3.5, 0.8],
+            [3.3, 0.8],
+            [3.3, 11],
+          ],
+          8,
+          BRICK,
+          { facet: true, caps: 'none' }
+        );
+        B.turned(
+          K,
+          0,
+          0,
+          11,
+          [
+            [3.3, 0],
+            [4.3, 0.9],
+            [4.3, 6],
+          ],
+          8,
+          [0x6a5a48, 0.22, RIB.y, 0.6],
+          { facet: true, caps: 'none' }
+        );
+        B.turned(K, 0, 0, 17, P.cone(4.9, 3.2), 8, [0x4a4f55, 0.4, RIB.y, 0.4], { facet: true });
+        K.ink(STEEL, KIND.metal).cyl([0, 20.1, 0], [0, 21.4, 0], 0.05, 0.01, 4, false);
+        K.at(K.frame(0, 0, 3.05), () => {
+          door(K, 0, 0.14, 1.2, 2.4, { arch: 'segment', col: 0x5a4634, frame: 0xc9b790, leaves: 1, off: 0.2 });
+          for (const y of [4.6, 8]) win(K, 0, y, 0.8, 1.5, { arch: 'round', frame: 0xc9b790 });
+        });
+        K.at(K.frame(0, 0, 3.975), () => win(K, 0, 13.4, 1, 1.2, { frame: WHITE }));
+      } else if (v === 'wood') {
+        K.ink(0x5a4634);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU + 0.39;
+          K.ink(0x8a8a84).box(3.3 * Math.cos(a), 0.15, 3.3 * Math.sin(a), 0.7, 0.3, 0.7, { skip: '-y' });
+          K.ink(0x5a4634);
+          K.cyl(
+            [3.3 * Math.cos(a), 0.2, 3.3 * Math.sin(a)],
+            [2.7 * Math.cos(a), 7, 2.7 * Math.sin(a)],
+            0.17,
+            0.15,
+            5,
+            false
+          );
+          const a2 = ((i + 1) / 8) * TAU + 0.39;
+          K.cyl(
+            [3.2 * Math.cos(a), 1, 3.2 * Math.sin(a)],
+            [2.8 * Math.cos(a2), 6, 2.8 * Math.sin(a2)],
+            0.07,
+            0.07,
+            4,
+            false
+          );
+        }
+        K.slab(-3.3, 3.3, 7, 7.35, -3.3, 3.3);
+        K.ribs(0x7a5a40, 0.75, RIB.y, 0.55).cyl([0, 7.35, 0], [0, 12.6, 0], 3.2, 3.05, 14, false);
+        B.turned(K, 0, 0, 12.6, P.cone(3.5, 1.9), 14, 0x4a4541);
+        K.ink(STEEL, KIND.metal).cyl([0, 14.4, 0], [0, 15.2, 0], 0.05, 0.01, 4, false);
+        // the spout, let down toward the track; its counterweight
+        K.ink(0x3a3c3e, KIND.metal).cyl([0, 8, 3.1], [0, 5.6, 6.2], 0.22, 0.16, 7, true);
+        K.cyl([0, 9.6, 3.1], [0, 6.2, 6], 0.02, 0.02, 3, false);
+        K.at(K.frame(0, 0, 3.4), () => PARTS.ladder(K, 0.8, 1.2, 0.2, 12.4, 30, 0.02, 0.016));
+      } else if (v === 'steel') {
+        K.ink(0x7c8789);
+        for (const [sx, sz] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ]) {
+          K.cyl([sx * 3.6, 0.2, sz * 3.6], [sx * 2.5, 15.5, sz * 2.5], 0.2, 0.16, 6, false);
+          K.ink(0x8a8a84).slab(sx * 3.6 - 0.5, sx * 3.6 + 0.5, 0, 0.3, sz * 3.6 - 0.5, sz * 3.6 + 0.5, { skip: '-y' });
+          K.ink(0x7c8789);
+        }
+        const leg = (sx, sz, y) => [sx * (3.6 - (1.1 * y) / 15.5), y, sz * (3.6 - (1.1 * y) / 15.5)];
+        for (let k = 0; k < 3; k++)
+          for (const [a, b2] of [
+            [
+              [-1, 1],
+              [1, 1],
+            ],
+            [
+              [1, 1],
+              [1, -1],
+            ],
+            [
+              [1, -1],
+              [-1, -1],
+            ],
+            [
+              [-1, -1],
+              [-1, 1],
+            ],
+          ]) {
+            K.cyl(leg(...a, k * 5 + 0.4), leg(...b2, k * 5 + 5), 0.05, 0.05, 3, false);
+            K.cyl(leg(...b2, k * 5 + 0.4), leg(...a, k * 5 + 5), 0.05, 0.05, 3, false);
+            K.cyl(leg(...a, k * 5 + 5), leg(...b2, k * 5 + 5), 0.06, 0.06, 3, false);
+          }
+        K.cyl([0, 0, 0], [0, 13.5, 0], 0.5, 0.5, 8, false);
+        B.turned(
+          K,
+          0,
+          0,
+          13,
+          [
+            [0.5, 0],
+            [2.3, 0.7],
+            [3.5, 2],
+            [3.9, 3.6],
+            [3.9, 8.6],
+          ],
+          14,
+          [0x7c8789, 1.25, RIB.y, 0.2],
+          { caps: 'none' }
+        );
+        B.turned(K, 0, 0, 21.6, P.cone(4.1, 1.5), 14, 0x6a7577);
+        K.ink(0x55595c);
+        K.tube(
+          Array.from({ length: 15 }, (_, i) => [4.6 * Math.cos((i / 14) * TAU), 17.6, 4.6 * Math.sin((i / 14) * TAU)]),
+          0.04,
+          4
+        );
+        K.at(K.frame(0, 0, 4.05), () => PARTS.ladder(K, -0.2, 0.2, 16.6, 21.6, 14, 0.02, 0.016));
+      } else {
+        B.turned(
+          K,
+          0,
+          0,
+          0,
+          [
+            [2.3, 0],
+            [1.8, 2],
+            [1.7, 14],
+            [5.6, 18.5],
+            [5.8, 19],
+            [5.8, 22.4],
+            [5.5, 22.8],
+            [0, 23.6],
+          ],
+          16,
+          0xc9c7be,
+          { caps: 'none' }
+        );
+        K.ink(0x8f8d86);
+        for (const y of [19.2, 22.2])
+          K.tube(
+            Array.from({ length: 17 }, (_, i) => [5.84 * Math.cos((i / 16) * TAU), y, 5.84 * Math.sin((i / 16) * TAU)]),
+            0.05,
+            4
+          );
+        K.at(K.frame(0, 0, 2.05), () => door(K, 0, 0, 1, 2.1, { col: 0x55595c, leaves: 1, off: 0.2 }));
+        K.ink(STEEL, KIND.metal).cyl([0, 23.6, 0], [0, 26, 0], 0.05, 0.02, 4, false);
+      }
+      return { len: 12 };
+    },
+  });
+
+  /* the yard's office: a block of two storeys by the style's rule, its door in the middle, a board over it */
+  INFRA.def('yard-office', {
+    group: 'depot',
+    title: 'Railway office',
+    place: 'side',
+    z: 8,
+    variants: STYLES,
+    len: 22,
+    budget: 3500,
+    clean: 0.8,
+    build(K, o) {
+      const S = STYLE[o.variant],
+        b = [-8, 8, -9.5, 0],
+        mid = n => Math.floor(n / 2);
+      K.ink(0x8a8a84).slab(-8.3, 8.3, 0, 0.2, -9.8, 1.6, { skip: '-y' });
+      B.block(K, S, b, 2, { y0: 0.2, door: (i, n) => i === mid(n) });
+      face(K, b, 'f', () =>
+        B.board(K, 0, (S.rule.ground ?? S.rule.storey) - 0.25, 3.4, 0.5, S.sign[0], S.sign[1], 0.1)
+      );
+      B.lamp(K, -9.6, 0.8, 0, S.lamp);
+      B.bench(K, 4.5, 0.9, 0.2);
+      return { len: 22 };
+    },
+  });
+
+  INFRA.def('yard-mast', {
+    group: 'depot',
+    title: 'Floodlight mast',
+    place: 'side',
+    z: 7,
+    variants: ['pole', 'lattice'],
+    len: 4,
+    budget: 900,
+    clean: 1,
+    build(K, o) {
+      K.ink(0x8a8a84).slab(-0.8, 0.8, 0, 0.3, -0.8, 0.8, { skip: '-y' });
+      mast(K, 0, 0, 0.3, o.variant === 'lattice' ? 30 : 20, { lattice: o.variant === 'lattice', n: 5 });
+      return { len: 4 };
+    },
+  });
+
+  return {
+    ground,
+    siding,
+    buffer,
+    path,
+    mast,
+    hall,
+    tank,
+    bent,
+    gallery,
+    lorry,
+    pile,
+    fence,
+    sh,
+    FAR,
+    PAVE,
+    CONC,
+    STEEL,
+    DARK,
+    WHITE,
+    YELLOW,
+    BRICK,
+    GLOW,
+  };
+})();

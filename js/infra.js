@@ -13,7 +13,9 @@
    A definition: { group, title, place, variants?: [keys], liveries?, budget, len (m along the line), build(K, o) →
    meta }; meta: { len?, pose?(bones, st), lamps?(st) → [a, b, c, d] }. A thing made: { mesh, set(st), tick(dt, st) };
    `st`: { aspect: 'clear' | 'caution' | 'stop' | 'double' | 'off' (signals), open: 0–1 (points thrown; a level
-   crossing open to the road), t (s, for what flashes), depth, pier, seat (bridges: js/infra-bridge.js) }.
+   crossing open to the road; a border's barrier lifted), t (s, for what flashes), depth, pier, seat (bridges:
+   js/infra-bridge.js), crowd, canopy, end (stations), work, lift, turn (railway places: js/place.js) }.
+   `join`: units with the same key stand end to end; `ends`: a unit is told where its row ends (`st.end`).
    `over`: how far a thing may reach beyond its length (a pier under a span's end), `under`: how far below the ground
    (a bridge), `depth` and `seat`: see the bridges; `clean` 0–1: how little of the line's dust lies on it low down
    (the kit dusts what is near the rails: right for a sleeper, wrong for a pier or a road).

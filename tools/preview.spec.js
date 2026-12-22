@@ -432,6 +432,103 @@ const MODELS = [
     name: 'station-big-high',
     q: 'm=eur-electric,eur-coach,eur-coach,eur-coach&mx=-50&i=station-big-hall:northern,station-big:northern,station-big-hall:northern&az=86&el=40&d=330&look=0,2,-24&hour=14',
   },
+  // the railway places: -g "place-"
+  { name: 'place-hump', q: 'm=none&i=yard-hump,yard-tracks,yard-tracks&az=66&el=20&d=300&look=10,2,-22&hour=11' },
+  { name: 'place-hump-low', q: 'm=none&i=yard-hump,yard-tracks&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
+  { name: 'place-hump-night', q: 'm=none&i=yard-hump,yard-tracks&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
+  { name: 'place-depot-shed', q: 'm=none&i=depot-shed:shed&az=52&el=14&d=150&look=0,6,-22&hour=10' },
+  { name: 'place-depot-round', q: 'm=none&i=depot-shed:round&az=72&el=24&d=230&look=0,3,-36&hour=11' },
+  { name: 'place-depot-round-low', q: 'm=none&i=depot-shed:round&az=84&el=7&d=200&look=0,6,-20&hour=15' },
+  {
+    name: 'place-depot-side',
+    q: 'm=none&i=depot-water:*,depot-fuel,yard-mast:*&az=70&el=9&d=120&look=0,9,-10&hour=10&gap=6',
+  },
+  {
+    name: 'place-container',
+    q: 'm=am-road,am-well,am-well:c40x2,am-well:c40,am-well:none,am-well&mx=-55&i=freight-container&az=62&el=16&d=260&look=0,8,-14&hour=11&work=0.4',
+  },
+  {
+    name: 'place-container-low',
+    q: 'm=sov-freight-diesel,sov-flat:c40,sov-flat:c20x2,sov-flat:none,sov-flat:c40&mx=-60&i=freight-container@blue&az=84&el=6&d=200&look=0,9,0&hour=16&work=0.58',
+  },
+  {
+    name: 'place-container-high',
+    q: 'm=eur-flat,eur-flat,eur-flat,eur-flat&mx=-40&i=freight-container@red&az=88&el=36&d=260&look=0,2,-12&hour=13&work=0.6',
+  },
+  {
+    name: 'place-grain',
+    q: 'm=none&i=freight-grain:silo,freight-grain:wood,freight-grain:bins@green&az=70&el=12&d=470&look=0,12,-14&hour=11&gap=0',
+  },
+  {
+    name: 'place-grain-train',
+    q: 'm=am-switcher,am-hopper,am-hopper,am-hopper&mx=-28&i=freight-grain:wood&az=58&el=10&d=150&look=0,8,-6&hour=16&work=0.5',
+  },
+  {
+    name: 'place-coal',
+    q: 'm=none&i=freight-coal:silo,freight-coal:tipple@ore&az=68&el=14&d=380&look=0,10,-18&hour=11&gap=0',
+  },
+  {
+    name: 'place-coal-train',
+    q: 'm=sov-freight-electric,sov-gondola,sov-gondola,sov-gondola:none,sov-gondola:none&mx=-52&i=freight-coal:silo&az=74&el=9&d=180&look=0,9,-4&hour=15&work=0.5',
+  },
+  {
+    name: 'place-oil',
+    q: 'm=eur-diesel,eur-tank,eur-tank,eur-tank,eur-tank&mx=-45&i=freight-oil&az=62&el=15&d=250&look=0,5,-14&hour=11&work=0.5',
+  },
+  {
+    name: 'place-oil-close',
+    q: 'm=sov-tank,sov-tank,sov-tank&mx=-18&i=freight-oil@silver&az=66&el=10&d=70&look=0,4,0&hour=15&work=0.5',
+  },
+  {
+    name: 'place-timber',
+    q: 'm=am-switcher,am-logs,am-logs:none,am-centerbeam&mx=-36&i=freight-timber&az=62&el=16&d=250&look=0,4,-16&hour=11&work=0.5',
+  },
+  {
+    name: 'place-cars',
+    q: 'm=eur-shunter,eur-carrier,eur-carrier:none&mx=-40&i=freight-cars&az=62&el=18&d=250&look=0,2,-18&hour=11',
+  },
+  {
+    name: 'place-goods',
+    q: 'm=none&i=freight-goods:brick,freight-goods:wood@ochre&az=66&el=12&d=320&look=0,5,-10&hour=11&gap=0',
+  },
+  {
+    name: 'place-goods-b',
+    q: 'm=none&i=freight-goods:modern@green,freight-goods:yard&az=66&el=14&d=320&look=0,5,-14&hour=11&gap=0&work=0.4',
+  },
+  {
+    name: 'place-goods-train',
+    q: 'm=sov-shunter,sov-boxcar,sov-boxcar,sov-boxcar&mx=-34&i=freight-goods:brick&az=60&el=9&d=130&look=-6,4,-4&hour=16&doors=1',
+  },
+  {
+    name: 'place-freight-night',
+    q: 'm=none&i=freight-container,freight-oil&az=66&el=14&d=380&look=0,8,-14&hour=22.6&gap=0',
+  },
+  {
+    name: 'place-border',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper&mx=-70&i=border-post&az=62&el=14&d=230&look=0,4,-10&hour=11&open=0',
+  },
+  {
+    name: 'place-border-low',
+    q: 'm=eur-electric,eur-coach,eur-coach&mx=-62&i=border-post@de-nl&az=82&el=6&d=170&look=6,6,0&hour=16&open=1',
+  },
+  { name: 'place-border-night', q: 'm=none&i=border-post@at-hu&az=66&el=12&d=220&look=0,5,-10&hour=22.6' },
+  {
+    name: 'place-gauge',
+    q: 'm=sov-sleeper,sov-sleeper,sov-sleeper&mx=-37&i=gauge-shed:jacks&az=64&el=14&d=220&look=0,5,-2&hour=11&lift=1',
+  },
+  {
+    name: 'place-gauge-high',
+    q: 'm=sov-sleeper,sov-sleeper,sov-sleeper&mx=-37&i=gauge-shed:jacks,gauge-shed:jacks&az=84&el=36&d=300&look=0,2,-4&hour=13&lift=0.5',
+  },
+  {
+    name: 'place-gauge-close',
+    q: 'm=sov-sleeper&mx=-12&i=gauge-shed:jacks&az=50&el=8&d=46&look=0,3,2&hour=15&lift=1',
+  },
+  {
+    name: 'place-gauge-changer',
+    q: 'm=eur-electric,eur-coach,eur-coach&mx=-20&i=gauge-shed:changer&az=60&el=12&d=140&look=0,4,0&hour=11',
+  },
+  { name: 'place-offices', q: 'm=none&i=yard-office:*&az=74&el=10&d=230&look=0,5,-10&hour=14&gap=4' },
   // the Indian theme: -g "ind-"
   { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
   { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },

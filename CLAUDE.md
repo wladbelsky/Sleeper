@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -69,6 +69,9 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/station-big.js` | the great stations: `station-big` (1–5M: eight tracks, 100 m) and `station-hub` (> 5M: twelve, 125 m) — the platforms, their roof by `STYLE[k].shed` (`arch`: a vault of iron and glass, two over a hub; `slab`: one flat roof on tall columns; `canopies`), subways, and the building (`GRAND`: the style's blocks grown, a tower in stages, a campanile, a great dome, minarets) — and `station-big-hall` / `station-hub-hall` (25 m of platforms under the roof); `st.end` 'w' / 'e' closes a vault's end with a screen |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
+| `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard (`yard-hump`: the hump, the fan of one track into eight, retarders, the tower; `yard-tracks`: 50 m of the bowl; they join), the locomotive depot (`depot-shed`: a straight shed of four roads, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
+| `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
+| `js/place-border.js` | `border-post` (the customs house, inspection platforms and gantry, a barrier across both tracks, the two flags — stand-ins of three bands in the livery's colours until stage 5 —, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, spare bogies; `changer`: the small shed of variable-gauge trains) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise and high poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
@@ -81,7 +84,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=16`.
+  (WE's CEF caches aggressively). Current: `v=17`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -200,6 +203,16 @@ Reply to the user in Russian; code, docs and commits stay English.
     the line's two tracks: our train stands before it in the open — a roof over it would hide it as the camera
     rises. A station's building has windows toward the tracks and at its ends only: its back is never seen. A window of a building is `GLASS.room` (lit by night by its own chance, nobody in it —
     the saloon's glass draws passengers). A new look of roof is a profile for `BUILD.roof`, not a new function.
+  - **A railway place** (js/place*.js) is `place: 'line'` like a station: our train on the near track, the place's
+    own ground beyond the far track from `PLACE.FAR`. What loads the train **reaches over the line from the far
+    side** (a crane's cantilever, a spout, a loader's boom) or stands over it on slim legs (the oil rack's bents,
+    a coal silo): nothing wide may stand before the train, and a roof over it is cut open (the gauge hall: the
+    far wall and the far half of the roof, the rest in frames). What moves is written **out of a vehicle's room**
+    and comes into it by its bone (a barrier is written lifted, a jack's arm drawn back, a spout short): the test
+    of the line's clearance reads the template as written. `st.work`: a loading cycle (whole part: which cycle,
+    fraction: where in it; not given: at rest); `st.lift` 0–1 the jacks; `st.open` the barrier; `st.turn` the
+    turntable. Units that join say `join: '<key>'` (the yard, the gauge hall). A thing that leans (a leg, a brace)
+    starts on a pad above the ground, or its corner dips under it. The land gives way to a place as to a station.
   - **The land gives way to a station** (the user, 2026-12: trees stood in a station in a review sheet): where a
     station, its further tracks and its building stand, the wallpaper's land has no trees, poles or anything else
     of its own, and is level (stage 4 places stations: clear the footprint — a city's station reaches 40 m behind
@@ -277,7 +290,8 @@ what was done, and what comes next — and wait for their word before the next s
    (`MODELS.md` §6). 2.5 **part 1 ✅**: the building kit, the ten styles, the station of a town in each; **part 2 ✅**: the styles' rules and
    the block generator, the station of a city in each (three platforms, four tracks, canopies, footbridges and
    subways, people); **part 3 ✅**: the great stations — of a big city and of a metropolis — under vaults, flat roofs
-   or canopies.
+   or canopies; **part 4 ✅**: the railway places — seven freight terminals, the marshalling yard, the depot, the
+   border post, the gauge-change shed (2.5 done).
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

@@ -434,3 +434,101 @@ test('a great station: the roof’s ends are closed where its row of units ends,
   expect(r[3].screens).toEqual([]);
   expect(r[1].tris).toBeGreaterThan(4000);
 });
+
+test('the railway places: every cargo has its terminal, what loads moves with the work, the border and the jacks', async ({
+  wp,
+}) => {
+  await wp.boot({
+    page: 'models.html',
+    query:
+      'm=none&i=freight-container,freight-grain:silo,freight-oil,freight-goods:yard,border-post,gauge-shed:jacks,gauge-shed:jacks,yard-hump,yard-tracks,depot-shed:round&work=0&lift=0&open=0&turn=0',
+  });
+  const r = await wp.eval(() => {
+    const [crane, grain, oil, yard, border, g1, g2, hump, bowl, round] = SHOW.things,
+      bone = (t, name) => t.mesh.userData.bones[t.mesh.userData.tpl.bones.findIndex(b => b.name === name)],
+      snap = () => ({
+        box: bone(crane, 'box').sx,
+        top: bone(crane, 'top').sx,
+        trolley: bone(crane, 'trolley').z,
+        craneX: bone(crane, 'crane').x,
+        hoist: bone(crane, 'hoist').y,
+        rope: bone(crane, 'rope').sy,
+        spout: bone(grain, 'spout').sy,
+        arms: bone(oil, 'arms').rx,
+        hook: bone(yard, 'hook').y,
+        load: bone(yard, 'load').sx,
+        boom: bone(border, 'boom').rx,
+        lamps: border.mesh.userData.kitL.toArray(),
+        flag: bone(border, 'flag0').ry,
+        near: [bone(g1, 'near').y, bone(g1, 'near').sz, bone(g1, 'mid').y],
+        ends: [g1, g2].map(t => [bone(t, 'endW').sx, bone(t, 'endE').sx]),
+        table: bone(round, 'table').ry,
+      }),
+      out = { rest: snap() };
+    SHOW.work = 0.2;
+    __t.sim(0.1);
+    out.lifting = snap();
+    SHOW.work = 2.5;
+    SHOW.lift = 1;
+    SHOW.open = 1;
+    __t.sim(3);
+    out.over = snap();
+    SHOW.work = 2.64;
+    __t.sim(0.1);
+    out.down = snap();
+    out.groups = {};
+    for (const n of INFRA.names()) {
+      const g = INFRA.DEFS[n].group;
+      if (['freight', 'yard', 'depot', 'border'].includes(g)) (out.groups[g] = out.groups[g] || []).push(n);
+    }
+    // the yard's units and the hall's stand end to end
+    out.joined = [
+      [hump, bowl],
+      [g1, g2],
+    ].map(([a, b]) => b.mesh.position.x - b.len / 2 - (a.mesh.position.x + a.len / 2));
+    out.offices = INFRA.DEFS['yard-office'].variants.length;
+    return out;
+  });
+  expect(r.groups.freight.sort()).toEqual(
+    ['container', 'grain', 'coal', 'oil', 'timber', 'cars', 'goods'].map(k => 'freight-' + k).sort()
+  );
+  expect(r.groups.yard.length).toBe(2);
+  expect(r.groups.depot.length).toBe(5);
+  expect(r.groups.border.sort()).toEqual(['border-post', 'gauge-shed']);
+  expect(r.offices).toBe(10);
+  for (const d of r.joined) expect(Math.abs(d)).toBeLessThan(0.01);
+  // at rest: the container on its stack, nothing let down, the barrier across the line and its lamp red
+  expect([r.rest.box, r.rest.top, r.rest.trolley, r.rest.hoist]).toEqual([0, 1, 0, -0]);
+  expect(r.rest.spout).toBe(1);
+  expect(r.rest.arms).toBe(0);
+  expect(r.rest.boom).toBeCloseTo(Math.PI / 2, 5);
+  expect(r.rest.lamps[2]).toBe(1);
+  expect(r.rest.near).toEqual([0, 1, 0]);
+  // taken off the stack: it hangs from the spreader, which is on its way up; the spouts and the arms are down
+  expect([r.lifting.box, r.lifting.top]).toEqual([1, 0]);
+  expect(r.lifting.hoist).toBeLessThan(-0.5);
+  expect(r.lifting.rope).toBeGreaterThan(1.1);
+  expect(r.lifting.spout).toBeGreaterThan(1.9);
+  expect(r.lifting.arms).toBeGreaterThan(0.4);
+  expect(r.lifting.load).toBe(1);
+  // over the train (the third cycle: the crane has run along to another wagon), then down onto it
+  expect(r.over.trolley).toBeGreaterThan(20);
+  expect(Math.abs(r.over.craneX)).toBeGreaterThan(10);
+  expect(r.over.hoist).toBeCloseTo(0, 5);
+  expect(r.down.hoist).toBeLessThan(-8);
+  expect(r.down.box).toBe(0);
+  expect(r.down.hook).toBeLessThan(-1.5);
+  // the border is open, the flags fly, the jacks have come in under the train and lifted, the table has turned
+  expect(r.over.boom).toBeCloseTo(0, 5);
+  expect(r.over.lamps[0]).toBe(1);
+  expect(r.over.flag).not.toBe(r.rest.flag);
+  expect(r.over.near[0]).toBeCloseTo(1.7, 5);
+  expect(r.over.near[1]).toBeCloseTo(1.8, 5);
+  expect(r.over.near[2]).toBeCloseTo(1.7, 5);
+  expect(r.over.ends).toEqual([
+    [1, 0],
+    [0, 1],
+  ]);
+  expect(r.rest.table).toBeCloseTo(0.35, 5);
+  expect(r.over.table).toBe(0);
+});
