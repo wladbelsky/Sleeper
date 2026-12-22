@@ -191,5 +191,5 @@ const ONCOMING = (() => {
     if (st.on) group.position.x = st.x - ORIGIN.x;
   }
 
-  return { init, update, rebase, st, theme: () => theme };
+  return { init, update, rebase, st, theme: () => theme, length: () => train.length };
 })();

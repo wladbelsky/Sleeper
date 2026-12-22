@@ -11,7 +11,8 @@ test('a town round the station the train starts at; it runs to the next, brakes 
       snap = () => ({
         ...LINE.stats(),
         cities: LINE.places.map(p => WORLD.cities[p.city].name),
-        zones: LAND.zones.length,
+        // (the towns' own: the country's farmland and villages have theirs — js/country.js)
+        zones: LINE.places.filter(p => LAND.zones.includes(p.zone)).length,
       });
     __t.sim(1);
     const p0 = LINE.places[0];

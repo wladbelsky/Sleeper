@@ -159,10 +159,13 @@ const LINE = (() => {
       [pa, pb] = cs ? [Math.max(sRow.x0, at(cs[1])), Math.min(sRow.x1, at(cs[0]))] : [sx - 37.5, sx + 37.5],
       np = Math.max(1, Math.min(10, Math.floor((pb - pa) / 25)));
     for (let i = 0; i < np; i++) people.push(pa + ((i + 0.5) * (pb - pa)) / np);
+    // the departure board (js/board.js): ahead of where the nose stops, or at the platforms' far end
+    const board = cs ? Math.max(sRow.x0 + 14, Math.min(sRow.x1 - 14, nose + 20)) : sRow.x1 - 16;
     return {
       rows,
       term,
       people,
+      board,
       clear: rows.map(r => ({
         x0: r.x0 - 8,
         x1: r.x1 + 8,
@@ -343,6 +346,13 @@ const LINE = (() => {
         }
         p = add(ev.city, x, stops, h);
       }
+      // (laid as a city run through, and now the train is to stop there — the next stop in a row of near cities:
+      // its station is laid for the train)
+      if (stops && !p.stops) {
+        p.stops = true;
+        p.crowd = 1;
+        relay(p);
+      }
       if (stops && (!stop || stop.city !== ev.city)) stop = { city: ev.city, x: p.x + half };
     }
     // under way to another city: the stop behind is no stop any more
@@ -394,6 +404,8 @@ const LINE = (() => {
       // its traffic, where it can be seen
       for (const [k, c] of p.chunks) if (Math.abs((k + 0.5) * SEG * CHUNK + p.x - cx) < 900) c.tick(dt);
     }
+    // (what is left of the budget)
+    return budget;
   }
 
   /* What happens while the train stands at a place it came to: the people on the platforms thin out as they board;
@@ -439,18 +451,19 @@ const LINE = (() => {
     }
     p.job.gen = TRAIN.gen();
   }
+  /* a place laid anew where it stands, if that changes what stands there */
+  function relay(p) {
+    const l = layout(p);
+    if (l.sig === p.lay.sig) return;
+    p.lay = l;
+    p.o = { ...p.o, clear: l.clear };
+    dropStation(p);
+    for (const c of p.chunks.values()) dropChunk(p, c);
+    p.chunks.clear();
+  }
   /* the train is another (js/train.js): the stations ahead are laid for it anew — also the one it stands at */
   function refit() {
-    for (const p of places) {
-      if (p.job) continue;
-      const l = layout(p);
-      if (l.sig === p.lay.sig) continue;
-      p.lay = l;
-      p.o = { ...p.o, clear: l.clear };
-      dropStation(p);
-      for (const c of p.chunks.values()) dropChunk(p, c);
-      p.chunks.clear();
-    }
+    for (const p of places) if (!p.job) relay(p);
     const p = stop && places.find(q => q.city === stop.city);
     if (p && !isHere(p)) stop.x = p.x + Math.min(TRAIN.length(), 400) / 2;
   }

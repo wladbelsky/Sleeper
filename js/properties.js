@@ -109,6 +109,12 @@ const WE_PROPERTIES = {
    }
   ]
  },
+ "linestrip": {
+  "order": 31,
+  "text": "Line strip",
+  "type": "bool",
+  "value": true
+ },
  "timemode": {
   "order": 5,
   "text": "Time of day",

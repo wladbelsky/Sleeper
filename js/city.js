@@ -361,8 +361,11 @@ const CITY = (() => {
       }
     });
     // the railway is fenced off from the town: concrete panels (boards along a village), not before the station
-    if (!atStation && fade > 0.35)
-      for (let x = 2; x < SEG; x += 4) thing('town-fence', layer === 'village' ? 'board' : 'panel', '', x, LINE);
+    // (a village set back behind its fields has none; `o.gate`: the gap where the road over the line comes in)
+    if (!atStation && fade > 0.35 && !o.back)
+      for (let x = 2; x < SEG; x += 4)
+        if (!(o.gate && i === 0 && x < CROSS))
+          thing('town-fence', layer === 'village' ? 'board' : 'panel', '', x, LINE);
     /* behind the rows: the rest of the town, as far as one sees — buildings in a few faces (`town-far`) among
        trees, each in a cell of its own, fewer the further back; none where a tower of the skyline stands */
     const BACK = {
@@ -628,5 +631,5 @@ const CITY = (() => {
     };
   }
 
-  return { SEG, SIZES, HALF, STATION, recipe, layerOf, plan, make, foot };
+  return { SEG, SIZES, HALF, STATION, GREEN, CROSS, FIRST, ROAD, recipe, layerOf, plan, make, foot };
 })();

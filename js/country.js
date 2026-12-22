@@ -1,0 +1,634 @@
+'use strict';
+/* The country between the towns (stage 4): what stands along the line where no town does — fields, meadows with
+   cattle, woods, villages, wind turbines — and the road beside the railway.
+
+   The line is cut into **stretches** of 400 m by their number k (world metres / 400). A stretch is *laid* far ahead
+   of the camera (what it is, from its own seed; the land under it: `LAND.zone`) and *built* when the camera comes
+   near (`make`: one group, an instanced mesh a kind and colour), let go behind it. Kinds:
+   - farm: blocks of fields two or three deep, hedgerows, a farmstead, here and there a road over the line;
+   - meadow: grass, hay, a herd, trees standing alone;
+   - village: 400 m of `CITY`'s village — at the line, a road over it from its street, or set back behind a field;
+   - wind: farmland with three turbines on it;
+   - wild: the land's own hills and woods, a grove of the region's trees before them.
+   Farmland and woods come in runs (`farmed`), not by the coin. Where a town is laid over a stretch (js/line.js) only
+   its free 100 m pieces are dressed; it is made again when that changes.
+
+   On the camera's side everything is low: fields, shrubs, garden beds by a town — and the **road** along the line
+   (most stretches; always by a town), with cars that drive with the train and against it. The road ends by turning
+   away, toward the camera. */
+const COUNTRY = (() => {
+  const LEN = 400,
+    SEG = 100,
+    LAY = 2900, // metres ahead of the camera a stretch is laid: beyond what the land has built
+    AHEAD = 750, // … and built
+    BEHIND = 450,
+    ROAD_Z = 24, // the road's middle, on the camera's side
+    NEAR = 14, // where the land beside the line begins to be used, either side
+    CARS = 12;
+  const stretches = new Map();
+  let scene,
+    cars = null;
+
+  /* what a style's farmland grows, its cattle, how its roads cross the line, what they are made of */
+  const FARM = {
+    russian: {
+      crops: 'wheat wheat green rape ploughed stubble hay',
+      herd: ['cow', 'horse'],
+      cross: 'cross-manned:plates',
+    },
+    northern: { crops: 'wheat green rape maize stubble hay', herd: ['cow', 'sheep', 'horse'], cross: 'cross-half:red' },
+    mediterranean: {
+      crops: 'vineyard vineyard wheat stubble ploughed',
+      herd: ['sheep', 'goat'],
+      cross: 'cross-half:red',
+    },
+    american: { crops: 'maize maize wheat green stubble', herd: ['cow', 'horse'], cross: 'cross-half:american' },
+    latin: { crops: 'maize green ploughed vineyard hay', herd: ['cow', 'horse'], cross: 'cross-open:buck' },
+    chinese: { crops: 'paddy paddy green rape maize', herd: ['cow', 'goat'], cross: 'cross-manned:gates' },
+    japanese: { crops: 'paddy paddy green', herd: ['cow'], cross: 'cross-half:yellow' },
+    indian: { crops: 'paddy wheat green ploughed rape', herd: ['cow', 'goat'], cross: 'cross-manned:lifting' },
+    arabian: { crops: 'stubble ploughed wheat', herd: ['camel', 'goat', 'sheep'], cross: 'cross-open:cross' },
+    african: { crops: 'maize ploughed green stubble', herd: ['cow', 'goat'], cross: 'cross-open:cross' },
+  };
+  const hash = (a, b) => {
+    let h = (Math.imul(a ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(b + 0x7f4a, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    return (h ^ (h >>> 12)) >>> 0;
+  };
+  const u01 = (a, b) => seeded(hash(a, b))();
+  /* the style of the country the train is in */
+  function style() {
+    const r = JOURNEY.route,
+      c = r && WORLD.countries[WORLD.countryAt(r, JOURNEY.st.km)];
+    return c ? LINE.styleOf(c.iso, c.cont) : 'northern';
+  }
+
+  /* ---------- laid: what a stretch is ---------- */
+  function lay(k) {
+    // (the journey's own salt: another trip, another country)
+    const salt = (JOURNEY.st.from * 31 + JOURNEY.st.to * 7 + CFG.seed) | 0,
+      rnd = seeded(hash(k, salt)),
+      // (how farmed the land is hereabouts: runs of a few kilometres)
+      n = k / 6,
+      i = Math.floor(n),
+      f = smoothstep(0, 1, n - i),
+      farmed = lerp(u01(i, salt + 1), u01(i + 1, salt + 1), f),
+      r = rnd(),
+      kind =
+        farmed < 0.33
+          ? r < 0.72
+            ? 'wild'
+            : r < 0.9
+              ? 'meadow'
+              : 'village'
+          : r < 0.5
+            ? 'farm'
+            : r < 0.68
+              ? 'meadow'
+              : r < 0.86
+                ? 'village'
+                : r < 0.92
+                  ? 'wind'
+                  : 'wild';
+    const s = {
+      k,
+      x0: k * LEN,
+      kind,
+      style: style(),
+      seed: hash(k, salt + 2),
+      // (the road beside the line comes and goes by the kilometre)
+      road: u01(Math.floor(k / 4), salt + 3) < 0.62,
+      zones: [],
+      made: null,
+      sig: '',
+    };
+    if (kind === 'village') {
+      // at the line, or set back behind a field
+      s.back = rnd() < 0.45 ? 0 : 62 + 10 * Math.floor(rnd() * 4);
+      s.zones.push(LAND.zone({ x0: s.x0, x1: s.x0 + LEN, depth: s.back + 420, poles: true }));
+    } else if (kind !== 'wild') s.zones.push(LAND.zone({ x0: s.x0, x1: s.x0 + LEN, depth: 360, soft: true }));
+    // (a road over the line: every village at the line, a farm here and there)
+    s.cross = kind === 'village' ? (s.back ? 0 : 205.5) : kind === 'farm' && rnd() < 0.4 ? 200 : 0;
+    stretches.set(k, s);
+    return s;
+  }
+  /* the stretch's 100 m pieces that no town covers */
+  function free(s) {
+    return [0, 1, 2, 3].map(i => {
+      const a = s.x0 + i * SEG,
+        b = a + SEG;
+      return !LINE.places.some(p => a < p.x + p.half + 5 && b > p.x - p.half - 5);
+    });
+  }
+  const roadAt = k => {
+    const s = stretches.get(k);
+    return !!s && (s.road || free(s).some(f => !f));
+  };
+
+  /* ---------- built: what stands in it ---------- */
+  /* → items { name, variant, livery, x (from the stretch's start), z (the world's: the far side negative), ry, sx,
+     sz, s, fit: half its size along and across — it is laid on the land's slope }, and what is not instanced */
+  function plan(s, fr) {
+    const items = [],
+      singles = [],
+      rnd = seeded(s.seed),
+      F = FARM[s.style] || FARM.northern,
+      G = CITY.GREEN[s.style] || CITY.GREEN.russian,
+      crops = F.crops.split(' '),
+      any = l => l[Math.floor(rnd() * l.length)],
+      open = (a, b) => {
+        for (let i = Math.max(0, Math.floor(a / SEG)); i <= Math.min(3, Math.floor((b - 0.01) / SEG)); i++)
+          if (!fr[i]) return false;
+        return true;
+      },
+      put = (name, variant, livery, x, z, o = {}) => {
+        const w = o.w ?? 1;
+        if (open(x - w, x + w)) items.push({ name, variant, livery, x, z, ry: 0, sx: 1, sz: 1, s: 1, ...o });
+      },
+      liveries = (name, n = 9) => Object.keys(INFRA.DEFS[name].liveries).slice(0, n),
+      tree = (sp, x, z, k = 1) =>
+        put('tree-' + sp, rnd() < 0.5 ? 'a' : 'b', any(liveries('tree-' + sp, 3)), x, z, {
+          ry: rnd() * 6.283,
+          s: (0.8 + rnd() * 0.5) * k,
+          up: sp === 'shrub' ? -0.3 : -0.05,
+        }),
+      wood = () => any(G.garden),
+      shrub = (x, z) => tree('shrub', x, z, 1.1),
+      cross = s.cross && open(s.cross - 14, s.cross + 14) ? s.cross : 0,
+      road = roadAt(s.k),
+      // the fields between xa and xb, zf … zf + 50·rows from the line, of one crop
+      field = (crop, xa, xb, zf, rows, side = -1) => {
+        const n = Math.max(1, Math.round((xb - xa) / 50)),
+          w = (xb - xa) / n;
+        for (let j = 0; j < rows; j++)
+          for (let i = 0; i < n; i++)
+            put('field', crop, '', xa + (i + 0.5) * w, side * (zf + 50 * j), {
+              ry: side < 0 ? 0 : Math.PI,
+              sx: w / 50,
+              w: w / 2,
+              fit: [w / 2, 50],
+              up: 0.12,
+            });
+      },
+      // along the line or away from it: a hedgerow of trees and shrubs
+      hedge = (xa, za, xb, zb, thick) => {
+        const l = Math.hypot(xb - xa, zb - za);
+        for (let d = 2 + rnd() * 5; d < l; d += 5 + rnd() * 7) {
+          const u = d / l,
+            x = xa + (xb - xa) * u,
+            z = za + (zb - za) * u;
+          if (rnd() < thick) tree(wood(), x + rnd(), z + rnd());
+          else if (rnd() < 0.6) shrub(x, z);
+        }
+      },
+      earth = (xa, xb, z) => {
+        const n = Math.max(1, Math.round((xb - xa) / 50));
+        for (let i = 0; i < n; i++)
+          put('road-country', 'earth', '', xa + ((i + 0.5) * (xb - xa)) / n, z, {
+            sx: (xb - xa) / n / 100,
+            sz: 0.7,
+            w: (xb - xa) / n / 2,
+            fit: [(xb - xa) / n / 2, 2],
+            up: 0.1,
+          });
+      };
+    /* a farmstead between xa and xb, its yard's front at z: a house, a barn, garden, fence, a tractor, trees */
+    const farmstead = (xa, xb, z) => {
+      const T = 'town-' + s.style,
+        lv = liveries(T),
+        m = (xa + xb) / 2,
+        c = any(lv);
+      put(T, any(['house-a', 'house-b']), c, m - 12, -(z + 14), { up: -0.2 });
+      put(T, 'house-c', any(lv), m + 12, -(z + 24), { up: -0.2 });
+      put('town-garden', 'beds', '', m + 14, -(z + 8), { fit: [4, 5], up: 0.1 });
+      put('car-tractor', '', any(liveries('car-tractor')), m + 1, -(z + 16), { ry: rnd() * 6 });
+      for (let x = xa + 4; x < xb - 3; x += 4) if (Math.abs(x - m) > 3) put('town-fence', G.fence, '', x, -(z + 1));
+      for (let i = 0; i < 9; i++) tree(wood(), xa + 3 + rnd() * (xb - xa - 6), -(z + 30 + rnd() * 18));
+      tree(wood(), xa + 4, -(z + 10));
+    };
+
+    /* ----- the far side ----- */
+    if (s.kind === 'farm' || s.kind === 'wind' || (s.kind === 'village' && s.back)) {
+      const deep = s.kind === 'village' ? 1 : 3;
+      // the blocks: 100 or 150 m along the line, a gap where the road crosses
+      const cuts = [0];
+      while (cuts[cuts.length - 1] < LEN) {
+        const at = cuts[cuts.length - 1];
+        let w = rnd() < 0.55 ? 100 : 150;
+        if (LEN - at - w < 100) w = LEN - at;
+        if (at < 200 && at + w > 200) w = 200 - at;
+        cuts.push(at + w);
+      }
+      let last = '';
+      for (let b = 0; b + 1 < cuts.length; b++) {
+        const xa = cuts[b] + (cross && cuts[b] === 200 ? 7 : 2.5),
+          xb = cuts[b + 1] - (cross && cuts[b + 1] === 200 ? 7 : 2.5);
+        for (let j = 0; j < deep; j++) {
+          const z = NEAR + 6 + j * 110;
+          if (s.kind === 'farm' && j === 0 && xb - xa < 110 && rnd() < 0.22) {
+            farmstead(xa, xb, z + 4);
+            continue;
+          }
+          let crop = any(crops);
+          if (crop === last) crop = any(crops);
+          last = crop;
+          field(crop, xa, xb, z, s.kind === 'village' ? 1 : 2);
+        }
+        if (rnd() < 0.55 && !(cross && cuts[b + 1] === 200))
+          hedge(cuts[b + 1], -(NEAR + 60 + rnd() * 60), cuts[b + 1], -(NEAR + deep * 110), 0.5);
+      }
+      if (deep > 1) {
+        // between the first fields and the second: an earth road; behind the second a hedgerow; a wood at the back
+        earth(0, LEN, -(NEAR + 111));
+        hedge(0, -(NEAR + 220), LEN, -(NEAR + 220), 0.45);
+        hedge(0, -(NEAR + 335), LEN, -(NEAR + 335), 0.8);
+      }
+      if (s.kind === 'wind')
+        [70, 200, 330].forEach((x, i) => {
+          if (open(x - 5, x + 5))
+            singles.push({ name: 'works-turbine', x, z: -(NEAR + 225 + (i % 2) * 70), t: rnd() * 9 });
+        });
+      if (rnd() < 0.5) {
+        const x = 40 + rnd() * 320;
+        if (deep > 1)
+          put('car-tractor', '', any(liveries('car-tractor')), x, -(NEAR + 111), {
+            ry: rnd() < 0.5 ? 0 : Math.PI,
+            up: 0.2,
+          });
+      }
+    } else if (s.kind === 'meadow') {
+      // grass and hay; the herd round a point of its own, all of one kind; trees standing alone, a wood behind
+      const hay = rnd() < 0.45,
+        hx = 80 + rnd() * 240,
+        hz = 32 + rnd() * 30,
+        beast = 'animal-' + any(F.herd),
+        lv = liveries(beast);
+      if (hay) field('hay', rnd() < 0.5 ? 2 : 202, rnd() < 0.5 ? 198 : 398, NEAR + 8, 2);
+      const n = 8 + Math.floor(rnd() * 9);
+      for (let i = 0; i < n; i++)
+        put(
+          beast,
+          rnd() < 0.7 ? 'graze' : 'stand',
+          rnd() < 0.7 ? lv[0] : any(lv),
+          hx + (rnd() - 0.5) * 90,
+          -(hz + (rnd() - 0.5) * 34),
+          {
+            ry: rnd() * 6.283,
+            up: hay ? 0.1 : 0,
+          }
+        );
+      for (let x = 2; x < LEN; x += 4) put('town-fence', 'rail', '', x, -(NEAR + 3));
+      for (let i = 0; i < 12; i++) tree(wood(), rnd() * LEN, -(NEAR + 70 + rnd() * 120));
+      for (let i = 0; i < 16; i++) shrub(rnd() * LEN, -(NEAR + 8 + rnd() * 160));
+      hedge(0, -(NEAR + 215), LEN, -(NEAR + 215), 0.8);
+      hedge(0, -(NEAR + 300), LEN, -(NEAR + 300), 0.9);
+    } else if (s.kind === 'wild') {
+      // a grove before the land's own woods: thick here, open there
+      for (let i = 0; i < 90; i++) {
+        const x = rnd() * LEN,
+          z = NEAR + 8 + Math.pow(rnd(), 0.8) * 150,
+          thick = 0.5 + 0.5 * Math.sin(x / 47 + s.seed) * Math.sin(z / 29 + x / 90);
+        if (rnd() < 0.25 + thick * 0.75) tree(wood(), x, -z, 1.1);
+        else shrub(x, -z);
+      }
+    }
+
+    /* ----- the road over the line ----- */
+    if (cross) {
+      const [name, variant] = F.cross.split(':'),
+        kind = name === 'cross-open' ? 'earth' : 'asphalt',
+        // (to the village's street; past the first fields; on the camera's side out of the frame)
+        end = s.kind === 'village' ? CITY.FIRST - CITY.ROAD + 2.4 : NEAR + 335;
+      singles.push({ name, variant, x: cross, z: 0, cross: true });
+      const leg = (za, zb) => {
+        const n = Math.max(1, Math.round(Math.abs(zb - za) / 60));
+        for (let i = 0; i < n; i++)
+          put('road-country', kind, '', cross, za + ((i + 0.5) * (zb - za)) / n, {
+            ry: Math.PI / 2,
+            sx: Math.abs(zb - za) / n / 100,
+            fit: [2, Math.abs(zb - za) / n / 2],
+            up: 0.03,
+            w: 5,
+          });
+      };
+      leg(-12.4, -end);
+      leg(12.4, 136);
+    }
+
+    /* ----- the camera's side: nothing tall ----- */
+    const town = i => i >= 0 && i < 4 && !fr[i],
+      // (so far behind the road that a crop does not hide the cars' wheels)
+      zf = road ? ROAD_Z + 11 : NEAR + 3;
+    for (let i = 0; i < 4; i++) {
+      const xa = i * SEG,
+        gap = x => cross && Math.abs(x - cross) < 8,
+        // (what stands by a town is not kept out of it)
+        low = (name, variant, livery, x, z, o = {}) => {
+          if (!gap(x)) items.push({ name, variant, livery, x, z, ry: 0, sx: 1, sz: 1, s: 1, ...o });
+        },
+        bush = (x, z) =>
+          low('tree-shrub', rnd() < 0.5 ? 'a' : 'b', any(liveries('tree-shrub', 3)), x, z, {
+            ry: rnd() * 6,
+            s: 0.8 + rnd() * 0.6,
+            up: -0.3,
+          });
+      if (road) low('road-country', 'asphalt', '', xa + 50, ROAD_Z);
+      if (town(i)) {
+        // by a town: allotments behind the road, hedges round them
+        for (let x = 5; x < SEG - 4; x += 9.5)
+          for (const z of [zf + 8, zf + 21])
+            if (rnd() < 0.72) low('town-garden', rnd() < 0.6 ? 'beds' : 'crop', '', xa + x, z);
+        for (let x = 2; x < SEG; x += 4) if (rnd() < 0.9) low('town-fence', G.fence, '', xa + x, zf + 1.4);
+        for (let n = 0; n < 9; n++) bush(xa + rnd() * SEG, zf + 28 + rnd() * 26);
+      } else if (s.kind !== 'wild' && s.kind !== 'meadow') {
+        // fields: 100 m of a crop, a low one before a high one
+        if (i % 2 === 0 || !fr[i - 1]) {
+          const two = i % 2 === 0 && fr[i + 1],
+            a = xa + 2.5,
+            b = xa + (two ? 200 : 100) - 2.5,
+            lowCrops = crops.filter(c => !['maize', 'vineyard', 'rape'].includes(c)),
+            c0 = any(lowCrops);
+          for (const [p, q] of cross && cross > a && cross < b + 10
+            ? [
+                [a, cross - 7],
+                [cross + 7, b],
+              ].filter(e => e[1] - e[0] > 20)
+            : [[a, b]])
+            field(c0, p, q, zf, 2, 1);
+        }
+        for (let n = 0; n < 3; n++) bush(xa + rnd() * SEG, zf - 1.5);
+      } else for (let n = 0; n < 16; n++) bush(xa + rnd() * SEG, zf + 2 + Math.pow(rnd(), 1.3) * 60);
+    }
+    // the road's ends: it turns away, toward the camera
+    if (road)
+      for (const [side, x] of [
+        [-1, 3.4],
+        [1, LEN - 3.4],
+      ])
+        if (!roadAt(s.k + side))
+          for (const z of [58, 104])
+            items.push({
+              name: 'road-country',
+              variant: 'asphalt',
+              livery: '',
+              x,
+              z,
+              ry: Math.PI / 2,
+              sx: 0.5,
+              sz: 1,
+              s: 1,
+              up: 0.02,
+            });
+    return { items, singles, cross };
+  }
+
+  const _m = new THREE.Matrix4(),
+    _s = new THREE.Matrix4(),
+    _q = new THREE.Quaternion(),
+    _p = new THREE.Vector3(),
+    _v = new THREE.Vector3(),
+    UP = new THREE.Vector3(0, 1, 0);
+  /* where an item goes: on the land's slope if it has a size (`fit`), else upright on it */
+  function matrix(s, it) {
+    const x = s.x0 + it.x,
+      up = it.up || 0;
+    _m.compose(_p.set(0, 0, 0), _q.setFromAxisAngle(UP, it.ry), _v.set(it.s * it.sx, it.s, it.s * it.sz));
+    if (it.fit) {
+      // (a field's origin is its front edge: its middle is half its depth behind)
+      const [hx, hz] = it.fit,
+        far = it.name === 'field' ? (it.ry ? 1 : -1) * hz : 0,
+        za = far ? it.z : it.z - hz,
+        zb = far ? it.z + far : it.z + hz,
+        h = [
+          [x - hx, za],
+          [x + hx, za],
+          [x - hx, zb],
+          [x + hx, zb],
+        ].map(p => LAND.height(p[0], p[1])),
+        gx = (h[1] + h[3] - h[0] - h[2]) / (4 * hx),
+        gz = (h[2] + h[3] - h[0] - h[1]) / (2 * (zb - za)),
+        y = (h[0] + h[1] + h[2] + h[3]) / 4 + gz * (it.z - (za + zb) / 2);
+      _s.set(1, 0, 0, it.x, gx, 1, gz, y + up, 0, 0, 1, it.z, 0, 0, 0, 1);
+      return _m.premultiply(_s);
+    }
+    return _m.setPosition(it.x, LAND.height(x, it.z) + up, it.z);
+  }
+
+  function make(s) {
+    const fr = free(s),
+      group = new THREE.Group(),
+      meshes = [],
+      by = new Map(),
+      P = plan(s, fr),
+      out = { group, meshes, units: [], village: null, cross: null, queue: [], draws: 0 };
+    for (const it of P.items) {
+      const key = it.name + '|' + it.variant + '|' + it.livery;
+      if (!by.has(key)) by.set(key, []);
+      by.get(key).push(it);
+    }
+    let n = 0;
+    for (const l of by.values()) {
+      const d = INFRA.DEFS[l[0].name],
+        m = KIT.instances(
+          INFRA.template(l[0].name, l[0].variant),
+          d.liveries ? d.liveries[l[0].livery] : {},
+          l.length,
+          (n++ * 0.37 + ((s.k % 7) + 7) * 0.113) % 1
+        );
+      l.forEach((it, i) => m.setMatrixAt(i, matrix(s, it)));
+      m.instanceMatrix.needsUpdate = true;
+      m.userData.kitA.z = d.clean ?? 1;
+      m.computeBoundingSphere();
+      m.frustumCulled = true;
+      group.add(m);
+      meshes.push(m);
+    }
+    for (const q of P.singles) {
+      const u = INFRA.make(q.name, { variant: q.variant, seed: (s.seed % 97) / 97 });
+      u.mesh.position.set(q.x, q.cross ? 0 : LAND.height(s.x0 + q.x, q.z) - 0.3, q.z);
+      u.st = q.cross ? { open: 1, t: 0 } : { t: q.t };
+      u.t0 = q.t || 0;
+      u.set(u.st);
+      if (!q.cross) SKY.moving(u.mesh);
+      group.add(u.mesh);
+      meshes.push(u.mesh);
+      out.units.push(u);
+      if (q.cross) out.cross = { u, x: s.x0 + q.x, shut: 0 };
+    }
+    // the village: CITY's, its middle at the stretch's
+    if (s.kind === 'village' && fr.every(Boolean)) {
+      const c = CITY.make(
+        { style: s.style, size: 'village', seed: s.seed % 100000, back: s.back, gate: !!P.cross },
+        -2,
+        1
+      );
+      c.group.position.set(LEN / 2, 0, -s.back);
+      group.add(c.group);
+      out.village = c;
+    }
+    out.draws = meshes.length + (out.village ? out.village.meshes.length : 0);
+    return out;
+  }
+  function unmake(s) {
+    const m = s.made;
+    if (!m) return;
+    scene.remove(m.group);
+    for (const q of m.meshes) {
+      forget(q);
+      if (q.isInstancedMesh) q.dispose();
+    }
+    if (m.village) {
+      for (const q of m.village.meshes) forget(q);
+      m.village.dispose();
+    }
+    s.made = null;
+  }
+  function drop(s) {
+    unmake(s);
+    for (const z of s.zones) LAND.unzone(z);
+    stretches.delete(s.k);
+  }
+
+  /* ---------- the cars on the road beside the line ---------- */
+  /* a few cars for as long as the wallpaper runs: one that has left the frame comes in again at an edge of it, on
+     its own side of the road, where there is a road; at the road's end a car turns off with it */
+  function makeCars() {
+    const fleet = [
+        'sedan',
+        'hatch',
+        'suv',
+        'van',
+        'sedan',
+        'truck',
+        'wagon',
+        'bus',
+        'pickup',
+        'hatch',
+        'minibus',
+        'suv',
+      ],
+      rnd = seeded(CFG.seed * 977 + 5);
+    cars = [];
+    for (let i = 0; i < CARS; i++) {
+      const lv = Object.keys(INFRA.DEFS['car-' + fleet[i]].liveries),
+        u = INFRA.make('car-' + fleet[i], { livery: lv[Math.floor(rnd() * lv.length)], seed: rnd() });
+      SKY.moving(u.mesh);
+      u.mesh.visible = false;
+      scene.add(u.mesh);
+      cars.push({ u, dir: i % 2 ? 1 : -1, x: 0, z: 0, off: null, on: false, wait: i * 1.7 });
+    }
+    cars.rnd = rnd;
+  }
+  const V = { 1: 21, '-1': 18 }; // m/s with the train and against it: a lane runs at one speed
+  function drive(dt, cx, vx, half) {
+    const left = ROADS.LEFT[style()] ? -1 : 1,
+      edge = half + 40;
+    for (const c of cars) {
+      if (!c.on) {
+        c.wait -= dt;
+        if (c.wait > 0) continue;
+        // (it comes in where it will drive into the frame: behind if it is the faster, ahead if not)
+        const rel = c.dir * V[c.dir] - vx,
+          x = cx + (rel > 0 ? -edge : edge);
+        c.wait = 1.5 + cars.rnd() * 5;
+        if (!roadAt(Math.floor(x / LEN))) continue;
+        if (cars.some(q => q.on && q.dir === c.dir && Math.abs(q.x - x) < 22)) continue;
+        Object.assign(c, { on: true, x, off: null });
+      }
+      if (c.off == null) {
+        c.x += c.dir * V[c.dir] * dt;
+        // the road ends before it: it turns off there
+        const k = Math.floor((c.x + c.dir * 3.4) / LEN);
+        if (!roadAt(k)) c.off = 0;
+      } else c.off += V[c.dir] * 0.6 * dt;
+      if (Math.abs(c.x - cx) > edge + 30 || c.off > 90) {
+        c.on = false;
+        c.u.mesh.visible = false;
+        c.wait = 1 + cars.rnd() * 6;
+        continue;
+      }
+      const m = c.u.mesh,
+        lane = ROAD_Z + 1.7 * c.dir * left,
+        t = c.off == null ? 0 : Math.min(1, c.off / 5);
+      m.visible = true;
+      m.position.set(c.x - ORIGIN.x, 0.1, lane + (c.off || 0));
+      m.rotation.y = (c.dir > 0 ? 0 : Math.PI) - c.dir * (Math.PI / 2) * t;
+    }
+  }
+
+  /* ---------- a road over the line ---------- */
+  /* its barriers come down before a train — ours, or one the other way — and go up behind its last car */
+  function crossing(c, dt) {
+    const near = (nose, tail, v) => {
+      const lead = Math.max(120, Math.abs(v) * 14);
+      return v >= 0 ? c.x < nose + lead && c.x > tail - 12 : c.x > nose - lead && c.x < tail + 12;
+    };
+    const T0 = TRAIN.st,
+      O = ONCOMING.st,
+      shut = near(T0.x, T0.x - TRAIN.length(), T0.v) || (O.on && near(O.x, O.x + ONCOMING.length(), -O.v));
+    c.shut = Math.max(0, Math.min(1, c.shut + (shut ? dt : -dt) / 5));
+    c.u.st.open = 1 - smoothstep(0, 1, c.shut);
+    c.u.st.t = T;
+  }
+
+  /* ---------- the frame's step ---------- */
+  function update(dt, cam, budget = 1) {
+    const cx = cam.position.x + ORIGIN.x,
+      a = Math.floor((cx - BEHIND) / LEN),
+      b = Math.floor((cx + AHEAD) / LEN),
+      far = Math.floor((cx + LAY) / LEN);
+    for (const s of [...stretches.values()]) if (s.k < a - 1 || s.k > far + 1) drop(s);
+    for (let k = a - 1; k <= far; k++) if (!stretches.has(k)) lay(k);
+    for (let k = a; k <= b; k++) {
+      const s = stretches.get(k);
+      if (budget > 0) {
+        const sig = free(s).join() + roadAt(k - 1) + roadAt(k + 1);
+        if (!s.made || s.sig !== sig) {
+          unmake(s);
+          s.sig = sig;
+          s.made = make(s);
+          scene.add(s.made.group);
+          SKY.fresh();
+          budget--;
+        }
+      }
+      if (!s.made) continue;
+      s.made.group.position.x = s.x0 - ORIGIN.x;
+      if (s.made.cross) crossing(s.made.cross, dt);
+      for (const u of s.made.units) {
+        if (u.name === 'works-turbine') u.st.t = u.t0 + T;
+        u.tick(dt, u.st);
+      }
+      if (s.made.village && Math.abs(s.x0 + LEN / 2 - cx) < 600) s.made.village.tick(dt);
+    }
+    const tanH = Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect;
+    drive(dt, cx, CAM.mode === 'high' && TRAIN.st.v < 1 ? 0 : TRAIN.st.v, (cam.position.z - 10) * tanH);
+    return budget;
+  }
+
+  function init(sc) {
+    scene = sc;
+    makeCars();
+  }
+  function reset() {
+    for (const s of [...stretches.values()]) drop(s);
+    if (cars) for (const c of cars) ((c.on = false), (c.u.mesh.visible = false));
+  }
+
+  return {
+    LEN,
+    FARM,
+    init,
+    update,
+    reset,
+    stretches,
+    roadAt,
+    get cars() {
+      return cars;
+    },
+    stats: () => {
+      const m = [...stretches.values()].filter(s => s.made);
+      return { laid: stretches.size, made: m.length, draws: m.reduce((a, s) => a + s.made.draws, 0) };
+    },
+  };
+})();

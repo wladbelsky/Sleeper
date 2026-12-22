@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → terminal → train → depot → line → camera → lens → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -71,6 +71,9 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/line.js` | `LINE`: the towns of the route laid along the visible track — a city of the route becomes a **place** (its metres `x`, its size by its people, its style by its country: `styleOf`) when the journey says it is near; its town in stretches of 400 m (`CITY.make`, built ahead of the camera, let go behind), its station (a row of the style's units by the size), the land level under it (`LAND.zone`); `stopX()`: where the nose is to stand — the train brakes to it |
 | `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `LENS.sharp(mesh)` keeps a mesh in focus however far (a city's landmark: a layer of its own, drawn once more and laid back over the blur); `CFG.dof`, `?dof=0` |
 | `js/terminal.js` | `TERMINAL`: which freight terminal a wagon belongs to (`of`, by its cargo or its kind: container / bulk / grain / oil / timber / cars / goods), what happens to the loads there (`turn`: the loaded unloaded, or the empty loaded), a terminal's units, a yard's row of modules by a place's size and by chance (`yard`) |
+| `js/board.js` | `BOARD`: a station's departure board of split flaps (`station-flap` + a canvas): the name in two scripts by turns, one's own train, trains to cities the graph joins |
+| `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
+| `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf` |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
@@ -95,7 +98,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=48`.
+  (WE's CEF caches aggressively). Current: `v=49`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -399,10 +402,21 @@ what was done, and what comes next — and wait for their word before the next s
    wagon for most of the stop, the terminal at work (`st.work`), the frame's middle on the terminal
    (`LINE.frameX`); the train's list is kept as the depot's is; a train that stood there when the wallpaper began
    is left alone. The stop's clock runs once the train stands (at a high time scale the journey is there first).
-   Left: part 3 — the split-flap board, the line strip, villages and
-   fields between towns. Plan as written:  stations by population and by consist (passenger / freight terminal by cargo /
-   both), braking into a stop and the camera rising ahead of it, dwell, loading and unloading, split-flap board (local
-   script + Latin), the line strip; visible vs geographic progress, stretch compression at high time scales.
+   **Part 3 ✅ — the country, the line strip, the departure board.** `js/country.js`: the line between the towns in
+   stretches of 400 m (farm, meadow, village, wind turbines, wild) laid 2.9 km ahead (what they are, the land under
+   them) and built 750 m ahead; crops, cattle and level crossings by the style (`COUNTRY.FARM`); a town's free
+   pieces only. `LAND.zone({ soft })`: farmland — the hills smoothed by 88 %, the ground rising evenly from the line
+   so that the fields lie open to a low camera; a field is sheared onto it by its four corners. **The camera's side**
+   is dressed too, all of it low (the test: under the line of sight to our rails): fields, allotments by a town, a
+   road along the line with a dozen cars (`COUNTRY.cars`, reused for ever; at the road's end they turn off). A
+   crossing shuts for our train and for one the other way. What stage 5 takes over: which kinds of stretch and crops
+   a biome has (a desert has none), the old cones of the land's own forest. `js/strip.js`: the route as a metro line,
+   the train standing still on it (property `linestrip`); the hour at a stop is `JOURNEY.eta(km)` from now, in that
+   city's zone. `js/board.js`: one board for the whole wallpaper, moved to the station nearest to the train; the
+   other trains on it go to cities the graph really joins, seeded by the city and the clock; writing whose letters
+   join is one flap. **To do: native names** — GeoNames' first alternate name is sometimes wrong (Tver is «Твер»,
+   Xuchang a suburb's name); the board makes it plain. The language-tagged `alternateNamesV2` would put it right (a
+   download: ask). Dull surfaces (`clean` > 0.55) are rougher in the kit's material: a low sun turned roads white.
 5. **The land** — all biomes from Köppen + elevation (bake the climate grid), region dressing, real far ridges, rivers
    and bridges at real crossings, lakes and coasts, seasons by hemisphere, weather by climate.
 6. **Themes & borders** — `auto` theme by region, border posts with flags, gauge breaks (bogie exchange), locomotive
@@ -419,7 +433,8 @@ what was done, and what comes next — and wait for their word before the next s
     - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
     - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
       notebook (the map may keep its present look);
-    - the top bar: more styled, with icons.
+    - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
+      2026-12-22, on seeing js/board.js).
 11. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
     - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`

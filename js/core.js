@@ -35,6 +35,7 @@ const CFG = {
   zoom: 100, // % (the camera's distance)
   dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
+  strip: true, // the line strip over the scene (js/strip.js)
   train: { theme: 'soviet', preset: 'express', cars: 9, custom: null }, // js/consist.js
 };
 if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';

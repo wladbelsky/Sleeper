@@ -1024,7 +1024,10 @@ const KIT = (() => {
       c.assign(mix(c, c.mul(lev.mul(0.7).add(0.3)), isLamp));
       return c;
     })();
+    // (a building, a road, a leaf, a field are dull: with a vehicle's gloss a low sun turned them white)
+    const dull = step(0.55, A.z).mul(one(isMetal)).mul(one(isGlass)).mul(one(isLamp)).mul(one(isDark));
     m.roughnessNode = float(0.55)
+      .add(dull.mul(0.42))
       .add(isMetal.mul(-0.2))
       .add(isGlass.mul(-0.48))
       .add(isLamp.mul(-0.3))

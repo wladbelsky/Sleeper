@@ -78,6 +78,41 @@ const SHOTS = [
     arrive: 4,
     yard: 1,
   },
+  { name: 'country-farm', query: 'hour=14&ts=1&from=Tver,RU', to: ['Saint Petersburg', 'RU'], run: 1, country: 'farm' },
+  {
+    name: 'country-village',
+    query: 'hour=16&ts=1&from=Tver,RU',
+    to: ['Saint Petersburg', 'RU'],
+    run: 1,
+    country: 'village',
+  },
+  { name: 'country-meadow', query: 'hour=11&ts=1&from=Lyon,FR', to: ['Paris', 'FR'], run: 1, country: 'meadow' },
+  { name: 'country-wind', query: 'hour=17&ts=1&from=Hamburg,DE', to: ['Berlin', 'DE'], run: 1, country: 'wind' },
+  { name: 'country-wild', query: 'hour=10&ts=1&from=Tver,RU', to: ['Saint Petersburg', 'RU'], run: 1, country: 'wild' },
+  { name: 'country-asia', query: 'hour=13&ts=1&from=Wuhan,CN', to: ['Beijing', 'CN'], run: 1, country: 'farm' },
+  {
+    name: 'board-country',
+    query: 'hour=20&ts=240&from=Kyoto,JP&train=asian:express:8',
+    to: ['Tokyo', 'JP'],
+    run: 1,
+    arrive: 14,
+  },
+  { name: 'board-flaps', query: 'hour=15&ts=240&from=Tver,RU', to: ['Moscow', 'RU'], run: 1, arrive: 2, flaps: 1 },
+  { name: 'board-delhi', query: 'hour=9&from=Delhi,IN&train=indian:night:8', run: 13 },
+  { name: 'board-cairo', query: 'hour=9&from=Cairo,EG', run: 13 },
+  {
+    name: 'strip-borders',
+    query: 'hour=11&ts=240&from=Copenhagen,DK&train=european:fast:6',
+    to: ['Istanbul', 'TR'],
+    run: 60,
+  },
+  {
+    name: 'country-shut',
+    query: 'hour=15&ts=5&from=Wichita,US&hemi=W&train=american:mixed:20',
+    to: ['Chicago', 'US'],
+    run: 1,
+    country: 'farm',
+  },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
 ];
 for (const s of SHOTS)
@@ -92,6 +127,29 @@ for (const s of SHOTS)
           for (let k = 0; k < 3000 && !(JOURNEY.st.phase === 'arrived' && TRAIN.st.v === 0); k++) __t.sim(1);
           __t.sim(s.arrive);
         }
+        if (s.flaps) {
+          // (on till the board begins to turn, and half a second into it)
+          for (let k = 0; k < 400 && !BOARD.turning(); k++) __t.sim(0.05);
+          __t.sim(0.45);
+        }
+        if (s.country) {
+          // (on till a stretch of that kind is in the frame's middle, its road over the line if it can have one)
+          for (let k = 0; k < 1500; k++) {
+            __t.sim(1);
+            const cx = CAM.view.position.x + ORIGIN.x,
+              q = COUNTRY.stretches.get(Math.floor(cx / COUNTRY.LEN));
+            if (
+              q &&
+              q.kind === s.country &&
+              // (none of it under a town)
+              !LINE.places.some(p => Math.abs(p.x - cx) < p.half + 260) &&
+              Math.abs(cx - q.x0 - 215) < 14 &&
+              q.made &&
+              (k > 1100 || q.made.cross || !/farm|village/.test(s.country))
+            )
+              break;
+          }
+        }
         if (s.yard) {
           // (the frame moved along the line to the place's yard, from high up)
           const p = LINE.places.find(q => q.lay.rows.some(r => r.kind === 'yard')),
@@ -105,6 +163,7 @@ for (const s of SHOTS)
         if (s.depot) __t.sim(6);
         HUD.update(true);
         MAP.draw();
+        STRIP.draw(true);
         if (s.yardAt != null) {
           const v = CAM.view;
           v.position.set(s.yardAt - 150, 70, 240);

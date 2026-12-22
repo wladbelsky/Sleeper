@@ -68,11 +68,16 @@ const LAND = (() => {
     return s / n;
   }
   /* where a town stands (js/line.js) the land is level and bare: zones { x0, x1, depth } in world metres — the
-     hills fade out toward a zone's ends and its back */
+     hills fade out toward a zone's ends and its back. A zone that is `soft` is farmland (js/country.js): the hills
+     are nearly smoothed away and the land rises evenly from the line (`tilt`), so that the fields lie open to the
+     camera; `poles`: the telegraph line runs on through it */
   const zones = [];
-  function zoneK(x, z) {
+  const SOFT = 0.88; // how much of the hills farmland smooths away
+  const tilt = x => 0.075 * vnoise(x / 1100, 0, 71);
+  function zoneK(x, z, soft = false) {
     let k = 0;
     for (const q of zones) {
+      if (!!q.soft !== soft) continue;
       if (x < q.x0 - 200 || x > q.x1 + 200) continue;
       const a =
         smoothstep(q.x0 - 200, q.x0, x) *
@@ -98,8 +103,10 @@ const LAND = (() => {
   };
   function height(x, z) {
     const az = Math.abs(z),
-      rise = smoothstep(FLAT, 140, az) * (zones.length ? 1 - zoneK(x, z) : 1),
-      hills = (fbm(x / 600, z / 600, 4, 1) - 0.42) * 38 * rise,
+      ks = zones.length ? zoneK(x, z, true) : 0,
+      kt = zones.length ? 1 - zoneK(x, z) : 1,
+      rise = smoothstep(FLAT, 140, az) * kt * (1 - SOFT * ks),
+      hills = (fbm(x / 600, z / 600, 4, 1) - 0.42) * 38 * rise + (z < -16 ? tilt(x) * (-z - 16) * ks * kt : 0),
       far = smoothstep(3500, 10000, -z) * Math.max(0, fbm(x / 3200, z / 3200, 5, 7) - 0.36) * 1100;
     let h = hills + far;
     // the camera's side stays low: it must never stand between the camera and the train
@@ -376,7 +383,7 @@ const LAND = (() => {
             z = b.z0 + (gz + hash(gx + seg * 997, gz, 37)) * st;
           // nothing tall on the camera's side: it would stand between the camera and the train
           if (z > -(FLAT + 6)) continue;
-          if (zones.length && zoneK(x, z) > 0.05) continue;
+          if (zones.length && (zoneK(x, z) > 0.05 || zoneK(x, z, true) > 0.4)) continue;
           const fo = forest(x, z),
             edge = Math.abs(((x / 160) % 1) - 0.5) > 0.47 || Math.abs((((z + 1e4) / 110) % 1) - 0.5) > 0.46;
           const p = fo > 0.58 ? 0.8 : edge ? 0.22 : 0.01;
@@ -402,7 +409,10 @@ const LAND = (() => {
       });
     }
     // (no telegraph poles through a station's platforms)
-    if (s.poles) s.poles.visible = !(zones.length && zoneK(x0 + b.len / 2, 0) > 0.5);
+    if (s.poles) {
+      const mx = x0 + b.len / 2;
+      s.poles.visible = !zones.some(q => !q.soft && !q.poles && mx > q.x0 - 100 && mx < q.x1 + 100);
+    }
     s.seg = seg;
     s.group.position.x = x0 - ORIGIN.x;
     s.group.visible = true;

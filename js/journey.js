@@ -77,7 +77,7 @@ const JOURNEY = (() => {
       leg = l;
       if (k >= st.km) break;
     }
-    return { land: 70, bridge: 60, ferry: 28 }[leg.e.kind] * CFG.timeScale;
+    return KMH[leg.e.kind] * CFG.timeScale;
   };
 
   /* dt seconds of visible time */
@@ -178,13 +178,23 @@ const JOURNEY = (() => {
     }
   }
 
-  const eta = () => {
+  /* hours of real time till the train is at km `to` of the route (its end): the way there, each leg at its speed,
+     what is left of the stop it stands at, and the stops between */
+  const KMH = { land: 70, bridge: 60, ferry: 28 };
+  const eta = to => {
     if (!route) return 0;
-    let h = (route.length - st.km) / (70 * CFG.timeScale);
-    for (const id of st.stops) {
-      const ev = route.events.find(e => e.kind === 'city' && e.city === id);
-      if (ev && ev.km > st.km && id !== st.to) h += dwellFor(id, CFG.timeScale) / 3600;
+    const end = to ?? route.length;
+    let h = st.phase === 'dwell' ? Math.max(0, st.wait) / 3600 : 0,
+      k = 0;
+    for (const l of route.legs) {
+      const a = Math.max(k, st.km),
+        b = Math.min(k + l.e.km, end);
+      if (b > a) h += (b - a) / (KMH[l.e.kind] * CFG.timeScale);
+      k += l.e.km;
     }
+    for (const ev of route.events)
+      if (ev.kind === 'city' && stopSet.has(ev.city) && ev.city !== st.to && ev.km > st.km + 1e-6 && ev.km < end - 1e-6)
+        h += dwellFor(ev.city, CFG.timeScale) / 3600;
     return h;
   };
 

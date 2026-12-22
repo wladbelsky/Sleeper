@@ -38,6 +38,9 @@ const PROP = {
   zoom: v => {
     CFG.zoom = clamp(+v || 100, 50, 200);
   },
+  linestrip: v => {
+    CFG.strip = !!v;
+  },
   mapview: v => {
     CFG.mapView = v === 'hidden' ? 'hidden' : 'mini';
     if (ready && document.body.dataset.map !== 'full') HUD.mapView(CFG.mapView);
@@ -71,6 +74,7 @@ function setHemi(h) {
   if (ready) {
     JOURNEY.load(startCity());
     LINE.reset();
+    COUNTRY.reset();
     MAP.rebuild();
   }
 }
@@ -97,7 +101,10 @@ const HUD = (() => {
         idle: 'Waiting',
       }[st.phase],
       next = ns
-        ? `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
+        ? // (its names are on the line strip)
+          CFG.strip
+          ? `Next stop in ${fmtKm(ns.km - st.km)}`
+          : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
         : '',
       left = r.legs.length
         ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
@@ -295,7 +302,9 @@ function step(dt) {
   TRAIN.update(dt);
   rebase();
   CAM.update(dt);
-  LINE.update(dt, CAM.view);
+  // (one stretch built a step: a town's first, the country's when no town wants one)
+  COUNTRY.update(dt, CAM.view, LINE.update(dt, CAM.view));
+  BOARD.update(dt);
   ONCOMING.update(dt, CAM.view);
   LAND.update(CAM.view, 1);
   if (T - sunAt >= SUN_EVERY || sunAt < 0) {
@@ -325,6 +334,7 @@ function frame() {
     JOURNEY.save();
   }
   renderFrame();
+  STRIP.draw();
   if (MAP.dirty || now - FRAME.map > 0.25) {
     FRAME.map = now;
     if (document.body.dataset.map !== 'hidden') MAP.draw();
@@ -347,15 +357,20 @@ function init() {
   TRAIN.init(scene);
   ONCOMING.init(scene);
   LINE.init(scene);
+  COUNTRY.init(scene);
+  BOARD.init(scene);
   CAM.init();
   MAP.init();
   HUD.init();
+  STRIP.init();
   SETTINGS.init();
   resize();
   TRAIN.update(0);
   CAM.update(0, true);
   // (the town the train starts in: all of it that is in sight, at once)
   LINE.update(0, CAM.view, Infinity);
+  COUNTRY.update(0, CAM.view, Infinity);
+  BOARD.update(0);
   const p = JOURNEY.where();
   if (p) setSky(p);
   LAND.update(CAM.view, Infinity);

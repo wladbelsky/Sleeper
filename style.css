@@ -40,6 +40,23 @@ body[data-map='full'] #map {
 body[data-map='hidden'] #map {
   display: none;
 }
+/* the line strip: under the bar, as far as the mini map */
+#strip {
+  position: fixed;
+  z-index: 1;
+  left: 16px;
+  right: calc(min(30vw, 340px) + 32px);
+  top: 72px;
+  width: calc(100% - min(30vw, 340px) - 48px);
+  height: 74px;
+  pointer-events: none;
+}
+body[data-map='hidden'] #strip {
+  width: calc(100% - 32px);
+}
+#strip[hidden] {
+  display: none;
+}
 #hud {
   position: fixed;
   z-index: 2;
