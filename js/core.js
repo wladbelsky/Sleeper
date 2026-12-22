@@ -24,6 +24,12 @@ function seeded(seed) {
 const RT = () => performance.now() / 1000;
 
 const URLQ = new URLSearchParams(location.search);
+/* now; ?month=1 … 12: the middle of that month (review sheets: the seasons) */
+const dateNow = () => {
+  const d = new Date();
+  if (URLQ.has('month')) d.setUTCMonth(+URLQ.get('month') - 1, 15);
+  return d;
+};
 
 const CFG = {
   we: !!window.wallpaperRegisterAudioListener,

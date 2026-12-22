@@ -58,6 +58,13 @@ const CITY = (() => {
     arabian: { street: 'palm', garden: ['palm', 'acacia', 'shrub'], fence: 'wall' },
     african: { street: 'acacia', garden: ['acacia', 'palm', 'shrub'], fence: 'rail' },
   };
+  /* the grass under it all: the place's own (`o.turf`, js/clime.js) */
+  const turf = o => o.turf ?? 0x7a8450;
+  /* a town's trees: the style's, or what grows in such a land at all (`o.trees`: js/biome.js, `town`) */
+  const greens = o => {
+    const G = GREEN[o.style] || GREEN.russian;
+    return o.trees ? { ...G, street: o.trees[0], garden: o.trees, blossom: 0 } : G;
+  };
   const LINE = 16.5; // the fence between the railway and the town, metres behind the line's middle
   const CROSS = 11; // what a side street takes of a segment's frontage
 
@@ -70,9 +77,10 @@ const CITY = (() => {
     // (five streets of a village, four to six of a town's houses: built in full — a house is a few hundred triangles
     // and a row of them one draw; what stands behind them is `BACK`)
     if (layer === 'village')
-      return { ground: 0x7a8450, rows: [0.55, 0.5, 0.5, 0.45, 0.4, 0.3].map(f => row(HOUSES, f)) };
+      return { lawn: true, ground: 0x7a8450, rows: [0.55, 0.5, 0.5, 0.45, 0.4, 0.3].map(f => row(HOUSES, f)) };
     if (layer === 'edge')
       return {
+        lawn: true,
         ground: 0x7a8450,
         rows: [0.45, 0.4, 0.35, 0.25].map(f => row(HOUSES, f)),
       };
@@ -80,6 +88,7 @@ const CITY = (() => {
       const mid = only({ ...HOUSES, 'block-low': r >= 2 ? 2 : 0 }),
         back = only({ ...HOUSES, 'block-low': r >= 2 ? 4 : 0, 'block-mid': r >= 3 ? 2 : 0 });
       return {
+        lawn: true,
         ground: 0x808654,
         rows: [row(HOUSES, 0.75), row(mid, 0.7), row(back, 0.65), row(back, 0.6), row(back, 0.6), row(mid, 0.55)],
       };
@@ -230,7 +239,15 @@ const CITY = (() => {
       laid = [],
       // (every other segment begins with a side street across its rows)
       X0 = i % 2 === 0 ? CROSS : 0,
-      out = { i, layer, items, streets, dress, ground: o.season === 'winter' ? 0xe2e6e8 : R.ground, depth: 0 },
+      out = {
+        i,
+        layer,
+        items,
+        streets,
+        dress,
+        ground: o.season === 'winter' ? 0xe2e6e8 : R.lawn ? turf(o) : R.ground,
+        depth: 0,
+      },
       put = (kind, x, front) => {
         const f = kind === 'landmark' ? lmFoot(o) : foot(o.style, kind);
         items.push({
@@ -346,7 +363,7 @@ const CITY = (() => {
     }
     /* what the rows are dressed with — from a stream of its own, so that the buildings stay where they are whatever
        is planted: trees along the streets and in the gardens, fences and beds between the houses, the side street */
-    const G = GREEN[o.style] || GREEN.russian,
+    const G = greens(o),
       rd = seeded(hash(o.seed >>> 0, i + 0x8000, 77)),
       homes = layer === 'village' || layer === 'edge' || layer === 'suburb',
       thing = (name, variant, livery, x, z, ry = 0, sx = 1, s = 1) =>
@@ -360,9 +377,10 @@ const CITY = (() => {
           season = o.season || 'summer';
         let variant = rd() < 0.5 ? 'a' : 'b',
           livery = bloom ? 'blossom' : lv[Math.floor(rd() * Math.min(3, lv.length))];
-        if (season === 'winter') {
+        // (`leafless`: a winter without snow)
+        if (season === 'winter' || season === 'leafless') {
           if (d.variants.includes('bare')) variant = 'bare';
-          else if (sp !== 'palm' && sp !== 'bamboo' && sp !== 'acacia') livery = 'snow';
+          else if (season === 'winter' && sp !== 'palm' && sp !== 'bamboo' && sp !== 'acacia') livery = 'snow';
         } else if (season === 'autumn' && d.liveries.autumn && !(variant === 'a' && livery === lv[0]))
           livery = 'autumn';
         else if (season === 'spring' && d.liveries.blossom && variant === 'a') livery = 'blossom';
@@ -696,7 +714,7 @@ const CITY = (() => {
             [0, 1, 0]
           );
         else
-          K.ink(0x7a8450).quadO(
+          K.ink(turf(o)).quadO(
             [p.i * SEG, 0.02, -16],
             [p.i * SEG + 1, 0.02, -16],
             [p.i * SEG + 1, 0.02, -17],
@@ -711,7 +729,7 @@ const CITY = (() => {
               o.sight && o.sight.water && Math.abs((p.i + 0.5) * SEG - o.sight.x) < o.sight.w
                 ? o.sight.d - o.sight.fore
                 : z1;
-          K.ink(0x788a50).quadO(
+          K.ink(turf(o)).quadO(
             [p.i * SEG, 0.03, -p.paved],
             [(p.i + 1) * SEG, 0.03, -p.paved],
             [(p.i + 1) * SEG, 0.03, -Math.max(p.paved, Math.min(z1, end))],
@@ -874,6 +892,7 @@ const CITY = (() => {
     HALF,
     STATION,
     GREEN,
+    greens,
     CROSS,
     FIRST,
     ROAD,

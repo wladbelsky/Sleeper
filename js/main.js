@@ -73,6 +73,8 @@ function setHemi(h) {
   CFG.hemi = h;
   if (ready) {
     JOURNEY.load(startCity());
+    CLIME.reset();
+    LAND.renew();
     LINE.reset();
     COUNTRY.reset();
     MAP.rebuild();
@@ -183,7 +185,12 @@ function initPipeline() {
 function renderFrame() {
   PIPE.scene.camera = CAM.view;
   // (in focus: the train and the first streets behind it; the blur grows beyond)
-  LENS.set(CAM.cur.dist * 1.3 + 60, 0.8, LINE.markNear(CAM.view.position.x));
+  // (great mountains, like a landmark, are seen through a lighter blur)
+  LENS.set(
+    CAM.cur.dist * 1.3 + 60,
+    0.8,
+    Math.max(LINE.markNear(CAM.view.position.x), 0.9 * smoothstep(400, 1300, CLIME.here.far))
+  );
   SKY.place(CAM.view, CAM.target);
   PIPE.rp.render();
 }
@@ -255,7 +262,7 @@ function rebase() {
 function skyMs(lon) {
   const h = URLQ.has('hour') ? +URLQ.get('hour') : CFG.timeMode === 'pc' ? pcHour() : null;
   if (h === null) return Date.now();
-  const d = new Date();
+  const d = dateNow();
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + (h - lon / 15) * 3600e3;
 }
 function pcHour() {
@@ -291,6 +298,11 @@ function step(dt) {
   JOURNEY.step(dt);
   TRAIN.update(dt);
   rebase();
+  // (the train is somewhere else than the land shows: the land is laid anew)
+  if (CLIME.update(dt)) {
+    LAND.renew();
+    COUNTRY.reset();
+  }
   CAM.update(dt);
   // (one stretch built a step: a town's first, the country's when no town wants one)
   COUNTRY.update(dt, CAM.view, LINE.update(dt, CAM.view));
@@ -356,6 +368,7 @@ function init() {
   SETTINGS.init();
   resize();
   TRAIN.update(0);
+  CLIME.update(0);
   CAM.update(0, true);
   // (the town the train starts in: all of it that is in sight, at once)
   LINE.update(0, CAM.view, Infinity);

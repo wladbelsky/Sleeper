@@ -64,6 +64,39 @@ const SHOTS = [
   { name: 'mark-london-bridge', query: 'hour=11&from=Portland,US&hemi=W', run: 3 },
   { name: 'mark-sydney', query: 'hour=10&from=Sydney,AU', run: 3 },
   { name: 'mark-almaty', query: 'hour=10&from=Almaty,KZ', run: 3 },
+  { name: 'land-almaty', query: 'hour=10&from=Almaty,KZ&ts=1&month=6', to: ['Bishkek', 'KG'], run: 60, wild: 1 },
+  { name: 'land-almaty-winter', query: 'hour=10&from=Almaty,KZ&ts=1&month=1', to: ['Bishkek', 'KG'], run: 60, wild: 1 },
+  { name: 'land-innsbruck', query: 'hour=11&from=Innsbruck,AT&ts=1&month=9', to: ['Munich', 'DE'], run: 60, wild: 1 },
+  {
+    name: 'land-denver',
+    query: 'hour=10&from=Denver,US&ts=1&month=7&hemi=W',
+    to: ['Colorado Springs', 'US'],
+    run: 60,
+    wild: 1,
+  },
+  { name: 'town-moscow-winter', query: 'hour=12&from=Moscow,RU&month=1', run: 3 },
+  { name: 'town-tver-winter', query: 'hour=12&from=Tver,RU&month=1&ts=1', to: ['Moscow', 'RU'], run: 50 },
+  { name: 'town-dubai', query: 'hour=15&from=Al Ain City,AE&month=3&ts=1', to: ['Dubai', 'AE'], run: 40 },
+  { name: 'town-paris-winter', query: 'hour=12&from=Paris,FR&month=1', run: 3 },
+  { name: 'land-astana', query: 'hour=14&from=Astana,KZ&ts=1&month=7', to: ['Karagandy', 'KZ'], run: 60, wild: 1 },
+  { name: 'land-dubai', query: 'hour=15&from=Dubai,AE&ts=1&month=3', to: ['Abu Dhabi', 'AE'], run: 60, wild: 1 },
+  { name: 'land-nairobi', query: 'hour=10&from=Nairobi,KE&ts=1&month=8', to: ['Kampala', 'UG'], run: 60, wild: 1 },
+  { name: 'land-manaus', query: 'hour=11&from=Manaus,BR&ts=1&month=5&hemi=W', to: ['Belém', 'BR'], run: 60, wild: 1 },
+  { name: 'land-yakutsk', query: 'hour=12&from=Yakutsk,RU&ts=1&month=3', to: ['Chita', 'RU'], run: 60, wild: 1 },
+  {
+    name: 'land-phoenix',
+    query: 'hour=16&from=Phoenix,US&ts=1&month=5&hemi=W',
+    to: ['Tucson', 'US'],
+    run: 60,
+    wild: 1,
+  },
+  { name: 'land-naples', query: 'hour=16&from=Naples,IT&ts=1&month=7', to: ['Rome', 'IT'], run: 60, wild: 1 },
+  { name: 'land-amsterdam', query: 'hour=14&from=Amsterdam,NL&ts=1&month=5', to: ['Berlin', 'DE'], run: 60, wild: 1 },
+  { name: 'land-moscow-winter', query: 'hour=12&from=Moscow,RU&ts=1&month=1', to: ['Tver', 'RU'], run: 60, wild: 1 },
+  { name: 'land-tver-autumn', query: 'hour=12&from=Tver,RU&ts=1&month=10', to: ['Moscow', 'RU'], run: 60, wild: 1 },
+  { name: 'land-paris-leafless', query: 'hour=12&from=Lyon,FR&ts=1&month=1', to: ['Paris', 'FR'], run: 60, wild: 1 },
+  { name: 'land-lhasa', query: 'hour=12&from=Lhasa,CN&ts=1&month=7', to: ['Xining', 'CN'], run: 60, wild: 1 },
+  { name: 'land-norilsk', query: 'hour=12&from=Norilsk,RU&ts=1&month=7', to: ['Moscow', 'RU'], run: 60, wild: 1 },
   { name: 'throat-moscow', query: 'hour=12&from=Moscow,RU', run: 3, yard: 'throat' },
   { name: 'throat-tver', query: 'hour=12&from=Tver,RU', run: 3, yard: 'throat' },
   { name: 'throat-tver-stand', query: 'hour=12&from=Tver,RU', run: 3 },
@@ -163,6 +196,14 @@ for (const s of SHOTS)
           // (on till the board begins to turn, and half a second into it)
           for (let k = 0; k < 400 && !BOARD.turning(); k++) __t.sim(0.05);
           __t.sim(0.45);
+        }
+        if (s.wild) {
+          // (on till no town is in the frame)
+          for (let k = 0; k < 900; k++) {
+            const cx = CAM.view.position.x + ORIGIN.x;
+            if (!LINE.places.some(p => Math.abs(p.x - cx) < p.half + 1300)) break;
+            __t.sim(1);
+          }
         }
         if (s.country) {
           // (on till a stretch of that kind is in the frame's middle, its road over the line if it can have one)

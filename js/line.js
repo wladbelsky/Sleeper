@@ -403,7 +403,8 @@ const LINE = (() => {
   /* trees along a landmark's foot, so that it stands in something: two draws */
   function grove(p) {
     const s = p.sight,
-      G = CITY.GREEN[p.style] || CITY.GREEN.russian,
+      G = CITY.greens(p.o),
+      land = CLIME.at(p.x),
       rnd = seeded(p.o.seed * 7 + 11),
       M = new THREE.Matrix4(),
       Q = new THREE.Quaternion(),
@@ -415,10 +416,11 @@ const LINE = (() => {
     for (const [k, sp] of [G.street, G.garden[1] || G.garden[0]].entries()) {
       const name = 'tree-' + sp,
         d = INFRA.DEFS[name],
-        t = INFRA.template(name, 'a'),
+        w = FLORA.wear(sp, land, 0.1 + 0.33 * k, 0.2),
+        t = INFRA.template(name, w.variant),
         // (a little larger the further off, never over a seventh of it)
         size = Math.min((s.h * 0.14) / t.max[1], Math.max(1, Math.min(2, Math.sqrt(s.d / 900)))),
-        m = KIT.instances(t, d.liveries[Object.keys(d.liveries)[k % 2]], n, 0.3 + k * 0.4);
+        m = KIT.instances(t, d.liveries[w.livery], n, 0.3 + k * 0.4);
       for (let i = 0; i < n; i++) {
         let x = (rnd() - 0.5) * (s.w + 60);
         // (the way to it is open)
@@ -493,6 +495,11 @@ const LINE = (() => {
     p.o = { style: p.style, size, half, seed: 1 + (((city * 2654435761) >>> 0) % 100000) };
     p.lay = layout(p);
     p.o.clear = p.lay.clear;
+    // (the season it stands in, and its grass)
+    const land = CLIME.at(x);
+    p.o.season = land.S.name;
+    p.o.turf = CLIME.turf(land);
+    p.o.trees = land.t < 0.5 ? land.A.town : land.B.town;
     // the city's own landmark, if one is modelled (js/landmark-*.js: `LANDMARKS.of(city)` → a thing's name): it
     // stands far off, behind the town (`buildLandmark`) — the style's generic one stays among the houses
     const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;

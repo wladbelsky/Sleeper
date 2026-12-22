@@ -133,7 +133,7 @@ const FLORA = (() => {
     'birch',
     'Birch',
     5,
-    { light: 0x86b04a, green: 0x6a9c3c, gold: 0xc9a83a },
+    { light: 0x86b04a, green: 0x6a9c3c, fresh: 0x9ab84c },
     (K, b) => {
       const h = b ? 13 : 10;
       trunk(K, h * 0.7, 0.14, 0xe6e2d6);
@@ -282,9 +282,75 @@ const FLORA = (() => {
     }
   });
   // a shrub: a low cloud or two
-  species('shrub', 'Shrub', 3, GREENS, (K, b) => {
+  species('shrub', 'Shrub', 3, { ...GREENS, dry: 0x9a8e50 }, (K, b) => {
     blob(K, 0, 0.05, 0, 1.2, 1.5);
     if (b) blob(K, 0.9, 0.05, 0.4, 0.9, 1.1, 'leaf*0.92');
+  });
+
+  // a cactus of the American deserts: a ribbed column, arms bent upward
+  species('cactus', 'Cactus', 2, { green: 0x5e7a42, dark: 0x4c6a3a, light: 0x748a50 }, (K, b) => {
+    const h = b ? 5.5 : 4,
+      arm = (s, y, top, z = 0) => {
+        bar(K, [0, y, 0], [s * 0.85, y + 0.12, z], 0.34, 0.34);
+        K.cyl([s * 0.85, y, z], [s * 0.85, top, z], 0.19, 0.15, 6, true);
+      };
+    K.ink('leaf').cyl([0, 0, 0], [0, h, 0], 0.27, 0.2, 7, true);
+    arm(1, h * 0.42, h * 0.8, 0.15);
+    if (b) arm(-1, h * 0.52, h * 0.88, -0.1);
+  });
+  /* How a tree stands on a day where the land is P (js/clime.js), by two chances of its own → { variant, livery }: in
+     leaf, turned, bare, under snow, parched */
+  function wear(sp, P, u, v) {
+    const d = INFRA.DEFS['tree-' + sp],
+      S = P.S,
+      lv = Object.keys(d.liveries),
+      out = { variant: v < 0.5 ? 'a' : 'b', livery: lv[Math.floor(u * Math.min(3, lv.length))] },
+      w = (u * 7.31 + v * 3.17) % 1;
+    if (d.variants.includes('bare')) {
+      if (w < S.bare) out.variant = 'bare';
+      else if (d.liveries.autumn && w < S.turn) out.livery = 'autumn';
+    } else if (S.snow > 0.35 && w < S.snow && !['palm', 'bamboo', 'acacia', 'cactus'].includes(sp)) out.livery = 'snow';
+    else if (d.liveries.dry && w < Math.max(S.dry, P.bare, sp === 'shrub' ? S.bare * 0.8 : 0)) out.livery = 'dry';
+    return out;
+  }
+
+  // a boulder or a few: what lies about where little grows
+  INFRA.def('land-rock', {
+    group: 'flora',
+    title: 'Boulders',
+    under: 0.2,
+    place: 'side',
+    z: 14,
+    variants: ['a', 'b'],
+    liveries: { grey: { stone: 0x8a857c }, sand: { stone: 0xb09068 }, red: { stone: 0xa06a4a } },
+    budget: 160,
+    len: 5,
+    clean: 1,
+    build(K, o) {
+      const rock = (x, z, r, h, t) =>
+        B.turned(
+          K,
+          x,
+          z,
+          -0.2,
+          [
+            [r, 0],
+            [r * 1.05, h * 0.35],
+            [r * 0.7, h * 0.8],
+            [r * 0.25, h],
+          ],
+          5,
+          null,
+          { caps: 'both', turn: t }
+        );
+      K.ink('stone');
+      if (o.variant === 'b') {
+        rock(0, 0, 1.5, 1.7, 0.4);
+        rock(1.9, 0.8, 0.8, 0.8, 1.2);
+        rock(-1.7, 0.9, 0.5, 0.5, 2);
+      } else rock(0, 0, 0.8, 0.8, 0.9);
+      return { len: 5 };
+    },
   });
 
   /* 4 m of a garden's fence along x (z = 0 its line): what it is, by the variant */
@@ -474,5 +540,5 @@ const FLORA = (() => {
     },
   });
 
-  return { SPECIES, GREENS, bare };
+  return { SPECIES, GREENS, bare, wear };
 })();

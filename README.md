@@ -48,6 +48,10 @@ writes `js/data/*.js`.
 - Countries, lakes, rivers: [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 - Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS Open Data (SRTM, ETOPO1, GMTED and
   other sources; see the dataset's attribution).
+- Climate: Köppen-Geiger map 1991–2020 by Beck, H. E., McVicar, T. R., Vergopolan, N. et al., *High-resolution (1 km)
+  Köppen-Geiger maps for 1901–2099 based on constrained CMIP6 projections*, Scientific Data 10, 724 (2023),
+  [gloh2o.org/koppen](https://www.gloh2o.org/koppen/), Creative Commons Attribution (sampled along the lines and
+  re-encoded).
 
 ## License
 

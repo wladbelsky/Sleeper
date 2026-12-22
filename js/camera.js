@@ -19,6 +19,7 @@ const CAM = (() => {
     // roofs — in the other one the frame ends a degree over the horizon, and the landmark is never in it
     view: { pitch: 4.6, dist: 196, y: 19 },
   };
+  const PEAKS = 700; // m: mountains this high behind a city are looked at from its station, as a landmark is
   const SPRING = 0.9; // s: the time the rise takes, about
   const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge
   let view;
@@ -68,7 +69,7 @@ const CAM = (() => {
       ph === 'arrived' ||
       ph === 'idle'
     )
-      return LINE.sight() ? 'view' : 'high';
+      return LINE.sight() || CLIME.here.far > PEAKS ? 'view' : 'high';
     return 'cruise';
   }
 

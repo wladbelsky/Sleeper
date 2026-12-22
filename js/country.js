@@ -73,12 +73,15 @@ const COUNTRY = (() => {
       i = Math.floor(n),
       f = smoothstep(0, 1, n - i),
       farmed = lerp(u01(i, salt + 1), u01(i + 1, salt + 1), f),
+      // (what the land is like there: how much of it is farmed, js/biome.js)
+      P = CLIME.at((k + 0.5) * LEN),
+      few = Math.min(1, P.farm * 2.5),
       r = rnd(),
       kind =
-        farmed < 0.33
-          ? r < 0.72
+        farmed < 1 - P.farm
+          ? r < 1 - 0.28 * few
             ? 'wild'
-            : r < 0.9
+            : r < 1 - 0.1 * few
               ? 'meadow'
               : 'village'
           : r < 0.5
@@ -95,9 +98,10 @@ const COUNTRY = (() => {
       x0: k * LEN,
       kind,
       style: style(),
+      P,
       seed: hash(k, salt + 2),
       // (the road beside the line comes and goes by the kilometre)
-      road: u01(Math.floor(k / 4), salt + 3) < 0.62,
+      road: u01(Math.floor(k / 4), salt + 3) < 0.25 + 0.5 * few,
       zones: [],
       made: null,
       sig: '',
@@ -148,8 +152,13 @@ const COUNTRY = (() => {
       singles = [],
       rnd = seeded(s.seed),
       F = FARM[s.style] || FARM.northern,
-      G = CITY.GREEN[s.style] || CITY.GREEN.russian,
-      crops = F.crops.split(' '),
+      P = s.P,
+      R = BIOME.rowOf(P, (s.seed % 101) / 101),
+      G = CITY.greens({ style: s.style, trees: R.town }),
+      // (the region's crops, or what grows in such a land at all; by winter the fields are bare)
+      crops = (P.S.bare > 0.5 ? 'ploughed stubble green ploughed' : R.crops || F.crops).split(' '),
+      herds = R.herd || F.herd,
+      wilds = (P.lon < -30 ? R.west : R.trees).filter(t => t !== 'shrub'),
       any = l => l[Math.floor(rnd() * l.length)],
       open = (a, b) => {
         for (let i = Math.max(0, Math.floor(a / SEG)); i <= Math.min(3, Math.floor((b - 0.01) / SEG)); i++)
@@ -164,12 +173,13 @@ const COUNTRY = (() => {
       },
       liveries = (name, n = 9) => Object.keys(INFRA.DEFS[name].liveries).slice(0, n),
       tree = (sp, x, z, k = 1) =>
-        put('tree-' + sp, rnd() < 0.5 ? 'a' : 'b', any(liveries('tree-' + sp, 3)), x, z, {
+        ((w, o) => put('tree-' + sp, w.variant, w.livery, x, z, o))(FLORA.wear(sp, P, rnd(), rnd()), {
           ry: rnd() * 6.283,
           s: (0.8 + rnd() * 0.5) * k,
           up: sp === 'shrub' ? -0.3 : -0.05,
         }),
-      wood = () => any(G.garden),
+      // (planted by the houses, grown by itself further off)
+      wood = () => (wilds.length && rnd() < 0.6 ? any(wilds) : any(G.garden)),
       shrub = (x, z) => tree('shrub', x, z, 1.1),
       cross = s.cross && open(s.cross - 14, s.cross + 14) ? s.cross : 0,
       road = roadAt(s.k),
@@ -278,7 +288,7 @@ const COUNTRY = (() => {
       const hay = rnd() < 0.45,
         hx = 80 + rnd() * 240,
         hz = 32 + rnd() * 30,
-        beast = 'animal-' + any(F.herd),
+        beast = 'animal-' + any(herds),
         lv = liveries(beast);
       if (hay) field('hay', rnd() < 0.5 ? 2 : 202, rnd() < 0.5 ? 198 : 398, NEAR + 8, 2);
       const n = 8 + Math.floor(rnd() * 9);
@@ -301,12 +311,27 @@ const COUNTRY = (() => {
       hedge(0, -(NEAR + 300), LEN, -(NEAR + 300), 0.9);
     } else if (s.kind === 'wild') {
       // a grove before the land's own woods: thick here, open there
-      for (let i = 0; i < 90; i++) {
+      const lone = Math.max(clamp(P.wood * 1.7, 0, 1), wilds.includes('cactus') ? 0.35 : 0),
+        deep = P.wood > 0.7 ? 0.45 : 0,
+        rocks = P.bare > 0.3 || P.near > 500;
+      for (let i = 0; i < 110 + 110 * smoothstep(0.4, 0.9, P.wood); i++) {
         const x = rnd() * LEN,
           z = NEAR + 8 + Math.pow(rnd(), 0.8) * 150,
           thick = 0.5 + 0.5 * Math.sin(x / 47 + s.seed) * Math.sin(z / 29 + x / 90);
-        if (rnd() < 0.25 + thick * 0.75) tree(wood(), x, -z, 1.1);
-        else shrub(x, -z);
+        if (wilds.length && rnd() < Math.min(1, 0.25 + deep + thick * 0.75) * lone) tree(any(wilds), x, -z, 1.1);
+        else if (rnd() < P.shrub * 0.9 + 0.1 * lone) shrub(x, -z);
+        else if (rocks && rnd() < 0.3)
+          put(
+            'land-rock',
+            rnd() < 0.5 ? 'a' : 'b',
+            P.dune > 0.5 ? 'sand' : P.k === 3 || P.k === 6 ? 'red' : 'grey',
+            x,
+            -z,
+            {
+              ry: rnd() * 6.283,
+              s: 0.5 + rnd() * 1.1,
+            }
+          );
       }
     }
 
@@ -386,12 +411,12 @@ const COUNTRY = (() => {
         // a young tree: as tall as its place allows
         sapling = (x, z) => {
           const sp = any(G.garden),
-            v = rnd() < 0.5 ? 'a' : 'b',
-            t = INFRA.template('tree-' + sp, v),
+            w = FLORA.wear(sp, P, rnd(), rnd()),
+            t = INFRA.template('tree-' + sp, w.variant),
             // (its crown reaches toward the line, whichever way it is turned)
             wide = Math.hypot(Math.max(t.max[0], -t.min[0]), Math.max(t.max[2], -t.min[2])),
             sc = Math.min(0.95, HEAD(z) / (t.max[1] + 0.14 * wide)) * (0.75 + rnd() * 0.24);
-          low('tree-' + sp, v, any(liveries('tree-' + sp, 3)), xa + x, z, { ry: rnd() * 6, s: sc, up: -0.05 });
+          low('tree-' + sp, w.variant, w.livery, xa + x, z, { ry: rnd() * 6, s: sc, up: -0.05 });
         },
         car = (x, z, ry) => {
           const c = any(fleet);
@@ -493,7 +518,10 @@ const COUNTRY = (() => {
           if (!gap(x)) items.push({ name, variant, livery, x, z, ry: 0, sx: 1, sz: 1, s: 1, ...o });
         },
         bush = (x, z) =>
-          low('tree-shrub', rnd() < 0.5 ? 'a' : 'b', any(liveries('tree-shrub', 3)), x, z, {
+          (
+            w => (name, o) =>
+              low(name, w.variant, w.livery, x, z, o)
+          )(FLORA.wear('shrub', P, rnd(), rnd()))('tree-shrub', {
             ry: rnd() * 6,
             s: 0.8 + rnd() * 0.6,
             up: -0.3,
@@ -622,7 +650,16 @@ const COUNTRY = (() => {
     // the village: CITY's, its middle at the stretch's
     if (s.kind === 'village' && fr.every(Boolean)) {
       const c = CITY.make(
-        { style: s.style, size: 'village', seed: s.seed % 100000, back: s.back, gate: !!P.cross },
+        {
+          style: s.style,
+          size: 'village',
+          seed: s.seed % 100000,
+          back: s.back,
+          gate: !!P.cross,
+          season: s.P.S.name,
+          turf: CLIME.turf(s.P),
+          trees: (s.P.t < 0.5 ? s.P.A : s.P.B).town,
+        },
         -2,
         1
       );

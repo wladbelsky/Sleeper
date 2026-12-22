@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → road → works → front → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → road → works → front → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -36,6 +36,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, save / load per hemisphere, `advance` (time away) |
 | `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
+| `js/biome.js` | **pure** `BIOME`: the rows of the 15 biomes, Köppen class → biome, the sample at a km of a route (`at`), the season of a climate on a day (`season`), what the scene is made by there (`mix`) |
+| `js/clime.js` | `CLIME`: those samples laid along the scene's metres (`at(x)`, `here`), snow and haze by where the train is, laid anew after a jump |
 | `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry, the telegraph poles beside it as a mesh of their own (`slot.poles`: a bridge, a tunnel, a wired line has none) |
 | `js/kit.js` | `KIT`: the one writer of model geometry and the one material — templates (welded, without paint), liveries as colour slots, bones (rigid parts moved in the vertex shader), kinds (`KIND`, `GLASS`, `LAMP`, `RIB`) — see "The models" |
 | `js/stock.js` | `PARTS` — what every theme builds from: wheelsets, bogies (freight three-piece, Y25, passenger, coach, locomotive 2 / 3 axles), a single axle, couplers (SA-3, buffers + screw, the knuckle), pantographs (diamond, single-arm), `body` (a body with a cab: nose turned in `nk` facets, rake, windscreen; `bulge` / `chin`: a round face, `lean`), `hood`, `handrail`, `headlight`, `twin` (a pair of headlights), tanks, ladders — and `STOCK`: `def` / `make` / `consist` (a definition's `unit`: several vehicles for one name; `cab`: a driving trailer leads like a locomotive) |
@@ -100,7 +102,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=52`.
+  (WE's CEF caches aggressively). Current: `v=53`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -120,7 +122,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 ## The world data (`tools/build_world.py`)
 - Sources (downloaded once into `data_src/`): GeoNames `cities15000`, `countryInfo`, `admin1` (CC BY 4.0 — credit in
   the README); Natural Earth 1:50m admin-0 countries, lakes, rivers (public domain); terrain tiles, terrarium z4
-  (AWS open data). Run: `powershell -ExecutionPolicy Bypass -File tools/build_world.ps1`; the land routing of each
+  (AWS open data); Köppen-Geiger 1991–2020, 0.1° (Beck et al. 2023; the archive is 131 MB; the site says CC BY 4.0
+  but links the BY-NC text: free with credit — ask the authors before anything is ever sold). Run: `powershell -ExecutionPolicy Bypass -File tools/build_world.ps1`; the land routing of each
   hemisphere is cached in `data_src/cache_<E|W>.pkl` (deleted when its parameters change).
 - Grids at 0.1°: country index (largest first, enclaves drawn over), lakes, elevation (terrarium → equirectangular).
 - Cities ≥ 100k, sections of cities (`PPLX`…) dropped, suburbs merged into any bigger city whose radius they are in
@@ -143,6 +146,27 @@ Reply to the user in Russian; code, docs and commits stay English.
   country is a line hugging the border, not two border posts.
 - Edge record: `kind` land / bridge / ferry, `km`, `water` (km of water crossed), `p` (delta-coded polyline,
   0.01°), `bx` (border crossings `[km, from, to]` — country indices into `DATA_COUNTRIES`), `top` (highest point, m).
+
+- **The land along the lines** (`js/data/land.js`, `DATA_LAND`): every 8 km of every edge four characters — climate
+  class, height of the line (60 m a step), how high the hills 4–16 km off (30 m) and the mountains 16–60 km off (60 m)
+  stand over it: the height a tenth of that ring's land reaches, on whichever side.
+
+## The land's nature (stage 5: `js/biome.js`, `js/clime.js`, `js/land.js`)
+- **A new biome** is a row in `BIOME.ROWS` and a line in `biomeOf`; all that builds the land reads `CLIME.at(x)` — never
+  the route itself: a node a kilometre is laid once, at the km the train will be at there, so segments built at
+  different times meet. Colours in a row are hex, kept linear (`BIOME.hex`): mix those, give them to `Color.setRGB`.
+- **The mountains of a place stand behind the line whichever way the train runs** (the real side would hide Almaty's
+  from every train going east): no direction in the data. Their drawn height: `FOOT`, `WALL` (land.js) — kept under
+  the frame's upper edge; `above()` gives the true height of a drawn point, for the snow line and the tree line. Where
+  they are over `PEAKS` (700 m) the camera at a stop looks up as for a landmark, and the lens blurs less.
+- **Seasons** by climate, latitude and today's date (`BIOME.season`): winter (snow: `KIT.U.snow` for what stands, the
+  land's colours), leafless (a winter without snow), spring, autumn, dry seasons. Trees: `FLORA.wear`; a town takes the
+  season it was laid in (`o.season`, `o.turf`, `o.trees`).
+- Köppen does not tell steppe from wood in Dfb: `biomeOf` has boxes for Kazakhstan / South Siberia and the Canadian
+  plains.
+- Review: `?month=1…12`, `?biome=<row>&relief=<near>,<far>,<elev>&lat=`; sheets `land-*`, `town-*`.
+- The land's own trees begin 165 m off (nearer: js/country.js's); they cast no shadow (out of its box). A segment
+  takes 3–8 ms to build. An `InstancedMesh` of ≤ 1000 is another shader than a larger one: keep `trees` ≤ 1000.
 
 ## The scene (stage 1)
 - Axes: +X the way the train runs (always left to right on screen), +Y up, +Z the train's right-hand side where the
@@ -432,12 +456,17 @@ what was done, and what comes next — and wait for their word before the next s
    join is one flap. Native names come from the language-tagged `alternateNamesV2` (`local_name` in tools/build_world.py). **Fields in relief** (`KIND.crop`, `KIT.crop(col, pitch, deep, ragged)`; the user, 2026-12-22): a field is still one
    box — in the pixel shader the eye's ray goes on down into the crop (12 steps at most, in a branch only a field's
    pixels take) till it meets a row: rows hide one another, are lit from the sun's side (`U.sun`), gusts run over
-   them; where a row is narrower than a pixel its mean is left. Not yet measured on a real GPU, nor watched for
-   shimmer in motion. Dull surfaces (`clean` > 0.55) are rougher in the kit's material: a low sun turned roads white.
-5. **The land** — all biomes from Köppen + elevation (bake the climate grid), region dressing, real far ridges, rivers
-   and bridges at real crossings, lakes and coasts, seasons by hemisphere, weather by climate.
-   **Look at Almaty in particular** (the user, 2026-12-22): what its mountains come out like — the Trans-Ili Alatau, a
-   wall of 4–5 km with snow on it right behind the town (review sheet `mark-almaty`).
+   them; where a row is narrower than a pixel its mean is left. Costs nothing
+   measurable on an RTX 5080, but shimmers in motion (stage 5, to mend). Dull surfaces (`clean` > 0.55) are rougher in the kit's material: a low sun turned roads white.
+5. **The land** — all biomes from Köppen + elevation, region dressing, real far ridges, rivers and bridges at real
+   crossings, lakes and coasts, seasons by hemisphere, weather by climate.
+   **Part 1 ✅ — biomes, mountains, seasons** (see "The land's nature"). The user asked for Almaty in particular: a
+   snowy wall behind the town (sheets `mark-almaty`, `land-almaty`, `land-almaty-winter`).
+   **Part 2 — water:** rivers with bridges at the real crossings, lakes and coasts beside the line.
+   **Part 3 — weather by climate; region dressing** (rice terraces, oases, reeds, mesas …).
+   To mend on the way (measured on the RTX 5080, 2026-12-22): laying a place builds its templates in one step (51 ms
+   out of Moscow, 24–29 at Reims) — queue them, one a step, 3 km ahead; the crops' rows shimmer in motion and, running
+   past the camera at 0.55 m a frame, may seem to stand or go backwards — rows along the line, less contrast.
 6. **Themes & borders** — `auto` theme by region, border posts with flags, gauge breaks (bogie exchange), locomotive
    changes (catenary ends), marshalling yards, train ferries and long bridges, junctions with the switch fan.
 7. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE

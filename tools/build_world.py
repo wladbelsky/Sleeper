@@ -6,6 +6,7 @@ data_src/ (git-ignored):
   - GeoNames cities15000 + countryInfo + admin1 + alternateNamesV2 (~190 MB) (CC BY 4.0)
   - Natural Earth 1:50m admin-0 countries, lakes, rivers (public domain)
   - Terrain tiles, terrarium encoding, zoom 4 (AWS open data; SRTM, ETOPO, GMTED and others)
+  - Köppen-Geiger climate 1991–2020 (Beck et al. 2023, Scientific Data 10, 724), 0.1 degree (the archive is 131 MB)
 
 The graph: cities >= 100k (suburbs merged into the big city they touch), a Gabriel graph over them per hemisphere,
 each edge routed over land with A* on a 0.1 degree grid (slope and altitude cost); the islands and continents it
@@ -80,6 +81,7 @@ def fetch_all():
                 tiles,
             )
         )
+    fetch('https://ndownloader.figshare.com/files/61012822', 'climate/koppen_geiger_tif.zip')
 
 
 # ---------- grids ----------
@@ -888,6 +890,88 @@ def sea_record(cities, a, b, kind, d, wt, grid):
     return rec
 
 
+# ---------- the land along the lines ----------
+LAND_KM = 8  # km between two samples along an edge
+RINGS = ((4, 16), (16, 60))  # km from the line: the hills beside it, the mountains behind them
+RING_M = (30, 60)  # m a step of what stands in them
+
+
+def climate_grid():
+    """Koeppen class 1 … 30 at 0.1 degree; the sea takes the nearest land's"""
+    z = zipfile.ZipFile(os.path.join(SRC, 'climate', 'koppen_geiger_tif.zip'))
+    a = np.asarray(Image.open(io.BytesIO(z.read('1991_2020/koppen_geiger_0p1.tif'))))
+    assert a.shape == (H, W) and a.max() == 30, (a.shape, a.max())
+    from scipy.ndimage import distance_transform_edt
+
+    ix = distance_transform_edt(a == 0, return_distances=False, return_indices=True)
+    return a[tuple(ix)]
+
+
+def char(v):
+    """0 … 89 as one character of a JS string (no quote, no backslash)"""
+    c = 35 + min(89, max(0, int(round(v))))
+    return chr(c + 1 if c >= 92 else c)
+
+
+def edge_points(p):
+    """an edge's polyline as js/world.js reads it"""
+    la = lo = 0
+    out = []
+    for i in range(0, len(p), 2):
+        la += p[i]
+        lo += p[i + 1]
+        out.append((la / 100, lo / 100))
+    return out
+
+
+def land_along(edges, grid):
+    """Every LAND_KM along each edge four characters: the climate, the height of the line (60 m a step), how high the
+    hills beside it (4–16 km off) and the mountains behind (16–60 km) stand over it: the height a tenth of the land
+    in that ring reaches — on whichever side: the scenery shows the mountains of a place behind the line, whichever
+    way the train runs"""
+    log('land')
+    clim = climate_grid()
+    elev = np.maximum(grid.elev, 0)
+    out = []
+    n = 0
+    for e in edges:
+        pts = edge_points(e['p'])
+        if len(pts) < 2:
+            pts = pts * 2
+        km = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            km.append(km[-1] + gc_km(a, b))
+        m = max(1, int(round(e['km'] / LAND_KM)))
+        s = ''
+        j = 0
+        for i in range(m + 1):
+            k = km[-1] * i / m
+            while j < len(km) - 2 and km[j + 1] < k:
+                j += 1
+            t = (k - km[j]) / max(1e-9, km[j + 1] - km[j])
+            la = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t
+            lo = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t
+            r, c = cell_of(la, lo)
+            ck = max(0.15, math.cos(math.radians(la)))
+            dr = int(RINGS[-1][1] / 11.12) + 1
+            dc = int(RINGS[-1][1] / (11.12 * ck)) + 1
+            rr = np.clip(np.arange(r - dr, r + dr + 1), 0, H - 1)
+            cc = np.arange(c - dc, c + dc + 1) % W
+            box = elev[np.ix_(rr, cc)]
+            y = (90 - (rr + 0.5) / RES - la) * 111.2
+            x = (np.arange(c - dc, c + dc + 1) + 0.5) / RES - 180 - lo
+            d = np.hypot(y[:, None], x[None, :] * 111.2 * ck)
+            here = float(elev[r, c])
+            s += char(clim[r, c]) + char(here / 60)
+            for (d0, d1), q in zip(RINGS, RING_M):
+                v = np.sort(box[(d >= d0) & (d < d1)])
+                s += char((v[int(len(v) * 0.9)] - here) / q if len(v) else 0)
+            n += 1
+        out.append(s)
+    log(f'  {n} samples')
+    return {'step': LAND_KM, 'ring': RING_M, 'e': out}
+
+
 # ---------- outlines for the map ----------
 def outlines(meta):
     log('outlines')
@@ -946,15 +1030,9 @@ def main():
             'tz': [tzs.index(c['tz']) for c in used],
         },
     )
-    write_js(
-        'graph.js',
-        'DATA_GRAPH',
-        [
-            {**e, 'a': remap[e['a']], 'b': remap[e['b']]}
-            for e in edges
-            if e['a'] in remap and e['b'] in remap
-        ],
-    )
+    kept = [{**e, 'a': remap[e['a']], 'b': remap[e['b']]} for e in edges if e['a'] in remap and e['b'] in remap]
+    write_js('graph.js', 'DATA_GRAPH', kept)
+    write_js('land.js', 'DATA_LAND', land_along(kept, grid))
     write_js(
         'countries.js',
         'DATA_COUNTRIES',

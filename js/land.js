@@ -4,7 +4,10 @@
    (ridges): a segment is built from its own index (the same land every time it is passed... within a journey), ahead
    of the camera, and let go behind it. Every segment is a slot of a fixed pool: geometry is rewritten in place, never
    made or dropped at run time (a wallpaper runs for days). Positions are world metres minus ORIGIN.x (floating origin):
-   a slot's group sits at its segment's start. Stage 1: one biome (temperate farmland and woods). */
+   a slot's group sits at its segment's start.
+   What it is like — how hilly, how high the mountains behind it, its colours, trees and snow — is the place's own
+   (`CLIME.at(x)`, js/clime.js); its shapes are noise. The mountains stand as high over the horizon as they do there:
+   a wall 3 km high 35 km off is drawn 11 km off, some 800 m high (`FOOT`, `WALL`). */
 
 const ORIGIN = { x: 0, STEP: 2000 };
 
@@ -25,13 +28,13 @@ const LAND = (() => {
       dx: 4,
       dz: 4,
       pool: 14,
-      trees: 260,
+      trees: 420,
       tree: 7,
       track: true,
       shadow: true,
     },
-    { key: 'mid', z0: -2600, z1: -300, len: 500, dx: 20, dz: 25, pool: 12, trees: 600, tree: 26 },
-    { key: 'far', z0: -16000, z1: -2500, len: 2500, dx: 100, dz: 160, pool: 12, trees: 0 },
+    { key: 'mid', z0: -2600, z1: -300, len: 500, dx: 20, dz: 25, pool: 12, trees: 1000, tree: 26 },
+    { key: 'far', z0: -16000, z1: -2500, len: 2500, dx: 50, dz: 100, pool: 12, trees: 0 },
   ];
   let seed = 1;
 
@@ -67,6 +70,28 @@ const LAND = (() => {
     }
     return s / n;
   }
+  /* ridges: noise folded at its middle, sharp above, each finer fold only where the one before stands high; 0 … 1 */
+  function ridge(x, z, oct, k) {
+    let s = 0,
+      a = 0.5,
+      w = 1,
+      n = 0;
+    for (let o = 0; o < oct; o++) {
+      let v = 1 - Math.abs(2 * vnoise(x, z, k + o * 17) - 1);
+      v *= v;
+      s += a * v * w;
+      n += a;
+      w = Math.min(1, v * 1.6);
+      a *= 0.5;
+      x = x * 2.03 + 11.3;
+      z = z * 2.03 + 5.7;
+    }
+    return s / n;
+  }
+  /* how high the hills beside the line and the mountains behind them are drawn, by their true height over it: under
+     the frame's upper edge, the hills lower than the mountains whatever they are, so that these are seen over them */
+  const FOOT = m => 230 * (1 - Math.exp(-m / 550)),
+    WALL = m => 1000 * (1 - Math.exp(-m / 1100));
   /* where a town stands (js/line.js) the land is level and bare: zones { x0, x1, depth } in world metres — the
      hills fade out toward a zone's ends and its back. A zone that is `soft` is farmland (js/country.js): the hills
      are nearly smoothed away and the land rises evenly from the line (`tilt`), so that the fields lie open to the
@@ -97,18 +122,38 @@ const LAND = (() => {
     }
     return q;
   }
+  /* the land is another: every segment is built again, a few a frame, the nearest first */
+  function renew() {
+    for (const s of slots) if (s.seg !== null) s.stale = true;
+  }
   const unzone = q => {
     const i = zones.indexOf(q);
     if (i >= 0) zones.splice(i, 1);
   };
-  function height(x, z) {
+  /* P: the land there, if the caller has it (`CLIME.at(x)`) */
+  function height(x, z, P = CLIME.at(x)) {
     const az = Math.abs(z),
       ks = zones.length ? zoneK(x, z, true) : 0,
       kt = zones.length ? 1 - zoneK(x, z) : 1,
       rise = smoothstep(FLAT, 140, az) * kt * (1 - SOFT * ks),
-      hills = (fbm(x / 600, z / 600, 4, 1) - 0.42) * 38 * rise + (z < -16 ? tilt(x) * (-z - 16) * ks * kt : 0),
-      // (nor do the far ridges stand before a landmark further off than they begin)
-      far = smoothstep(3500, 10000, -z) * Math.max(0, fbm(x / 3200, z / 3200, 5, 7) - 0.36) * 1100 * kt;
+      // (the small hills: up to where the mountains begin)
+      small = rise * (1 - smoothstep(4500, 6000, az)),
+      hills =
+        (small > 0 ? (fbm(x / 600, z / 600, 4, 1) - 0.42) * 38 * P.hill * small : 0) +
+        (z < -16 && ks > 0 ? tilt(x) * (-z - 16) * ks * kt : 0),
+      dunes =
+        P.dune > 0.01 && small > 0
+          ? P.dune * small * (7 + 42 * smoothstep(120, 1500, -z)) * ridge(x / 620, z / 300, 2, 13)
+          : 0,
+      // the hills beside the line, the mountains behind them (nor do they stand before a landmark further off than
+      // they begin)
+      foot =
+        z < -450 && z > -9500 ? smoothstep(450, 4500, -z) * (1 - smoothstep(6000, 9500, -z)) * FOOT(P.near) * kt : 0,
+      wall = z < -4500 ? smoothstep(4500, 11500, -z) * WALL(P.far) * kt : 0,
+      far =
+        (foot > 1 ? foot * (0.15 + 1.1 * fbm(x / 1500, z / 1500, 5, 7)) : 0) +
+        (wall > 1 ? wall * (0.24 + 1.05 * ridge(x / 3600, z / 3600, 5, 9)) : 0) +
+        dunes;
     let h = hills + far;
     // the camera's side stays low: it must never stand between the camera and the train
     if (z > 0) h = Math.min(h, 2 + (z - FLAT) * 0.04) * rise;
@@ -116,31 +161,76 @@ const LAND = (() => {
     return Math.max(h, -6);
   }
   const forest = (x, z) => fbm(x / 340 + 50, z / 340, 3, 3);
-  /* farmland: a patchwork of fields, one crop each */
-  const FIELDS = ['#6f8c3e', '#a8994e', '#8c7a4a', '#7f9a44', '#c2ad5c', '#5f7d38'].map(h => new THREE.Color(h));
-  const COL = {
-    grass: new THREE.Color('#5f7f3a'),
-    wood: new THREE.Color('#2f4a26'),
-    rock: new THREE.Color('#7b766c'),
-    snow: new THREE.Color('#eef1f4'),
-    verge: new THREE.Color('#6a7a45'),
-    far: new THREE.Color('#5d7050'),
-  };
+  /* the metres above the sea a point stands for: what is drawn far off is drawn smaller */
+  const above = (P, z, h) =>
+    P.elev +
+    Math.max(0, h) *
+      lerp(
+        1,
+        lerp(P.near / Math.max(1, FOOT(P.near)), P.far / Math.max(1, WALL(P.far)), smoothstep(5000, 8500, -z)),
+        smoothstep(400, 2500, -z)
+      );
+  /* is it woods there? 0 … 1 at the edge of one: by the biome's share, and in a belt below the tree line on the
+     mountains of a dry land; none above it */
+  function woods(P, x, z, up) {
+    const belt = P.dune > 0.5 ? 0 : 0.6 * smoothstep(-1500, -1100, up - P.S.trees) * smoothstep(400, 900, up - P.elev),
+      w = Math.max(P.wood, belt) * (1 - smoothstep(-250, 50, up - P.S.trees));
+    if (w < 0.02) return 0;
+    const at = 0.76 - 0.5 * w;
+    return smoothstep(at - 0.03, at + 0.03, forest(x, z));
+  }
+  const COL = { snow: new THREE.Color('#e9eef3'), verge: new THREE.Color('#6a7a45') };
   const _c = new THREE.Color();
-  function groundColor(x, z, h, slope, out) {
-    const az = Math.abs(z);
-    if (az < FLAT + 3) return out.copy(COL.verge);
-    const fi = Math.floor(x / 160),
-      fj = Math.floor((z + 1e4) / 110),
-      f = FIELDS[Math.floor(hash(fi, fj, 11) * FIELDS.length)];
-    out.copy(f).lerp(COL.grass, smoothstep(500, 3000, az));
-    const w = smoothstep(0.55, 0.61, forest(x, z));
-    out.lerp(COL.wood, w);
-    out.lerp(COL.far, smoothstep(2500, 9000, az) * 0.6);
-    out.lerp(COL.rock, smoothstep(0.35, 0.8, slope));
-    out.lerp(COL.snow, smoothstep(1300, 1700, h + hash(Math.floor(x / 40), Math.floor(z / 40), 5) * 120));
+  const tint = (out, c, t) => {
+    out.r += (c[0] - out.r) * t;
+    out.g += (c[1] - out.g) * t;
+    out.b += (c[2] - out.b) * t;
+  };
+  function groundColor(x, z, h, slope, out, P) {
+    const az = Math.abs(z),
+      S = P.S,
+      up = above(P, z, h),
+      n = hash(Math.floor(x / 40), Math.floor(z / 40), 5),
+      fi = Math.floor(x / 160),
+      fj = Math.floor((z + 1e4) / 110);
+    if (az < FLAT + 3) {
+      out.copy(COL.verge);
+      tint(out, P.grass, 0.6);
+    } else {
+      out.setRGB(P.grass[0], P.grass[1], P.grass[2]);
+      // farmland: a patchwork of fields, one crop each; by winter most of them ploughed or stubble
+      // (beside the line the fields are real ones: js/country.js)
+      const open = smoothstep(120, 260, az);
+      if (open > 0 && hash(fi, fj, 12) < P.field) {
+        const F = BIOME.rowOf(P, hash(fi, fj, 13)).fields;
+        tint(out, F[Math.floor(hash(fi, fj, 11) * F.length)], open * (1 - smoothstep(1500, 6000, az)));
+        if (S.bare > 0.1 && hash(fi, fj, 14) < 0.6) tint(out, P.soil, 0.55 * S.bare * open);
+      }
+    }
+    tint(out, P.dry, S.dry * 0.85);
+    if (P.bare > 0.02) tint(out, P.soil, clamp(P.bare * 1.5 - 1 + fbm(x / 90, z / 60, 2, 15) * 1.1, 0, 1) * 0.9);
+    // (near the line the ground under a wood is a meadow's: its trees there are js/country.js's, and stand apart)
+    const w = az < 110 ? 0 : woods(P, x, z, up) * smoothstep(110, 190, az);
+    if (w > 0) {
+      tint(out, P.woods, w);
+      // (a wood that has turned, or stands bare, seen from far off)
+      if (P.wood > 0.1) {
+        tint(out, TURNED, w * S.turn * 0.45);
+        tint(out, TWIGS, w * S.bare * 0.4);
+      }
+    }
+    // stones: where it is steep, and on the heights where nothing grows
+    tint(out, P.rock, Math.max(smoothstep(0.3, 0.7, slope), 0.8 * smoothstep(0, 900, up - S.trees + n * 300)));
+    // snow: on the ground in winter (less of it in a wood), and above the snow line — not where it is too steep to lie
+    const lies = S.snow * (0.94 - 0.45 * w) * (0.9 + 0.1 * n),
+      cap = smoothstep(-350, 350, up - S.line + n * 260 - 130) * (1 - 0.85 * smoothstep(0.34, 0.6, slope));
+    out.lerp(COL.snow, Math.max(az < FLAT + 3 ? lies * 0.75 : lies, cap));
     return out;
   }
+  const TURNED = BIOME.hex(0xb87a2c),
+    TWIGS = BIOME.hex(0x6e6052),
+    BOUGHS = BIOME.hex(0x5a4c3e),
+    WHITE = BIOME.hex(0xe2e8ee);
 
   /* ---------- shared geometry ---------- */
   function box(P, N, Cc, cx, cy, cz, sx, sy, sz, col) {
@@ -245,31 +335,98 @@ const LAND = (() => {
     }
     return geom(P, N, Cc);
   }
-  /* two kinds of tree, a few hundred triangles at most */
-  function treeGeometry(kind) {
+  /* The trees further off: a trunk and a crown of a few rings (white: an instance brings its colour); `bare`: a
+     broad-leaved tree without its leaves; a palm; `lite`: fewer sides, for the band where they are a few pixels */
+  // prettier-ignore
+  const SHAPES = {
+    cone: [[2.2, 1.4], [1.6, 3.6], [1.05, 5.6], [0, 8]],
+    round: [[1.8, 1.6], [2.6, 3.4], [2.2, 5.4], [0.9, 6.8], [0, 7.4]],
+    umbrella: [[0.5, 3.1], [3.6, 3.9], [3.1, 4.6], [0, 5.0]],
+    bush: [[0.9, 0.05], [1.1, 0.6], [0.6, 1.15], [0, 1.3]],
+  };
+  function treeGeometry(kind, lite) {
     const P = [],
       N = [],
       Cc = [];
     const trunk = new THREE.Color('#5b4432'),
-      crown = new THREE.Color('#ffffff');
-    box(P, N, Cc, 0, 0, 0, 0.35, kind ? 2.2 : 1.8, 0.35, trunk);
-    const seg = 7;
+      crown = new THREE.Color('#ffffff'),
+      seg = lite ? 5 : 7,
+      v = (a, b, c) => new THREE.Vector3(a, b, c),
+      tri = (a, b, c, n, col) => {
+        for (const p of [a, b, c]) {
+          P.push(p[0], p[1], p[2]);
+          N.push(n.x, n.y, n.z);
+          Cc.push(col.r, col.g, col.b);
+        }
+      };
+    const tall = { cone: 1.8, round: 2.2, umbrella: 3.4, palm: 6.6, bare: 3.2, bush: 0 }[kind];
+    if (tall) box(P, N, Cc, 0, 0, 0, 0.35, tall, 0.35, kind === 'bare' ? crown : trunk);
+    if (kind === 'bare') {
+      // boughs: thin blades that spread upward, seen from either side
+      const n = lite ? 6 : 11;
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4,
+          r = 1.1 + 1.5 * ((i * 0.618) % 1),
+          y = 5.2 + 2.2 * ((i * 0.382) % 1),
+          c = Math.cos(a),
+          s = Math.sin(a),
+          foot = 1.7 + 1.5 * ((i * 0.27) % 1),
+          w = lite ? 0.32 : 0.16;
+        tri([-s * w, foot, c * w], [s * w, foot, -c * w], [c * r, y, s * r], v(c, 0.6, s).normalize(), crown);
+        tri([s * w, foot, -c * w], [-s * w, foot, c * w], [c * r, y, s * r], v(-c, 0.6, -s).normalize(), crown);
+        if (lite) continue;
+        const m = [c * r * 0.55, foot + (y - foot) * 0.55, s * r * 0.55];
+        for (const d of [0.7, -0.8]) {
+          const q = [Math.cos(a + d) * r * 0.95, y - 0.6, Math.sin(a + d) * r * 0.95];
+          tri([m[0], m[1] - 0.1, m[2]], [m[0], m[1] + 0.12, m[2]], q, v(c, 0.6, s).normalize(), crown);
+          tri([m[0], m[1] + 0.12, m[2]], [m[0], m[1] - 0.1, m[2]], q, v(-c, 0.6, -s).normalize(), crown);
+        }
+      }
+      return geom(P, N, Cc);
+    }
+    if (kind === 'palm') {
+      const n = lite ? 5 : 8;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283,
+          c = Math.cos(a),
+          s = Math.sin(a),
+          w = 0.5,
+          mid = [c * 1.5, 7.3, s * 1.5];
+        tri(
+          [0, 6.6, 0],
+          [mid[0] - s * w, mid[1], mid[2] + c * w],
+          [mid[0] + s * w, mid[1], mid[2] - c * w],
+          v(0, 1, 0),
+          crown
+        );
+        tri(
+          [0, 6.6, 0],
+          [mid[0] + s * w, mid[1], mid[2] - c * w],
+          [mid[0] - s * w, mid[1], mid[2] + c * w],
+          v(0, 0.4, 0),
+          crown
+        );
+        tri(
+          [mid[0] - s * w, mid[1], mid[2] + c * w],
+          [c * 3, 6.1, s * 3],
+          [mid[0] + s * w, mid[1], mid[2] - c * w],
+          v(c, 0.8, s).normalize(),
+          crown
+        );
+        tri(
+          [mid[0] + s * w, mid[1], mid[2] - c * w],
+          [c * 3, 6.1, s * 3],
+          [mid[0] - s * w, mid[1], mid[2] + c * w],
+          v(c, 0.3, s).normalize(),
+          crown
+        );
+      }
+      return geom(P, N, Cc);
+    }
     const ring = (r, y) =>
       Array.from({ length: seg }, (_, i) => [r * Math.cos((i / seg) * 6.283), y, r * Math.sin((i / seg) * 6.283)]);
-    const shape = kind
-      ? [
-          [1.8, 1.6],
-          [2.6, 3.4],
-          [2.2, 5.4],
-          [0.9, 6.8],
-          [0, 7.4],
-        ]
-      : [
-          [2.2, 1.4],
-          [1.6, 3.6],
-          [1.05, 5.6],
-          [0, 8],
-        ];
+    let shape = SHAPES[kind];
+    if (lite && shape.length > 3) shape = shape.filter((_, i) => i !== shape.length - 2);
     let prev = ring(0.2, shape[0][1]);
     for (const [r, y] of shape) {
       const cur = ring(r, y);
@@ -289,10 +446,13 @@ const LAND = (() => {
     }
     return geom(P, N, Cc);
   }
+  const TREE_GEO = {};
+  const treeGeo = (kind, lite) => TREE_GEO[kind + !!lite] || (TREE_GEO[kind + !!lite] = treeGeometry(kind, lite));
 
   /* ---------- the pools ---------- */
   let root, mats;
   const slots = [];
+  const KINDS = 3; // shapes of tree in one segment
   const _m = new THREE.Matrix4(),
     _q = new THREE.Quaternion(),
     _s = new THREE.Vector3(),
@@ -321,11 +481,12 @@ const LAND = (() => {
     group.add(ground);
     const s = { band: b, seg: null, group, ground, nx, nz, trees: [] };
     if (b.trees)
-      for (const k of [0, 1]) {
-        const t = new THREE.InstancedMesh(TREE_GEO[k], mats.tree, b.trees);
+      for (let k = 0; k < KINDS; k++) {
+        const t = new THREE.InstancedMesh(treeGeo('cone', b.key === 'mid'), mats.tree, b.trees);
         t.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.trees * 3), 3);
         t.count = 0;
-        t.castShadow = !!b.shadow;
+        // (they stand further off than the shadows reach)
+        t.castShadow = false;
         group.add(t);
         s.trees.push(t);
       }
@@ -350,10 +511,13 @@ const LAND = (() => {
       col = s.ground.geometry.attributes.color,
       nx = s.nx,
       nz = s.nz;
-    const H = new Float32Array(nx * nz);
+    const H = new Float32Array(nx * nz),
+      L = [];
+    // (the land of each column, and of the one before the first and after the last)
+    for (let i = -1; i <= nx; i++) L[i + 1] = CLIME.at(x0 + i * b.dx);
     for (let j = 0; j < nz; j++) {
       const z = b.z0 + j * b.dz;
-      for (let i = 0; i < nx; i++) H[j * nx + i] = height(x0 + i * b.dx, z);
+      for (let i = 0; i < nx; i++) H[j * nx + i] = height(x0 + i * b.dx, z, L[i + 1]);
     }
     for (let j = 0; j < nz; j++) {
       const z = b.z0 + j * b.dz;
@@ -361,12 +525,14 @@ const LAND = (() => {
         const k = j * nx + i,
           x = x0 + i * b.dx,
           h = H[k],
-          hx = (i < nx - 1 ? H[k + 1] : height(x + b.dx, z)) - (i > 0 ? H[k - 1] : height(x - b.dx, z)),
-          hz = (j < nz - 1 ? H[k + nx] : height(x, z + b.dz)) - (j > 0 ? H[k - nx] : height(x, z - b.dz)),
+          hx = (i < nx - 1 ? H[k + 1] : height(x + b.dx, z, L[i + 2])) - (i > 0 ? H[k - 1] : height(x - b.dx, z, L[i])),
+          hz =
+            (j < nz - 1 ? H[k + nx] : height(x, z + b.dz, L[i + 1])) -
+            (j > 0 ? H[k - nx] : height(x, z - b.dz, L[i + 1])),
           n = _p.set(-hx / (2 * b.dx), 1, -hz / (2 * b.dz)).normalize();
         pos.setXYZ(k, i * b.dx, h, z);
         nor.setXYZ(k, n.x, n.y, n.z);
-        groundColor(x, z, h, 1 - n.y, _c);
+        groundColor(x, z, h, 1 - n.y, _c, L[i + 1]);
         // a little grain, so a field is not one flat colour
         const gr = 0.92 + 0.16 * hash(Math.floor(x / 9), Math.floor(z / 9), 21);
         col.setXYZ(k, _c.r * gr, _c.g * gr, _c.b * gr);
@@ -377,36 +543,72 @@ const LAND = (() => {
     // trees: on a jittered grid, in the woods and along the edges of the fields
     if (s.trees.length) {
       const st = b.tree,
-        cnt = [0, 0];
+        cnt = s.trees.map(() => 0),
+        // the shapes that stand in it: the biome's at its middle (js/biome.js: `far`)
+        kinds = [];
+      const shapeOf = (P, u, v) => {
+        const l = BIOME.rowOf(P, u).far,
+          f = l[Math.floor(v * l.length)],
+          leaves =
+            f.shape === 'round' && P.S.bare > hash(Math.floor(u * 1e6), Math.floor(v * 1e6), 61) ? 'bare' : f.shape;
+        let k = kinds.indexOf(leaves);
+        if (k < 0 && kinds.length < KINDS) k = kinds.push(leaves) - 1;
+        return [Math.max(0, k), f, leaves];
+      };
       for (let gx = 0; gx < b.len / st; gx++)
         for (let gz = 0; gz < (b.z1 - b.z0) / st; gz++) {
           const x = x0 + (gx + hash(gx + seg * 997, gz, 31)) * st,
             z = b.z0 + (gz + hash(gx + seg * 997, gz, 37)) * st;
           // nothing tall on the camera's side: it would stand between the camera and the train
-          if (z > -(FLAT + 6)) continue;
+          // (nor do these stand near: there js/country.js plants its own, which are made to be looked at)
+          if (z > -(b.key === 'near' ? 165 : FLAT + 6)) continue;
           if (zones.length && (zoneK(x, z) > 0.05 || zoneK(x, z, true) > 0.4)) continue;
-          const fo = forest(x, z),
+          const P = CLIME.at(x),
+            h = height(x, z, P),
+            up = above(P, z, h),
+            fo = woods(P, x, z, up),
             edge = Math.abs(((x / 160) % 1) - 0.5) > 0.47 || Math.abs((((z + 1e4) / 110) % 1) - 0.5) > 0.46;
-          const p = fo > 0.58 ? 0.8 : edge ? 0.22 : 0.01;
+          // (a hedgerow along the fields, a tree or a bush by itself; in a wood far off the ground's colour does)
+          const p =
+            fo > 0.5
+              ? 0.85 - (b.key === 'mid' ? 0.45 * smoothstep(1200, 2600, -z) : 0)
+              : edge
+                ? 0.22 * P.field + 0.05 * P.shrub
+                : 0.01 + 0.06 * P.shrub * (b.key === 'mid' ? 0.4 : 1);
           if (hash(Math.floor(x), Math.floor(z), 41) > p) continue;
-          const h = height(x, z);
-          if (h > 1500) continue;
-          const kind = hash(Math.floor(x), Math.floor(z), 43) < 0.35 + 0.5 * smoothstep(300, 1200, h) ? 1 : 0,
+          if (up > P.S.trees + 100) continue;
+          const u = hash(Math.floor(x), Math.floor(z), 43),
+            [kind, f, shape] = shapeOf(P, u, hash(Math.floor(x), Math.floor(z), 44)),
             t = s.trees[kind];
           if (cnt[kind] >= b.trees) continue;
-          const sc = (0.75 + 0.6 * hash(Math.floor(x), Math.floor(z), 47)) * (b.key === 'mid' ? 2.4 : 1);
+          const sc =
+            (0.75 + 0.6 * hash(Math.floor(x), Math.floor(z), 47)) *
+            (b.key === 'mid' ? (shape === 'bush' ? 1.8 : 2.4) : 1);
           _e.set(0, hash(Math.floor(x), Math.floor(z), 53) * 6.28, 0);
           _m.compose(_p.set(x - x0, h - 0.2, z), _q.setFromEuler(_e), _s.set(sc, sc, sc));
           t.setMatrixAt(cnt[kind], _m);
-          _tc.set(kind ? '#2d4a2c' : '#3f6a2c').multiplyScalar(0.8 + 0.4 * hash(Math.floor(x), Math.floor(z), 59));
+          _tc.setRGB(f.col[0], f.col[1], f.col[2]);
+          if (shape === 'bare') _tc.setRGB(...BOUGHS);
+          else if (shape === 'round') tint(_tc, TURNED, P.S.turn * (0.35 + 0.65 * u));
+          if (shape === 'bush' || shape === 'umbrella') tint(_tc, P.dry, 0.45 * P.S.dry);
+          tint(_tc, WHITE, P.S.snow * (shape === 'bare' ? 0.12 : 0.42));
+          _tc.multiplyScalar(0.8 + 0.4 * hash(Math.floor(x), Math.floor(z), 59));
           t.setColorAt(cnt[kind], _tc);
           cnt[kind]++;
         }
       s.trees.forEach((t, k) => {
+        if (kinds[k]) t.geometry = treeGeo(kinds[k], b.key === 'mid');
+        t.visible = cnt[k] > 0 || k === 0;
         t.count = cnt[k];
         t.instanceMatrix.needsUpdate = true;
         t.instanceColor.needsUpdate = true;
-        t.computeBoundingSphere();
+        if (cnt[k]) t.computeBoundingSphere();
+        else if (k === 0) {
+          // (one always drawn, if of nothing: its shaders are there when the first tree comes)
+          t.count = 1;
+          t.setMatrixAt(0, _m.makeScale(0, 0, 0));
+          t.boundingSphere = (t.boundingSphere || new THREE.Sphere()).copy(s.ground.geometry.boundingSphere);
+        }
       });
     }
     // (no telegraph poles through a station's platforms)
@@ -415,6 +617,7 @@ const LAND = (() => {
       s.poles.visible = !zones.some(q => !q.soft && !q.poles && mx > q.x0 - 100 && mx < q.x1 + 100);
     }
     s.seg = seg;
+    s.stale = false;
     s.group.position.x = x0 - ORIGIN.x;
     s.group.visible = true;
     STATS.built++;
@@ -432,10 +635,9 @@ const LAND = (() => {
     };
     TRACK_GEO = trackGeometry(100);
     POLE_GEO = poleGeometry(100);
-    TREE_GEO = [treeGeometry(0), treeGeometry(1)];
     for (const b of BANDS) for (let i = 0; i < b.pool; i++) slots.push(makeSlot(b));
   }
-  let TRACK_GEO, POLE_GEO, TREE_GEO;
+  let TRACK_GEO, POLE_GEO;
 
   /* the segments a band needs: those the camera can see at the band's far edge, and one more each way */
   function need(b, cam) {
@@ -464,6 +666,14 @@ const LAND = (() => {
         build(free, i);
         budget--;
       }
+      // (the land became another: what stands is built again in its place)
+      for (const s of mine
+        .filter(q => q.stale && q.seg !== null)
+        .sort((p, q) => Math.abs(p.seg - cx) - Math.abs(q.seg - cx))) {
+        if (budget <= 0) return;
+        build(s, s.seg);
+        budget--;
+      }
     }
   }
 
@@ -476,5 +686,21 @@ const LAND = (() => {
     for (const s of slots) ((s.seg = null), (s.group.visible = false));
   }
 
-  return { init, update, rebase, reseed, height, zone, unzone, zones, RAIL_Y, GAUGE, TRACKS, BANDS, slots, STATS };
+  return {
+    init,
+    update,
+    rebase,
+    renew,
+    reseed,
+    height,
+    zone,
+    unzone,
+    zones,
+    RAIL_Y,
+    GAUGE,
+    TRACKS,
+    BANDS,
+    slots,
+    STATS,
+  };
 })();
