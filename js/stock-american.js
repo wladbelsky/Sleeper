@@ -63,7 +63,7 @@ const AMER = { G: 1.435, CPL: 0.45 };
   };
 
   /* ---------- the road diesel: six axles, a wide cab behind a short nose, a long hood that flares over the
-     radiators at its rear, the nose a wedge; made to run two or three together, one turned round ---------- */
+     radiators at its rear; the cab's roof a low gable; made to run two or three together, one turned round ---------- */
   STOCK.def('am-road', {
     theme: 'american',
     kind: 'loco',
@@ -84,19 +84,14 @@ const AMER = { G: 1.435, CPL: 0.45 };
         XH = 10.0,
         ink = hoodInk(K),
         hood = K.section({ hw: HW, y0: D, y1: 4.3, y2: 4.55, ys: [2.55, 2.8], n: 3, pow: 2.8 }),
-        cab = K.section({ hw: CW, y0: D, y1: 4.38, y2: 4.7, ys: [2.55, 2.8], n: 4, pow: 2.6 }),
+        // (the cab's roof: two flat slopes up to a ridge)
+        cab = K.section({ hw: CW, y0: D, y1: 4.2, y2: 4.74, ys: [2.55, 2.8], n: 2, pow: 1 }),
         nose = K.section({ hw: 1.12, y0: D, y1: 2.98, y2: 3.18, ys: [2.55, 2.8], n: 3, pow: 2.6 });
       // the frame: a deck from end to end, the hood, the cab and the nose standing on it
       K.ink('frame').slab(-XD, XD, 1.3, D, -hw, hw);
       PARTS.hood(K, hood, -XH, XC0, ink);
       PARTS.hood(K, cab, XC0, XC1, ink);
-      // (the nose is a wedge: it falls and narrows toward its front)
-      const tip = nose.map(([y, z]) => [XN, D + (y - D) * 0.46, z * 0.72]);
-      K.loft([{ pts: nose.map(([y, z]) => [XC1, y, z]) }, { pts: tip }], {
-        crease: 30,
-        cell: (i, j) => (ink(nose.zone(j), false), true),
-      });
-      K.capSym(tip, [1, 0, 0], [0, 1], { cell: k => (ink(k < nose.sides ? nose.zone(k) : 'roof', true), true) });
+      PARTS.hood(K, nose, XC1, XN, ink);
       // the radiators: the hood's top spread out over the walkways, air drawn in under the wings and at their sides
       K.ink('body').prism(
         [
@@ -141,18 +136,18 @@ const AMER = { G: 1.435, CPL: 0.45 };
       K.ink(0x0c0c0c, KIND.dark).slab(0.3, 0.8, 4.76, 4.77, -0.18, 0.18);
       K.ink('roof*0.9');
       for (const x of [-5.4, -3.2, -1.2]) K.slab(x - 0.8, x + 0.8, 4.48, 4.6, -0.5, 0.5);
-      K.ink('roof*0.85').slab(6.5, 7.6, 4.56, 4.82, -0.55, 0.55, { t: [0.08, 0.08] });
+      K.ink('roof*0.85').slab(6.5, 7.5, 4.5, 4.84, -0.5, 0.5, { t: [0.08, 0.08] });
       K.ink(0xc9cccd, KIND.metal);
-      for (const z of [-0.3, 0, 0.3]) K.cyl([7.7, 4.86, z + 0.82], [8.05, 4.9, z + 0.82], 0.03, 0.07, 6, true);
-      K.slab(7.78, 7.86, 4.6, 4.88, 0.5, 1.14);
-      K.ink(0xe6e6e0).cyl([6.4, 4.62, -0.8], [6.4, 4.78, -0.8], 0.14, 0.06, 8, true);
+      for (const z of [-0.26, 0, 0.26]) K.cyl([7.72, 4.86, z], [8.07, 4.9, z], 0.03, 0.07, 6, true);
+      K.slab(7.8, 7.88, 4.58, 4.88, -0.32, 0.32);
+      K.ink(0xe6e6e0).cyl([6.4, 4.42, -0.8], [6.4, 4.6, -0.8], 0.14, 0.06, 8, true);
       /* the cab's front over the nose: two panes, the headlights between the number boards; its back: a window and
          a door each side of the hood */
       K.end(1, XC1, () => {
         for (const z of [-1, 1])
           K.pane(z * 0.74 - 0.6, 3.34, z * 0.74 + 0.6, 4.08, { mode: GLASS.cab, r: 0.07, frame: 0x1c1d1f, fw: 0.03 });
-        AMER.twin(K, 0, 4.3, LAMP.fw);
-        for (const z of [-1, 1]) AMER.board(K, z * 0.85 - 0.3, 4.21, z * 0.85 + 0.3, 4.4);
+        AMER.twin(K, 0, 4.4, LAMP.fw);
+        for (const z of [-1, 1]) AMER.board(K, z * 0.64 - 0.28, 4.2, z * 0.64 + 0.28, 4.36);
       });
       K.at(K.frame(XC0, 0, 0, -Math.PI / 2), () => {
         for (const z of [-1, 1]) {
@@ -160,12 +155,14 @@ const AMER = { G: 1.435, CPL: 0.45 };
           K.pane(z * 1.2 - 0.18, 3.3, z * 1.2 + 0.18, 4.0, { mode: GLASS.cab, r: 0.04, frame: 0x1c1d1f, fw: 0.025 });
         }
       });
-      // the nose's front: its door, a grab each side
+      // the nose: its door, a grab each side, sand filler lids on top
       K.end(1, XN, () => {
-        K.ink('body*0.9').rect(-0.34, D + 0.04, 0.34, 2.2, 0.012);
+        K.ink('body*0.9').rect(-0.36, D + 0.04, 0.36, 2.94, 0.012);
         K.ink('trim', KIND.metal);
-        for (const z of [-0.52, 0.52]) PARTS.grab(K, z, D + 0.12, D + 0.56);
+        for (const z of [-0.5, 0.5]) PARTS.grab(K, z, D + 0.4, D + 1.2);
       });
+      K.ink('roof*0.85');
+      K.sym(() => K.slab(9.3, 9.7, 3.0, 3.14, 0.5, 0.85));
       // the hood's rear: the headlights, number boards, a door
       K.end(-1, XH, () => {
         AMER.twin(K, 0, 3.95, LAMP.rw);
