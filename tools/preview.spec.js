@@ -513,8 +513,14 @@ const MODELS = [
     name: 'town-african-high',
     q: 'm=none&i=town-african:block-low@a,town-african:block-mid@b,town-african:block-high@c,town-african:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
   },
-  { name: 'town-landmarks-a', q: 'm=none&i=town-russian:landmark@c,town-northern:landmark@a,town-mediterranean:landmark@b,town-american:landmark@a,town-latin:landmark@b&az=70&el=10&d=200&look=0,12,-16&hour=11&gap=8' },
-  { name: 'town-landmarks-b', q: 'm=none&i=town-chinese:landmark@a,town-japanese:landmark@a,town-indian:landmark@b,town-arabian:landmark@a,town-african:landmark@b&az=70&el=10&d=200&look=0,12,-16&hour=11&gap=8' },
+  {
+    name: 'town-landmarks-a',
+    q: 'm=none&i=town-russian:landmark@c,town-northern:landmark@a,town-mediterranean:landmark@b,town-american:landmark@a,town-latin:landmark@b&az=70&el=10&d=200&look=0,12,-16&hour=11&gap=8',
+  },
+  {
+    name: 'town-landmarks-b',
+    q: 'm=none&i=town-chinese:landmark@a,town-japanese:landmark@a,town-indian:landmark@b,town-arabian:landmark@a,town-african:landmark@b&az=70&el=10&d=200&look=0,12,-16&hour=11&gap=8',
+  },
   {
     name: 'town-night',
     q: 'm=none&i=town-russian:block-mid,town-chinese:block-high,town-american:tower,town-northern:house-c,town-latin:shop&az=66&el=10&d=300&look=0,20,-16&hour=22.6&gap=6',
@@ -523,6 +529,17 @@ const MODELS = [
   { name: 'place-hump', q: 'm=none&i=yard-hump,yard-tracks,yard-tracks&az=66&el=20&d=300&look=10,2,-22&hour=11' },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump,yard-tracks&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump,yard-tracks&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
+  {
+    name: 'place-depot-looks',
+    q: 'm=none&i=depot-shed:shed,depot-shed:plaster,depot-shed:timber,depot-shed:modern&az=60&el=16&d=420&look=0,6,-22&hour=10&gap=0',
+  },
+  { name: 'place-depot-modern', q: 'm=none&i=depot-shed:modern&az=40&el=12&d=150&look=-6,6,-22&hour=15' },
+  { name: 'place-border-gate', q: 'm=none&i=border-post:gate@de-nl&az=62&el=14&d=230&look=0,5,-10&hour=11&open=1' },
+  {
+    name: 'place-border-gate-low',
+    q: 'm=sov-electric,sov-sleeper&mx=-60&i=border-post:gate&az=80&el=6&d=170&look=-6,6,0&hour=16&open=1',
+  },
+  { name: 'place-border-halt', q: 'm=none&i=border-post:halt@at-hu&az=62&el=12&d=150&look=0,4,-6&hour=11' },
   { name: 'place-depot-shed', q: 'm=none&i=depot-shed:shed&az=52&el=14&d=150&look=0,6,-22&hour=10' },
   { name: 'place-depot-round', q: 'm=none&i=depot-shed:round&az=72&el=24&d=230&look=0,3,-36&hour=11' },
   { name: 'place-depot-round-low', q: 'm=none&i=depot-shed:round&az=84&el=7&d=200&look=0,6,-20&hour=15' },

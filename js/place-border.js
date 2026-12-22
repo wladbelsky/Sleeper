@@ -31,72 +31,78 @@
       'de-nl': { a1: 0x141414, a2: 0xd4121a, a3: 0xf2c400, b1: 0xb4151e, b2: 0xf2f2f2, b3: 0x1f4a90 },
       'at-hu': { a1: 0xd0202c, a2: 0xf2f2f2, a3: 0xd0202c, b1: 0xc8303c, b2: 0xf2f2f2, b3: 0x3f7f4f },
     },
-    build(K) {
-      const YP = RT + 0.25,
+    variants: ['house', 'gate', 'halt'],
+    build(K, o) {
+      const v = o.variant,
+        YP = RT + 0.25,
         cu = [-31, -3, -22, -10.5];
       ground(K, -L, L, -35, -FAR, PAVE);
-      // the platforms a train is inspected from
-      for (const [z0, z1] of [
-        [-9.4, -PE],
-        [PE, PE + 2.8],
-      ]) {
-        K.ink(0x9a9890).slab(-42, 42, 0, YP, z0, z1, { skip: '-y' });
-        const e = z0 < 0 ? z1 : z0,
-          s = z0 < 0 ? -1 : 1;
-        K.ink(WHITE).quadO(
-          [-42, YP + 0.012, e + s * 0.3],
-          [42, YP + 0.012, e + s * 0.3],
-          [42, YP + 0.012, e + s * 0.45],
-          [-42, YP + 0.012, e + s * 0.45],
-          [0, 1, 0]
-        );
+      if (v !== 'halt') {
+        // the platforms a train is inspected from
+        for (const [z0, z1] of [
+          [-9.4, -PE],
+          [PE, PE + 2.8],
+        ]) {
+          K.ink(0x9a9890).slab(-42, 42, 0, YP, z0, z1, { skip: '-y' });
+          const e = z0 < 0 ? z1 : z0,
+            s = z0 < 0 ? -1 : 1;
+          K.ink(WHITE).quadO(
+            [-42, YP + 0.012, e + s * 0.3],
+            [42, YP + 0.012, e + s * 0.3],
+            [42, YP + 0.012, e + s * 0.45],
+            [-42, YP + 0.012, e + s * 0.45],
+            [0, 1, 0]
+          );
+        }
       }
-      // the customs house: two storeys under a flat roof, a porch along its front, the board over the door
-      walls(K, cu, 0.1, 8.2, 0xd9d6cc);
-      B.band(K, cu, 0.1, 0.9, 0x6f7477, 0.05);
-      K.ink(0x6f7477).slab(cu[0] - 0.6, cu[1] + 0.6, 8.2, 8.5, cu[2] - 0.6, cu[3] + 0.6);
-      face(K, cu, 'f', w => {
-        B.row(-w / 2 + 1, w / 2 - 1, 8, (x, i) => {
-          if (i === 4) door(K, x, 0.14, 1.8, 2.6, { col: 0x3a3c3e, frame: WHITE, fan: 0.5 });
-          else win(K, x, 1.2, 1.7, 1.8, { frame: WHITE, bars: [2, 2] });
-          win(K, x, 4.9, 1.7, 1.8, { frame: WHITE, bars: [2, 2] });
+      if (v === 'house') {
+        // the customs house: two storeys under a flat roof, a porch along its front, the board over the door
+        walls(K, cu, 0.1, 8.2, 0xd9d6cc);
+        B.band(K, cu, 0.1, 0.9, 0x6f7477, 0.05);
+        K.ink(0x6f7477).slab(cu[0] - 0.6, cu[1] + 0.6, 8.2, 8.5, cu[2] - 0.6, cu[3] + 0.6);
+        face(K, cu, 'f', w => {
+          B.row(-w / 2 + 1, w / 2 - 1, 8, (x, i) => {
+            if (i === 4) door(K, x, 0.14, 1.8, 2.6, { col: 0x3a3c3e, frame: WHITE, fan: 0.5 });
+            else win(K, x, 1.2, 1.7, 1.8, { frame: WHITE, bars: [2, 2] });
+            win(K, x, 4.9, 1.7, 1.8, { frame: WHITE, bars: [2, 2] });
+          });
+          const xd = -w / 2 + 1 + ((w - 2) * 4.5) / 8;
+          B.board(K, xd, 3.3, 5.6, 0.7, 0x1f4f9c, WHITE, 0.06);
+          K.ink(0xd8b23a).circ(xd, 7.4, 0.5, 0.05, 12);
         });
-        const xd = -w / 2 + 1 + ((w - 2) * 4.5) / 8;
-        B.board(K, xd, 3.3, 5.6, 0.7, 0x1f4f9c, WHITE, 0.06);
-        K.ink(0xd8b23a).circ(xd, 7.4, 0.5, 0.05, 12);
-      });
-      K.ink(0x6f7477).slab(cu[0] + 2, cu[1] - 2, 3.9, 4.05, cu[3], cu[3] + 2.6);
-      K.ink(0x8f9396, KIND.metal);
-      for (let x = cu[0] + 2.3; x < cu[1] - 2; x += 4.68)
-        K.slab(x - 0.06, x + 0.06, 0.1, 3.9, cu[3] + 2.4, cu[3] + 2.52, { skip: '-y+y' });
-      K.ink(STEEL, KIND.metal).cyl([-27, 8.5, -18], [-27, 13.5, -18], 0.05, 0.02, 4, false);
-      // the gantry: a tower each side, a deck over both tracks with a cabin on it, lamps that look down
-      K.ink(0x55595c, KIND.metal);
-      for (const z of [-6.2, 6.2]) lattice(K, 10, z, 0.3, 7.6, 1.6, 1.6, 3, 0.05);
-      for (const z of [-6.2, 6.2]) K.ink(0x8a8a84).slab(9, 11, 0, 0.32, z - 1, z + 1, { skip: '-y' });
-      K.ink(0x55595c, KIND.metal).slab(9.1, 10.9, 7.5, 7.64, -7.1, 7.1);
-      for (const x of [9.1, 10.9]) {
-        K.tube(
-          [
-            [x, 8.7, -7.1],
-            [x, 8.7, 7.1],
-          ],
-          0.03,
-          4
+        K.ink(0x6f7477).slab(cu[0] + 2, cu[1] - 2, 3.9, 4.05, cu[3], cu[3] + 2.6);
+        K.ink(0x8f9396, KIND.metal);
+        for (let x = cu[0] + 2.3; x < cu[1] - 2; x += 4.68)
+          K.slab(x - 0.06, x + 0.06, 0.1, 3.9, cu[3] + 2.4, cu[3] + 2.52, { skip: '-y+y' });
+        K.ink(STEEL, KIND.metal).cyl([-27, 8.5, -18], [-27, 13.5, -18], 0.05, 0.02, 4, false);
+        // the gantry: a tower each side, a deck over both tracks with a cabin on it, lamps that look down
+        K.ink(0x55595c, KIND.metal);
+        for (const z of [-6.2, 6.2]) lattice(K, 10, z, 0.3, 7.6, 1.6, 1.6, 3, 0.05);
+        for (const z of [-6.2, 6.2]) K.ink(0x8a8a84).slab(9, 11, 0, 0.32, z - 1, z + 1, { skip: '-y' });
+        K.ink(0x55595c, KIND.metal).slab(9.1, 10.9, 7.5, 7.64, -7.1, 7.1);
+        for (const x of [9.1, 10.9]) {
+          K.tube(
+            [
+              [x, 8.7, -7.1],
+              [x, 8.7, 7.1],
+            ],
+            0.03,
+            4
+          );
+          for (let z = -7.1; z <= 7.11; z += 2.84) K.cyl([x, 7.64, z], [x, 8.7, z], 0.025, 0.025, 4, false);
+        }
+        walls(K, [9.2, 10.8, -1.1, 1.1], 7.64, 8.5, 0xd9d6cc, '-y+y');
+        for (const f of 'flrb')
+          face(K, [9.2, 10.8, -1.1, 1.1], f, w =>
+            K.pane(-w / 2 + 0.1, 8.5, w / 2 - 0.1, 9.6, { frame: DARK, fw: 0.06, mode: GLASS.room })
+          );
+        walls(K, [9.2, 10.8, -1.1, 1.1], 8.5, 9.7, 0x3a3c3e, '-y+y');
+        K.ink(0x6f7477).slab(9, 11, 9.7, 9.85, -1.3, 1.3);
+        for (const z of [-TZ, TZ]) K.lampInk(GLOW, LAMP.night, 2.2).slab(9.5, 10.5, 7.4, 7.5, z - 0.5, z + 0.5);
+        K.ink(DARK, KIND.metal).at(K.frame(10, 0, -7.02, Math.PI), () =>
+          PARTS.ladder(K, -0.2, 0.2, 0.4, 7.6, 22, 0.02, 0.016)
         );
-        for (let z = -7.1; z <= 7.11; z += 2.84) K.cyl([x, 7.64, z], [x, 8.7, z], 0.025, 0.025, 4, false);
       }
-      walls(K, [9.2, 10.8, -1.1, 1.1], 7.64, 8.5, 0xd9d6cc, '-y+y');
-      for (const f of 'flrb')
-        face(K, [9.2, 10.8, -1.1, 1.1], f, w =>
-          K.pane(-w / 2 + 0.1, 8.5, w / 2 - 0.1, 9.6, { frame: DARK, fw: 0.06, mode: GLASS.room })
-        );
-      walls(K, [9.2, 10.8, -1.1, 1.1], 8.5, 9.7, 0x3a3c3e, '-y+y');
-      K.ink(0x6f7477).slab(9, 11, 9.7, 9.85, -1.3, 1.3);
-      for (const z of [-TZ, TZ]) K.lampInk(GLOW, LAMP.night, 2.2).slab(9.5, 10.5, 7.4, 7.5, z - 0.5, z + 0.5);
-      K.ink(DARK, KIND.metal).at(K.frame(10, 0, -7.02, Math.PI), () =>
-        PARTS.ladder(K, -0.2, 0.2, 0.4, 7.6, 22, 0.02, 0.016)
-      );
       // the barrier: its post and weight on the far side, the boom across both tracks, the signal beside it
       K.ink(0x55595c).slab(37.7, 38.3, 0, 1.9, -5.7, -5.1, { skip: '-y' });
       const boom = K.bone('boom', [38, 1.5, -5.4]);
@@ -172,7 +178,7 @@
       const flags = [-3, 3].map((x, i) => {
         const y = YP + 12,
           b = K.bone('flag' + i, [x, y, -8.6]);
-        K.ink(0xd9d9d6, KIND.metal).cyl([x, YP, -8.6], [x, y + 0.3, -8.6], 0.09, 0.05, 6, false);
+        K.ink(0xd9d9d6, KIND.metal).cyl([x, 0.1, -8.6], [x, y + 0.3, -8.6], 0.09, 0.05, 6, false);
         K.ink(0xd8b23a).cyl([x, y + 0.3, -8.6], [x, y + 0.5, -8.6], 0.1, 0.02, 6, true);
         K.rig(b, () => {
           for (let j = 0; j < 3; j++)
@@ -186,58 +192,135 @@
         });
         return b;
       });
-      // the board with the two names, the watchtower, floodlights
-      K.ink(0x8f9396, KIND.metal);
-      for (const x of [16.2, 21.8]) K.slab(x - 0.07, x + 0.07, 0.1, 5.2, -10.07, -9.93, { skip: '-y' });
-      K.at(K.frame(19, 0, -9.9), () => {
-        K.ink(0x1f4f9c).rect(-3, 2.9, 3, 5.2, 0);
-        K.ink(WHITE).greek(-2.4, 4.1, 4.8, 0.8, 1, 0.012).greek(-2.4, 3.2, 4.8, 0.7, 1, 0.012);
-      });
-      K.ink(0x1f4f9c).at(K.frame(19, 0, -9.94, Math.PI), () => K.rect(-3, 2.9, 3, 5.2, 0));
-      const wt = [27.5, 30.5, -29.5, -26.5];
-      K.ink(0x5a4634);
-      for (const [sx, sz] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        K.ink(0x8a8a84).box(29 + sx * 2.2, 0.2, -28 + sz * 2.2, 0.7, 0.4, 0.7, { skip: '-y' });
-        K.ink(0x5a4634).cyl(
-          [29 + sx * 2.2, 0.3, -28 + sz * 2.2],
-          [29 + sx * 1.5, 9, -28 + sz * 1.5],
-          0.14,
-          0.12,
-          5,
-          false
+      if (v !== 'halt') {
+        // the board with the two names, the watchtower, floodlights
+        K.ink(0x8f9396, KIND.metal);
+        for (const x of [16.2, 21.8]) K.slab(x - 0.07, x + 0.07, 0.1, 5.2, -10.07, -9.93, { skip: '-y' });
+        K.at(K.frame(19, 0, -9.9), () => {
+          K.ink(0x1f4f9c).rect(-3, 2.9, 3, 5.2, 0);
+          K.ink(WHITE).greek(-2.4, 4.1, 4.8, 0.8, 1, 0.012).greek(-2.4, 3.2, 4.8, 0.7, 1, 0.012);
+        });
+        K.ink(0x1f4f9c).at(K.frame(19, 0, -9.94, Math.PI), () => K.rect(-3, 2.9, 3, 5.2, 0));
+        const wt = [27.5, 30.5, -29.5, -26.5];
+        K.ink(0x5a4634);
+        for (const [sx, sz] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ]) {
+          K.ink(0x8a8a84).box(29 + sx * 2.2, 0.2, -28 + sz * 2.2, 0.7, 0.4, 0.7, { skip: '-y' });
+          K.ink(0x5a4634).cyl(
+            [29 + sx * 2.2, 0.3, -28 + sz * 2.2],
+            [29 + sx * 1.5, 9, -28 + sz * 1.5],
+            0.14,
+            0.12,
+            5,
+            false
+          );
+        }
+        for (const [a, b2] of [
+          [
+            [-1, 1],
+            [1, 1],
+          ],
+          [
+            [1, 1],
+            [1, -1],
+          ],
+        ])
+          for (let k = 0; k < 2; k++) {
+            const at = (c, yy) => [29 + c[0] * (2.2 - (0.7 * yy) / 9), yy, -28 + c[1] * (2.2 - (0.7 * yy) / 9)];
+            K.cyl(at(a, 0.6 + k * 4.2), at(b2, 4.6 + k * 4.2), 0.05, 0.05, 3, false);
+            K.cyl(at(b2, 0.6 + k * 4.2), at(a, 4.6 + k * 4.2), 0.05, 0.05, 3, false);
+          }
+        K.slab(wt[0] - 0.5, wt[1] + 0.5, 9, 9.2, wt[2] - 0.5, wt[3] + 0.5);
+        walls(K, wt, 9.2, 10.2, 0x6a7a5a, '-y+y');
+        for (const f of 'flrb')
+          face(K, wt, f, w =>
+            K.pane(-w / 2 + 0.15, 10.2, w / 2 - 0.15, 11.3, { frame: DARK, fw: 0.08, mode: GLASS.room })
+          );
+        walls(K, wt, 10.2, 11.4, 0x3a3c3e, '-y+y');
+        B.turned(K, 29, -28, 11.4, P.cone(2.9, 1.3), 4, 0x55595c, { facet: true });
+        K.ink(DARK).slab(28.7, 29.3, 12.6, 13, -26.5, -26.1);
+        K.lampInk(GLOW, LAMP.night, 2.4).slab(28.75, 29.25, 12.63, 12.97, -26.1, -26.06);
+        K.ink(DARK, KIND.metal).at(K.frame(29, 0, -25.75), () => PARTS.ladder(K, -0.2, 0.2, 0.4, 9.1, 26, 0.02, 0.016));
+      }
+      if (v === 'halt') {
+        // a small crossing far from anywhere: the guards' hut of boards, their woodpile, a lookout on four poles
+        const hb = [-15, -6, -15.5, -10];
+        hall(K, hb, 0.1, 3.2, [0x6a7a5a, 0.18, RIB.y, 0.5], { rh: 1.4, roof: 0x55595c, ov: 0.6 });
+        face(K, hb, 'f', () => {
+          door(K, -2.6, 0.14, 1, 2.1, { col: 0x4a3c30, frame: WHITE, leaves: 1 });
+          for (const x of [0.2, 2.6]) win(K, x, 1.1, 1.1, 1.2, { frame: WHITE, bars: [2, 2] });
+        });
+        B.chimney(K, -8, -13, 3.4, 5.4, 0.5, 0x8a4a3a);
+        K.ribs(0xb48a5a, 0.3, RIB.y, 0.8).slab(-19.5, -16.5, 0.1, 1.3, -13.4, -12.6);
+        K.ink(0x5a4634);
+        for (const sx of [-1, 1])
+          for (const sz of [-1, 1])
+            K.slab(14 + sx * 1.1 - 0.08, 14 + sx * 1.1 + 0.08, 0, 6.6, -12 + sz * 1.1 - 0.08, -12 + sz * 1.1 + 0.08, {
+              skip: '-y',
+            });
+        K.slab(12.6, 15.4, 4.2, 4.35, -13.4, -10.6);
+        K.ribs(0x6a7a5a, 0.18, RIB.y, 0.5).slab(12.7, 15.3, 4.35, 5.3, -13.3, -10.7, { skip: '-y+y' });
+        K.ink(0x55595c).slab(12.3, 15.7, 6.6, 6.75, -13.7, -10.3);
+        K.ink(DARK, KIND.metal).at(K.frame(14, 0, -10.86), () => PARTS.ladder(K, -0.2, 0.2, 0.2, 4.2, 12, 0.02, 0.016));
+      }
+      if (v === 'gate') {
+        // a guarded frontier: an arch over the line with the country's arms, the guards' barracks, a tower of
+        // concrete, a second fence behind the first
+        K.ink(0xb9b7ae);
+        for (const s of [-1, 1]) K.slab(-15.2, -12.8, 0, 11.6, s * 6.6 - 1, s * 6.6 + 1, { skip: '-y' });
+        K.slab(-15, -13, 8.4, 11.2, -7.6, 7.6);
+        K.ink('a2').slab(-15.25, -12.75, 11.2, 11.7, -7.8, 7.8);
+        for (const [x, ry] of [
+          [-15.02, -Math.PI / 2],
+          [-12.98, Math.PI / 2],
+        ])
+          K.at(K.frame(x, 0, 0, ry), () => {
+            K.ink(0xd8b23a).circ(0, 9.9, 0.85, 0, 14);
+            K.ink(DARK).greek(-6, 9.4, 4, 0.9, 1, 0.002).greek(2, 9.4, 4, 0.9, 1, 0.002);
+          });
+        const bk = [-46, -22, -25, -14];
+        hall(K, bk, 0.1, 4, 0xd9d6cc, { rh: 1.6, roof: 0x55595c });
+        face(K, bk, 'f', w => {
+          B.row(-w / 2 + 1, w / 2 - 1, 8, (x, i) =>
+            i === 3
+              ? door(K, x, 0.14, 1.4, 2.4, { col: 0x3a3c3e, frame: WHITE })
+              : win(K, x, 1.2, 1.5, 1.5, { frame: WHITE, bars: [2, 2] })
+          );
+        });
+        const tw = [-37.5, -34.5, -32, -29],
+          tc = [-38.6, -33.4, -33.1, -27.9];
+        walls(K, tw, 0.1, 10, 0xb9b7ae);
+        K.ink(0x8f8d86).slab(tc[0], tc[1], 9.7, 10, tc[2], tc[3]);
+        walls(K, tc, 10, 10.9, 0xb9b7ae, '-y+y');
+        for (const f of 'flrb')
+          face(K, tc, f, w =>
+            K.pane(-w / 2 + 0.2, 10.9, w / 2 - 0.2, 12.4, { frame: DARK, fw: 0.08, mode: GLASS.room })
+          );
+        walls(K, tc, 10.9, 12.5, 0x3a3c3e, '-y+y');
+        K.ink(0x6f7477).slab(tc[0] - 0.5, tc[1] + 0.5, 12.5, 12.75, tc[2] - 0.5, tc[3] + 0.5);
+        fence(
+          K,
+          [
+            [-49.5, -31.5],
+            [-39, -31.5],
+          ],
+          0.1,
+          3
+        );
+        fence(
+          K,
+          [
+            [-33, -31.5],
+            [49.5, -31.5],
+          ],
+          0.1,
+          3
         );
       }
-      for (const [a, b2] of [
-        [
-          [-1, 1],
-          [1, 1],
-        ],
-        [
-          [1, 1],
-          [1, -1],
-        ],
-      ])
-        for (let k = 0; k < 2; k++) {
-          const at = (c, yy) => [29 + c[0] * (2.2 - (0.7 * yy) / 9), yy, -28 + c[1] * (2.2 - (0.7 * yy) / 9)];
-          K.cyl(at(a, 0.6 + k * 4.2), at(b2, 4.6 + k * 4.2), 0.05, 0.05, 3, false);
-          K.cyl(at(b2, 0.6 + k * 4.2), at(a, 4.6 + k * 4.2), 0.05, 0.05, 3, false);
-        }
-      K.slab(wt[0] - 0.5, wt[1] + 0.5, 9, 9.2, wt[2] - 0.5, wt[3] + 0.5);
-      walls(K, wt, 9.2, 10.2, 0x6a7a5a, '-y+y');
-      for (const f of 'flrb')
-        face(K, wt, f, w =>
-          K.pane(-w / 2 + 0.15, 10.2, w / 2 - 0.15, 11.3, { frame: DARK, fw: 0.08, mode: GLASS.room })
-        );
-      walls(K, wt, 10.2, 11.4, 0x3a3c3e, '-y+y');
-      B.turned(K, 29, -28, 11.4, P.cone(2.9, 1.3), 4, 0x55595c, { facet: true });
-      K.ink(DARK).slab(28.7, 29.3, 12.6, 13, -26.5, -26.1);
-      K.lampInk(GLOW, LAMP.night, 2.4).slab(28.75, 29.25, 12.63, 12.97, -26.1, -26.06);
-      K.ink(DARK, KIND.metal).at(K.frame(29, 0, -25.75), () => PARTS.ladder(K, -0.2, 0.2, 0.4, 9.1, 26, 0.02, 0.016));
       mast(K, -44, -33, 0.1, 22, { lattice: true, n: 4 });
       mast(K, 46, -10, 0.1, 18, { n: 3, ry: 0.8 });
       return {
