@@ -41,6 +41,12 @@ const SHOTS = [
     depot: 0,
   },
   { name: 'high-standing', query: 'hour=12', run: 3 },
+  { name: 'line-start', query: 'hour=15', run: 4 },
+  { name: 'line-leaving', query: 'hour=15&ts=5', to: ['Saint Petersburg', 'RU'], run: 70 },
+  { name: 'line-suburb', query: 'hour=15&ts=5', to: ['Saint Petersburg', 'RU'], run: 200 },
+  { name: 'line-arrive', query: 'hour=17&ts=240', to: ['Saint Petersburg', 'RU'], run: 1, arrive: 6 },
+  { name: 'line-arrive-town', query: 'hour=11&ts=60', to: ['Tver', 'RU'], run: 1, arrive: 6 },
+  { name: 'line-night', query: 'hour=22.5&ts=5', to: ['Saint Petersburg', 'RU'], run: 90 },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
 ];
 for (const s of SHOTS)
@@ -51,6 +57,10 @@ for (const s of SHOTS)
       ([s]) => {
         if (s.to) JOURNEY.go(WORLD.byName(s.to[0], s.to[1]).id);
         __t.sim(s.run);
+        if (s.arrive) {
+          for (let k = 0; k < 3000 && !(JOURNEY.st.phase === 'arrived' && TRAIN.st.v === 0); k++) __t.sim(1);
+          __t.sim(s.arrive);
+        }
         if (s.depot) {
           DEPOT.open(true);
           document.querySelector('#depot .car[data-arg="' + s.depot + '"]').click();

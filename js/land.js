@@ -67,9 +67,38 @@ const LAND = (() => {
     }
     return s / n;
   }
+  /* where a town stands (js/line.js) the land is level and bare: zones { x0, x1, depth } in world metres — the
+     hills fade out toward a zone's ends and its back */
+  const zones = [];
+  function zoneK(x, z) {
+    let k = 0;
+    for (const q of zones) {
+      if (x < q.x0 - 200 || x > q.x1 + 200) continue;
+      const a =
+        smoothstep(q.x0 - 200, q.x0, x) *
+        (1 - smoothstep(q.x1, q.x1 + 200, x)) *
+        (1 - smoothstep(q.depth, q.depth + 250, -z));
+      if (a > k) k = a;
+    }
+    return k;
+  }
+  function zone(q) {
+    zones.push(q);
+    // (what is already built there is built again in place)
+    for (const s of slots) {
+      if (s.seg === null || s.band.z1 < -q.depth - 250) continue;
+      const x0 = s.seg * s.band.len;
+      if (x0 + s.band.len > q.x0 - 200 && x0 < q.x1 + 200) build(s, s.seg);
+    }
+    return q;
+  }
+  const unzone = q => {
+    const i = zones.indexOf(q);
+    if (i >= 0) zones.splice(i, 1);
+  };
   function height(x, z) {
     const az = Math.abs(z),
-      rise = smoothstep(FLAT, 140, az),
+      rise = smoothstep(FLAT, 140, az) * (zones.length ? 1 - zoneK(x, z) : 1),
       hills = (fbm(x / 600, z / 600, 4, 1) - 0.42) * 38 * rise,
       far = smoothstep(3500, 10000, -z) * Math.max(0, fbm(x / 3200, z / 3200, 5, 7) - 0.36) * 1100;
     let h = hills + far;
@@ -347,6 +376,7 @@ const LAND = (() => {
             z = b.z0 + (gz + hash(gx + seg * 997, gz, 37)) * st;
           // nothing tall on the camera's side: it would stand between the camera and the train
           if (z > -(FLAT + 6)) continue;
+          if (zones.length && zoneK(x, z) > 0.05) continue;
           const fo = forest(x, z),
             edge = Math.abs(((x / 160) % 1) - 0.5) > 0.47 || Math.abs((((z + 1e4) / 110) % 1) - 0.5) > 0.46;
           const p = fo > 0.58 ? 0.8 : edge ? 0.22 : 0.01;
@@ -371,6 +401,8 @@ const LAND = (() => {
         t.computeBoundingSphere();
       });
     }
+    // (no telegraph poles through a station's platforms)
+    if (s.poles) s.poles.visible = !(zones.length && zoneK(x0 + b.len / 2, 0) > 0.5);
     s.seg = seg;
     s.group.position.x = x0 - ORIGIN.x;
     s.group.visible = true;
@@ -433,5 +465,5 @@ const LAND = (() => {
     for (const s of slots) ((s.seg = null), (s.group.visible = false));
   }
 
-  return { init, update, rebase, reseed, height, RAIL_Y, GAUGE, TRACKS, BANDS, slots, STATS };
+  return { init, update, rebase, reseed, height, zone, unzone, zones, RAIL_Y, GAUGE, TRACKS, BANDS, slots, STATS };
 })();

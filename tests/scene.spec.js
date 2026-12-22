@@ -45,7 +45,8 @@ test('the corridor streams: built ahead, let go behind, from a fixed pool; the o
   expect(out.run).toBeGreaterThan(10000); // ten minutes at up to 120 km/h
   expect(out.built).toBeGreaterThan(80);
   expect(out.slots).toBe(0);
-  expect(out.geo).toBe(0);
+  // (the land's pool is fixed; a town's templates are made once a kind and kept, its own ground let go with it)
+  expect(out.geo).toBeLessThan(400);
   expect(out.prog).toBe(0);
   expect(out.covers).toBe(true);
   expect(Math.abs(out.camX)).toBeLessThan(2 * 2000 + 500);

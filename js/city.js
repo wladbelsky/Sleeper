@@ -16,7 +16,8 @@
    - once a city its **landmark**, by the station.
    `CITY.make(o, i0, i1)` turns the plans of segments i0 … i1 into one group: an instanced mesh for every kind and
    colour used (`KIT.instances`: the budget is draw calls, not buildings), the streets, the ground.
-   o: { style, size, seed, station: { half, depth } — what the station takes of the centre's first rows }.
+   o: { style, size, seed, half: its half-length if not its size's, station: { half, depth } — what the station
+   takes of the centre's first rows }.
    Nothing of it is placed in the wallpaper yet (stage 4); look at it in models.html?city=russian:city. */
 const CITY = (() => {
   const SEG = 100,
@@ -135,9 +136,10 @@ const CITY = (() => {
     for (const k of ks) if ((v -= mix[k]) < 0) return k;
     return ks[ks.length - 1];
   };
-  const layerOf = (size, s, jitter = 0) => {
+  const layerOf = (size, s, jitter = 0, half) => {
     if (size === 'village') return Math.abs(s) < HALF.village ? 'village' : null;
-    const u = Math.abs(s) / HALF[size] + jitter;
+    // (half: the city's half-length as it is laid — shorter than its size's where the line's stretches are short)
+    const u = Math.abs(s) / (half || HALF[size]) + jitter;
     return u < EDGE[0] ? 'centre' : u < EDGE[1] ? 'inner' : u < EDGE[2] ? 'suburb' : u < 1 ? 'edge' : null;
   };
 
@@ -148,7 +150,7 @@ const CITY = (() => {
     const size = SIZES.includes(o.size) ? o.size : 'town',
       r = SIZES.indexOf(size),
       rnd = seeded(hash(o.seed >>> 0, i + 0x8000, r)),
-      layer = layerOf(size, (i + 0.5) * SEG, (rnd() - 0.5) * 0.05);
+      layer = layerOf(size, (i + 0.5) * SEG, (rnd() - 0.5) * 0.05, o.half);
     if (!layer) return null;
     const R = recipe(r, layer),
       st = o.station || STATION[size],

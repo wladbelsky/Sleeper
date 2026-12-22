@@ -65,6 +65,7 @@ function setHemi(h) {
   CFG.hemi = h;
   if (ready) {
     JOURNEY.load(startCity());
+    LINE.reset();
     MAP.rebuild();
   }
 }
@@ -273,6 +274,7 @@ function step(dt) {
   TRAIN.update(dt);
   rebase();
   CAM.update(dt);
+  LINE.update(dt, CAM.view);
   ONCOMING.update(dt, CAM.view);
   LAND.update(CAM.view, 1);
   if (T - sunAt >= SUN_EVERY || sunAt < 0) {
@@ -323,6 +325,7 @@ function init() {
   LAND.init(scene);
   TRAIN.init(scene);
   ONCOMING.init(scene);
+  LINE.init(scene);
   CAM.init();
   MAP.init();
   HUD.init();
@@ -330,6 +333,8 @@ function init() {
   resize();
   TRAIN.update(0);
   CAM.update(0, true);
+  // (the town the train starts in: all of it that is in sight, at once)
+  LINE.update(0, CAM.view, Infinity);
   const p = JOURNEY.where();
   if (p) setSky(p);
   LAND.update(CAM.view, Infinity);

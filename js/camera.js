@@ -54,7 +54,10 @@ const CAM = (() => {
   function want() {
     if (URLQ.get('cam') === 'high') return 'high';
     if (URLQ.get('cam') === 'cruise') return 'cruise';
-    const ph = JOURNEY.st.phase;
+    const ph = JOURNEY.st.phase,
+      sx = LINE.stopX();
+    // (it rises ahead of a stop: from 450 m before the nose stands, and stays up till the train is away)
+    if (sx != null && sx - TRAIN.st.x < 450 && sx - TRAIN.st.x > -200) return 'high';
     return ph === 'dwell' || ph === 'arrived' || ph === 'idle' ? 'high' : 'cruise';
   }
 

@@ -49,8 +49,16 @@ const TRAIN = (() => {
 
   /* the speed the journey asks for, in m/s on screen */
   function want() {
-    if (JOURNEY.st.phase !== 'run') return 0;
-    return Math.min(VMAX, JOURNEY.speed() / 3.6);
+    const cruise = Math.min(VMAX, JOURNEY.speed() / 3.6),
+      sx = LINE.stopX();
+    // a station ahead (js/line.js): the train brakes to the point its nose is to stand at, and stands there
+    // whatever the journey's clock says — till it is under way to another city
+    if (sx != null) {
+      const d = sx - st.x;
+      if (d <= 0.05) return 0;
+      return Math.min(cruise || VMAX * 0.6, Math.sqrt(2 * BRAKE[kind] * 0.7 * d) + 0.15);
+    }
+    return JOURNEY.st.phase === 'run' ? cruise : 0;
   }
 
   function update(dt) {
@@ -85,7 +93,7 @@ const TRAIN = (() => {
       });
     }
     // a passenger train's doors open once it stands at a station, and close before it leaves
-    const open = kind === 'pass' && JOURNEY.st.phase === 'dwell' && st.v < 0.01 ? 1 : 0;
+    const open = kind === 'pass' && JOURNEY.st.phase === 'dwell' && st.v < 0.01 && LINE.stopX() != null ? 1 : 0;
     st.doors = open ? Math.min(1, st.doors + DOORS * dt) : Math.max(0, st.doors - DOORS * dt);
     train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors, pantograph: 1 });
   }
@@ -99,6 +107,8 @@ const TRAIN = (() => {
     head: () => st.x - ORIGIN.x,
     vehicles: () => train.vehicles,
     kind: () => kind,
+    VMAX,
+    brake: () => BRAKE[kind] * 0.7,
   };
 })();
 
