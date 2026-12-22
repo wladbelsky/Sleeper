@@ -90,7 +90,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=33`.
+  (WE's CEF caches aggressively). Current: `v=34`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -174,6 +174,8 @@ Reply to the user in Russian; code, docs and commits stay English.
   pier or a road is not dusted like a bogie; seed of its windows), `kitL` (front white, front red, rear white, rear red lamps),
   `kitB` (16 bone matrices, written by `KIT.pose` from `userData.bones`). **Never** a material, a colour or a geometry
   changed at run time; a new moving part is a bone, a new look is a kind / mode in the shader.
+- `KIT.U.snow` (0 … 1): snow on whatever looks up, on a mesh that keeps still (its `clean` is 1 — a roof, a street,
+  a tree; not a train, not a car). The season sets it (stage 5); `models.html?season=winter` / `?snow=1`.
 - `KIT.light(night, skyUp, skyLow)` after every `SKY.update` (`setSky` in main.js): windows and lamps by `U.night`,
   the glass mirrors the sky's two colours. `KIT.U.lit` = the share of saloon windows lit.
 - **Adding a vehicle**: `STOCK.def` in its theme's file (frame: +X front, origin on the rail top at its centre;

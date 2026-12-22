@@ -119,6 +119,8 @@ const SHOW = (() => {
       S.town.dispose();
       S.town = null;
     }
+    // (?season=winter, or ?snow=0…1: snow on whatever looks up)
+    KIT.U.snow.value = URLQ.get('season') === 'winter' ? 1 : num('snow', 0);
     if (!S.city) return;
     const [style, size] = S.city.split(':'),
       [a, b] = (URLQ.get('s') || '-300,300').split(',').map(Number);
