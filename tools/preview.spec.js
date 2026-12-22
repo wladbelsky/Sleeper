@@ -260,6 +260,44 @@ const MODELS = [
     name: 'infra-ferry-liveries',
     q: 'm=none&i=ferry-end:stern@blue,ferry-bridge@blue,ferry-end:bow@blue,ferry-end:stern@white,ferry-bridge@white,ferry-end:bow@white,ferry-end:stern@green,ferry-bridge@green,ferry-end:bow@green,ferry-end:stern@red,ferry-bridge@red,ferry-end:bow@red&az=70&el=8&d=560&look=0,3,0&hour=13&gap=20',
   },
+  // stage 2.5, part 1: the ten styles' stations of a town
+  {
+    name: 'station-small-1',
+    q: 'm=none&i=station-small:russian,station-small:northern&az=74&el=11&d=150&look=0,4,-4&hour=11&gap=6',
+  },
+  {
+    name: 'station-small-2',
+    q: 'm=none&i=station-small:mediterranean,station-small:american&az=74&el=11&d=150&look=0,4,-4&hour=11&gap=6',
+  },
+  {
+    name: 'station-small-3',
+    q: 'm=none&i=station-small:latin,station-small:chinese&az=74&el=11&d=150&look=0,4,-4&hour=11&gap=6',
+  },
+  {
+    name: 'station-small-4',
+    q: 'm=none&i=station-small:japanese,station-small:indian&az=74&el=11&d=150&look=0,4,-4&hour=11&gap=6',
+  },
+  {
+    name: 'station-small-5',
+    q: 'm=none&i=station-small:arabian,station-small:african&az=74&el=11&d=150&look=0,4,-4&hour=11&gap=6',
+  },
+  {
+    name: 'station-small-train',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue&mx=-40&i=station-platform:russian,station-small:russian,station-platform:russian&az=66&el=9&d=110&look=0,3,0&hour=16',
+  },
+  {
+    name: 'station-small-euro',
+    q: 'm=eur-electric,eur-coach,eur-coach&mx=-40&i=station-platform:northern,station-small:northern,station-platform:northern&az=112&el=9&d=110&look=0,3,0&hour=10',
+  },
+  {
+    name: 'station-small-night',
+    q: 'm=none&i=station-small:japanese,station-small:indian,station-small:chinese&az=76&el=10&d=210&look=0,4,-4&hour=22.6&gap=6',
+  },
+  { name: 'station-small-close', q: 'm=none&i=station-small:arabian&az=62&el=12&d=62&look=-2,4,-10&hour=10' },
+  {
+    name: 'station-small-high',
+    q: 'm=none&i=station-small:mediterranean,station-small:african&az=80&el=34&d=170&look=0,2,-6&hour=14&gap=6',
+  },
   // the Indian theme: -g "ind-"
   { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
   { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },

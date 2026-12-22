@@ -357,8 +357,9 @@
         // the ramp, down: from its hinge at the ship's end out over the link span
         ramp = K.bone('ramp', [-L + 0.1, DK, 0]);
         K.rig(ramp, () => {
-          K.ink(0x4a5560).slab(-L - 6.0, -L + 0.1, DK - 0.22, DK, -3.6, 3.6);
-          K.sym(() => K.ink(0xd8b23a).slab(-L - 6.0, -L + 0.1, DK, DK + 0.45, 3.45, 3.6, { skip: '-y' }));
+          K.ink(0x4a5560).slab(-L - 6.0, -L + 0.1, DK - 0.22, DK, -3.95, 3.95);
+          // (its kerbs stand clear of a wagon's sides)
+          K.sym(() => K.ink(0xd8b23a).slab(-L - 6.0, -L + 0.1, DK, DK + 0.35, 3.82, 3.95, { skip: '-y' }));
           tracks(K, -L - 6.0, -L + 0.1);
         });
       });

@@ -258,8 +258,9 @@ so that thousands of unique buildings need not be modelled. What was found:
   drawn by the kit in the far band's haze, lit windows by night — the famous ones are known by their outline);
   **OpenStreetMap's 3D building parts** baked into low-poly models (right in style and light, uneven in coverage,
   share-alike data); a **hand-made set** of the hundred best known, and the style's generic landmark elsewhere.
-- Proposed next step: a trial on ten landmarks — photograph, outline and model side by side in the scene — before
-  choosing. It needs downloads (pictures, a model's weights): to be confirmed by the user.
+- Next step, agreed by the user (2026-12): a trial on ten landmarks — photograph, outline and model side by side in
+  the scene — **at the end of stage 2, after all its sub-stages**; the downloads it needs (pictures, a model's
+  weights) are agreed with it.
 
 ## 7. Showroom, review, tests
 
@@ -334,7 +335,13 @@ so that thousands of unique buildings need not be modelled. What was found:
      slip (quay, link span, gantry, berth). Infrastructure is complete: 40 things, 77 with their variants.
 5. **Region styles and stations** (§5): the ten styles' kits first (walls, roofs, windows, ornaments, palettes,
    rules), then the stations of four sizes put together from them, then the railway places (freight terminals,
-   yard, depot, border post, gauge-change shed). In parts, each stopped for review.
+   yard, depot, border post, gauge-change shed). In parts, each stopped for review:
+   - **part 1** ✅ — `js/build.js` (the building kit `BUILD`, the ten `STYLE`s), `js/station.js`: the platforms and
+     the station of a town (< 300k) in all ten styles; a room's window in the kit's glass;
+   - part 2 — the city station (300k–1M): a bigger building, an island platform, a footbridge or a subway's
+     stairs, canopies; platform furniture (shelters, clocks, the departure board), people;
+   - part 3 — the big station and the hub (train sheds, long canopies, a concourse, many tracks);
+   - part 4 — the railway places: freight terminals, the yard, the depot, the border post, the gauge-change shed.
 6. **Cities** (§6, "Cities"): the houses, blocks, shop fronts, landmarks and towers of every style, and the
    generator that lays a village, a town, a city, a big city, a metropolis round its station.
 7. **The land kit** (the rest of §6): vegetation, industry, roads and road vehicles, water and boats, animals, things

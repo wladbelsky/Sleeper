@@ -5,7 +5,7 @@
    ?m=    what stands on the track, coupled in a row: names separated by commas, each `name[:cargo][@livery][~]`
           (`:*` every cargo of it, `~` turned end for end), or `all` (default), or `theme:soviet`, or `none`
    ?i=    infrastructure laid out along the line: `name[:variant][@livery][~]` (`:*` every variant, `~` turned
-          round), `all`, or `group:catenary` (track | catenary | signal | lineside | crossing | bridge | tunnel | ferry);
+          round), `all`, or `group:catenary` (track | catenary | signal | lineside | crossing | bridge | tunnel | ferry | station);
           ?aspect=clear|caution|stop|double  ?open=1 (points thrown, a crossing open to the road)
           Bridges and tunnels join end to end; with a bridge the land gives way to a valley ?depth= m deep (the
           deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
@@ -132,6 +132,7 @@ const SHOW = (() => {
         a.def.group === b.def.group &&
         (a.def.group === 'bridge' ||
           a.def.group === 'ferry' ||
+          (a.def.group === 'station' && a.variant === b.variant) ||
           (a.def.group === 'tunnel' && (a.name === 'tunnel-lining' || b.name === 'tunnel-lining'))),
       gap = (a, b) => (a && b ? (joins(a, b) ? 0 : S.gap) : 0),
       isSpan = t => t && t.def.group === 'bridge' && t.name !== 'bridge-abutment';
@@ -180,6 +181,8 @@ const SHOW = (() => {
     }
     for (const s of LAND.slots) if (s.track) s.track.visible = true;
     valley(xa, xb, list);
+    // (the land's telegraph poles would stand in a station's platform)
+    if (list.some(t => t.def.group === 'station')) for (const s of LAND.slots) if (s.poles) s.poles.visible = false;
   }
   /* with a bridge or a ship the near land gives way: water (or a dry floor) `depth` under the formation, an
      embankment up to each end of the bridge — or to the slip. The same kit and material: nothing compiles. */

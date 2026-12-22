@@ -25,8 +25,10 @@ const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5 };
 /* what a pane of glass is (kit.b): a saloon window (lit by night, each by its own chance, people and seats inside), a
    cab (dark by night but for the glow of its desk), frosted (a lavatory), dark (an engine room), a doorway (what is
    seen when a door is open: dark by day; by night the vestibule under its one lamp, not a lit panel), a vestibule's
-   window (in the door: dimly lit by night), bright (a saloon that is always lit by night: a dining car) */
-const GLASS = { saloon: 0, cab: 1, frosted: 2, dark: 3, doorway: 4, vestibule: 5, bright: 6 };
+   window (in the door: dimly lit by night), bright (a saloon that is always lit by night: a dining car), a room (a
+   building's window: lit by night by its own chance — fewer of them than a train's —, warm, or the blue of a screen
+   here and there; nobody to be seen in it) */
+const GLASS = { saloon: 0, cab: 1, frosted: 2, dark: 3, doorway: 4, vestibule: 5, bright: 6, room: 7 };
 /* what switches a lamp (kit.a): the night, or one of the vehicle's own — white and red at its front end (fw, fr), white
    and red at its rear end (rw, rr): a locomotive shows white ahead and a train red behind, whichever way a vehicle is
    turned in it */
@@ -794,6 +796,8 @@ const KIT = (() => {
       frosted = gIs(GLASS.frosted),
       doorway = gIs(GLASS.doorway),
       vestibule = gIs(GLASS.vestibule),
+      room = gIs(GLASS.room),
+      litR = step(fract(gr.mul(5.31)), U.lit.mul(0.72)).mul(room),
       curtain = step(0.8, fract(gr.mul(7.31))).mul(saloon),
       litS = max(step(gr, U.lit).mul(saloon), gIs(GLASS.bright)),
       V = normalize(cameraPosition.sub(positionWorld)),
@@ -894,6 +898,13 @@ const KIT = (() => {
         warm = mix(vec3(1.0, 0.7, 0.36), vec3(0.9, 0.78, 0.58), curtain).mul(mix(float(0.9), float(0.5), curtain));
       e.addAssign(warm.mul(one(people)).mul(litS).mul(U.night));
       e.addAssign(vec3(0.8, 0.66, 0.46).mul(0.2).mul(frosted).mul(U.night));
+      // a room: its lamp's warm light, or a screen's
+      e.addAssign(
+        mix(vec3(1.0, 0.72, 0.4), vec3(0.62, 0.78, 1.0), step(0.86, fract(gr.mul(11.7))))
+          .mul(0.62)
+          .mul(litR)
+          .mul(U.night)
+      );
       e.addAssign(vec3(1.0, 0.76, 0.46).mul(0.12).mul(vestibule).mul(U.night));
       // an open door: the lamp is in the ceiling, the floor stays dark
       const dv = ss(0.1, 1.9, vv);

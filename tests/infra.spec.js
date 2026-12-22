@@ -313,3 +313,50 @@ test('a ferry: one hull of joined units at the slip, the ramps and the link span
   expect(r.down.lamps).toEqual([1, 0, 0, 0]);
   expect(r.down.radar).not.toBeCloseTo(r.up.radar, 2);
 });
+
+test('nothing that stands on the line stands in a train’s way; every style has its station', async ({ wp }) => {
+  await wp.boot({ page: 'models.html', query: 'm=none&i=station-platform:russian' });
+  const r = await wp.eval(() => {
+    const foul = [],
+      RT = INFRA.RT,
+      TZ = INFRA.TZ;
+    for (const name of INFRA.names()) {
+      const d = INFRA.DEFS[name];
+      if (d.place !== 'line') continue;
+      for (const variant of d.variants || ['']) {
+        const p = INFRA.template(name, variant).attr.position.array;
+        let n = 0;
+        // (the room a vehicle takes: 1.75 m each way from its track's middle, from just over the rail up 4.8 m)
+        for (let i = 0; i < p.length; i += 3)
+          if (
+            p[i + 1] > RT + 0.05 &&
+            p[i + 1] < RT + 4.8 &&
+            Math.min(Math.abs(p[i + 2] - TZ), Math.abs(p[i + 2] + TZ)) < 1.75
+          )
+            n++;
+        if (n) foul.push(name + ':' + variant + ' ' + n);
+      }
+    }
+    return {
+      foul,
+      styles: STYLES,
+      small: INFRA.DEFS['station-small'].variants,
+      plat: INFRA.DEFS['station-platform'].variants,
+      rooms: STYLES.map(k => {
+        // a station's windows are rooms: lit by night by their own chance
+        const t = INFRA.template('station-small', k),
+          kit = t.attr.kit.array;
+        let n = 0;
+        for (let i = 0; i < kit.length; i += 4)
+          if (kit[i] % 16 === KIND.glass && Math.round(kit[i + 2]) === GLASS.room) n++;
+        return n;
+      }),
+    };
+  });
+  expect(r.foul).toEqual([]);
+  expect(r.styles.length).toBe(10);
+  expect(r.small).toEqual(r.styles);
+  expect(r.plat).toEqual(r.styles);
+  // (at least three windows a station)
+  for (const n of r.rooms) expect(n).toBeGreaterThanOrEqual(12);
+});
