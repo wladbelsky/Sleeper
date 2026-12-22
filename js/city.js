@@ -1,0 +1,297 @@
+'use strict';
+/* The town round a station (MODELS.md §6, "Cities"): the generator that lays a village, a town, a city, a big city,
+   a metropolis out of the kinds of js/town.js — the same nine templates of a style, thousands of times.
+
+   A city lies along the line, its station at s = 0 (s: metres along the line), on the far side (toward −z; on the
+   camera's side nothing stands: nothing may come between the camera and the train). It is cut into the land's
+   100 m segments; `CITY.plan(o, i)` lays segment i (s from 100·i) **from its own seed alone** — the same every
+   time, whatever was laid before, never looking at its neighbours:
+   - its **layer** by how far it is from the station, as a share of the city's half-length: centre, inner, suburb,
+     edge (a village is one layer of its own); the border between two layers wanders a little, so they mix;
+   - **rows** of buildings behind one another, each row along a street parallel to the line, fronts toward the
+     line: which kinds stand in a row and how much of its frontage is built is the layer's recipe for the city's
+     size (`recipe`), streets as far apart as the row's deepest kind needs — the same in every segment of a layer,
+     so streets run on;
+   - behind the rows the **skyline**: tall blocks and towers standing apart, by size;
+   - once a city its **landmark**, by the station.
+   `CITY.make(o, i0, i1)` turns the plans of segments i0 … i1 into one group: an instanced mesh for every kind and
+   colour used (`KIT.instances`: the budget is draw calls, not buildings), the streets, the ground.
+   o: { style, size, seed, station: { half, depth } — what the station takes of the centre's first rows }.
+   Nothing of it is placed in the wallpaper yet (stage 4); look at it in models.html?city=russian:city. */
+const CITY = (() => {
+  const SEG = 100,
+    SIZES = ['village', 'town', 'city', 'big', 'metropolis'],
+    HALF = { village: 250, town: 1500, city: 3000, big: 6000, metropolis: 12500 }, // metres each way from the station
+    EDGE = [0.08, 0.3, 0.7], // where the centre, the inner town and the suburbs end
+    STATION = {
+      village: { half: 0, depth: 0 },
+      town: { half: 150, depth: 26 },
+      city: { half: 250, depth: 46 },
+      big: { half: 350, depth: 60 },
+      metropolis: { half: 450, depth: 60 },
+    },
+    FIRST = 24, // the first street's middle, metres behind the line's middle
+    ROAD = 5.5, // from a street's middle to the fronts along it
+    YARD = 7; // behind a row, before the next street's pavement
+  const hash = (a, b, c = 0) => {
+    let h = (a ^ 0x9e3779b9) >>> 0;
+    for (const v of [b, c]) {
+      h = Math.imul(h ^ (v & 0xffff) ^ ((v >>> 16) * 31), 0x85ebca6b) >>> 0;
+      h = (h ^ (h >>> 13)) >>> 0;
+    }
+    return h;
+  };
+  const HOUSES = { 'house-a': 3, 'house-b': 3, 'house-c': 2 };
+
+  /* what a layer is made of in a city of rank r (0 a village … 4 a metropolis): rows from the line back, each
+     { mix: kind → weight, fill: the share of its frontage that is built }; sky: how many stand in the skyline of
+     one segment (a mean) and what; ground: the colour under it all */
+  function recipe(r, layer) {
+    const row = (mix, fill) => ({ mix, fill }),
+      only = m => Object.fromEntries(Object.entries(m).filter(e => e[1] > 0));
+    if (layer === 'village') return { ground: 0x7a8450, rows: [row(HOUSES, 0.5), row(HOUSES, 0.35)] };
+    if (layer === 'edge')
+      return {
+        ground: 0x7a8450,
+        rows: [row(HOUSES, 0.4), row(HOUSES, 0.3), ...(r >= 3 ? [row(HOUSES, 0.25)] : [])],
+      };
+    if (layer === 'suburb') {
+      const mid = only({ ...HOUSES, 'block-low': r >= 2 ? 2 : 0 }),
+        back = only({ ...HOUSES, 'block-low': r >= 2 ? 4 : 0, 'block-mid': r >= 3 ? 2 : 0 });
+      return {
+        ground: 0x808654,
+        rows: [
+          row(HOUSES, 0.75),
+          row(mid, 0.7),
+          row(back, 0.65),
+          ...(r >= 2 ? [row(back, 0.6)] : []),
+          ...(r >= 3 ? [row(back, 0.6)] : []),
+        ],
+      };
+    }
+    if (layer === 'inner') {
+      const front = only({ shop: 2, 'block-low': 4, 'house-c': r < 2 ? 3 : 0, 'block-mid': r >= 2 ? 3 : 0 }),
+        mid = only({ 'block-low': 3, 'block-mid': r >= 1 ? 3 : 0, 'block-high': r >= 3 ? 3 : r === 2 ? 1 : 0 });
+      return {
+        ground: 0x88867a,
+        rows: [
+          row(front, 0.85),
+          row(mid, 0.8),
+          row(mid, 0.8),
+          ...(r >= 2 ? [row(mid, 0.75)] : []),
+          ...(r >= 3 ? [row(mid, 0.75), row(mid, 0.7)] : []),
+        ],
+        sky: r >= 3 ? { n: r - 2, mix: { 'block-high': 3, tower: 1 } } : null,
+      };
+    }
+    const front = only({ shop: 5, 'block-low': r < 2 ? 3 : 1, 'block-mid': r >= 1 ? 3 : 0 }),
+      mid = only({
+        'block-low': r < 2 ? 3 : 0,
+        'block-mid': 3,
+        'block-high': r >= 2 ? 3 : 0,
+        tower: r >= 3 ? r - 2 : 0,
+      });
+    return {
+      ground: 0x8d8a80,
+      rows: [
+        row(front, 0.95),
+        row(mid, 0.9),
+        row(mid, 0.9),
+        ...(r >= 2 ? [row(mid, 0.85)] : []),
+        ...(r >= 3 ? [row(mid, 0.85), row(mid, 0.8)] : []),
+      ],
+      sky: r >= 2 ? { n: [0, 0, 0.6, 2, 4][r], mix: { tower: r >= 3 ? 3 : 1, 'block-high': 2 } } : null,
+    };
+  }
+
+  /* a kind's footprint in its own frame, from its template: { x0, x1, zf: its front, zb: its back, tris } */
+  const FOOT = new Map();
+  function foot(style, kind) {
+    const key = style + '|' + kind;
+    let f = FOOT.get(key);
+    if (!f) {
+      const t = INFRA.template('town-' + style, kind);
+      FOOT.set(key, (f = { x0: t.min[0], x1: t.max[0], zf: t.max[2], zb: t.min[2], tris: t.tris }));
+    }
+    return f;
+  }
+  const pick = (mix, u) => {
+    const ks = Object.keys(mix),
+      sum = ks.reduce((a, k) => a + mix[k], 0);
+    let v = u * sum;
+    for (const k of ks) if ((v -= mix[k]) < 0) return k;
+    return ks[ks.length - 1];
+  };
+  const layerOf = (size, s, jitter = 0) => {
+    if (size === 'village') return Math.abs(s) < HALF.village ? 'village' : null;
+    const u = Math.abs(s) / HALF[size] + jitter;
+    return u < EDGE[0] ? 'centre' : u < EDGE[1] ? 'inner' : u < EDGE[2] ? 'suburb' : u < 1 ? 'edge' : null;
+  };
+
+  /* segment i of a city → { i, layer, items: [{ kind, livery, x: s along the line, z: its origin's distance behind
+     the line (a positive number), front }], streets: [z of a street's middle], depth: how far back it reaches,
+     ground } — or null beyond the city's end */
+  function plan(o, i) {
+    const size = SIZES.includes(o.size) ? o.size : 'town',
+      r = SIZES.indexOf(size),
+      rnd = seeded(hash(o.seed >>> 0, i + 0x8000, r)),
+      layer = layerOf(size, (i + 0.5) * SEG, (rnd() - 0.5) * 0.05);
+    if (!layer) return null;
+    const R = recipe(r, layer),
+      st = o.station || STATION[size],
+      atStation = Math.abs((i + 0.5) * SEG) < st.half + SEG / 2,
+      liveries = Object.keys(INFRA.DEFS['town-' + o.style].liveries),
+      items = [],
+      streets = [],
+      out = { i, layer, items, streets, ground: R.ground, depth: 0 },
+      put = (kind, x, front) => {
+        const f = foot(o.style, kind);
+        items.push({
+          kind,
+          livery: kind === 'landmark' ? liveries[0] : liveries[Math.floor(rnd() * liveries.length)],
+          x: i * SEG + x - f.x0,
+          z: front + f.zf,
+          front,
+        });
+      },
+      // a stretch of a row's frontage from xa to xb, built by the row's mix
+      fill = (row, xa, xb, front) => {
+        let x = xa + rnd() * 3;
+        for (let guard = 0; guard < 40; guard++) {
+          let kind = pick(row.mix, rnd()),
+            f = foot(o.style, kind),
+            w = f.x1 - f.x0;
+          if (x + w > xb) {
+            // (what is left of the frontage: the longest of the row's kinds that still fits)
+            const fits = Object.keys(row.mix)
+              .map(kd => [kd, foot(o.style, kd).x1 - foot(o.style, kd).x0])
+              .filter(e => x + e[1] <= xb)
+              .sort((p, q) => q[1] - p[1])[0];
+            if (!fits) break;
+            kind = fits[0];
+            f = foot(o.style, kind);
+            w = f.x1 - f.x0;
+          }
+          if (rnd() < row.fill) put(kind, x, front);
+          x += w + 2 + rnd() * 4 + (kind === 'tower' ? 10 : 0);
+        }
+      };
+    // the landmark's row: the second (a village's first), or the first behind the station — the same row in every
+    // segment of a layer, which keeps room for it, so that the streets run on
+    const deepOf = row => Math.max(...Object.keys(row.mix).map(kd => foot(o.style, kd).zf - foot(o.style, kd).zb)),
+      lmDeep = foot(o.style, 'landmark').zf - foot(o.style, 'landmark').zb;
+    let lmRow = Math.min(1, R.rows.length - 1);
+    for (let k = 0, z = FIRST; k < R.rows.length; k++) {
+      if (k >= lmRow && z - ROAD >= st.depth + 4) {
+        lmRow = k;
+        break;
+      }
+      z += 2 * ROAD + deepOf(R.rows[k]) + YARD;
+    }
+    let zs = FIRST;
+    R.rows.forEach((row, k) => {
+      const deep = deepOf(row),
+        front = zs + ROAD,
+        // (the station's building and its further tracks stand where the centre's first rows would)
+        taken = atStation && zs - ROAD < st.depth + 4;
+      if (!taken) {
+        streets.push(zs);
+        // the landmark: once a city, in the first segment east of the station
+        if (i === 0 && k === lmRow) {
+          const f = foot(o.style, 'landmark'),
+            w = f.x1 - f.x0,
+            xa = Math.max(4, (SEG - w) / 2);
+          fill(row, 0, xa - 6, front);
+          put('landmark', xa, front);
+          fill(row, xa + w + 6, SEG - 2, front);
+        } else fill(row, 0, SEG - 2, front);
+      }
+      zs = front + Math.max(deep, k === lmRow ? lmDeep : 0) + YARD + ROAD;
+    });
+    out.depth = zs - ROAD;
+    // the skyline: towers and tall blocks standing apart behind the rows, each in a cell of its own
+    if (R.sky) {
+      const n = Math.floor(R.sky.n) + (rnd() < R.sky.n % 1 ? 1 : 0),
+        cells = [];
+      for (let cx = 0; cx < 2; cx++) for (let cz = 0; cz < 5; cz++) cells.push([cx, cz]);
+      for (let k = 0; k < n && cells.length; k++) {
+        const [cx, cz] = cells.splice(Math.floor(rnd() * cells.length), 1)[0],
+          kind = pick(R.sky.mix, rnd()),
+          f = foot(o.style, kind),
+          w = f.x1 - f.x0;
+        put(kind, cx * 50 + rnd() * Math.max(0, 48 - w), zs + 40 + cz * 80 + rnd() * 30);
+        out.depth = Math.max(out.depth, zs + 40 + cz * 80 + 60);
+      }
+    }
+    return out;
+  }
+
+  /* segments i0 … i1 of a city as one group: an instanced mesh a kind and colour, the streets, the ground.
+     → { group, stats: { segments, buildings, draws, tris }, plans, dispose() } */
+  function make(o, i0, i1) {
+    const plans = [],
+      by = new Map(),
+      add = (name, variant, livery, x, z) => {
+        const key = name + '|' + variant + '|' + livery;
+        if (!by.has(key)) by.set(key, { name, variant, livery, at: [] });
+        by.get(key).at.push(x, z);
+      };
+    for (let i = i0; i <= i1; i++) {
+      const p = plan(o, i);
+      if (!p) continue;
+      plans.push(p);
+      for (const it of p.items) add('town-' + o.style, it.kind, it.livery, it.x, it.z);
+      for (const z of p.streets) add('town-street', o.style, '', (i + 0.5) * SEG, z);
+    }
+    const group = new THREE.Group(),
+      stats = { segments: plans.length, buildings: 0, draws: 0, tris: 0 },
+      M = new THREE.Matrix4(),
+      meshes = [];
+    for (const g of by.values()) {
+      const d = INFRA.DEFS[g.name],
+        t = INFRA.template(g.name, g.variant),
+        n = g.at.length / 2,
+        m = KIT.instances(t, d.liveries ? d.liveries[g.livery] : {}, n, (stats.draws * 0.37) % 1);
+      for (let k = 0; k < n; k++) m.setMatrixAt(k, M.makeTranslation(g.at[2 * k], 0, -g.at[2 * k + 1]));
+      m.instanceMatrix.needsUpdate = true;
+      group.add(m);
+      meshes.push(m);
+      stats.draws++;
+      stats.tris += t.tris * n;
+      if (g.name !== 'town-street') stats.buildings += n;
+    }
+    // the ground under it: the land's fields end at a town
+    if (plans.length) {
+      const K = KIT.open(hash(o.seed >>> 0, i0, i1));
+      for (const p of plans)
+        K.ink(p.ground).quadO(
+          [p.i * SEG, 0.04, -16],
+          [(p.i + 1) * SEG, 0.04, -16],
+          [(p.i + 1) * SEG, 0.04, -p.depth - 10],
+          [p.i * SEG, 0.04, -p.depth - 10],
+          [0, 1, 0]
+        );
+      const gm = KIT.mesh(KIT.close(), {}, 0);
+      gm.castShadow = false;
+      gm.userData.kitA.z = 1;
+      gm.userData.own = true;
+      group.add(gm);
+      meshes.push(gm);
+      stats.draws++;
+    }
+    return {
+      group,
+      stats,
+      plans,
+      meshes,
+      dispose() {
+        for (const m of meshes) {
+          if (m.userData.own) m.geometry.dispose();
+          if (m.isInstancedMesh) m.dispose();
+        }
+      },
+    };
+  }
+
+  return { SEG, SIZES, HALF, STATION, recipe, layerOf, plan, make, foot };
+})();

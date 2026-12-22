@@ -656,6 +656,20 @@ const KIT = (() => {
     pose(m);
     return m;
   }
+  /* `n` of a template in one draw call (a town's houses): an InstancedMesh with the same geometry and material —
+     set its matrices; every instance lights its own windows (the shader adds the instance's number to the seed).
+     No bones move in it, and its ribs are shaded as if it were not turned */
+  function instances(t, livery, n, seed = 0) {
+    const m = new THREE.InstancedMesh(geometry(t, livery), (MAT ||= material()), n);
+    m.castShadow = m.receiveShadow = true;
+    m.userData.kitA = new THREE.Vector4(0, 0, 1, seed);
+    m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
+    m.userData.kitB = new Float32Array(16 * NB);
+    m.userData.tpl = t;
+    for (let i = 0; i < NB; i++) WM[0].identity().toArray(m.userData.kitB, i * 16);
+    m.frustumCulled = false;
+    return m;
+  }
   /* a mesh's bones → their matrices (after changing `mesh.userData.bones[i]`: an offset, turns about the pivot, a
      scale). A bone follows its parent. */
   const WM = Array.from({ length: NB }, () => new THREE.Matrix4());
@@ -740,6 +754,7 @@ const KIT = (() => {
       normalLocal,
       positionGeometry,
       positionWorld,
+      instanceIndex,
       normalWorldGeometry,
       normalViewGeometry,
       cameraPosition,
@@ -819,7 +834,8 @@ const KIT = (() => {
     );
 
     /* glass: each pane its own number (with the mesh's seed: two cars of a kind differ) */
-    const gr = fract(K.y.add(A.w.mul(0.618))),
+    const iSeed = varying(float(instanceIndex).mul(0.1373), 'vKi'),
+      gr = fract(K.y.add(A.w.mul(0.618)).add(iSeed)),
       gm = floor(K.z.add(0.5)),
       gIs = n => one(step(0.5, abs(gm.sub(n)))).mul(isGlass),
       saloon = gIs(GLASS.saloon),
@@ -1004,6 +1020,7 @@ const KIT = (() => {
     rnd: () => W.rnd(),
     geometry,
     mesh,
+    instances,
     pose,
     free,
     material,

@@ -1343,5 +1343,30 @@ const TOWN = (() => {
       build: (K, o) => ({ len: kinds[o.variant](K) }),
     });
   }
+  /* 100 m of a street along the line (z = 0 its middle): the roadway, a kerb and a pavement each side as high as
+     the buildings' floors, the style's lamps along the far pavement. The generator (js/city.js) lays one before
+     every row of buildings */
+  INFRA.def('town-street', {
+    group: 'town',
+    title: 'Street, 100 m',
+    place: 'side',
+    z: 16,
+    variants: STYLES,
+    len: 100,
+    budget: 1200,
+    clean: 1,
+    build(K, o) {
+      K.ink(0x4a4b4d).slab(-50, 50, 0, 0.07, -3.4, 3.4, { skip: '-y-x+x' });
+      K.ink(0xd9d6c8);
+      for (let x = -49; x < 46; x += 8)
+        K.quadO([x, 0.075, -0.07], [x + 3, 0.075, -0.07], [x + 3, 0.075, 0.07], [x, 0.075, 0.07], [0, 1, 0]);
+      for (const s of [-1, 1]) {
+        const z0 = s < 0 ? -5.5 : 3.4;
+        K.ink(0x9a988f).slab(-50, 50, 0, Y0, z0, z0 + 2.1, { skip: '-y-x+x' });
+      }
+      for (const x of [-37.5, -12.5, 12.5, 37.5]) B.lamp(K, x, -4.1, Y0, STYLE[o.variant].lamp);
+      return { len: 100 };
+    },
+  });
   return { KINDS, PALETTE, BUDGET, house, flats, shops, tower, kind: n => n.split('-')[0] };
 })();

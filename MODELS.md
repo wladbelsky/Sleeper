@@ -361,7 +361,13 @@ so that thousands of unique buildings need not be modelled. What was found:
    - **part 1** ✅ — `js/town.js`: the kinds a town is laid out from, in every style — three houses, three blocks
      of flats (low, mid, high), a row of shop fronts, the landmark (a church, a pagoda, a shrine, a temple, a
      mosque: generic forms), a tower of glass for the centre; four colours a style;
-   - part 2 — the generator that lays a village, a town, a city, a big city, a metropolis round its station from
-     these kinds: layers along the line, three depths, densities and heights by size; instanced.
+   - **part 2** ✅ — `js/city.js`: the generator. A city is cut into the land's 100 m segments, each laid from
+     its own seed: its layer by the distance from the station (centre / inner / suburb / edge; a village is one
+     layer), rows of buildings along streets parallel to the line by the layer's recipe for the city's size, the
+     skyline of towers behind, the landmark once by the station, room kept for the station itself. Instanced: one
+     draw a kind and colour (`KIT.instances`; every instance lights its own windows). `town-street`: 100 m of
+     street with the style's lamps. Left for later: cross streets, gardens, fences and trees (2.7, the land
+     kit), anything on the camera's side, far buildings in fewer triangles (a kilometre of a metropolis' centre
+     is ~350k), the works and the sidings of a city's industrial side; stage 4 places it and levels the land.
 7. **The land kit** (the rest of §6): vegetation, industry, roads and road vehicles, water and boats, animals, things
    in the sky.

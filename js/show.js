@@ -11,7 +11,7 @@
           Bridges and tunnels join end to end; with a bridge the land gives way to a valley ?depth= m deep (the
           deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
           A ferry's units join too: the sea under them, the land's track cut from the slip on (the scene is moved
-          so that a segment of it ends there). ?gap= m between things that do not join (3). ?stop= the buffer stop set where a track ends (frame / prism / post / mound / striped; else a mound ends a yard's track, a frame any other). ?mx= m the train's row
+          so that a segment of it ends there). ?gap= m between things that do not join (3). ?city=<style>:<size> the town round a station (js/city.js; ?s=a,b the stretch shown, ?cseed=). ?stop= the buffer stop set where a track ends (frame / prism / post / mound / striped; else a mound ends a yard's track, a frame any other). ?mx= m the train's row
           is moved along the line by. `.name` lays a thing over the one before it (people on a platform:
           `i=station-wide:russian,.station-people:russian`); ?crowd=0…1 how many of them, ?canopy=0 no roof over
           the island platform. ?work= where a loading cycle is (its fraction; not given: it runs), ?lift=0…1 the
@@ -56,6 +56,8 @@ const SHOW = (() => {
     depth: num('depth', 0),
     gap: num('gap', 3),
     stop: URLQ.get('stop') || '',
+    city: URLQ.get('city') || '',
+    town: null,
     crowd: num('crowd', 1),
     canopy: num('canopy', 1),
     work: num('work', -1),
@@ -103,7 +105,48 @@ const SHOW = (() => {
     S.row.group.position.set(S.row.length / 2 + num('mx', 0), LAND.RAIL_Y, LAND.TRACKS.ours);
     scene.add(S.row.group);
     things();
+    city();
     info();
+  }
+  /* ?city=<style>:<size> — the town round a station as js/city.js lays it, its station's middle at x = 0;
+     ?s=a,b the stretch of it shown, metres along the line from the station (−300,300), ?cseed= its seed */
+  function city() {
+    if (S.town) {
+      scene.remove(S.town.group);
+      for (const m of S.town.meshes) forget(m);
+      S.town.dispose();
+      S.town = null;
+    }
+    if (!S.city) return;
+    const [style, size] = S.city.split(':'),
+      [a, b] = (URLQ.get('s') || '-300,300').split(',').map(Number);
+    S.town = CITY.make(
+      { style: STYLE[style] ? style : STYLES[0], size: size || 'town', seed: num('cseed', 1) },
+      Math.floor(a / CITY.SEG),
+      Math.ceil(b / CITY.SEG) - 1
+    );
+    // (the showroom's land rolls: a level plain in its place, as stage 4 will level the land under a town)
+    const K = KIT.open(3),
+      X = Math.max(Math.abs(a), Math.abs(b)) + 600;
+    K.ink(0x76923f);
+    for (const [z0, z1] of [
+      [-1400, -5.2],
+      [5.2, 400],
+    ])
+      K.quadO([-X, -0.02, z0], [X, -0.02, z0], [X, -0.02, z1], [-X, -0.02, z1], [0, 1, 0]);
+    const plain = KIT.mesh(KIT.close(), {}, 0);
+    plain.castShadow = false;
+    plain.userData.kitA.z = 1;
+    plain.userData.own = true;
+    S.town.group.add(plain);
+    S.town.meshes.push(plain);
+    scene.add(S.town.group);
+    for (const s of LAND.slots)
+      if (s.poles) {
+        s.poles.visible = false;
+        for (const t of s.trees) t.visible = false;
+        if (s.band.key === 'near') s.ground.visible = false;
+      }
   }
   /* the infrastructure asked for, one thing after another along the line: what is of the line stands on its middle,
      track pieces on a siding beyond the far track, the rest on the far side at its own distance */
@@ -314,6 +357,12 @@ const SHOW = (() => {
       rows.push(
         `${t.def.title.padEnd(28).slice(0, 44)} ${t.name}${t.variant ? ':' + t.variant : ''}${t.livery ? '@' + t.livery : ''}  ${t.len} m  ${t.tris} tris`
       );
+    if (S.town) {
+      const st = S.town.stats;
+      rows.push(
+        `${S.city}  ${st.segments * CITY.SEG} m  ${st.buildings} buildings  ${st.draws} draw calls  ${st.tris} tris`
+      );
+    }
     rows.push(
       `${S.row.vehicles.length} vehicles · ${S.row.length.toFixed(1)} m · ${S.row.vehicles.reduce((a, v) => a + v.tris, 0)} triangles`
     );
