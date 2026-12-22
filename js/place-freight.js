@@ -76,6 +76,9 @@
 
   /* ---------- containers ---------- */
   freight('freight-container', {
+    // (its siding is the yard's first track: it may stand in a row with a yard's units)
+    join: 'yard',
+    tracks: () => ({ w: [PLACE.YZ(0)], e: [PLACE.YZ(0)] }),
     title: 'Container terminal',
     budget: 26000,
     liveries: {

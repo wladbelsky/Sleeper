@@ -260,10 +260,16 @@ const PLACE = (() => {
   }
 
   /* ---------- the marshalling yard ---------- */
-  const YN = 8,
-    YZ = k => -(10.5 + 4.6 * k), // the bowl's tracks
-    ZH = (YZ(3) + YZ(4)) / 2, // the hump's
-    YB = YZ(YN - 1) - 2.6;
+  /* The yard's grid: tracks 4.6 m apart from YZ(0) back — 4, 8, 12 or 16 of them, a unit's variant. A unit that
+     carries tracks says which of them reach its west and its east edge (`tracks(variant)` → { w, e }: their z);
+     units with `join: 'yard'` stand end to end in any order, and where a track has nothing to run on into, whoever
+     lays the row sets a buffer stop there (`INFRA.deadEnds`): nothing of that is built into a model */
+  const NS = [4, 8, 12, 16],
+    YZ = k => -(11.6 + 4.6 * k),
+    YB = n => YZ(n - 1) - 2.6, // the back of the ballast
+    ZH = n => (YZ(0) + YZ(n - 1)) / 2, // the one track of a hump
+    all = n => Array.from({ length: n }, (_, k) => YZ(k)),
+    STAGES = { 4: [2, 2], 8: [2, 2, 2], 12: [3, 2, 2], 16: [2, 2, 2, 2] };
   const yard = (name, d) => INFRA.def(name, { group: 'yard', place: 'line', join: 'yard', clean: 1, ...d });
   /* the yard's ground: one field of ballast from the line's own bed back, a shoulder behind it */
   const field = (K, x0, x1, zb) => {
@@ -271,44 +277,58 @@ const PLACE = (() => {
     K.ink(SHOULDER).quadO([x0, 0, zb - 1.5], [x1, 0, zb - 1.5], [x1, BT, zb], [x0, BT, zb], [0, 1, -1]);
   };
 
-  /* a fan: the one track at (x0, ZH) into two, four, eight — the bowl's — over 102 m toward d (1: +x), each time
-     through a pair of curves */
-  const lvl = (s, g) => ZH - (g - (2 ** s - 1) / 2) * 4.6 * (YN / 2 ** s);
-  function fan(K, x0, d) {
-    for (let s = 1; s <= 3; s++)
-      for (let g = 0; g < 2 ** s; g++) {
-        const xa = x0 + d * (s - 1) * 34,
-          za = lvl(s - 1, g >> 1),
-          zb = lvl(s, g),
+  /* a fan: the one track at (x0, ZH) into the yard's n toward d (1: +x), stage by stage (into two, or three),
+     each through a pair of curves; a stage is the longer the further it throws its tracks apart */
+  const groups = (n, s) => STAGES[n].slice(0, s).reduce((a, f) => a * f, 1),
+    lvl = (n, s, g) => ZH(n) - (g - (groups(n, s) - 1) / 2) * 4.6 * (n / groups(n, s)),
+    stageLen = (n, i) => 34 * Math.max(1, (((STAGES[n][i] - 1) / 2) * 4.6 * (n / groups(n, i + 1))) / 9.2),
+    fanLen = (n, upTo = STAGES[n].length) => STAGES[n].slice(0, upTo).reduce((a, _, i) => a + stageLen(n, i), 0);
+  function fan(K, n, x0, d) {
+    STAGES[n].forEach((f, i) => {
+      const xa = x0 + d * fanLen(n, i),
+        l = stageLen(n, i);
+      for (let g = 0; g < groups(n, i + 1); g++) {
+        const za = lvl(n, i, Math.floor(g / f)),
+          zb = lvl(n, i + 1, g),
           pts = [];
-        for (let i = 0; i <= 6; i++) pts.push([xa + (d * i * 26) / 6, RT, za + (zb - za) * smoothstep(0, 6, i)]);
-        pts.push([xa + d * 34, RT, zb]);
+        for (let k = 0; k <= 6; k++) pts.push([xa + (d * k * (l - 8)) / 6, RT, za + (zb - za) * smoothstep(0, 6, k)]);
+        pts.push([xa + d * l, RT, zb]);
         path(K, pts);
       }
+    });
   }
 
-  /* how a yard begins and ends: a ladder that leaves the line's far track and crosses the yard, a track of the
-     eight turning off it at every 4.6 m (`in`; `out`: the same the other way round, back into the line), and the
-     `neck`: the eight into the one that climbs the hump. A yard is a row of these units: throat, tracks, (neck,
-     hump, tracks,) throat — and a depot may end it instead */
+  /* how a yard begins and ends: a ladder that leaves the line's far track and crosses the yard, a track turning
+     off it at every 4.6 m (`in`; `out`: the same the other way round, back into the line), and the `neck`: all the
+     tracks into the one that climbs the hump. A yard is a row of these units: throat, tracks, (neck, hump,
+     tracks,) throat — or a depot, a fuelling point, a terminal in a throat's place, or nothing: buffer stops */
   yard('yard-throat', {
     title: 'Marshalling yard: the throat',
-    variants: ['in', 'out', 'neck'],
-    len: 200,
-    budget: 6000,
+    variants: ['in', 'out', 'neck'].flatMap(k => NS.map(n => k + '-' + n)),
+    len: 350,
+    budget: 14000,
+    tracks(v) {
+      const [k, n] = v.split('-');
+      return k === 'in' ? { w: [], e: all(+n) } : k === 'out' ? { w: all(+n), e: [] } : { w: all(+n), e: [ZH(+n)] };
+    },
     build(K, o) {
-      if (o.variant === 'neck') {
-        field(K, -55, 55, YB);
-        for (let k = 0; k < YN; k++) siding(K, -55, -51, YZ(k), { bed: false });
-        fan(K, 51, -1);
-        siding(K, 51, 55, ZH, { bed: false });
-        return { len: 110 };
+      const [kind, ns] = o.variant.split('-'),
+        n = +ns;
+      if (kind === 'neck') {
+        const L = fanLen(n) / 2 + 4;
+        field(K, -L, L, YB(n));
+        for (let k = 0; k < n; k++) siding(K, -L, -L + 4, YZ(k), { bed: false });
+        fan(K, n, L - 4, -1);
+        siding(K, L - 4, L, ZH(n), { bed: false });
+        return { len: 2 * L };
       }
-      const d = o.variant === 'in' ? 1 : -1,
+      const d = kind === 'in' ? 1 : -1,
         M = 0.25, // the ladder's slope
         D = 9.6, // a curve's length
-        xs = -97,
         zs = -TZ - 1.2,
+        len = Math.ceil((2 * D + (zs - YZ(n - 1) - 1.2) / M + 25) / 10) * 10,
+        L = len / 2,
+        xs = -L + 3,
         xl = xs + D,
         front = -(TZ + 1.9),
         ladZ = x => zs - M * Math.max(0, x - xl),
@@ -316,66 +336,77 @@ const PLACE = (() => {
         X = pts => pts.map(p => [d * p[0], p[1], p[2]]),
         five = fn => Array.from({ length: 5 }, (_, i) => fn(i / 4));
       // the ground: ballast from the line's bed back to behind the ladder
-      for (let x = -100; x < 100; x += 10) {
-        const zb = x => Math.max(YB, Math.min(front - 0.5, ladZ(x) - 3.2)),
+      for (let x = -L; x < L; x += 10) {
+        const zb = x => Math.max(YB(n), Math.min(front - 0.5, ladZ(x) - 3.2)),
           [a, b] = d > 0 ? [x, x + 10] : [-x - 10, -x],
           [za, zc] = d > 0 ? [zb(x), zb(x + 10)] : [zb(x + 10), zb(x)];
         K.ink(BALLAST).quadO([a, BT, za], [b, BT, zc], [b, BT, front], [a, BT, front], [0, 1, 0]);
         K.ink(SHOULDER).quadO([a, 0, za - 1.5], [b, 0, zc - 1.5], [b, BT, zc], [a, BT, za], [0, 1, -1]);
       }
       // the ladder: off the line's far track in a curve, then straight across the yard
-      path(K, X([...five(t => [xs + D * t, RT, -TZ - (M * D * t * t) / 2]), [xk(YN - 1), RT, YZ(YN - 1) + 1.2]]));
-      for (let k = 0; k < YN; k++) {
+      path(K, X([...five(t => [xs + D * t, RT, -TZ - (M * D * t * t) / 2]), [xk(n - 1), RT, YZ(n - 1) + 1.2]]));
+      for (let k = 0; k < n; k++) {
         // a track turns off the ladder and runs on along the line; a point machine by its blades
-        path(K, X([...five(t => [xk(k) + D * t, RT, YZ(k) + 1.2 - M * D * (t - (t * t) / 2)]), [100, RT, YZ(k)]]));
+        path(K, X([...five(t => [xk(k) + D * t, RT, YZ(k) + 1.2 - M * D * (t - (t * t) / 2)]), [L, RT, YZ(k)]]));
         K.ink(DARK).slab(d * xk(k) - 0.45, d * xk(k) + 0.45, BT, BT + 0.3, YZ(k) + 3.1, YZ(k) + 3.6, { skip: '-y' });
       }
       K.ink(DARK).slab(d * xs - 0.45, d * xs + 0.45, BT, BT + 0.3, -TZ - 2.2, -TZ - 1.7, { skip: '-y' });
-      mast(K, d * 30, YB - 1.5, 0, 30, { lattice: true, n: 5 });
-      mast(K, d * -55, -24, 0, 24, { n: 3 });
-      return { len: 200 };
+      mast(K, d * (L - 70), YB(n) - 1.5, 0, 30, { lattice: true, n: 5 });
+      mast(K, d * (-L + 45), ladZ(-L + 45) - 9, 0, 24, { n: 3 });
+      return { len };
     },
   });
 
   yard('yard-tracks', {
-    title: 'Marshalling yard: the bowl, 50 m',
+    title: 'Marshalling yard: 50 m of its tracks',
+    variants: NS.map(String),
     len: 50,
-    budget: 8000,
-    build(K) {
-      field(K, -25, 25, YB);
-      for (let k = 0; k < YN; k++) siding(K, -25, 25, YZ(k), { bed: false });
+    budget: 2000,
+    tracks: v => ({ w: all(+v), e: all(+v) }),
+    build(K, o) {
+      const n = +o.variant;
+      field(K, -25, 25, YB(n));
+      for (let k = 0; k < n; k++) siding(K, -25, 25, YZ(k), { bed: false });
       return { len: 50 };
     },
   });
 
   yard('yard-hump', {
     title: 'Marshalling yard: the hump and the fan',
-    len: 200,
+    variants: NS.map(String),
+    len: 270,
     budget: 24000,
-    build(K) {
-      const hump = x => 3.4 * (x < -40 ? smoothstep(-100, -40, x) : 1 - smoothstep(-40, -4, x)),
-        XF = -4; // where the fan begins
-      field(K, -100, 100, YB);
+    tracks: v => ({ w: [ZH(+v)], e: all(+v) }),
+    build(K, o) {
+      const n = +o.variant,
+        zh = ZH(n),
+        FL = fanLen(n),
+        L = 49 + FL / 2,
+        XF = L - FL - 2, // where the fan begins
+        XC = XF - 36, // the crest
+        hump = x => 3.4 * (x < XC ? smoothstep(-L, XC, x) : 1 - smoothstep(XC, XF, x));
+      field(K, -L, L, YB(n));
       // the hump: a bank that carries one track up to its crest and down the steep side
       const rings = [],
         top = [];
-      for (let x = -100; x <= XF + 0.01; x += 6) {
+      for (let x = -L; x <= XF + 0.01; x += 6) {
         const h = hump(x);
         rings.push({
           pts: [
-            [x, 0, ZH - 2.4 - 1.5 * h],
-            [x, BT + h, ZH - 1.9],
-            [x, BT + h, ZH + 1.9],
-            [x, 0, ZH + 2.4 + 1.5 * h],
+            [x, 0, zh - 2.4 - 1.5 * h],
+            [x, BT + h, zh - 1.9],
+            [x, BT + h, zh + 1.9],
+            [x, 0, zh + 2.4 + 1.5 * h],
           ],
         });
-        top.push([x, RT + h, ZH]);
+        top.push([x, RT + h, zh]);
       }
       K.ink(BALLAST).loft(rings, { caps: 'both', crease: 20 });
       path(K, top);
-      fan(K, XF, 1);
-      for (let k = 0; k < YN; k++) siding(K, XF + 102, 100, YZ(k), { bed: false });
-      // retarders: beams that grip the wheels — the master on the hump's slope, one on each of the four groups
+      fan(K, n, XF, 1);
+      for (let k = 0; k < n; k++) siding(K, XF + FL, L, YZ(k), { bed: false });
+      // retarders: beams that grip the wheels — the master on the hump's slope, one on each group of the last
+      // stage but one
       const retarder = (x0, y0, x1, y1, z) => {
         for (const s of [-1, 1])
           for (const d of [-0.16, 0.16]) {
@@ -395,11 +426,13 @@ const PLACE = (() => {
           );
         }
       };
-      retarder(-30, RT + hump(-30), -16, RT + hump(-16), ZH);
-      for (let g = 0; g < 4; g++) retarder(XF + 60.5, RT, XF + 67.5, RT, lvl(2, g));
+      retarder(XF - 26, RT + hump(XF - 26), XF - 12, RT + hump(XF - 12), zh);
+      const S1 = STAGES[n].length - 1,
+        xr = XF + fanLen(n, S1);
+      for (let g = 0; g < groups(n, S1); g++) retarder(xr - 7.5, RT, xr - 0.5, RT, lvl(n, S1, g));
       // the tower that works them: a stalk of concrete, a cabin of glass all round under a flat roof
-      const tb = [-70, -64, -20.5, -14.5],
-        cb = [-71.6, -62.4, -22.1, -12.9];
+      const tb = [XF - 66, XF - 60, zh + 6.1, zh + 12.1],
+        cb = [tb[0] - 1.6, tb[1] + 1.6, tb[2] - 1.6, tb[3] + 1.6];
       walls(K, tb, 0, 13, 0xb9b7ae);
       face(K, tb, 'f', () => {
         door(K, 0, 0, 1.2, 2.3, { col: 0x55595c, leaves: 1 });
@@ -411,17 +444,17 @@ const PLACE = (() => {
         face(K, cb, f, w => K.pane(-w / 2 + 0.3, 14, w / 2 - 0.3, 16.2, { frame: DARK, fw: 0.1, mode: GLASS.room }));
       walls(K, cb, 14, 16.3, 0x3a3c3e, '-y+y');
       K.ink(0x6f7477).slab(cb[0] - 0.7, cb[1] + 0.7, 16.3, 16.6, cb[2] - 0.7, cb[3] + 0.7);
-      K.ink(STEEL, KIND.metal).cyl([-67, 16.6, -17.5], [-67, 21, -17.5], 0.05, 0.02, 4, false);
+      K.ink(STEEL, KIND.metal).cyl([XF - 63, 16.6, zh + 9.1], [XF - 63, 21, zh + 9.1], 0.05, 0.02, 4, false);
       // the hump's signal at the crest, floodlights over the fan and the bowl
-      INFRA.post(K, -46, ZH + 4.6, 9.4);
-      INFRA.head(K, -46.16, 8.8, ZH + 4.6, 0.5, 1.5, [
+      INFRA.post(K, XF - 42, zh + 4.6, 9.4);
+      INFRA.head(K, XF - 42.16, 8.8, zh + 4.6, 0.5, 1.5, [
         { u: 0, v: 0.45, col: INFRA.COL.green, ch: INFRA.CH.green },
         { u: 0, v: 0, col: INFRA.COL.yellow, ch: INFRA.CH.yellow },
         { u: 0, v: -0.45, col: INFRA.COL.red, ch: INFRA.CH.red },
       ]);
-      for (const x of [-70, -10, 45, 92]) mast(K, x, YB - 1.5, 0, 30, { lattice: true, n: 5 });
-      mast(K, 30, -6.9, 0, 24, { ry: Math.PI, n: 3 });
-      return { len: 200 };
+      for (const x of [XF - 66, XF - 6, XF + FL / 2, L - 8]) mast(K, x, YB(n) - 1.5, 0, 30, { lattice: true, n: 5 });
+      mast(K, XF + 34, -6.9, 0, 24, { ry: Math.PI, n: 3 });
+      return { len: 2 * L };
     },
   });
 
@@ -431,6 +464,7 @@ const PLACE = (() => {
     title: 'Locomotive depot',
     place: 'line',
     join: 'yard',
+    tracks: v => (v === 'round' ? { w: [YZ(3)], e: [] } : { w: [0, 1, 3, 4, 5, 6].map(YZ), e: [0, 1].map(YZ) }),
     variants: ['shed', 'plaster', 'timber', 'modern', 'round'],
     len: 125,
     budget: 12000,
@@ -482,21 +516,24 @@ const PLACE = (() => {
       if (lk) {
         // four roads into a long shed under two roofs, a ventilator along each ridge; tall windows down its
         // side; its workshop and (an old one's) the chimney of the boiler house at the far end
-        // (the yard's tracks come in from the west: two run on past its front, four are its roads, two end)
-        const b = [-12, 36, -42.2, -20.2],
-          TR = [3, 4, 5, 6].map(YZ),
+        // (a yard's tracks come in from the west: two run on past its front and out at the east, four are its
+        // roads; a wider yard's others end before it)
+        const TR = [3, 4, 5, 6].map(YZ),
+          zf = TR[0] + 4.1,
+          zr = TR[3] - 4.1,
+          zm = (zf + zr) / 2,
+          b = [-12, 36, zr, zf],
           st = lk.st,
-          ws = [20, 37.3, -53.2, -42.2];
-        ground(K, -37.5, 37.5, -55, -(TZ + 1.9), BALLAST, BT);
+          ws = [20, 37.3, zr - 11, zr];
+        ground(K, -37.5, 37.5, zr - 13, -(TZ + 1.9), BALLAST, BT);
         for (const k of [0, 1]) siding(K, -37.5, 37.5, YZ(k), { bed: false });
-        for (const k of [2, 7]) siding(K, -37.5, -20, YZ(k), { bed: false, stop: 'e' });
         for (const z of TR) siding(K, -37.5, -11.6, z, { bed: false });
         walls(K, b, 0, 9, lk.wall);
         band(K, b, 0, 0.9, lk.flat ? 0x8f8d86 : st, 0.06);
         band(K, b, 8.7, 0.3, st, 0.1);
         for (const [z0, z1] of [
-          [-42.2, -31.2],
-          [-31.2, -20.2],
+          [zr, zm],
+          [zm, zf],
         ]) {
           const rb = [b[0], b[1], z0, z1];
           roof(K, rb, 9, P.gable(lk.rh), lk.roof, { gable: true, ridge: 'x', wall: lk.wall, ov: 0.3, ovg: 0.05 });
@@ -547,7 +584,7 @@ const PLACE = (() => {
           B.turned(
             K,
             14,
-            -48,
+            zr - 6,
             0,
             [
               [1.7, 0],
@@ -560,9 +597,9 @@ const PLACE = (() => {
             lk.stack,
             { caps: 'both' }
           );
-          K.ink(0x1c1d1f, KIND.dark).cyl([14, 25, -48], [14, 25.05, -48], 0.8, 0.8, 8, true);
+          K.ink(0x1c1d1f, KIND.dark).cyl([14, 25, zr - 6], [14, 25.05, zr - 6], 0.8, 0.8, 8, true);
         }
-        mast(K, -30, -48, 0, 18, { n: 3 });
+        mast(K, -30, zr - 6, 0, 18, { n: 3 });
         return { len: 75 };
       }
       const st = 0xc9b790;
@@ -577,10 +614,8 @@ const PLACE = (() => {
         DA = ((140 / N) * Math.PI) / 180,
         H1 = 9,
         H2 = 6.5;
-      // (of the yard's tracks one runs on to the table, the others end before it)
+      // (of a yard's tracks one runs on to the table, the others end before it)
       ground(K, -62.5, 62.5, -80, -FAR, 0x7d7a72);
-      field(K, -62.5, -50, YB);
-      for (let k = 0; k < YN; k++) if (k !== 3) siding(K, -62.5, -52, YZ(k), { bed: false, stop: 'e' });
       siding(K, -62.5, -R0, C[1]);
       for (let i = 0; i < N; i++) {
         const a = A0 + (i + 0.5) * DA,
@@ -709,12 +744,21 @@ const PLACE = (() => {
   INFRA.def('depot-fuel', {
     group: 'depot',
     title: 'Fuelling point and sand tower',
-    place: 'side',
-    z: 9,
+    place: 'line',
+    join: 'yard',
+    tracks: () => ({ w: [YZ(0), YZ(1)], e: [YZ(0), YZ(1)] }),
     len: 36,
     budget: 3500,
     clean: 0.6,
     build(K) {
+      // (on the yard's first two tracks: the columns serve the second, the first runs past)
+      for (const k of [0, 1]) siding(K, -18, 18, YZ(k));
+      K.at([0, 0, YZ(1) - 4.2], () => fuel(K));
+      return { len: 36 };
+    },
+  });
+  function fuel(K) {
+    {
       ground(K, -18, 18, -13, 2.4, CONC);
       K.ink(0x8f8d86);
       for (const [x0, x1, z0, z1] of [
@@ -807,9 +851,8 @@ const PLACE = (() => {
         );
       K.at(K.frame(12, 0, 0.12), () => PARTS.ladder(K, -0.2, 0.2, 0.3, 10.4, 30, 0.02, 0.016));
       mast(K, 16, -11, 0, 14, { n: 3 });
-      return { len: 36 };
-    },
-  });
+    }
+  }
 
   /* a water tower: of brick with a boarded tank house, a tank of staves on timber legs with its spout, a steel
      tank with a round belly on legs of iron, a mushroom of concrete */
@@ -1043,6 +1086,7 @@ const PLACE = (() => {
     pile,
     fence,
     sh,
+    YZ,
     FAR,
     PAVE,
     CONC,

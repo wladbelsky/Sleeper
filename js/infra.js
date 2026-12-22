@@ -62,6 +62,24 @@ const INFRA = (() => {
     return t;
   }
   /* o = { variant, livery, seed } */
+  /* where tracks end in a row of things laid along the line: row = [{ def, variant, x0, x1, joinPrev, joinNext }]
+     (join…: it stands end to end with its neighbour). A def with `tracks(variant)` → { w, e } says which tracks
+     (their z) reach its west and its east edge; a track that meets none at the same z over the joint ends there →
+     [{ x, z, d }], d = 1: the track comes from −x. Whoever lays the row sets a `track-buffer` at each */
+  function deadEnds(row) {
+    const out = [],
+      tr = t => (t && t.def.tracks ? t.def.tracks(t.variant) : null),
+      has = (l, z) => !!l && l.some(v => Math.abs(v - z) < 0.05);
+    row.forEach((t, i) => {
+      const a = tr(t);
+      if (!a) return;
+      const p = t.joinPrev ? tr(row[i - 1]) : null,
+        n = t.joinNext ? tr(row[i + 1]) : null;
+      for (const z of a.w) if (!has(p && p.e, z)) out.push({ x: t.x0, z, d: -1 });
+      for (const z of a.e) if (!has(n && n.w, z)) out.push({ x: t.x1, z, d: 1 });
+    });
+    return out;
+  }
   function make(name, o = {}) {
     const d = DEFS[name],
       variant = d.variants ? (d.variants.includes(o.variant) ? o.variant : d.variants[0]) : '',
@@ -184,6 +202,7 @@ const INFRA = (() => {
   return {
     def,
     make,
+    deadEnds,
     template,
     DEFS,
     TPL,

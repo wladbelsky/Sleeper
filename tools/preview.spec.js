@@ -526,20 +526,36 @@ const MODELS = [
     q: 'm=none&i=town-russian:block-mid,town-chinese:block-high,town-american:tower,town-northern:house-c,town-latin:shop&az=66&el=10&d=300&look=0,20,-16&hour=22.6&gap=6',
   },
   // the railway places: -g "place-"
-  { name: 'place-hump', q: 'm=none&i=yard-hump,yard-tracks,yard-tracks&az=66&el=20&d=300&look=10,2,-22&hour=11' },
+  { name: 'place-hump', q: 'm=none&i=yard-hump:8,yard-tracks:8,yard-tracks:8&az=66&el=20&d=300&look=10,2,-22&hour=11' },
   {
     name: 'place-yard',
-    q: 'm=none&i=yard-throat:in,yard-tracks,yard-tracks,depot-shed:shed&az=62&el=24&d=380&look=0,2,-22&hour=11',
+    q: 'm=none&i=yard-throat:in-8,yard-tracks:8,yard-tracks:8,depot-shed:shed,depot-fuel,freight-container&az=62&el=24&d=480&look=0,2,-22&hour=11',
   },
-  { name: 'place-yard-throat', q: 'm=none&i=yard-throat:in,yard-tracks&az=70&el=16&d=220&look=-20,2,-14&hour=15' },
+  { name: 'place-yard-throat', q: 'm=none&i=yard-throat:in-8,yard-tracks:8&az=70&el=16&d=220&look=-20,2,-14&hour=15' },
   {
     name: 'place-yard-whole',
-    q: 'm=none&i=yard-throat:in,yard-tracks,yard-throat:neck,yard-hump,yard-tracks,yard-throat:out&az=50&el=30&d=900&look=0,2,-22&hour=11',
+    q: 'm=none&i=yard-throat:in-8,yard-tracks:8,yard-throat:neck-8,yard-hump:8,yard-tracks:8,yard-throat:out-8&az=50&el=30&d=900&look=0,2,-22&hour=11',
   },
-  { name: 'place-yard-round', q: 'm=none&i=yard-throat:in,depot-shed:round&az=66&el=24&d=330&look=20,2,-26&hour=11' },
-  { name: 'place-track-close', q: 'm=none&i=yard-tracks,yard-tracks&az=80&el=9&d=60&look=0,1,-8&hour=16' },
-  { name: 'place-hump-low', q: 'm=none&i=yard-hump,yard-tracks&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
-  { name: 'place-hump-night', q: 'm=none&i=yard-hump,yard-tracks&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
+  { name: 'place-yard-round', q: 'm=none&i=yard-throat:in-8,depot-shed:round&az=66&el=24&d=330&look=20,2,-26&hour=11' },
+  {
+    name: 'place-yard-4',
+    q: 'm=none&i=yard-throat:in-4,yard-tracks:4,yard-tracks:4&az=64&el=22&d=260&look=10,2,-14&hour=11',
+  },
+  {
+    name: 'place-yard-16',
+    q: 'm=none&i=yard-throat:in-16,yard-tracks:16,yard-throat:neck-16,yard-hump:16,yard-tracks:16,depot-shed:plaster&az=48&el=32&d=1100&look=0,2,-40&hour=11',
+  },
+  {
+    name: 'place-yard-12',
+    q: 'm=none&i=yard-hump:12,yard-tracks:12,depot-shed:round&az=60&el=30&d=520&look=40,2,-34&hour=11',
+  },
+  {
+    name: 'place-yard-ends',
+    q: 'm=none&i=yard-tracks:8,depot-shed:timber,depot-fuel&az=58&el=20&d=170&look=20,2,-22&hour=15',
+  },
+  { name: 'place-track-close', q: 'm=none&i=yard-tracks:8,yard-tracks:8&az=80&el=9&d=60&look=0,1,-8&hour=16' },
+  { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
+  { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {
     name: 'place-depot-looks',
     q: 'm=none&i=depot-shed:shed,depot-shed:plaster,depot-shed:timber,depot-shed:modern&az=60&el=16&d=420&look=0,6,-22&hour=10&gap=0',

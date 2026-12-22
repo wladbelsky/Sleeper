@@ -441,7 +441,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   await wp.boot({
     page: 'models.html',
     query:
-      'm=none&i=freight-container,freight-grain:silo,freight-oil,freight-goods:yard,border-post,gauge-shed:jacks,gauge-shed:jacks,yard-hump,yard-tracks,depot-shed:round&work=0&lift=0&open=0&turn=0',
+      'm=none&i=freight-container,freight-grain:silo,freight-oil,freight-goods:yard,border-post,gauge-shed:jacks,gauge-shed:jacks,yard-hump:8,yard-tracks:8,depot-shed:round&work=0&lift=0&open=0&turn=0',
   });
   const r = await wp.eval(() => {
     const [crane, grain, oil, yard, border, g1, g2, hump, bowl, round] = SHOW.things,
@@ -583,4 +583,34 @@ test('what a town is built of: nine kinds in each of the ten styles, each within
     expect(top['block-mid']).toBeLessThan(top['block-high']);
     expect(top['block-high']).toBeLessThan(top.tower);
   }
+});
+
+test('a yard is a row of modules: 4 to 16 tracks, and a track with nothing to run on into gets a buffer stop', async ({
+  wp,
+}) => {
+  const count = async q => {
+    await wp.boot({ page: 'models.html', query: 'm=none&i=' + q });
+    return wp.eval(() => {
+      const auto = SHOW.things.filter(t => t.auto);
+      return {
+        n: auto.length,
+        z: [...new Set(auto.map(t => Math.round(t.mesh.position.z * 10) / 10))].sort((a, b) => b - a),
+        faces: [...new Set(auto.map(t => Math.round(Math.cos(t.mesh.rotation.y))))].sort(),
+        variants: INFRA.DEFS['yard-tracks'].variants,
+      };
+    });
+  };
+  // a whole yard: every track runs from the line and back into it
+  for (const n of [4, 8, 12, 16])
+    expect(
+      (await count(`yard-throat:in-${n},yard-tracks:${n},yard-throat:neck-${n},yard-hump:${n},yard-throat:out-${n}`)).n
+    ).toBe(0);
+  // open at the west; a depot takes six of the eight and passes two on, the fuelling point ends them
+  const r = await count('yard-tracks:8,depot-shed:shed,depot-fuel');
+  expect(r.variants).toEqual(['4', '8', '12', '16']);
+  expect(r.n).toBe(8 + 2 + 2);
+  expect(r.faces).toEqual([-1, 1]);
+  expect(r.z.slice(0, 2)).toEqual([-11.6, -16.2]);
+  // a wider yard before a roundhouse: all but the one track to the table end
+  expect((await count('yard-throat:in-12,depot-shed:round')).n).toBe(11);
 });
