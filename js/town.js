@@ -1343,6 +1343,71 @@ const TOWN = (() => {
       build: (K, o) => ({ len: kinds[o.variant](K) }),
     });
   }
+  /* What stands behind a town's streets, as far as one sees: houses and blocks in a few faces each — a box under
+     its roof, a pane or two that light by night. The generator (js/city.js) scatters them behind the rows it builds
+     in full, thinning out with the distance: a town does not end at its second street. Liveries: a style's four
+     wall colours under its roof (`<style>-a` … `-d`) */
+  const ROOFS = {
+    russian: 0x7d848a,
+    northern: 0x3d4350,
+    mediterranean: 0xb8603c,
+    american: 0x5a5c60,
+    latin: 0xb2643c,
+    chinese: 0x4d5863,
+    japanese: 0x414c5c,
+    indian: 0xb5ab9a,
+    arabian: 0xd2c6aa,
+    african: 0x9a5a3c,
+  };
+  INFRA.def('town-far', {
+    group: 'town',
+    title: 'A building far off',
+    place: 'side',
+    z: 30,
+    variants: ['house', 'house-b', 'block', 'tall'],
+    liveries: Object.fromEntries(
+      STYLES.flatMap(k => PALETTE[k].map((c, i) => [k + '-' + 'abcd'[i], { wall: c, roof: ROOFS[k] }]))
+    ),
+    len: 30,
+    budget: 80,
+    clean: 1,
+    build(K, o) {
+      const v = o.variant;
+      // (z = 0 its front, toward the line)
+      if (v === 'house' || v === 'house-b') {
+        const [w, d, h, rh] = v === 'house' ? [9, 7, 3.2, 2.6] : [8, 10, 5.8, 3];
+        K.ink('wall').slab(-w / 2, w / 2, 0, h, -d, 0, { skip: '-y+y' });
+        if (v === 'house') {
+          K.ink('roof').prism(
+            [
+              [h, -d - 0.5],
+              [h, 0.5],
+              [h + rh, -d / 2],
+            ],
+            -w / 2 - 0.4,
+            w / 2 + 0.4
+          );
+        } else {
+          K.ink('roof').slab(-w / 2 - 0.4, w / 2 + 0.4, h, h + rh, -d - 0.4, 0.4, { t: [w / 2, 0] });
+        }
+        K.glass(GLASS.room, 1.2);
+        for (const x of [-w / 4, w / 4]) K.rect(x - 0.7, 1.2, x + 0.7, 2.4, 0.02);
+        if (v === 'house-b') {
+          K.glass(GLASS.room, 4);
+          K.rect(-0.7, 4, 0.7, 5.2, 0.02);
+        }
+        return { len: 12 };
+      }
+      const [w, d, n] = v === 'block' ? [34, 12, 5] : [20, 18, 14];
+      K.ribs('wall', 3, RIB.y, 0.5).slab(-w / 2, w / 2, 0, n * 3, -d, 0, { skip: '-y+y' });
+      K.ink('roof').slab(-w / 2 - 0.2, w / 2 + 0.2, n * 3, n * 3 + 0.5, -d - 0.2, 0.2);
+      for (let f = 0; f < n; f++) {
+        K.glass(GLASS.room, f * 3 + 1.2);
+        for (const s of [-1, 1]) K.rect(s < 0 ? -w / 2 + 1 : 1, f * 3 + 1.2, s < 0 ? -1 : w / 2 - 1, f * 3 + 2.4, 0.02);
+      }
+      return { len: w + 2 };
+    },
+  });
   /* 100 m of a street along the line (z = 0 its middle): the roadway, a kerb and a pavement each side as high as
      the buildings' floors, the style's lamps along the far pavement. The generator (js/city.js) lays one before
      every row of buildings */

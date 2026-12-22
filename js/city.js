@@ -303,9 +303,51 @@ const CITY = (() => {
     // the railway is fenced off from the town: concrete panels (boards along a village), not before the station
     if (!atStation)
       for (let x = 2; x < SEG; x += 4) thing('town-fence', layer === 'village' ? 'board' : 'panel', '', x, LINE);
-    // a village lies among its trees
-    if (layer === 'village' || layer === 'edge')
-      for (let k = 0; k < (layer === 'village' ? 12 : 7); k++) tree(any(), rd() * SEG, zs - ROAD + 4 + rd() * 55);
+    /* behind the rows: the rest of the town, as far as one sees — buildings in a few faces (`town-far`) among
+       trees, each in a cell of its own, fewer the further back; none where a tower of the skyline stands */
+    const BACK = {
+        village: { deep: 230, homes: 18, blocks: 0, tall: 0, trees: 30 },
+        edge: { deep: 170, homes: 11, blocks: 0, tall: 0, trees: 20 },
+        suburb: { deep: 280, homes: 26, blocks: r >= 2 ? 4 : 0, tall: 0, trees: 30 },
+        inner: { deep: 320, homes: r < 2 ? 14 : 4, blocks: r < 2 ? 5 : 12, tall: r >= 3 ? 3 : 0, trees: 14 },
+        centre: { deep: 320, homes: r < 1 ? 10 : 0, blocks: 12, tall: r >= 2 ? 3 : 0, trees: 10 },
+      }[layer],
+      z0 = zs - ROAD + 6,
+      towers = items.filter(it => it.front >= z0 - 1),
+      cells = [];
+    for (let cx = 0; cx < 4; cx++) for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++) cells.push([cx, cz]);
+    const far = (variant, n) => {
+      for (let k = 0; k < n && cells.length; k++) {
+        // (two draws, the nearer cell of them: the town thins out toward its back)
+        const pickCell = () => Math.floor(rd() * cells.length),
+          [a, b] = [pickCell(), pickCell()],
+          at = cells[a][1] <= cells[b][1] ? a : b,
+          [cx, cz] = cells.splice(at, 1)[0],
+          x = cx * 25 + 3 + rd() * 6 + (variant === 'block' ? 9 : variant === 'tall' ? 7 : 2),
+          z = z0 + cz * 26 + rd() * 6;
+        if (variant === 'block' && cx === 3) continue;
+        if (towers.some(t => Math.abs(i * SEG + x - (t.x0 + t.x1) / 2 - i * SEG) < 40 && Math.abs(z - t.front) < 50))
+          continue;
+        thing('town-far', variant, o.style + '-' + 'abcd'[Math.floor(rd() * 4)], x + (variant === 'block' ? 6 : 0), z);
+      }
+    };
+    far('tall', BACK.tall);
+    far('block', BACK.blocks);
+    far('house', Math.ceil(BACK.homes * 0.6));
+    far('house-b', Math.floor(BACK.homes * 0.4));
+    const stood = dress.filter(d => d.name === 'town-far');
+    for (let k = 0; k < BACK.trees; k++) {
+      const x = rd() * SEG,
+        z = z0 + Math.pow(rd(), 1.4) * BACK.deep,
+        X = i * SEG + x;
+      // (not in a tower, not in a house)
+      if (towers.some(t => X > t.x0 + i * SEG - 2 && X < t.x1 + i * SEG + 2 && z > t.front - 2 && z < t.front + 45))
+        continue;
+      if (stood.some(d => Math.abs(X - d.x) < (d.variant === 'block' ? 19 : 12) && z > d.z - 2 && z < d.z + 20))
+        continue;
+      tree(any(), x, z);
+    }
+    out.depth = Math.max(out.depth, z0 + BACK.deep + 10);
     return out;
   }
 
