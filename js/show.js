@@ -360,7 +360,7 @@ const SHOW = (() => {
     if (S.town) {
       const st = S.town.stats;
       rows.push(
-        `${S.city}  ${st.segments * CITY.SEG} m  ${st.buildings} buildings  ${st.draws} draw calls  ${st.tris} tris`
+        `${S.city}  ${st.segments * CITY.SEG} m  ${st.buildings} buildings  ${st.decor} trees and fences  ${st.draws} draw calls  ${st.tris} tris`
       );
     }
     rows.push(

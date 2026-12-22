@@ -369,5 +369,10 @@ so that thousands of unique buildings need not be modelled. What was found:
      street with the style's lamps. Left for later: cross streets, gardens, fences and trees (2.7, the land
      kit), anything on the camera's side, far buildings in fewer triangles (a kilometre of a metropolis' centre
      is ~350k), the works and the sidings of a city's industrial side; stage 4 places it and levels the land.
-7. **The land kit** (the rest of §6): vegetation, industry, roads and road vehicles, water and boats, animals, things
-   in the sky.
+7. **The land kit** (the rest of §6), in parts:
+   - **part 1** ✅ — vegetation (`js/flora.js`: ten species, two shapes each, greens as liveries, instanced) and
+     the town dressed with it (the user, 2026-12-22: "a village is a handful of houses on straight roads"): the
+     style's tree along the streets, trees, fences and beds in the gardens, a side street every other segment.
+     Left: seasons (autumn and blossom are liveries already; bare and snow are not), crops and vineyards as
+     fields, the land's own woods still drawn with js/land.js's two shapes (stage 4 swaps them);
+   - part 2 — roads and road vehicles; part 3 — industry, water and boats; part 4 — animals, things in the sky.

@@ -59,6 +59,29 @@ test('a town round its station: a segment from its own seed, rows that do not ru
       !!CITY.plan(o(s), Math.ceil(CITY.HALF[s] / 100) + 1),
     ]);
     out.layers = [0, 5, 14, 27, 31].map(i => CITY.plan(o('city'), i)?.layer || null);
+    // what a village's segment is dressed with; no tree stands in a house
+    const v = CITY.plan(o('village'), 0);
+    out.dress = {
+      village: v.dress.length,
+      cross: v.dress.filter(d => d.name === 'town-cross').length > 0 ? 1 : 0,
+      inside: [],
+    };
+    for (const size of CITY.SIZES)
+      for (let i = -6; i <= 6; i++) {
+        const p = CITY.plan(o(size), i);
+        if (!p) continue;
+        for (const d of p.dress.filter(d => d.name.startsWith('tree-')))
+          for (const it of p.items) {
+            const f = CITY.foot('russian', it.kind);
+            if (
+              d.x > it.x + f.x0 + 0.3 &&
+              d.x < it.x + f.x1 - 0.3 &&
+              d.z > it.z - f.zf + 0.3 &&
+              d.z < it.z - f.zb - 0.3
+            )
+              out.dress.inside.push([size, i, d.name, it.kind]);
+          }
+      }
     // what the showroom made of it
     const t = SHOW.town;
     out.stats = t.stats;
@@ -83,7 +106,11 @@ test('a town round its station: a segment from its own seed, rows that do not ru
   for (const e of r.ends) expect(e).toEqual([true, false]);
   expect(r.layers).toEqual(['centre', 'inner', 'suburb', 'edge', null]);
   // instanced: a draw a kind and colour, not a building
-  expect(r.stats.draws).toBeLessThan(50);
+  expect(r.stats.draws).toBeLessThan(90);
+  // dressed: trees, fences, a side street every other segment — none of them inside a building
+  expect(r.dress.village).toBeGreaterThan(40);
+  expect(r.dress.cross).toBe(1);
+  expect(r.dress.inside).toEqual([]);
   expect(r.stats.buildings).toBeGreaterThan(r.stats.draws);
   expect(r.instanced).toBe(r.stats.draws - 1);
   expect(r.material).toBe(true);

@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → city → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → city → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -73,7 +73,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
 | `js/place-border.js` | `border-post` (three variants — `house`: the customs house with a gantry; `gate`: an arch over the line, barracks, a concrete tower, two fences; `halt`: a hut and a lookout far from anywhere —; the customs house, inspection platforms and gantry, a barrier across both tracks, the two flags — stand-ins of three bands in the livery's colours until stage 5 —, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, spare bogies; `changer`: the small shed of variable-gauge trains) |
 | `js/town.js` | what a town is built of: `town-<style>` for each of the ten styles, its variants the nine **kinds** (`house-a/b/c`, `block-low/mid/high`, `shop`, `landmark`, `tower`), its liveries the style's palette of four (slot `wall`); `TOWN.house` (a house from a table of options), `TOWN.flats` (`BUILD.block` under a rule of its own: `panel(...)`, `plain(R)`), `TOWN.shops`, `TOWN.tower`, the ten landmarks; `TOWN.BUDGET` (triangles a kind) |
-| `js/city.js` | `CITY`: the generator of the town round a station — `plan(o, i)` lays one 100 m segment from its own seed (its layer by the distance from the station: centre / inner / suburb / edge, or a village; rows of buildings along streets by the layer's `recipe` for the city's size; the skyline behind; the landmark once), `make(o, i0, i1)` a group of instanced meshes (`KIT.instances`: one draw a kind and colour), the streets (`town-street`) and the ground |
+| `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: `town-fence` (picket / board / wall / hedge / rail, 4 m), `town-garden`, `town-cross` (a side street, stretched between two streets) |
+| `js/city.js` | `CITY`: the generator of the town round a station — `plan(o, i)` lays one 100 m segment from its own seed (its layer by the distance from the station: centre / inner / suburb / edge, or a village; rows of buildings along streets by the layer's `recipe` for the city's size; the skyline behind; the landmark once), `plan().dress` what the rows are dressed with (trees, fences, beds, side streets: a stream of its own, so the buildings stay put), `make(o, i0, i1)` a group of instanced meshes (`KIT.instances`: one draw a kind and colour), the streets (`town-street`) and the ground |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise and high poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
@@ -86,7 +87,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=23`.
+  (WE's CEF caches aggressively). Current: `v=24`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -322,7 +323,9 @@ what was done, and what comes next — and wait for their word before the next s
    border post, the gauge-change shed (2.5 done). 2.6 **part 1 ✅**: what a town is built of — nine kinds of
    building in each of the ten styles (`js/town.js`); **part 2 ✅**: the generator (`js/city.js`: a segment from its
    own seed — layers, rows along streets, the skyline, the landmark —, instanced; `models.html?city=russian:city`).
-   Next: 2.7 the land kit.
+   2.7 the land kit, **part 1 ✅**: vegetation (`js/flora.js`) and a town dressed with it — trees along the
+   streets and in the gardens by the style, fences and beds between houses, a side street every other segment.
+   Next: part 2 roads and road vehicles; part 3 industry, water and boats; part 4 animals, things in the sky.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

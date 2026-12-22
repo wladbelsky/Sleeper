@@ -42,6 +42,21 @@ const CITY = (() => {
     return h;
   };
   const HOUSES = { 'house-a': 3, 'house-b': 3, 'house-c': 2 };
+  /* what grows in a style's towns and what its gardens are fenced with (js/flora.js): the tree of its streets,
+     the trees of its gardens, the fence; blossom: its broad-leaved trees stand in bloom here and there */
+  const GREEN = {
+    russian: { street: 'birch', garden: ['birch', 'oak', 'spruce', 'shrub'], fence: 'picket' },
+    northern: { street: 'oak', garden: ['oak', 'spruce', 'birch', 'shrub'], fence: 'hedge' },
+    mediterranean: { street: 'cypress', garden: ['cypress', 'pine', 'oak', 'shrub'], fence: 'wall' },
+    american: { street: 'oak', garden: ['oak', 'pine', 'shrub'], fence: 'picket' },
+    latin: { street: 'palm', garden: ['palm', 'oak', 'shrub'], fence: 'wall' },
+    chinese: { street: 'poplar', garden: ['oak', 'bamboo', 'pine'], fence: 'wall' },
+    japanese: { street: 'oak', garden: ['pine', 'oak', 'bamboo', 'shrub'], fence: 'hedge', blossom: 0.45 },
+    indian: { street: 'palm', garden: ['oak', 'palm', 'shrub'], fence: 'wall' },
+    arabian: { street: 'palm', garden: ['palm', 'acacia', 'shrub'], fence: 'wall' },
+    african: { street: 'acacia', garden: ['acacia', 'palm', 'shrub'], fence: 'rail' },
+  };
+  const CROSS = 11; // what a side street takes of a segment's frontage
 
   /* what a layer is made of in a city of rank r (0 a village … 4 a metropolis): rows from the line back, each
      { mix: kind → weight, fill: the share of its frontage that is built }; sky: how many stand in the skyline of
@@ -143,7 +158,11 @@ const CITY = (() => {
       liveries = Object.keys(INFRA.DEFS['town-' + o.style].liveries),
       items = [],
       streets = [],
-      out = { i, layer, items, streets, ground: R.ground, depth: 0 },
+      dress = [],
+      laid = [],
+      // (every other segment begins with a side street across its rows)
+      X0 = i % 2 === 0 ? CROSS : 0,
+      out = { i, layer, items, streets, dress, ground: R.ground, depth: 0 },
       put = (kind, x, front) => {
         const f = foot(o.style, kind);
         items.push({
@@ -152,6 +171,8 @@ const CITY = (() => {
           x: i * SEG + x - f.x0,
           z: front + f.zf,
           front,
+          x0: x,
+          x1: x + f.x1 - f.x0,
         });
       },
       // a stretch of a row's frontage from xa to xb, built by the row's mix
@@ -200,11 +221,12 @@ const CITY = (() => {
         if (i === 0 && k === lmRow) {
           const f = foot(o.style, 'landmark'),
             w = f.x1 - f.x0,
-            xa = Math.max(4, (SEG - w) / 2);
-          fill(row, 0, xa - 6, front);
+            xa = Math.max(X0 + 4, (SEG - w) / 2);
+          fill(row, X0, xa - 6, front);
           put('landmark', xa, front);
           fill(row, xa + w + 6, SEG - 2, front);
-        } else fill(row, 0, SEG - 2, front);
+        } else fill(row, X0, SEG - 2, front);
+        laid.push({ zs, front, deep: Math.max(deep, k === lmRow ? lmDeep : 0) });
       }
       zs = front + Math.max(deep, k === lmRow ? lmDeep : 0) + YARD + ROAD;
     });
@@ -223,6 +245,63 @@ const CITY = (() => {
         out.depth = Math.max(out.depth, zs + 40 + cz * 80 + 60);
       }
     }
+    /* what the rows are dressed with — from a stream of its own, so that the buildings stay where they are whatever
+       is planted: trees along the streets and in the gardens, fences and beds between the houses, the side street */
+    const G = GREEN[o.style] || GREEN.russian,
+      rd = seeded(hash(o.seed >>> 0, i + 0x8000, 77)),
+      homes = layer === 'village' || layer === 'edge' || layer === 'suburb',
+      thing = (name, variant, livery, x, z, ry = 0, sx = 1, s = 1) =>
+        dress.push({ name, variant, livery, x: i * SEG + x, z, ry, sx, s }),
+      tree = (sp, x, z) => {
+        const lv = Object.keys(INFRA.DEFS['tree-' + sp].liveries),
+          bloom = sp === 'oak' && G.blossom && rd() < G.blossom;
+        thing(
+          'tree-' + sp,
+          rd() < 0.5 ? 'a' : 'b',
+          bloom ? 'blossom' : lv[Math.floor(rd() * Math.min(3, lv.length))],
+          x,
+          z,
+          rd() * 6.283,
+          1,
+          0.8 + rd() * 0.45
+        );
+      },
+      any = () => G.garden[Math.floor(rd() * G.garden.length)];
+    laid.forEach((L, n) => {
+      const along = { centre: 0.8, inner: 0.8, suburb: 0.5 }[layer] || 0,
+        back = { village: 0.6, edge: 0.5, suburb: 0.55, inner: 0.3, centre: 0.15 }[layer],
+        beds = { village: 0.7, edge: 0.6, suburb: 0.3 }[layer] || 0;
+      // along the street, on the pavement toward the line, between the lamps
+      for (let x = 6.25; x < SEG; x += 12.5) if (x > X0 + 1 && rd() < along) tree(G.street, x, L.zs - 4.5);
+      // the frontage that is not built: fenced gardens between houses, a tree or two between blocks
+      const built = items.filter(it => it.front === L.front).sort((a, b) => a.x0 - b.x0),
+        edges = [X0, ...built.flatMap(it => [it.x0, it.x1]), SEG];
+      for (let e = 0; e < edges.length; e += 2) {
+        const a = edges[e] + 0.4,
+          b = edges[e + 1] - 0.4,
+          w = b - a;
+        if (w < 3) continue;
+        if (homes) {
+          const m = Math.max(1, Math.round(w / 4));
+          for (let j = 0; j < m; j++)
+            thing('town-fence', G.fence, '', a + ((j + 0.5) * w) / m, L.front + 0.3, 0, w / (4 * m));
+          if (w >= 10 && L.deep >= 12 && rd() < beds)
+            thing('town-garden', rd() < 0.7 ? 'beds' : 'crop', '', a + 5 + rd() * (w - 10), L.front + 7.5);
+          for (let j = 0; j < Math.floor(w / 9); j++)
+            if (rd() < 0.7) tree(any(), a + 2 + rd() * (w - 4), L.front + 3 + rd() * Math.max(1, L.deep - 4));
+        } else if (w >= 8 && rd() < 0.6) tree(any(), a + w / 2, L.front + 4 + rd() * 4);
+      }
+      // behind the row, in its yards
+      for (let x = X0 + 3; x < SEG - 3; x += 9)
+        if (rd() < back) tree(any(), x + rd() * 4, L.front + L.deep + 1.5 + rd() * (YARD - 3));
+      // the side street, from this street to the next
+      const next = laid[n + 1];
+      if (X0 && next)
+        thing('town-cross', '', '', CROSS / 2, (L.zs + next.zs) / 2, Math.PI / 2, (next.zs - L.zs - 2 * ROAD) / 10);
+    });
+    // a village lies among its trees
+    if (layer === 'village' || layer === 'edge')
+      for (let k = 0; k < (layer === 'village' ? 12 : 7); k++) tree(any(), rd() * SEG, zs - ROAD + 4 + rd() * 55);
     return out;
   }
 
@@ -231,10 +310,10 @@ const CITY = (() => {
   function make(o, i0, i1) {
     const plans = [],
       by = new Map(),
-      add = (name, variant, livery, x, z) => {
+      add = (name, variant, livery, x, z, ry = 0, sx = 1, s = 1) => {
         const key = name + '|' + variant + '|' + livery;
         if (!by.has(key)) by.set(key, { name, variant, livery, at: [] });
-        by.get(key).at.push(x, z);
+        by.get(key).at.push(x, z, ry, sx, s);
       };
     for (let i = i0; i <= i1; i++) {
       const p = plan(o, i);
@@ -242,23 +321,32 @@ const CITY = (() => {
       plans.push(p);
       for (const it of p.items) add('town-' + o.style, it.kind, it.livery, it.x, it.z);
       for (const z of p.streets) add('town-street', o.style, '', (i + 0.5) * SEG, z);
+      for (const d of p.dress) add(d.name, d.variant, d.livery, d.x, d.z, d.ry, d.sx, d.s);
     }
     const group = new THREE.Group(),
-      stats = { segments: plans.length, buildings: 0, draws: 0, tris: 0 },
+      stats = { segments: plans.length, buildings: 0, decor: 0, draws: 0, tris: 0 },
       M = new THREE.Matrix4(),
+      Q = new THREE.Quaternion(),
+      UP = new THREE.Vector3(0, 1, 0),
+      V = new THREE.Vector3(),
+      SC = new THREE.Vector3(),
       meshes = [];
     for (const g of by.values()) {
       const d = INFRA.DEFS[g.name],
         t = INFRA.template(g.name, g.variant),
-        n = g.at.length / 2,
+        n = g.at.length / 5,
         m = KIT.instances(t, d.liveries ? d.liveries[g.livery] : {}, n, (stats.draws * 0.37) % 1);
-      for (let k = 0; k < n; k++) m.setMatrixAt(k, M.makeTranslation(g.at[2 * k], 0, -g.at[2 * k + 1]));
+      for (let k = 0; k < n; k++) {
+        const [x, z, ry, sx, s] = g.at.slice(5 * k, 5 * k + 5);
+        m.setMatrixAt(k, M.compose(V.set(x, 0, -z), Q.setFromAxisAngle(UP, ry), SC.set(s * sx, s, s)));
+      }
       m.instanceMatrix.needsUpdate = true;
       group.add(m);
       meshes.push(m);
       stats.draws++;
       stats.tris += t.tris * n;
-      if (g.name !== 'town-street') stats.buildings += n;
+      if (g.name === 'town-' + o.style) stats.buildings += n;
+      else if (g.name !== 'town-street') stats.decor += n;
     }
     // the ground under it: the land's fields end at a town
     if (plans.length) {

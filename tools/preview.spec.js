@@ -570,6 +570,11 @@ const MODELS = [
   { name: 'city-edge', q: 'm=none&city=indian:city&s=2400,3000&az=70&el=16&d=520&look=2700,4,-50&hour=14' },
   { name: 'city-night', q: 'm=none&city=russian:big&s=-400,400&az=68&el=14&d=700&look=0,10,-120&hour=22.5' },
   { name: 'city-street', q: 'm=none&city=mediterranean:town&s=-100,200&az=60&el=10&d=120&look=60,4,-34&hour=14' },
+  { name: 'flora-trees', q: 'm=none&i=group:flora&az=75&el=8&d=70&look=0,5,-14&hour=14&gap=2' },
+  {
+    name: 'flora-trees-b',
+    q: 'm=none&i=tree-spruce:b,tree-pine:b,tree-birch:b,tree-oak:b@autumn,tree-oak:a@blossom,tree-poplar:b,tree-cypress:b,tree-palm:b,tree-acacia:b,tree-bamboo:b&az=80&el=8&d=60&look=0,6,-14&hour=16&gap=2',
+  },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {

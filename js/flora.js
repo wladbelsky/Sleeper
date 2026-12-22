@@ -1,0 +1,307 @@
+'use strict';
+/* What grows (MODELS.md §6, "Vegetation"), and what a garden is fenced with — the land kit's first part. Every
+   species is a thing in the register (`tree-<species>`, group `flora`): two shapes (variants `a`, `b`), a few
+   greens (liveries: the slot `leaf`; an oak's also autumn and blossom), a hundred or two triangles, its foot at
+   the origin. They are made to stand by the thousand: `KIT.instances`, turned and scaled a little each (js/city.js
+   plants them along a town's streets and in its gardens; the land of stage 4 will take them for its woods in
+   place of js/land.js's two shapes).
+   `town-fence` (4 m of a garden's fence: pickets, boards, a wall, a hedge, rails), `town-garden` (a plot of beds)
+   and `town-cross` (10 m of a side street, stretched to fit between two streets) are what a town's plots are
+   dressed with. */
+const FLORA = (() => {
+  const B = BUILD,
+    { bar } = INFRA,
+    TAU = Math.PI * 2,
+    BARK = 0x5b4432,
+    GREENS = { green: 0x4f8a34, dark: 0x356b2a, light: 0x79a83e },
+    SPECIES = [];
+  /* a crown: a round body about the upright through (x, z) from y, `pts` [[radius, dy], …] */
+  const crown = (K, x, z, y, pts, n = 7, col = 'leaf', turn = 0) =>
+    B.turned(K, x, z, y, pts, n, col, { caps: 'both', turn });
+  const blob = (K, x, y, z, r, h, col = 'leaf', n = 6) =>
+    crown(
+      K,
+      x,
+      z,
+      y,
+      [
+        [r * 0.45, 0],
+        [r, h * 0.32],
+        [r * 0.88, h * 0.66],
+        [r * 0.3, h],
+      ],
+      n,
+      col,
+      x + z
+    );
+  const trunk = (K, h, r = 0.18, col = BARK, x = 0, z = 0) =>
+    K.ink(col).cyl([x, 0, z], [x, h, z], r, r * 0.7, 5, false);
+  function species(name, title, len, liveries, build) {
+    SPECIES.push(name);
+    INFRA.def('tree-' + name, {
+      group: 'flora',
+      title,
+      place: 'side',
+      z: 14,
+      variants: ['a', 'b'],
+      liveries: Object.fromEntries(Object.entries(liveries).map(([k, c]) => [k, { leaf: c }])),
+      budget: 420,
+      len,
+      clean: 1,
+      build: (K, o) => {
+        build(K, o.variant === 'b');
+        return { len };
+      },
+    });
+  }
+
+  // a spruce: tiers of dark cones; b: taller and slimmer
+  species('spruce', 'Spruce', 6, { dark: 0x2f5f2c, green: 0x3b6f33, blue: 0x3a6a4a }, (K, b) => {
+    const h = b ? 15 : 11,
+      r = b ? 2.3 : 2.8,
+      n = b ? 5 : 4;
+    trunk(K, 2.2, 0.2);
+    for (let i = 0; i < n; i++) {
+      const t = i / n,
+        y = 1.6 + t * (h - 3.4),
+        rr = r * (1 - t * 0.72);
+      crown(
+        K,
+        0,
+        0,
+        y,
+        [
+          [rr, 0],
+          [rr * 0.55, (h - 1.6) / n],
+          [0.06, ((h - 1.6) / n) * (i === n - 1 ? 1.9 : 1.5)],
+        ],
+        7,
+        i % 2 ? 'leaf*0.9' : 'leaf',
+        i * 0.4
+      );
+    }
+  });
+  // a pine: a long bare trunk, its crown high up in two or three flat clouds
+  species('pine', 'Pine', 7, { green: 0x4a7a3a, dark: 0x3a6a34, grey: 0x5a8050 }, (K, b) => {
+    const h = b ? 16 : 12;
+    trunk(K, h - 2, 0.26, 0x8a5a3a);
+    blob(K, 0, h - 4.4, 0, 3.1, 3);
+    blob(K, b ? 1.2 : -0.9, h - 2.6, 0.5, 2.2, 2.6, 'leaf*0.92');
+    if (b) {
+      bar(K.ink(0x8a5a3a), [0, h - 7, 0], [-2.4, h - 5.6, 0.6], 0.14, 0.14);
+      blob(K, -2.6, h - 6.2, 0.7, 1.7, 1.9, 'leaf*0.95');
+    }
+  });
+  // a birch: a white trunk, a light crown that hangs
+  species('birch', 'Birch', 5, { light: 0x86b04a, green: 0x6a9c3c, gold: 0xc9a83a }, (K, b) => {
+    const h = b ? 13 : 10;
+    trunk(K, h * 0.7, 0.14, 0xe6e2d6);
+    K.ink(0x2a2a28);
+    for (const y of [1.1, 2.3, 3.2]) K.slab(-0.15, 0.15, y, y + 0.12, -0.15, 0.15);
+    crown(
+      K,
+      0,
+      0,
+      h * 0.3,
+      [
+        [0.9, 0],
+        [2.1, h * 0.2],
+        [1.8, h * 0.45],
+        [0.4, h * 0.7],
+      ],
+      7
+    );
+    if (b) blob(K, 1.1, h * 0.28, -0.4, 1.4, 3.2, 'leaf*0.93');
+  });
+  // an oak (any broad-leaved tree): a short trunk, a wide crown in two or three clouds
+  species('oak', 'Broad-leaved tree', 9, { ...GREENS, autumn: 0xc9862e, blossom: 0xf0b8c8 }, (K, b) => {
+    const h = b ? 12 : 9;
+    trunk(K, h * 0.42, 0.3);
+    blob(K, 0, h * 0.3, 0, 3.6, h * 0.62);
+    blob(K, 1.9, h * 0.26, 1.2, 2.5, h * 0.48, 'leaf*0.92');
+    blob(K, -1.8, h * 0.3, -1.0, 2.3, h * 0.44, 'leaf*1.06');
+    if (b) blob(K, 0.3, h * 0.66, -0.4, 2.4, h * 0.36, 'leaf*1.04');
+  });
+  // a poplar: a column
+  species('poplar', 'Poplar', 4, { green: 0x5a8f3a, dark: 0x46793a, light: 0x7aa544 }, (K, b) => {
+    const h = b ? 19 : 14;
+    trunk(K, 2, 0.22);
+    crown(
+      K,
+      0,
+      0,
+      1.4,
+      [
+        [0.7, 0],
+        [1.5, h * 0.25],
+        [1.3, h * 0.6],
+        [0.25, h - 1.4],
+      ],
+      7
+    );
+  });
+  // a cypress: a dark spindle
+  species('cypress', 'Cypress', 3, { dark: 0x2c4f2c, green: 0x355c30, olive: 0x4a6238 }, (K, b) => {
+    const h = b ? 14 : 10;
+    trunk(K, 1, 0.16);
+    crown(
+      K,
+      0,
+      0,
+      0.6,
+      [
+        [0.5, 0],
+        [1.05, h * 0.22],
+        [0.8, h * 0.62],
+        [0.1, h - 0.6],
+      ],
+      6
+    );
+  });
+  // a palm: a trunk that leans, a head of fronds
+  species('palm', 'Palm', 8, { green: 0x4f8f3c, dark: 0x3f7a38, dry: 0x8a9a48 }, (K, b) => {
+    const h = b ? 12 : 8.5,
+      lean = b ? 1.3 : 0.6;
+    K.ink(0x8c7a5a).tube(
+      [
+        [0, 0.02, 0],
+        [0, 0.5, 0],
+        [lean * 0.25, h * 0.35, 0],
+        [lean * 0.7, h * 0.75, 0],
+        [lean, h, 0],
+      ],
+      0.19,
+      5
+    );
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + (b ? 0.3 : 0),
+        droop = i % 2 ? 0.42 : 0.2;
+      K.at(K.frame(lean, h, 0, a, -droop), () => {
+        K.ink(i % 2 ? 'leaf*0.9' : 'leaf').slab(0.1, 2.2, -0.04, 0.04, -0.42, 0.42, { t: [0, 0.12] });
+        K.at(K.frame(2.2, 0, 0, 0, -0.55), () => K.slab(0, 1.9, -0.04, 0.04, -0.4, 0.4, { t: [0, 0.3] }));
+      });
+    }
+    K.ink(0x6a5a3a).cyl([lean, h - 0.5, 0], [lean, h + 0.1, 0], 0.32, 0.2, 6, true);
+  });
+  // an acacia: a forked trunk under a flat umbrella
+  species('acacia', 'Acacia', 10, { green: 0x6a8f3a, dry: 0x8a9440, dark: 0x4f7a34 }, (K, b) => {
+    const h = b ? 8 : 6;
+    K.ink(0x6a5540);
+    K.cyl([0, 0, 0], [0, 0.4, 0], 0.24, 0.22, 5, false);
+    bar(K, [0, 0.3, 0], [0.3, h * 0.5, 0], 0.3, 0.3);
+    for (const [x, z] of [
+      [2.2, 0.6],
+      [-1.8, 1],
+      [0.2, -2],
+    ])
+      bar(K, [0.3, h * 0.45, 0], [x, h * 0.86, z], 0.16, 0.16);
+    crown(
+      K,
+      0.2,
+      0,
+      h * 0.8,
+      [
+        [2.4, 0],
+        [4.6, h * 0.1],
+        [3.8, h * 0.2],
+        [0.8, h * 0.26],
+      ],
+      8
+    );
+    if (b) blob(K, -2.6, h * 0.74, 1.4, 2.2, h * 0.2, 'leaf*0.94', 7);
+  });
+  // bamboo: a clump of canes
+  species('bamboo', 'Bamboo', 4, { green: 0x6f9c3e, light: 0x8ab04a, dark: 0x557f38 }, (K, b) => {
+    const n = b ? 8 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU,
+        r = 0.5 + (i % 3) * 0.35,
+        h = 6 + ((i * 7) % 5) * 0.9,
+        x = r * Math.cos(a),
+        z = r * Math.sin(a);
+      K.ink(0x9aa85a);
+      bar(K, [x, 0.1, z], [x * 1.5, h * 0.6, z * 1.5], 0.09, 0.09);
+      blob(K, x * 1.6, h * 0.5, z * 1.6, 0.8, h * 0.5, i % 2 ? 'leaf*0.92' : 'leaf', 5);
+    }
+  });
+  // a shrub: a low cloud or two
+  species('shrub', 'Shrub', 3, GREENS, (K, b) => {
+    blob(K, 0, 0.05, 0, 1.2, 1.5);
+    if (b) blob(K, 0.9, 0.05, 0.4, 0.9, 1.1, 'leaf*0.92');
+  });
+
+  /* 4 m of a garden's fence along x (z = 0 its line): what it is, by the variant */
+  INFRA.def('town-fence', {
+    group: 'flora',
+    title: 'Garden fence, 4 m',
+    place: 'side',
+    z: 14,
+    variants: ['picket', 'board', 'wall', 'hedge', 'rail'],
+    len: 4,
+    budget: 260,
+    clean: 1,
+    build(K, o) {
+      const v = o.variant;
+      if (v === 'picket') {
+        K.ink(0xe8e6dc);
+        for (let x = -1.85; x < 2; x += 0.37) K.slab(x - 0.06, x + 0.06, 0.1, 1.1, -0.02, 0.02, { skip: '-y' });
+        for (const y of [0.35, 0.85]) K.slab(-2, 2, y, y + 0.08, -0.05, -0.02);
+      } else if (v === 'board') {
+        K.ribs(0x7a6248, 0.16, RIB.x, 0.5).slab(-2, 2, 0.05, 1.7, -0.03, 0.03, { skip: '-y' });
+        K.ink(0x5a4634);
+        for (const x of [-1.95, 0, 1.95]) K.slab(x - 0.07, x + 0.07, 0, 1.8, -0.09, -0.03, { skip: '-y' });
+      } else if (v === 'wall') {
+        K.ink(0xd9d2c0).slab(-2, 2, 0, 1.5, -0.14, 0.14, { skip: '-y' });
+        K.ink(0xa8644a).slab(-2, 2, 1.5, 1.62, -0.2, 0.2);
+      } else if (v === 'hedge') {
+        K.ink(0x3f6f30).slab(-2, 2, 0, 1.3, -0.4, 0.4, { t: [0, 0.12], skip: '-y' });
+      } else {
+        K.ink(0x6a5540);
+        for (const x of [-1.9, 0, 1.9]) K.slab(x - 0.07, x + 0.07, 0, 1.2, -0.07, 0.07, { skip: '-y' });
+        for (const y of [0.45, 0.95]) K.slab(-2, 2, y, y + 0.09, -0.03, 0.03);
+      }
+      return { len: 4 };
+    },
+  });
+  /* a plot of garden beds, 8 m by 10 */
+  INFRA.def('town-garden', {
+    group: 'flora',
+    title: 'Garden plot',
+    place: 'side',
+    z: 14,
+    variants: ['beds', 'crop'],
+    len: 8,
+    budget: 120,
+    clean: 1,
+    build(K, o) {
+      const crop = o.variant === 'crop';
+      K.ribs(crop ? 0x7f9a3c : 0x5f4a34, crop ? 0.7 : 1.1, RIB.x, 0.9).slab(-4, 4, 0, 0.14, -5, 5, { skip: '-y' });
+      if (!crop) {
+        K.ink(0x4f8a34);
+        for (const x of [-2.75, -0.55, 1.65]) K.slab(x, x + 0.5, 0.14, 0.5, -4.4, 4.4, { t: [0.1, 0.2] });
+      }
+      return { len: 8 };
+    },
+  });
+  /* 10 m of a side street along x (z = 0 its middle): the generator turns it across and stretches it between two
+     streets */
+  INFRA.def('town-cross', {
+    group: 'town',
+    title: 'Side street, 10 m',
+    place: 'side',
+    z: 16,
+    len: 10,
+    budget: 120,
+    clean: 1,
+    build(K) {
+      K.ink(0x4a4b4d).slab(-5, 5, 0, 0.07, -3.4, 3.4, { skip: '-y-x+x' });
+      for (const s of [-1, 1]) {
+        const z0 = s < 0 ? -5.5 : 3.4;
+        K.ink(0x9a988f).slab(-5, 5, 0, 0.2, z0, z0 + 2.1, { skip: '-y-x+x' });
+      }
+      return { len: 10 };
+    },
+  });
+
+  return { SPECIES, GREENS };
+})();
