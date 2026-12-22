@@ -8,12 +8,17 @@ let ready = false,
 let renderer, scene;
 let lastSave = 0;
 
+/* where a journey begins when none is kept: a city of the hemisphere drawn by chance among those of 300 000 people
+   and more (the user, 2026-12-22: "not Moscow every time"); ?from=Name,CC a given one, ?from=default the old two
+   (tests and review sheets) */
 const START = { E: ['Moscow', 'RU'], W: ['Chicago', 'US'] };
 function startCity() {
-  const [n, cc] = START[CFG.hemi],
-    c = WORLD.byName(n, cc);
-  if (c) return c.id;
-  return WORLD.cities.filter(c => c.hemi === CFG.hemi).sort((a, b) => b.pop - a.pop)[0].id;
+  const f = URLQ.get('from'),
+    [n, cc] = f && f !== 'default' ? f.split(',') : START[CFG.hemi],
+    c = f ? WORLD.byName(n, cc) : null;
+  if (c && c.hemi === CFG.hemi) return c.id;
+  const all = WORLD.cities.filter(k => k.hemi === CFG.hemi && k.pop >= 300000);
+  return all[Math.floor(seeded((Date.now() >>> 0) ^ (CFG.seed * 2654435761))() * all.length)].id;
 }
 
 /* ---------- Wallpaper Engine properties ---------- */

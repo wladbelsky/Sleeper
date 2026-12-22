@@ -93,7 +93,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=42`.
+  (WE's CEF caches aggressively). Current: `v=43`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -379,7 +379,11 @@ what was done, and what comes next — and wait for their word before the next s
    wallpaper: a place is given its metres so that the train, at the speed it shows, comes to it when the journey
    does; the train brakes to the mark its nose stands at (`LINE.stopX`), the camera rises 450 m before it; a town
    takes at most 45 % of the visible way to its neighbour (at a high time scale the stretches are short: the
-   compression), one with no room and no stop is run past; the land is level and bare under a town. Left: part 2
+   compression), one with no room and no stop is run past; the land is level and bare under a town. A journey
+   with none kept begins in a city drawn by chance (`?from=Name,CC`, `?from=default`: Moscow / Chicago — the tests).
+   **A city's own landmark**: `LANDMARKS.of(city)` → a thing's name (js/landmark-*.js, the helper session builds
+   them — front toward +z at its max z, no wider than 84 m), set in the town where the style's generic one would
+   stand (`CITY` `o.landmark`). Left: part 2
    — what a station is by the consist (freight terminals, yards, depots by `INFRA.deadEnds`), cargo changed at a
    freight station, dwell with people and loading; part 3 — the split-flap board, the line strip, villages and
    fields between towns. Plan as written:  stations by population and by consist (passenger / freight terminal by cargo /

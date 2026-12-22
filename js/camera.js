@@ -3,8 +3,9 @@
    right-hand side (+Z), looking across the line. The locomotive stands about a third in from the left, the train runs
    to the right. Two poses, eased on a critically damped spring, never cut:
    - cruise: low, nearly level — the land, the horizon and the sky;
-   - high: risen and drawn back — the tracks in front of the train (platforms, parallel tracks, a switch fan) become
-     readable while the train stays in the frame. Stations, junctions, yards, borders (stage 1: while the train stands).
+   - high: at a station — a little higher and further off, so that the platforms, the building and its roofs stand
+     in the frame (the user, 2026-12-22: the steep pose was meant for trains standing before one's own; as the
+     stations are built there are none, and a great station's roof filled the frame).
    `CFG.zoom` (%) scales the distance. Never an OrthographicCamera in the scene pass: three keys shaders by camera type. */
 
 const CAM = (() => {
@@ -12,7 +13,7 @@ const CAM = (() => {
   const POSE = {
     // y: the height the camera looks at; above the train, so the train sits low in the frame under the land and sky
     cruise: { pitch: 4.8, dist: 150, y: 12 },
-    high: { pitch: 34, dist: 230, y: 4 },
+    high: { pitch: 10, dist: 190, y: 9 },
   };
   const SPRING = 0.9; // s: the time the rise takes, about
   const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge

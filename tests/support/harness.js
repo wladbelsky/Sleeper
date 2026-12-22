@@ -108,7 +108,9 @@ const test = base.test.extend({
           now: Date.UTC(2026, 5, 21, 12, 0, 0),
         });
         // the WebGL 2 backend (headless Chromium drops a presented WebGPU canvas's device)
-        const q = 'gl=webgl2&noloop' + (opts.query ? '&' + opts.query : '');
+        // (a journey starts where the tests expect it: Moscow or Chicago — the wallpaper itself draws a city by chance)
+        const from = /(^|&)from=/.test(opts.query || '') ? '' : '&from=default',
+          q = 'gl=webgl2&noloop' + from + (opts.query ? '&' + opts.query : '');
         await page.goto('/' + (opts.page || 'index.html') + '?' + q, { timeout: 120000 });
         await page.waitForFunction(() => typeof shadersReady !== 'undefined' && shadersReady, null, {
           timeout: 120000,

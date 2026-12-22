@@ -63,9 +63,11 @@ test('the camera rises while the train stands, and comes down under way', async 
     return { standing, moving: [CAM.mode, CAM.cur.pitch], v: TRAIN.st.v };
   });
   expect(r.standing[0]).toBe('high');
-  expect(r.standing[1]).toBeGreaterThan(25);
+  // (a station is looked at from a little higher and further off: its building and its roofs in the frame, not
+  // their tops alone)
+  expect(r.standing[1]).toBeGreaterThan(8);
   expect(r.moving[0]).toBe('cruise');
-  expect(r.moving[1]).toBeLessThan(10);
+  expect(r.moving[1]).toBeLessThan(7);
   expect(r.v).toBeGreaterThan(1);
 });
 

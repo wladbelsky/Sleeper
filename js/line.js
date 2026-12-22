@@ -100,6 +100,13 @@ const LINE = (() => {
         platform: 0,
       };
     p.o = { style: p.style, size, half, seed: 1 + (((city * 2654435761) >>> 0) % 100000) };
+    // the city's own landmark, if one is modelled (js/landmark-*.js: `LANDMARKS.of(city)` → a thing's name) and
+    // fits a segment's frontage; else the style's generic one
+    const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;
+    if (lm && INFRA.DEFS[lm]) {
+      const t = INFRA.template(lm, (INFRA.DEFS[lm].variants || [''])[0]);
+      if (t.max[0] - t.min[0] <= 84) p.o.landmark = lm;
+    }
     // the land under it: level and bare as deep as the town reaches
     p.zone = LAND.zone({ x0: x - p.half - 100, x1: x + p.half + 100, depth: 900 });
     p.group.position.x = x - ORIGIN.x;

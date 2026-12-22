@@ -16,7 +16,7 @@
    - once a city its **landmark**, by the station.
    `CITY.make(o, i0, i1)` turns the plans of segments i0 … i1 into one group: an instanced mesh for every kind and
    colour used (`KIT.instances`: the budget is draw calls, not buildings), the streets, the ground.
-   o: { style, size, seed, half: its half-length if not its size's, station: { half, depth } — what the station
+   o: { style, size, seed, landmark: the city's own (a thing's name), half: its half-length if not its size's, station: { half, depth } — what the station
    takes of the centre's first rows }.
    Nothing of it is placed in the wallpaper yet (stage 4); look at it in models.html?city=russian:city. */
 const CITY = (() => {
@@ -129,6 +129,18 @@ const CITY = (() => {
     }
     return f;
   }
+  /* a city's own landmark (o.landmark: a thing of the register — js/landmark-*.js — in place of the style's generic
+     one): its footprint */
+  function lmFoot(o) {
+    if (!o.landmark) return foot(o.style, 'landmark');
+    const key = 'lm|' + o.landmark;
+    let f = FOOT.get(key);
+    if (!f) {
+      const t = INFRA.template(o.landmark, (INFRA.DEFS[o.landmark].variants || [''])[0]);
+      FOOT.set(key, (f = { x0: t.min[0], x1: t.max[0], zf: t.max[2], zb: t.min[2], tris: t.tris }));
+    }
+    return f;
+  }
   const pick = (mix, u) => {
     const ks = Object.keys(mix),
       sum = ks.reduce((a, k) => a + mix[k], 0);
@@ -164,9 +176,10 @@ const CITY = (() => {
       X0 = i % 2 === 0 ? CROSS : 0,
       out = { i, layer, items, streets, dress, ground: o.season === 'winter' ? 0xe2e6e8 : R.ground, depth: 0 },
       put = (kind, x, front) => {
-        const f = foot(o.style, kind);
+        const f = kind === 'landmark' ? lmFoot(o) : foot(o.style, kind);
         items.push({
           kind,
+          name: kind === 'landmark' && o.landmark ? o.landmark : undefined,
           livery: kind === 'landmark' ? liveries[0] : liveries[Math.floor(rnd() * liveries.length)],
           x: i * SEG + x - f.x0,
           z: front + f.zf,
@@ -200,7 +213,7 @@ const CITY = (() => {
     // the landmark's row: the second (a village's first), or the first behind the station — the same row in every
     // segment of a layer, which keeps room for it, so that the streets run on
     const deepOf = row => Math.max(...Object.keys(row.mix).map(kd => foot(o.style, kd).zf - foot(o.style, kd).zb)),
-      lmDeep = foot(o.style, 'landmark').zf - foot(o.style, 'landmark').zb;
+      lmDeep = lmFoot(o).zf - lmFoot(o).zb;
     let lmRow = Math.min(1, R.rows.length - 1);
     for (let k = 0, z = FIRST; k < R.rows.length; k++) {
       if (k >= lmRow && z - ROAD >= st.depth + 4) {
@@ -219,7 +232,7 @@ const CITY = (() => {
         streets.push(zs);
         // the landmark: once a city, in the first segment east of the station
         if (i === 0 && k === lmRow) {
-          const f = foot(o.style, 'landmark'),
+          const f = lmFoot(o),
             w = f.x1 - f.x0,
             xa = Math.max(X0 + 4, (SEG - w) / 2);
           fill(row, X0, xa - 6, front);
@@ -415,7 +428,11 @@ const CITY = (() => {
       const p = plan(o, i);
       if (!p) continue;
       plans.push(p);
-      for (const it of p.items) add('town-' + o.style, it.kind, it.livery, it.x, it.z);
+      for (const it of p.items)
+        if (it.name) {
+          const d = INFRA.DEFS[it.name];
+          add(it.name, (d.variants || [''])[0], Object.keys(d.liveries || {})[0] || '', it.x, it.z);
+        } else add('town-' + o.style, it.kind, it.livery, it.x, it.z);
       for (const z of p.streets) add('town-street', o.style, '', (i + 0.5) * SEG, z);
       for (const d of p.dress) add(d.name, d.variant, d.livery, d.x, d.z, d.ry, d.sx, d.s);
     }
