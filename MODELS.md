@@ -383,6 +383,12 @@ so that thousands of unique buildings need not be modelled. What was found:
      cars stand before houses and in yards. Left: the forms are boxes (a cabin of glass on a body) — wheel
      arches, bonnets and a bus's window pillars if they are ever seen close; no junctions (a car turns round at
      its street's end); traffic on the land's roads, at level crossings and waiting at them (stage 4 / 6);
-   - part 3 — industry, water and boats; part 4 — animals, things in the sky.
+   - **part 3** ✅ — `js/works.js`: factories in four kinds (an old brick hall under a saw-tooth roof, a modern
+     plant with tanks, a power station, a mill with silos), a warehouse, chimneys, a cooling tower, a wind
+     turbine, a pumpjack and a harbour crane that move; a barge and its tug, small boats, a fishing boat, a
+     coaster, a quay. A works stands on the edge of a town in every third segment. Left: smoke and steam
+     (stage 6, with the weather), water itself — rivers, the sea, a harbour's basin are the land's (stage 4 / 5);
+     boats do not move yet;
+   - part 4 — animals, things in the sky.
    - part 5 — the seasons (bare trees, trees under snow; the land's colours with them) and fields as things
      (crops in rows, vineyards, rice paddies in water).

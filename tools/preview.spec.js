@@ -600,6 +600,31 @@ const MODELS = [
     q: 'm=none&i=car-sedan,car-suv,car-bus,car-truck,car-rickshaw&az=40&el=10&d=46&look=0,1.5,-12&hour=22.5&gap=2',
   },
   { name: 'road-street', q: 'm=none&city=russian:city&s=600,1000&az=66&el=22&d=300&look=800,3,-80&hour=14' },
+  {
+    name: 'works-factories',
+    q: 'm=none&i=works-factory:*,works-warehouse:*&az=68&el=14&d=330&look=0,12,-40&hour=14&gap=8',
+  },
+  {
+    name: 'works-power',
+    q: 'm=none&i=works-factory:power,works-cooling,works-cooling,works-chimney:*&az=60&el=10&d=420&look=20,30,-40&hour=16&gap=10',
+  },
+  {
+    name: 'works-moving',
+    q: 'm=none&i=works-turbine,works-turbine,works-pumpjack,works-pumpjack,port-crane&az=70&el=8&d=260&look=0,30,-30&hour=11&gap=30',
+  },
+  {
+    name: 'works-pumpjack',
+    q: 'm=none&i=works-pumpjack,port-crane@yellow&az=55&el=10&d=70&look=4,8,-30&hour=11&gap=12',
+  },
+  {
+    name: 'water-boats',
+    q: 'm=none&i=boat-barge:tug,boat-barge:coal,boat-small:*,boat-fishing,port-quay:*&az=70&el=14&d=190&look=0,3,-30&hour=14&gap=6',
+  },
+  {
+    name: 'water-ship',
+    q: 'm=none&i=boat-ship,boat-fishing@red,boat-small:sail&az=62&el=10&d=170&look=0,6,-30&hour=17&gap=8',
+  },
+  { name: 'city-works', q: 'm=none&city=russian:city&s=2300,2900&az=66&el=18&d=560&look=2600,6,-120&hour=14' },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {

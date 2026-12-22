@@ -353,6 +353,12 @@ const CITY = (() => {
         thing('town-far', variant, o.style + '-' + 'abcd'[Math.floor(rd() * 4)], x + (variant === 'block' ? 6 : 0), z);
       }
     };
+    // a works on the edge of a town, here and there, where its nearest far houses would stand (js/works.js)
+    if (layer === 'edge' && r >= 1 && ((i % 3) + 3) % 3 === 1) {
+      thing('works-factory', ['hall', 'plant', 'mill'][Math.floor(rd() * 3)], '', 54, z0 + 10);
+      if (rd() < 0.6) thing('works-warehouse', rd() < 0.5 ? 'steel' : 'brick', '', 54, z0 + 64);
+      for (let k = cells.length - 1; k >= 0; k--) if (cells[k][1] < 4) cells.splice(k, 1);
+    }
     // its roads: one before every row of cells, and the side street runs on through them
     const lane = homes && layer !== 'suburb' ? 'track' : 'lane';
     for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++)
@@ -362,7 +368,9 @@ const CITY = (() => {
     far('block', BACK.blocks);
     far('house', Math.ceil(BACK.homes * 0.6));
     far('house-b', Math.floor(BACK.homes * 0.4));
-    const stood = dress.filter(d => d.name === 'town-far');
+    const stood = dress.filter(
+      d => (d.name === 'town-far' && d.variant !== 'lane' && d.variant !== 'track') || d.name.startsWith('works-')
+    );
     for (let k = 0; k < BACK.trees; k++) {
       const x = rd() * SEG,
         z = z0 + Math.pow(rd(), 1.4) * BACK.deep,
@@ -370,7 +378,16 @@ const CITY = (() => {
       // (not in a tower, not in a house)
       if (towers.some(t => X > t.x0 + i * SEG - 2 && X < t.x1 + i * SEG + 2 && z > t.front - 2 && z < t.front + 45))
         continue;
-      if (stood.some(d => Math.abs(X - d.x) < (d.variant === 'block' ? 19 : 12) && z > d.z - 2 && z < d.z + 20))
+      if (
+        stood.some(d => {
+          const works = d.name.startsWith('works-');
+          return (
+            Math.abs(X - d.x) < (works ? 44 : d.variant === 'block' ? 19 : 12) &&
+            z > d.z - 2 &&
+            z < d.z + (works ? 48 : 20)
+          );
+        })
+      )
         continue;
       tree(any(), x, z);
     }

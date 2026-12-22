@@ -614,3 +614,28 @@ test('a yard is a row of modules: 4 to 16 tracks, and a track with nothing to ru
   // a wider yard before a roundhouse: all but the one track to the table end
   expect((await count('yard-throat:in-12,depot-shed:round')).n).toBe(11);
 });
+
+test('the land kit: a turbine turns, a pumpjack nods, a crane slews; vehicles, boats and works are in the register', async ({
+  wp,
+}) => {
+  await wp.boot({ page: 'models.html', query: 'm=none&i=works-turbine,works-pumpjack,port-crane,car-bus,boat-ship' });
+  const r = await wp.eval(() => {
+    const [turbine, jack, crane] = SHOW.things,
+      bone = (t, name) => t.mesh.userData.bones[t.mesh.userData.tpl.bones.findIndex(b => b.name === name)],
+      snap = () => [bone(turbine, 'rotor').rz, bone(jack, 'beam').rz, bone(jack, 'crank').rz, bone(crane, 'slew').ry],
+      a = snap();
+    __t.sim(2);
+    const b = snap(),
+      groups = {};
+    for (const n of INFRA.names()) groups[INFRA.DEFS[n].group] = (groups[INFRA.DEFS[n].group] || 0) + 1;
+    return { a, b, groups, fleets: Object.keys(ROADS.FLEET).sort(), styles: [...STYLES].sort() };
+  });
+  for (let k = 0; k < 4; k++) expect(Math.abs(r.b[k] - r.a[k])).toBeGreaterThan(0.01);
+  expect(Math.abs(r.b[1])).toBeLessThan(0.3);
+  expect(r.groups.flora).toBeGreaterThanOrEqual(12);
+  expect(r.groups.road).toBe(12);
+  expect(r.groups.works).toBe(7);
+  expect(r.groups.water).toBe(5);
+  // every style has its fleet
+  expect(r.fleets).toEqual(r.styles);
+});

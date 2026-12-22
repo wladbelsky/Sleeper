@@ -58,6 +58,7 @@ const SHOW = (() => {
     stop: URLQ.get('stop') || '',
     city: URLQ.get('city') || '',
     town: null,
+    pond: null,
     crowd: num('crowd', 1),
     canopy: num('canopy', 1),
     work: num('work', -1),
@@ -271,7 +272,39 @@ const SHOW = (() => {
     for (const s of LAND.slots) if (s.track) s.track.visible = true;
     valley(xa, xb, list);
     // (the land's telegraph poles and trees would stand in a station's platforms and tracks)
-    if (list.some(t => ['station', 'yard', 'depot', 'freight', 'border', 'town'].includes(t.def.group)))
+    // what floats is shown on water: the far side of the line a sheet of it, a strip of bank along the formation
+    if (S.pond) {
+      scene.remove(S.pond);
+      forget(S.pond);
+      S.pond.geometry.dispose();
+      S.pond = null;
+    }
+    if (list.some(t => t.def.group === 'water')) {
+      const K = KIT.open(5),
+        X = S.span / 2 + 500;
+      K.glass(GLASS.dark, 0, 0x2a4a58).quadO(
+        [-X, 0.01, -900],
+        [X, 0.01, -900],
+        [X, 0.01, -14],
+        [-X, 0.01, -14],
+        [0, 1, 0]
+      );
+      K.ink(0x76923f);
+      K.quadO([-X, -0.02, -14], [X, -0.02, -14], [X, -0.02, -5.2], [-X, -0.02, -5.2], [0, 1, 0]);
+      K.quadO([-X, -0.02, 5.2], [X, -0.02, 5.2], [X, -0.02, 400], [-X, -0.02, 400], [0, 1, 0]);
+      S.pond = KIT.mesh(KIT.close(), {}, 0);
+      S.pond.castShadow = false;
+      S.pond.userData.kitA.z = 1;
+      scene.add(S.pond);
+      for (const s of LAND.slots) if (s.band.key === 'near') s.ground.visible = false;
+    }
+    if (
+      list.some(t =>
+        ['station', 'yard', 'depot', 'freight', 'border', 'town', 'works', 'water', 'road', 'flora'].includes(
+          t.def.group
+        )
+      )
+    )
       for (const s of LAND.slots)
         if (s.poles) {
           s.poles.visible = false;
