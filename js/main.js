@@ -120,6 +120,12 @@ const HUD = (() => {
       .addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     mapView(CFG.mapView);
     DEPOT.init();
+    // a click on a vehicle of one's own train: the camera goes to it; on it again, on the locomotive or beside
+    // the train: back to its usual place
+    document.getElementById('c').addEventListener('click', e => {
+      const i = CAM.pick(e.clientX, e.clientY);
+      CAM.focus(i <= 0 || i === CAM.focused ? null : i);
+    });
   }
   return { init, update, mapView };
 })();

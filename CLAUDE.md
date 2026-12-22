@@ -92,7 +92,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=40`.
+  (WE's CEF caches aggressively). Current: `v=41`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -388,6 +388,12 @@ what was done, and what comes next — and wait for their word before the next s
 10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the
     end of the plan, before the optimisations): every panel — the depot, the map, the HUD, the settings — for looks,
     for fit on small and large screens (the depot covers the train under ~900 px of height), for what a click does.
+    The user's list (2026-12-22):
+    - the map: zoom and pan — in a browser by dragging and the wheel, in Wallpaper Engine by buttons;
+    - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
+    - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
+      notebook (the map may keep its present look);
+    - the top bar: more styled, with icons.
 11. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
     - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`

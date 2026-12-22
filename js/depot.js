@@ -45,7 +45,10 @@ const DEPOT = (() => {
     close: () => void open(false),
     prev: () => void (page = Math.max(0, page - 1)),
     next: () => void (page = Math.min(Math.floor(Math.max(0, list.length - 1) / PAGE), page + 1)),
-    pick: i => void (sel = sel === +i ? -1 : +i),
+    pick: i => {
+      sel = sel === +i ? -1 : +i;
+      CAM.focus(sel);
+    },
     tab: k => void (tab = k),
     add: name => {
       const at = sel >= 0 ? sel + 1 : list.length,
@@ -162,6 +165,9 @@ const DEPOT = (() => {
       draw();
     }
     el.hidden = !on;
+    // (the frame goes down a little while the panel is open: the train stands clear above it)
+    CAM.lower(on);
+    if (!on) CAM.focus(null);
     document.getElementById('trainbtn').textContent = on ? 'Close train' : 'Train';
   }
   function init() {

@@ -17,7 +17,18 @@ const CAM = (() => {
   const SPRING = 0.9; // s: the time the rise takes, about
   const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge
   let view;
-  const cur = { pitch: POSE.cruise.pitch, dist: POSE.cruise.dist, y: POSE.cruise.y, vp: 0, vd: 0, vy: 0 };
+  const cur = {
+    pitch: POSE.cruise.pitch,
+    dist: POSE.cruise.dist,
+    y: POSE.cruise.y,
+    shift: 0,
+    low: 0,
+    vp: 0,
+    vd: 0,
+    vy: 0,
+    vs: 0,
+    vl: 0,
+  };
   let mode = 'cruise';
   const target = new THREE.Vector3();
 
@@ -47,21 +58,51 @@ const CAM = (() => {
     return ph === 'dwell' || ph === 'arrived' || ph === 'idle' ? 'high' : 'cruise';
   }
 
+  /* a vehicle to look at (its number in the train; null: the locomotive at its usual place) — by a click on it in
+     the scene or in the depot's row; and the frame lowered while the depot panel is open, so that the train stands
+     clear above it (the user, 2026-12-22) */
+  let focused = null,
+    lowered = false;
+  const focus = i => (focused = i == null || i < 0 ? null : i),
+    lower = on => (lowered = !!on);
+  /* the vehicle under a click at (x, y) in the window, or −1: where the ray meets the upright plane of our track */
+  function pick(x, y) {
+    const nx = (x / innerWidth) * 2 - 1,
+      ny = 1 - (y / innerHeight) * 2,
+      o = view.position,
+      d = _d.set(nx, ny, 0.5).unproject(view).sub(o),
+      t = (LAND.TRACKS.ours - o.z) / d.z;
+    if (!(t > 0)) return -1;
+    const px = o.x + d.x * t,
+      py = o.y + d.y * t - LAND.RAIL_Y;
+    if (py < -0.3 || py > 5.6) return -1;
+    return TRAIN.vehicles().findIndex(v => Math.abs(px - (TRAIN.head() + v.mesh.position.x)) < v.length / 2);
+  }
+  const _d = new THREE.Vector3();
+
   function update(dt, snap) {
     mode = want();
     const p = POSE[mode],
-      z = 100 / Math.max(40, CFG.zoom || 100);
-    if (snap) Object.assign(cur, { pitch: p.pitch, dist: p.dist * z, y: p.y, vp: 0, vd: 0, vy: 0 });
+      z = 100 / Math.max(40, CFG.zoom || 100),
+      tanH = Math.tan(((FOV / 2) * Math.PI) / 180) * view.aspect,
+      vs = TRAIN.vehicles();
+    if (focused != null && focused >= vs.length) focused = null;
+    // (a vehicle looked at stands in the frame's middle: the frame is moved back along the train to it)
+    const shift = focused ? vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE) : 0,
+      low = lowered ? 0.047 * p.dist * z : 0;
+    if (snap)
+      Object.assign(cur, { pitch: p.pitch, dist: p.dist * z, y: p.y, shift, low, vp: 0, vd: 0, vy: 0, vs: 0, vl: 0 });
     else {
       spring('pitch', p.pitch, dt);
       spring('dist', p.dist * z, dt);
       spring('y', p.y, dt);
+      spring('shift', shift, dt);
+      spring('low', low, dt);
     }
     const a = (cur.pitch * Math.PI) / 180,
-      tanH = Math.tan(((FOV / 2) * Math.PI) / 180) * view.aspect,
       half = cur.dist * tanH;
     // the nose a third in from the left: the frame's centre ahead of it
-    target.set(TRAIN.head() + half * (1 - 2 * NOSE), cur.y, LAND.TRACKS.ours);
+    target.set(TRAIN.head() + half * (1 - 2 * NOSE) + cur.shift, cur.y - cur.low, LAND.TRACKS.ours);
     view.position.set(target.x, target.y + cur.dist * Math.sin(a), target.z + cur.dist * Math.cos(a));
     view.lookAt(target);
   }
@@ -76,6 +117,12 @@ const CAM = (() => {
     resize,
     update,
     rebase,
+    focus,
+    lower,
+    pick,
+    get focused() {
+      return focused;
+    },
     target,
     get view() {
       return view;

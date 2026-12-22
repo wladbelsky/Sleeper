@@ -105,6 +105,16 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   const a = await state();
   expect(a.hidden).toBe(false);
   expect(a.list.length).toBeGreaterThan(5);
+  // the frame goes down while the panel is open; a vehicle picked in the row is looked at
+  await click('#depot .car[data-arg="4"]');
+  const cam = await wp.eval(() => {
+    __t.sim(6);
+    return { low: CAM.cur.low, shift: CAM.cur.shift, focused: CAM.focused, x: TRAIN.vehicles()[4].mesh.position.x };
+  });
+  expect(cam.low).toBeGreaterThan(5);
+  expect(cam.focused).toBe(4);
+  expect(cam.shift).toBeLessThan(cam.x + 1);
+  await click('#depot .car[data-arg="4"]');
   // a tank wagon from the Soviet tab goes to the tail, and into the train at once
   await click('#depot button[data-act="add"][data-arg="sov-tank"]');
   const b = await state();
@@ -140,6 +150,18 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   expect(f.train[0]).toBe('ind-diesel');
   await click('#depot button[data-act="close"]');
   expect((await state()).hidden).toBe(true);
+  // a click on a vehicle in the scene: the camera goes to it; a click beside the train: back
+  const at = await wp.eval(() => {
+    __t.sim(6);
+    const v = TRAIN.vehicles()[1],
+      p = new THREE.Vector3(TRAIN.head() + v.mesh.position.x, LAND.RAIL_Y + 2.5, LAND.TRACKS.ours).project(CAM.view);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight, low: CAM.cur.low };
+  });
+  expect(at.low).toBeLessThan(0.5);
+  await page.mouse.click(at.x, at.y);
+  expect(await wp.eval(() => CAM.focused)).toBe(1);
+  await page.mouse.click(at.x, at.y - 200);
+  expect(await wp.eval(() => CAM.focused)).toBe(null);
   // kept: the page loaded again starts with the same train
   await wp.boot({});
   expect((await state()).train).toEqual(f.train);

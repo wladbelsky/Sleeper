@@ -55,6 +55,7 @@ for (const s of SHOTS)
           DEPOT.open(true);
           document.querySelector('#depot .car[data-arg="' + s.depot + '"]').click();
         }
+        if (s.depot) __t.sim(6);
         HUD.update(true);
         MAP.draw();
         __t.render();
