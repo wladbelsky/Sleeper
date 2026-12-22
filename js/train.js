@@ -1,34 +1,51 @@
 'use strict';
-/* The visible train, and what comes the other way: consists of the models (js/stock.js). Stage 3 brings the consist
-   editor and the themes by region; until then one passenger train and one mixed freight, both of the Soviet theme.
+/* The visible train, and what comes the other way: consists of the models (js/stock.js), put together by
+   js/consist.js from `CFG.train` — a theme, a preset, a number of cars (or a list made by hand).
    `x` is the locomotive's nose in world metres along the line (float64); in the scene it is x − ORIGIN.x. The visible
    speed follows the journey: under way the geographic speed, kept believable (≤ VMAX); at a stop it brakes to a stand. */
 
 const TRAIN = (() => {
   const VMAX = 120 / 3.6; // m/s on screen, whatever the time scale
-  const ACC = 0.45; // m/s²
-  const BRAKE = 0.8; // m/s²
+  const ACC = { pass: 0.45, freight: 0.22 }; // m/s²: a freight gathers way slowly
+  const BRAKE = { pass: 0.8, freight: 0.5 }; // m/s²
   const DOORS = 0.6; // 1/s: how fast the doors open and close
-  const st = { x: 0, v: 0, doors: 0 };
-  let train;
+  const SLACK = { pass: 0.05, freight: 0.11 }; // m of play in a coupling
+  const RUN = 6; // 1/s: how fast one coupling runs in or out; the next follows it
+  const st = { x: 0, v: 0, doors: 0, pull: 1, stretch: 0 };
+  let train,
+    scene,
+    kind = 'pass',
+    slack = [];
 
-  function init(scene) {
-    train = STOCK.consist(
-      [
-        'sov-electric',
-        'sov-baggage',
-        'sov-sleeper',
-        'sov-sleeper',
-        'sov-sleeper',
-        'sov-diner',
-        'sov-compartment',
-        'sov-compartment',
-        'sov-first',
-        'sov-sleeper',
-      ],
-      { seed: CFG.seed }
-    );
+  /* the consist asked for (CFG.train: { theme, preset, cars } — or a list made by hand in the depot) */
+  function listed() {
+    const c = CFG.train.custom && CONSIST.custom(CFG.train.custom);
+    return c && c.ok ? c.list : CONSIST.list(CFG.train, CFG.seed);
+  }
+  function build() {
+    const list = listed();
+    kind = CONSIST.kindOf(list);
+    train = STOCK.consist(list, { seed: CFG.seed });
+    // every coupling stretched: a train that stands was brought to a stand under power
+    slack = train.vehicles.map(() => 1);
+    st.pull = 1;
     scene.add(train.group);
+  }
+  function init(sc) {
+    scene = sc;
+    build();
+  }
+  /* another train: the same place on the line, the same speed; the old one's meshes are let go (their templates
+     and geometries stay: the next train of the theme uses them again) */
+  function set(o = {}) {
+    const theme = CFG.train.theme;
+    Object.assign(CFG.train, o);
+    if (!train) return;
+    scene.remove(train.group);
+    train.dispose();
+    build();
+    update(0);
+    if (theme !== CFG.train.theme) ONCOMING.retheme();
   }
 
   /* the speed the journey asks for, in m/s on screen */
@@ -38,17 +55,43 @@ const TRAIN = (() => {
   }
 
   function update(dt) {
-    const w = want();
-    st.v = st.v < w ? Math.min(w, st.v + ACC * dt) : Math.max(w, st.v - BRAKE * dt);
+    const w = want(),
+      v0 = st.v;
+    st.v = st.v < w ? Math.min(w, st.v + ACC[kind] * dt) : Math.max(w, st.v - BRAKE[kind] * dt);
     st.x += st.v * dt;
     train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.ours);
-    // the doors open once it stands at a station, and close before it leaves
-    const open = JOURNEY.st.phase === 'dwell' && st.v < 0.01 ? 1 : 0;
+    /* the couplings' play: under power the train is drawn out, on the brake it runs in — one coupling after another
+       from the locomotive back (a long freight takes seconds to do it) */
+    if (dt > 0) {
+      const a = (st.v - v0) / dt;
+      if (a > 0.02) st.pull = 1;
+      else if (a < -0.02) st.pull = -1;
+      const gap = SLACK[kind];
+      let off = 0;
+      for (let i = 1; i < slack.length; i++) {
+        if (i === 1 || Math.abs(slack[i - 1] - st.pull) < 0.25)
+          slack[i] += Math.max(-RUN * dt, Math.min(RUN * dt, st.pull - slack[i]));
+        off += (slack[i] * 0.5 + 0.5) * gap;
+        train.vehicles[i].mesh.position.x = train.vehicles[i].x - off;
+      }
+      st.stretch = off;
+    }
+    // a passenger train's doors open once it stands at a station, and close before it leaves
+    const open = kind === 'pass' && JOURNEY.st.phase === 'dwell' && st.v < 0.01 ? 1 : 0;
     st.doors = open ? Math.min(1, st.doors + DOORS * dt) : Math.max(0, st.doors - DOORS * dt);
     train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors, pantograph: 1 });
   }
 
-  return { init, update, st, length: () => train.length, head: () => st.x - ORIGIN.x };
+  return {
+    init,
+    set,
+    update,
+    st,
+    length: () => train.length,
+    head: () => st.x - ORIGIN.x,
+    vehicles: () => train.vehicles,
+    kind: () => kind,
+  };
 })();
 
 /* Now and then a train the other way, on the far track: made once, shown while it passes. Stage 7 brings the real
@@ -59,23 +102,27 @@ const ONCOMING = (() => {
   const st = { on: false, x: 0, v: 0, wait: 30 };
   let group,
     train,
+    scene,
+    again = false,
     rnd = null;
 
-  function init(scene) {
+  function init(sc) {
+    scene = sc;
     rnd = seeded(CFG.seed * 7717 + 3);
-    // a mixed freight behind two sections of electric or diesel: whatever the yard had, in the order it came
-    const cars = [],
-      D = STOCK.DEFS,
-      pick = list => list[Math.floor(rnd() * list.length)],
-      kinds = Object.keys(D).filter(n => D[n].theme === 'soviet' && D[n].kind === 'freight');
-    for (let i = 0; i < 20; i++) {
-      const name = pick(kinds),
-        cargo = D[name].cargo ? pick(D[name].cargo) : undefined;
-      // (wagons of a kind often travel in twos and threes)
-      for (let k = rnd() < 0.45 ? 2 : 1; k > 0 && cars.length < 20; k--)
-        cars.push({ name, cargo, livery: pick(Object.keys(D[name].liveries)) });
+    make();
+  }
+  /* what comes the other way is of the theme the user's train is of: a freight of one of four kinds, now and then a
+     passenger train; made anew when the theme changes (once it is out of sight) */
+  function make() {
+    if (train) {
+      scene.remove(group);
+      train.dispose();
     }
-    train = STOCK.consist([pick(['sov-freight-electric', 'sov-freight-diesel']), ...cars], { seed: CFG.seed + 50 });
+    const preset = ['mixed', 'bulk', 'tank', 'box', 'mixed', 'express'][Math.floor(rnd() * 6)];
+    train = STOCK.consist(
+      CONSIST.list({ theme: CFG.train.theme, preset, cars: preset === 'express' ? 10 : 20 }, CFG.seed + 50),
+      { seed: CFG.seed + 50 }
+    );
     group = train.group;
     // it runs the other way: the group turned round, the nose at its origin facing −X
     group.rotation.y = Math.PI;
@@ -88,6 +135,10 @@ const ONCOMING = (() => {
       half = (cam.position.z - LAND.TRACKS.other) * tanH,
       cx = cam.position.x + ORIGIN.x;
     if (!st.on) {
+      if (again) {
+        again = false;
+        make();
+      }
       st.wait -= dt;
       if (st.wait > 0) return;
       // it comes in from beyond the right edge of the frame
@@ -111,5 +162,5 @@ const ONCOMING = (() => {
     if (st.on) group.position.x = st.x - ORIGIN.x;
   }
 
-  return { init, update, rebase, st };
+  return { init, update, rebase, st, retheme: () => (again = true) };
 })();

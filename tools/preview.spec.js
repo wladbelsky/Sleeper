@@ -10,6 +10,22 @@ const SHOTS = [
   { name: 'cruise-noon', query: 'hour=12&ts=60', to: ['Saint Petersburg', 'RU'], run: 40 },
   { name: 'cruise-evening', query: 'hour=16.3&ts=60', to: ['Saint Petersburg', 'RU'], run: 40 },
   { name: 'cruise-night', query: 'hour=23&ts=60', to: ['Saint Petersburg', 'RU'], run: 40 },
+  { name: 'train-american-box', query: 'hour=14&ts=60&train=american:box:14', to: ['Saint Petersburg', 'RU'], run: 40 },
+  { name: 'train-asian-fast', query: 'hour=14&ts=60&train=asian:fast:8', to: ['Saint Petersburg', 'RU'], run: 40 },
+  {
+    name: 'train-european-fast',
+    query: 'hour=14&ts=60&train=european:fast:6',
+    to: ['Saint Petersburg', 'RU'],
+    run: 40,
+  },
+  { name: 'train-indian-night', query: 'hour=14&ts=60&train=indian:night:10', to: ['Saint Petersburg', 'RU'], run: 40 },
+  { name: 'train-soviet-mixed', query: 'hour=14&ts=60&train=soviet:mixed:16', to: ['Saint Petersburg', 'RU'], run: 40 },
+  {
+    name: 'train-american-express',
+    query: 'hour=14&ts=60&train=american:express:9',
+    to: ['Saint Petersburg', 'RU'],
+    run: 40,
+  },
   { name: 'high-standing', query: 'hour=12', run: 3 },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
 ];

@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -68,6 +68,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/station-city.js` | the station of a city (300k–1M): near platform · the line's two tracks · an island platform · tracks 3 and 4 (the station's own rails) · the side platform · the building. Units: `station-city` (75 m: all of that and the building put together from blocks by the style's rule — `CITY` — the island's canopy, the departure board), `station-wide` (25 m of platforms and tracks; `st.canopy: 0` no roof), `station-cross` (the way across: a footbridge from the station's side to the island, or a subway's stair wells; to the near platform a subway or boards, never a bridge), `station-people` (people waiting, laid over a platform unit; `st.crowd` 0–1); `STATION.yard(K, S, x0, x1, n)`: the platforms and tracks of a station with n more pairs of tracks |
 | `js/station-big.js` | the great stations: `station-big` (1–5M: eight tracks, 100 m) and `station-hub` (> 5M: twelve, 125 m) — the platforms, their roof by `STYLE[k].shed` (`arch`: a vault of iron and glass, two over a hub; `slab`: one flat roof on tall columns; `canopies`), subways, and the building (`GRAND`: the style's blocks grown, a tower in stages, a campanile, a great dome, minarets) — and `station-big-hall` / `station-hub-hall` (25 m of platforms under the roof); `st.end` 'w' / 'e' closes a vault's end with a screen |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
+| `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf` |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of 4 / 8 / 12 / 16 tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower; on the yard's first two tracks), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
 | `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
@@ -90,7 +91,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=36`.
+  (WE's CEF caches aggressively). Current: `v=37`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -160,8 +161,15 @@ Reply to the user in Russian; code, docs and commits stay English.
   instance are shaded as if it were not turned (instances are only moved so far).
 - **Culling a town** (measured on the RTX 5080 by the helper session, 2026-12-22): one `InstancedMesh` a kind,
   colour and **stretch of the line** (`CITY.make(o, i0, i1)`: 200–400 m), its bounding sphere computed,
-  `frustumCulled` on — three culls it for the camera and for the shadow pass (a metropolis: 22 draws and 138k
-  triangles in the cruise view in place of 34 and 1.81M). Not `@three.ez/instanced-mesh` (InstancedMesh2): its
+  `frustumCulled` on — three culls it for the camera and for the shadow pass. Measured again on 1980478 (4 km of
+  town laid, a train of eight, WebGPU, 1440p): a frame is 1.5–3.0 ms wall of the 16.7 (cpu 1.2–2.7, GPU 0.3–0.8)
+  — the cost is the CPU's and the **number of draws** (225–300 a frame with the shadow pass), not triangles; a
+  stretch of 400 m against one piece: 3–4 times fewer triangles, a little more CPU. What costs most: trees, cars,
+  the town's shadows, `town-far`. To do when it matters (a weak CPU / GPU): **the liveries of a template in one
+  mesh** (the livery's number as an instance attribute, slot colours from a small palette texture: halves the draws
+  and the cpu), `castShadow = false` on rows beyond the shadow box, a new stretch's meshes added 20–30 a frame (its
+  first frame is 12–14 ms), far stretches' traffic not ticked. A mesh whose instances move keeps the whole
+  stretch's bounding sphere. Not `@three.ez/instanced-mesh` (InstancedMesh2): its
   stable version is WebGL-only, its beta is pinned to one three minor (throws on r187), patches three's internals
   and gives every mesh a cache key of its own (300–500 ms at the first frame of a stretch). **Never compact or
   reorder a stretch's instances**: the windows are seeded by `instanceIndex`, and they would flicker by night.
@@ -345,7 +353,11 @@ what was done, and what comes next — and wait for their word before the next s
    **Part 5 ✅**: the seasons of what grows (a town's `season`: leaves turned, shed — a `bare` variant —, the
    evergreens under snow, blossom) and `field` (wheat, maize, rape, stubble, ploughed earth, a vineyard, a
    paddy, hay). **2.7 is done.** Left of stage 2: the landmark trial and the check on a real GPU.
-3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
+3. **Train & consist editor** — **part 1 ✅**: `js/consist.js` (five themes, seven presets, 2–30 cars; a list made by
+   hand is checked), `TRAIN.set` changes the train on the run without a leak, a freight gathers way and brakes
+   slower than a passenger train, the couplings' play runs out and in from the locomotive back; properties
+   `traintheme` / `trainpreset` / `traincars`; what comes the other way is of the same theme. Part 2: the depot
+   panel (add / remove / reorder by hand), theme `auto` waits for stage 6. Plan as written: the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
    both), braking into a stop and the camera rising ahead of it, dwell, loading and unloading, split-flap board (local

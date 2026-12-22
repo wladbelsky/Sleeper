@@ -491,6 +491,10 @@ const CITY = (() => {
       m.instanceMatrix.needsUpdate = true;
       // (culled as one: a stretch that is out of the camera's sight, or of the sun's shadow box, is not drawn)
       m.computeBoundingSphere();
+      // (a mesh of cars that move: they drive hundreds of metres from where they were set — its sphere is the whole
+      // stretch's, or a car would vanish in the frame; found on the RTX 5080, 2026-12-22)
+      if (movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery))
+        m.boundingSphere.set(V.set((i0 + i1 + 1) * (SEG / 2), 0, -150), (i1 - i0 + 1) * (SEG / 2) + 350);
       m.frustumCulled = true;
       group.add(m);
       meshes.push(m);

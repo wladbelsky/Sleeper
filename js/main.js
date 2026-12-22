@@ -33,6 +33,9 @@ const PROP = {
   zoom: v => {
     CFG.zoom = clamp(+v || 100, 50, 200);
   },
+  traintheme: v => TRAIN.set({ theme: v }),
+  trainpreset: v => TRAIN.set({ preset: v }),
+  traincars: v => TRAIN.set({ cars: CONSIST.clampCars(v) }),
   mapview: v => {
     CFG.mapView = v === 'hidden' ? 'hidden' : 'mini';
     if (ready && document.body.dataset.map !== 'full') HUD.mapView(CFG.mapView);
