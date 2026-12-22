@@ -1,0 +1,171 @@
+'use strict';
+/* Railway infrastructure: the register of what stands on and beside the line (`INFRA.def`) and what its builders
+   share. Models are written through the kit like the rolling stock: one template a (name, variant), one mesh, one
+   draw call, the one material.
+
+   Frame of a model: metres, +X along the line the way our train runs, +Y up, **y = 0 the ground of the formation**
+   (the rail top is at `INFRA.RT`, the ballast's top at `INFRA.BT`), +Z the camera's side. What `place` says z = 0 is:
+     'line'    the middle of the double track (the tracks at ±`INFRA.TZ`): catenary, a crossover;
+     'track'   the centre of one track: a track panel, a turnout's own track, a buffer stop;
+     'side'    the thing's own foot, the line toward +Z (it stands on the far side, its face to the camera).
+   A signal looks toward −X (at the train that comes to it).
+
+   A definition: { group, title, place, variants?: [keys], liveries?, budget, len (m along the line), build(K, o) →
+   meta }; meta: { len?, pose?(bones, st), lamps?(st) → [a, b, c, d] }. A thing made: { mesh, set(st), tick(dt, st) };
+   `st`: { aspect: 'clear' | 'caution' | 'stop' | 'double' | 'off' (signals), open: 0–1 (points, barriers), t }.
+   A signal's four lamp channels (the kit's `LAMP.fw, fr, rw, rr`) are green, yellow, red and one more. */
+const INFRA = (() => {
+  const DEFS = {},
+    TPL = new Map(),
+    RT = LAND.RAIL_Y,
+    BT = 0.55,
+    TZ = LAND.TRACKS.ours,
+    G = LAND.GAUGE;
+  /* lamp channels and colours of a signal */
+  const CH = { green: LAMP.fw, yellow: LAMP.fr, red: LAMP.rw, extra: LAMP.rr },
+    COL = { green: 0x35e07a, yellow: 0xffc21a, red: 0xff2a1a, white: 0xeef2ff, blue: 0x3a7aff };
+  /* a lens that is not lit is dark: its colour is kept low and its gain high */
+  const DIM = 0.28;
+  const ASPECT = {
+    off: [0, 0, 0, 0],
+    clear: [1, 0, 0, 0],
+    caution: [0, 1, 0, 0],
+    stop: [0, 0, 1, 0],
+    double: [0, 1, 0, 1],
+  };
+
+  function def(name, d) {
+    DEFS[name] = { name, place: 'side', budget: 3000, len: 4, ...d };
+  }
+  function seedOf(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+  function template(name, variant = '', fresh = false) {
+    const key = name + '|' + variant;
+    let t = TPL.get(key);
+    if (t && !fresh) return t;
+    const d = DEFS[name];
+    if (!d) throw new Error('no such thing: ' + name);
+    const K = KIT.open(seedOf(key)),
+      meta = d.build(K, { variant }) || {};
+    t = KIT.close();
+    t.meta = meta;
+    if (!fresh) TPL.set(key, t);
+    return t;
+  }
+  /* o = { variant, livery, seed } */
+  function make(name, o = {}) {
+    const d = DEFS[name],
+      variant = d.variants ? (d.variants.includes(o.variant) ? o.variant : d.variants[0]) : '',
+      t = template(name, variant),
+      keys = d.liveries ? Object.keys(d.liveries) : [],
+      lk = keys.includes(o.livery) ? o.livery : keys[0] || '',
+      mesh = KIT.mesh(t, d.liveries ? d.liveries[lk] : {}, o.seed ?? 0),
+      meta = t.meta;
+    const v = {
+      name,
+      def: d,
+      mesh,
+      variant,
+      livery: lk,
+      tris: t.tris,
+      len: meta.len ?? d.len,
+      set(st = {}) {
+        const L = st.lamps || (meta.lamps ? meta.lamps(st) : ASPECT[st.aspect] || ASPECT.off);
+        mesh.userData.kitL.set(L[0] || 0, L[1] || 0, L[2] || 0, L[3] || 0);
+        if (meta.pose) {
+          meta.pose(mesh.userData.bones, st);
+          KIT.pose(mesh);
+        }
+      },
+      tick(dt, st) {
+        v.set(st);
+      },
+    };
+    v.set({});
+    return v;
+  }
+
+  /* ---------- what the builders share ---------- */
+  /* a ribbed insulator from a to b */
+  const insulator = (K, a, b, r = 0.06, col = 0x8a4a34) => K.ribs(col, 0.07, RIB.y, 1).cyl(a, b, r, r * 0.8, 6, true);
+  /* a wire through points: a thin three-sided bar (thick enough to hold a pixel at the camera's distance) */
+  const wire = (K, pts, r = 0.02, col = 0x2a2c2e) => {
+    K.ink(col, KIND.metal);
+    for (let i = 0; i < pts.length - 1; i++) K.cyl(pts[i], pts[i + 1], r, r, 3, false);
+    return K;
+  };
+  /* a lattice mast of four legs from y0 to y1 at (x, z): w0 wide at its foot, w1 at its top, braced in `n` bays */
+  const lattice = (K, x, z, y0, y1, w0, w1, n, r = 0.035) => {
+    const at = (k, sx, sz) => {
+      const t = k / n,
+        w = (w0 + (w1 - w0) * t) / 2;
+      return [x + sx * w, y0 + (y1 - y0) * t, z + sz * w];
+    };
+    for (const [sx, sz] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ])
+      K.cyl(at(0, sx, sz), at(n, sx, sz), r, r, 4, true);
+    // (bracing on the two faces the camera sees, and across)
+    for (let k = 0; k < n; k++) {
+      const d = k % 2 ? 1 : -1;
+      K.cyl(at(k, -d, 1), at(k + 1, d, 1), r * 0.6, r * 0.6, 3, false);
+      K.cyl(at(k, -d, -1), at(k + 1, d, -1), r * 0.6, r * 0.6, 3, false);
+      K.cyl(at(k, 1, -d), at(k + 1, 1, d), r * 0.6, r * 0.6, 3, false);
+      K.cyl(at(k, -1, -d), at(k + 1, -1, d), r * 0.6, r * 0.6, 3, false);
+    }
+    return K;
+  };
+  /* a signal's head, looking toward −X from (x, y, z): a board w × h with its back, a lens and a visor for every
+     lamp [{ u, v (on the board, from its middle), col, ch, r }]; o.round: the board's corners; o.rim: a pale edge */
+  const head = (K, x, y, z, w, h, lamps, o = {}) =>
+    K.at(K.frame(x, y, z, -Math.PI / 2), () => {
+      const r = o.round ?? 0.08;
+      K.ink(0x17181a).slab(-w / 2 + 0.02, w / 2 - 0.02, -h / 2 + 0.02, h / 2 - 0.02, -0.1, 0);
+      if (o.rim) K.ink(0xe6e6e0).rrect(-w / 2 - 0.035, -h / 2 - 0.035, w / 2 + 0.035, h / 2 + 0.035, r + 0.035, 0.004);
+      K.ink(0x101113, KIND.dark).rrect(-w / 2, -h / 2, w / 2, h / 2, r, 0.014);
+      for (const l of lamps) {
+        const lr = l.r ?? 0.1;
+        if (l.ch === undefined) K.ink(0x0a0a0b, KIND.dark).circ(l.u, l.v, lr, 0.024, 10);
+        else K.lampInk(KIT.shade(l.col, DIM), l.ch, (l.gain ?? 1.4) / DIM).circ(l.u, l.v, lr, 0.024, 10);
+        K.ink(0x101113, KIND.dark).slab(l.u - lr - 0.02, l.u + lr + 0.02, l.v + lr, l.v + lr + 0.025, 0.014, 0.26);
+      }
+    });
+  /* a signal's post at (x, z) up to y: a base, the post, a ladder up its back, a relay box at its foot */
+  const post = (K, x, z, y, col = 0xb9bcbb, r = 0.085) => {
+    K.ink(0x8a8a84).slab(x - 0.3, x + 0.3, 0, 0.25, z - 0.3, z + 0.3);
+    K.ink(col).cyl([x, 0.25, z], [x, y, z], r, r * 0.85, 8, true);
+    K.ink(0x2a2c2e, KIND.metal).at(K.frame(x + 0.12, 0, z, Math.PI / 2), () =>
+      PARTS.ladder(K, -0.16, 0.16, 0.5, y - 0.1, Math.round(y / 0.33), 0.1, 0.014)
+    );
+    K.ink(0xa9adaf).slab(x - 0.2, x + 0.2, 0.2, 1.1, z - 0.75, z - 0.4);
+    return K;
+  };
+
+  return {
+    def,
+    make,
+    template,
+    DEFS,
+    TPL,
+    names: () => Object.keys(DEFS),
+    RT,
+    BT,
+    TZ,
+    G,
+    CH,
+    COL,
+    DIM,
+    ASPECT,
+    insulator,
+    wire,
+    lattice,
+    head,
+    post,
+  };
+})();

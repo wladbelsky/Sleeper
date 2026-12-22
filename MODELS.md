@@ -240,6 +240,13 @@ camera's distance, not copied blind.
      the container flat, the four-wheel brake van. Passenger stock on buffers and a screw coupling, goods stock on the
      centre coupler, locomotives on both. Envelope 3.4 × 4.7 m.
    All five themes are built: 80 vehicles.
-4. **Railway infrastructure** (§4).
+4. **Railway infrastructure** (§4), in three parts, each stopped for review:
+   - **part 1** ✅ — `js/infra.js` (the register `INFRA`: variants, `place`, signal aspects), `models.html?i=`,
+     `tests/infra.spec.js`; the track kit (plain track on wood / concrete / slab, the crossover and the turnout with
+     moving blades, four buffer stops), the overhead line (six kinds of support, 100 m units with both tracks' wires),
+     seven signals (six colour-light kinds and the semaphore), lineside (five distance posts, gradient post, telegraph
+     pole, relay cabinets, four fences, a pylon). Signal boxes go with the stations (§5).
+   - part 2 — level crossings, bridges, tunnel portals;
+   - part 3 — the train ferry and its slip.
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).

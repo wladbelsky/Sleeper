@@ -3,7 +3,9 @@
    code. Not part of the wallpaper: only looked at (and driven by the tests and the review sheets).
 
    ?m=    what stands on the track, coupled in a row: names separated by commas, each `name[:cargo][@livery][~]`
-          (`:*` every cargo of it, `~` turned end for end), or `all` (default), or `theme:soviet`
+          (`:*` every cargo of it, `~` turned end for end), or `all` (default), or `theme:soviet`, or `none`
+   ?i=    infrastructure laid out along the line: `name[:variant][@livery]` (`:*` every variant), `all`, or
+          `group:catenary` (track | catenary | signal | lineside); ?aspect=clear|caution|stop|double  ?open=1
    ?view= fit | cruise | high | close | side | front | top   (or ?az= ?el= ?d= ?look=x,y,z)
    ?hour= the sun's hour (12);  ?doors=1  ?panto=0  ?load=0.5  ?kmh=60  ?livery=N (each vehicle's N-th livery)
    Drag turns the view, the wheel zooms, the buttons do the rest. */
@@ -35,7 +37,12 @@ const SHOW = (() => {
   const S = {
     cam: null,
     row: null,
-    spec: URLQ.get('m') || 'all',
+    spec: URLQ.get('m') || (URLQ.has('i') ? 'none' : 'all'),
+    ispec: URLQ.get('i') || '',
+    things: [],
+    aspect: URLQ.get('aspect') || 'stop',
+    open: num('open', 0),
+    span: 0,
     livery: num('livery', 0),
     hour: num('hour', 12),
     az: 90,
@@ -77,12 +84,44 @@ const SHOW = (() => {
     S.row = STOCK.consist(parse(S.spec), { seed: 1 });
     S.row.group.position.set(S.row.length / 2, LAND.RAIL_Y, LAND.TRACKS.ours);
     scene.add(S.row.group);
+    things();
     info();
+  }
+  /* the infrastructure asked for, one thing after another along the line: what is of the line stands on its middle,
+     track pieces on a siding beyond the far track, the rest on the far side at its own distance */
+  function things() {
+    for (const t of S.things) {
+      scene.remove(t.mesh);
+      forget(t.mesh);
+    }
+    S.things = [];
+    const list = [];
+    let names = S.ispec.split(',').filter(Boolean);
+    if (S.ispec === 'all') names = INFRA.names();
+    else if (S.ispec.startsWith('group:')) names = INFRA.names().filter(n => INFRA.DEFS[n].group === S.ispec.slice(6));
+    for (const n of names) {
+      const [a, livery] = n.split('@'),
+        [name, variant] = a.split(':'),
+        d = INFRA.DEFS[name];
+      if (!d) continue;
+      for (const v of variant === '*' ? d.variants || [''] : [variant])
+        list.push(INFRA.make(name, { variant: v, livery, seed: list.length * 0.37 }));
+    }
+    S.span = list.reduce((a, t) => a + t.len + 3, 0);
+    let x = -S.span / 2;
+    for (const t of list) {
+      const d = t.def,
+        z = d.place === 'line' ? 0 : d.place === 'track' ? -(LAND.TRACKS.ours + 4.1) : -(d.z ?? LAND.TRACKS.ours + 3.6);
+      t.mesh.position.set(x + t.len / 2 + 1.5, 0, z);
+      x += t.len + 3;
+      scene.add(t.mesh);
+      S.things.push(t);
+    }
   }
   function view(name) {
     if (name === 'fit') {
       const tanH = Math.tan(11 * DEG) * (S.cam.aspect || 1.78);
-      [S.az, S.el, S.d, S.look[1]] = [90, 5, Math.max(34, (S.row.length / 2 + 2.5) / tanH), 3];
+      [S.az, S.el, S.d, S.look[1]] = [90, 5, Math.max(34, (Math.max(S.row.length, S.span) / 2 + 2.5) / tanH), 3];
     } else [S.az, S.el, S.d, S.look[1]] = VIEWS[name];
     S.look[0] = 0;
     S.look[2] = LAND.TRACKS.ours;
@@ -111,10 +150,14 @@ const SHOW = (() => {
       v =>
         `${v.def.title.padEnd(28)} ${v.name}${v.cargo ? ':' + v.cargo : ''}@${v.livery}  ${v.length.toFixed(2)} m  ${v.tris} tris`
     );
+    for (const t of S.things)
+      rows.push(
+        `${t.def.title.padEnd(28).slice(0, 44)} ${t.name}${t.variant ? ':' + t.variant : ''}  ${t.len} m  ${t.tris} tris`
+      );
     rows.push(
       `${S.row.vehicles.length} vehicles · ${S.row.length.toFixed(1)} m · ${S.row.vehicles.reduce((a, v) => a + v.tris, 0)} triangles`
     );
-    el.textContent = rows.slice(-9).join('\n');
+    el.textContent = rows.slice(-12).join('\n');
   }
   function buttons() {
     const bar = document.getElementById('bar'),
@@ -162,6 +205,15 @@ const SHOW = (() => {
       S.livery++;
       build();
     });
+    btn(
+      'signal',
+      () => (S.aspect = { stop: 'caution', caution: 'clear', clear: 'double', double: 'stop' }[S.aspect] || 'stop')
+    );
+    btn(
+      'points',
+      () => (S.open = S.open ? 0 : 1),
+      () => !!S.open
+    );
     for (const x of bar.querySelectorAll('button')) x.classList.toggle('on', !!(x._on && x._on()));
   }
   function init() {
@@ -237,6 +289,8 @@ const SHOW = (() => {
     st.pantograph = toward(st.pantograph, S.pantoTo, dt, 0.35);
     st.load = toward(st.load, S.loadTo, dt, 0.4);
     S.row.tick(dt, st);
+    S.openNow = toward(S.openNow ?? S.open, S.open, dt, 0.5);
+    for (const t of S.things) t.tick(dt, { aspect: S.aspect, open: S.openNow, t: T });
   }
   function draw() {
     place();

@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -54,6 +54,11 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/stock-indian.js` | the Indian theme — broad gauge (1676), bright: `IND` (a passenger end: buffers + screw coupling; a goods end: the centre coupler; locomotives carry both; the cattle guard) and its locomotives — passenger Co-Co electric, long-hood Co-Co diesel |
 | `js/stock-indian-pass.js` | its passenger cars, one `coach` builder: general coach and sleeper (doors stand open — nobody is modelled in them: the user found figures in the doors read as mockery, 2026-12-22; bars across the windows, a rain visor over each, a louvred shutter half down on some, two rows of roof vents), air-conditioned coach (sealed, tinted), pantry car, guard's and luggage van (the cross of the last vehicle on its end). Its liveries carry a drawing — two ribbons waving along the foot of the side, slashes through the window belt (slots `art1`–`art3`; a plain livery gives them the colours they lie on) — so the cars do not read as the Soviet ones (the user, 2026-12-22) |
 | `js/stock-indian-freight.js` | its freight wagons: open wagon (heaps), covered van, tank wagon, container flat, four-wheel brake van |
+| `js/infra.js` | `INFRA`: the register of what stands on and beside the line — `def` / `make` / `template`, like `STOCK` but with `variants` in place of cargo and `place` (`line`: z = 0 the middle of the double track; `track`: one track's centre; `side`: its own foot, the line toward +Z) — and what its builders share: `wire`, `insulator`, `lattice`, a signal's `head` and `post`, the lamp channels of a signal (`CH`: green, yellow, red, one more), `ASPECT` |
+| `js/infra-track.js` | the track kit: `track-panel` (wood / concrete / slab, 50 m), `track-crossover` and `track-turnout` (one `join` builder: blades on bones, crossings, check rails, long timbers, point machines), `track-buffer` (four kinds) |
+| `js/infra-catenary.js` | the overhead line in 100 m units over the double track (two supports, both tracks' wires, joining end to end): `cat-arm`, `cat-portal`, `cat-fast`, `cat-lattice`, `cat-tube`, `cat-headspan` |
+| `js/infra-signals.js` | signals (they look toward −X): `sig-three`, `sig-board`, `sig-twin`, `sig-four`, `sig-route`, `sig-dwarf`, `sig-semaphore` (its arm a bone) |
+| `js/infra-lineside.js` | beside the line: `side-post` (five kinds of distance post), `side-gradient`, `side-pole`, `side-cabinet`, `side-fence` (concrete / mesh / rail / noise wall, 25 m), `side-pylon` |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
@@ -68,7 +73,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=10`.
+  (WE's CEF caches aggressively). Current: `v=11`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -155,6 +160,13 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Showroom: `models.html?m=sov-electric,sov-sleeper@blue,sov-flat:logs,sov-gondola:ore~` (`:cargo`, `:*` every cargo,
   `@livery`, `~` turned round; `all`, `theme:soviet`), `view=fit|cruise|high|close|side|front|top` or
   `az= el= d= look=x,y,z`, `hour=`, `doors=1`, `panto=0`, `load=0.5`, `kmh=60`, `livery=N`; drag and wheel.
+- **Infrastructure** (`INFRA`, `js/infra*.js`): the same kit, one mesh a thing. Frame: +X along the line, **y = 0 the
+  ground of the formation** (rail top `INFRA.RT`, ballast top `INFRA.BT`), `place` says what z = 0 is. A thing is made
+  with `INFRA.make(name, { variant })` and driven with `set({ aspect, open })`: a signal's aspect lights its lamp
+  channels, `open` throws points. Catenary is a 100 m unit (a land segment's length) with its wires; the line's own
+  two tracks stay the land's. Nothing of it is placed in the wallpaper yet (stages 4–7 do that); look at it in
+  `models.html?m=none&i=group:signal` (`i=` like `m=`, `:*` every variant; `aspect=`, `open=1`). A lens that is not
+  lit must be dark: `INFRA.head` keeps its colour low and its gain high (`DIM`). Tests: `tests/infra.spec.js`.
 - Not there yet (noted for the stages that need them): the headlight's beam and the windows' light on the ground
   (stage 7), bogies turning on a turnout (stage 6), text on models (stage 4).
 
@@ -217,7 +229,8 @@ what was done, and what comes next — and wait for their word before the next s
    running in the wallpaper), 2.3 the other four themes — **European ✅** (3 locomotives, 5 passenger cars, 8 freight
    wagons; rounded), **North American ✅** (3 locomotives, 5 passenger cars, 8 freight cars and the caboose), **East
    Asian ✅** (3 locomotives, a high-speed set of 3, a commuter set of 2, a night train of 4, 7 freight wagons), **Indian ✅** (2 locomotives, 5 passenger cars, 4 freight
-   wagons and the brake van) — all five themes done —, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
+   wagons and the brake van) — all five themes done —, 2.4 infrastructure — **part 1 ✅** (the register, the track kit, the overhead line, signals, lineside); part 2: level
+   crossings, bridges, tunnel portals; part 3: the train ferry —, 2.5 stations, 2.6 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

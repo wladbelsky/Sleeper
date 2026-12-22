@@ -132,6 +132,24 @@ const MODELS = [
     name: 'am-liveries',
     q: 'm=am-streamliner@blue,am-coach@blue,am-streamliner@green,am-coach@green,am-streamliner@tuscan,am-coach@tuscan,am-streamliner@orange,am-coach@orange&az=78&el=9&d=330&look=0,3,2&hour=13',
   },
+  // infrastructure (stage 2.4): -g "infra-"
+  { name: 'infra-catenary', q: 'm=none&i=group:catenary&az=62&el=14&d=420&look=0,5,0&hour=10' },
+  { name: 'infra-catenary-a', q: 'm=eur-electric&i=cat-arm,cat-portal&az=48&el=10&d=120&look=-40,5,0&hour=10' },
+  { name: 'infra-catenary-b', q: 'm=none&i=cat-fast,cat-lattice&az=48&el=10&d=120&look=-40,5,0&hour=10' },
+  { name: 'infra-catenary-c', q: 'm=none&i=cat-tube,cat-headspan&az=48&el=10&d=130&look=-40,6,0&hour=10' },
+  { name: 'infra-signals', q: 'm=none&i=group:signal&az=150&el=8&d=34&look=0,3.4,-5&hour=17&aspect=caution' },
+  { name: 'infra-signals-night', q: 'm=none&i=group:signal&az=150&el=8&d=34&look=0,3.4,-5&hour=22.6&aspect=clear' },
+  { name: 'infra-track', q: 'm=none&i=track-panel:*,track-buffer:*&az=70&el=24&d=120&look=0,1,-6&hour=11' },
+  {
+    name: 'infra-crossover',
+    q: 'm=none&i=track-crossover,track-turnout:far&az=74&el=30&d=110&look=0,0,-2&hour=11&open=1',
+  },
+  { name: 'infra-points', q: 'm=none&i=track-crossover&az=58&el=22&d=40&look=-24,0.6,1&hour=11' },
+  {
+    name: 'infra-lineside',
+    q: 'm=none&i=side-post:*,side-gradient,side-cabinet:*,side-pole&az=80&el=8&d=44&look=0,1.6,-5&hour=14',
+  },
+  { name: 'infra-fences', q: 'm=none&i=side-fence:*,side-pylon&az=70&el=10&d=170&look=0,5,-8&hour=14' },
   // the Indian theme: -g "ind-"
   { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
   { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },
