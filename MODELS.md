@@ -233,7 +233,9 @@ camera's distance, not copied blind.
      with its row of small containers, the tank wagon, the flat wagon, the coal gondola, the boxcar, the covered
      hopper, the enclosed car carrier. Envelope 3.4 × 4.8 m.
    - **Indian** ✅ — `js/stock-indian*.js`, broad gauge: the passenger Co-Co electric, the long-hood Co-Co diesel
-     (a cattle guard under each); the general coach and the sleeper (doors open, bars across the windows), the air-conditioned coach, the pantry
+     (a cattle guard under each); the general coach and the sleeper (doors open; bars across the windows, a rain visor over each, a shutter half
+     down on some; two rows of roof vents; liveries with a drawing — ribbons waving along the side, slashes through
+     the window belt — so they do not read as the Soviet cars), the air-conditioned coach, the pantry
      car, the guard's and luggage van with the last vehicle's cross; the open wagon, the covered van, the tank wagon,
      the container flat, the four-wheel brake van. Passenger stock on buffers and a screw coupling, goods stock on the
      centre coupler, locomotives on both. Envelope 3.4 × 4.7 m.

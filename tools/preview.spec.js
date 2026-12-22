@@ -152,7 +152,7 @@ const MODELS = [
   },
   {
     name: 'ind-liveries',
-    q: 'm=ind-general@maroon,ind-general@red,ind-general@green,ind-general@cream,ind-electric@red,ind-electric@green&az=76&el=9&d=230&look=0,3,2&hour=13',
+    q: 'm=ind-general@sun,ind-sleeper@fire,ind-ac@blue,ind-general@maroon,ind-ac@red,ind-electric@red&az=74&el=9&d=220&look=0,3,2&hour=13',
   },
   // the East Asian theme: -g "asia-"
   { name: 'asia-express', q: 'm=asia-express,asia-van~&az=38&el=9&d=30&look=14,2.6,2&hour=10' },

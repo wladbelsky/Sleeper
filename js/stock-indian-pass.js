@@ -5,13 +5,28 @@
 (() => {
   const G = IND.G,
     GASKET = 0x1c1d1f;
+  /* `art1`, `art2`: the two ribbons that wave along the foot of a side; `art3`: the slashes through the window belt
+     at its ends. A plain livery gives them the colours of what they lie on, and they are gone. */
+  const plain = (body, belt, band, roof = 0x9a9d9a) => ({
+    body,
+    belt,
+    band,
+    art1: body,
+    art2: body,
+    art3: belt,
+    roof,
+    frame: 0x26282a,
+    trim: 0xc8cacb,
+  });
   const LIVERIES = {
-    blue: { body: 0x2f4f8f, belt: 0x8fbde6, band: 0xe6c84a, roof: 0x9a9d9a, frame: 0x26282a, trim: 0xc8cacb },
-    maroon: { body: 0x6e2a22, belt: 0x6e2a22, band: 0xe6c84a, roof: 0x8a8d8a, frame: 0x26282a, trim: 0xc8cacb },
-    red: { body: 0xb9302a, belt: 0xe6dcc0, band: 0xb9302a, roof: 0x9a9d9a, frame: 0x26282a, trim: 0xc8cacb },
-    green: { body: 0x2f7a4a, belt: 0xe6c84a, band: 0x2f7a4a, roof: 0x9a9d9a, frame: 0x26282a, trim: 0xc8cacb },
-    cream: { body: 0xe6dcc0, belt: 0x2f4f8f, band: 0x2f4f8f, roof: 0x9a9d9a, frame: 0x26282a, trim: 0xc8cacb },
+    wave: { ...plain(0x2456a6, 0x2456a6, 0xf2f2ec), art1: 0xf0861c, art2: 0x58b04a, art3: 0xf0861c },
+    sun: { ...plain(0xf2c81c, 0xf2c81c, 0x2f7a4a), art1: 0x58b04a, art2: 0x2f7a4a, art3: 0x58b04a },
+    fire: { ...plain(0xe2701c, 0xece4c8, 0x7a2d1c), art1: 0xf2c81c, art2: 0x7a2d1c, art3: 0xe2701c },
+    blue: plain(0x2f4f8f, 0x8fbde6, 0xe6c84a),
+    maroon: plain(0x6e2a22, 0x6e2a22, 0xe6c84a, 0x8a8d8a),
+    red: plain(0xb9302a, 0xe6dcc0, 0xb9302a),
   };
+
   const X = 10.67,
     hw = 1.6,
     Y = { f: 1.22, sole: 1.44, b0: 2.08, b1: 2.18, w1: 3.06, cant: 3.3, top: 3.94 };
@@ -43,14 +58,54 @@
     });
     for (const s of [-1, 1])
       K.side(s, hw, () => {
+        /* the livery's drawing: two ribbons waving along the foot of the side, a pair of slashes through the window
+           belt toward each end */
+        const NW = 30,
+          wave = (x, k) => (k ? 1.7 - 0.13 * Math.sin(x * 0.56 + 0.9) : 1.77 + 0.15 * Math.sin(x * 0.56)),
+          half = [0.085, 0.06];
+        for (const k of [0, 1]) {
+          K.ink(k ? 'art2' : 'art1');
+          for (let i = 0; i < NW; i++) {
+            const x0 = -8.7 + (17.4 * i) / NW,
+              x1 = -8.7 + (17.4 * (i + 1)) / NW,
+              off = 0.007 + k * 0.002;
+            K.quad(
+              [x0, wave(x0, k) - half[k], off],
+              [x1, wave(x1, k) - half[k], off],
+              [x1, wave(x1, k) + half[k], off],
+              [x0, wave(x0, k) + half[k], off]
+            );
+          }
+        }
+        K.ink('art3');
+        for (const e of [-1, 1])
+          for (const [x, w] of [
+            [6.2, 0.5],
+            [7.0, 0.22],
+          ]) {
+            const a = e * x - w / 2,
+              lean = e * 0.5;
+            K.poly(
+              [
+                [a, Y.b1],
+                [a + w, Y.b1],
+                [a + w + lean, Y.w1],
+                [a + lean, Y.w1],
+              ],
+              0.007
+            );
+          }
         for (const w of o.win(s)) {
           const a = w.x - w.w / 2,
             c = w.x + w.w / 2,
             y0 = w.y0 ?? 2.32,
             y1 = w.y1 ?? 2.94;
           K.pane(a, y0, c, y1, { mode: w.mode, r: 0.05, frame: GASKET, fw: 0.03, off: 0.013, tint: w.tint });
-          // the bars across an open window
+          // an open window: a visor against the rain over it, now and then its louvred shutter half down, the bars
           if (w.bars) {
+            K.ink('body*0.8').slab(a - 0.05, c + 0.05, y1 + 0.04, y1 + 0.075, 0, 0.075);
+            if (K.rnd() < 0.36)
+              K.ribs('body*0.9', 0.055, RIB.y, 1).rect(a, y0 + (y1 - y0) * (0.4 + 0.2 * K.rnd()), c, y1, 0.024);
             K.ink(0x3a3c3e, KIND.metal);
             for (let k = 1; k <= 3; k++)
               K.rect(a, y0 + ((y1 - y0) * k) / 4 - 0.012, c, y0 + ((y1 - y0) * k) / 4 + 0.012, 0.03);
@@ -85,7 +140,7 @@
           }
         }
         if (o.side) o.side(K, s, doors);
-        K.ink('band').greek(-0.9, 1.62, 1.8, 0.24, 1, 0.012);
+        K.ink('band').greek(-0.9, 2.0, 1.2, 0.07, 1, 0.012);
       });
     for (const s of [-1, 1]) {
       if (s < 0 && o.tail)
@@ -147,12 +202,13 @@
       },
     };
   }
-  /* a row of round vents along the roof */
+  /* two rows of ventilators, one along each edge of the roof */
   const vents = (K, ring, n) => {
     K.ink('roof*0.8');
+    const y = ring.roofY(0.8);
     for (let k = 0; k < n; k++) {
       const x = (k - (n - 1) / 2) * (17 / n);
-      K.cyl([x, Y.top - 0.04, 0], [x, Y.top + 0.13, 0], 0.2, 0.14, 8, true);
+      K.sym(() => K.cyl([x, y - 0.05, 0.8], [x, y + 0.13, 0.8], 0.17, 0.12, 7, true));
     }
   };
   const lav = x => ({ x, w: 0.46, y0: 2.6, mode: GLASS.frosted });
