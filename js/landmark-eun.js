@@ -912,95 +912,250 @@
     },
   });
 
-  /* Edinburgh Castle: the Castle Rock about 62 m over the gardens under it, cliffs to the north, west and south,
-     the esplanade's slope to the east; on it the Half Moon Battery, the palace with its tower, the war memorial,
-     the great block of the New Barracks to the west */
+  /* Edinburgh Castle on the Castle Rock, as Princes Street sees it from the north: a crag of dark dolerite, its top
+     (the middle ward) 60 m and the upper ward 71 m over the gardens under it, about 245 m by 115 on top — broken
+     cliffs to the north, west and south, and to the east (here −x) the tail of the ridge falling away under the
+     esplanade (48 m up, 44 m wide). On it: the Half Moon Battery's round wall (40 m across) at the east front, the
+     palace with its tower and flag behind it, the Great Hall, the war memorial with its apse on the summit, St
+     Margaret's chapel, the Argyle Tower over the gate, the curtain wall along the rock's edge, the governor's
+     house, the great block of the New Barracks (58 m long) and the hospital to the west; at the esplanade's end
+     the white, red-roofed flats of Ramsay Garden and the first tenements of the Old Town */
   LMK.def('edinburgh', {
     city: 'Edinburgh|GB',
     title: 'Edinburgh Castle on its rock',
-    h: 90,
-    w: 400,
+    h: 103,
+    w: 436,
     build: K => {
-      const RK = 0x66655a,
+      const ROCK = [0x45453f, 0x4f4e47, 0x3b3b37, 0x57554c],
+        SCREE = 0x5b5749,
+        GRASS = [0x4f6d3a, 0x476334, 0x587840],
+        PAVE = 0x7b796e,
         ST = [0x8f8876, 1.1, RIB.y, 0.3],
         SL = 0x4d5358,
-        Y = 60;
-      LMK.hill(
-        K,
-        0,
-        0,
-        186,
-        104,
-        [
-          [1, 0],
-          [0.86, 14],
-          [0.72, 30],
-          [0.64, 35],
-        ],
-        0x5d7f48,
-        { n: 16, rough: 0.07 }
-      );
-      LMK.hill(
-        K,
-        -4,
-        0,
-        126,
-        72,
-        [
-          [1, 20],
-          [0.95, 38],
-          [0.88, 51],
-          [0.81, 59],
-          [0.78, 62],
-          [0.76, 62.1],
-        ],
-        RK,
-        { n: 16, rough: 0.1, seed: 3, crease: 20 }
-      );
-      K.ink(0x6f705e).plate(
-        [
-          [-178, 0.3],
-          [-92, 0.3],
-          [-92, 56],
-          [-178, 30],
-        ],
-        -15,
-        15
-      );
-      // the wall round the rock's edge
-      const wp = Array.from({ length: 15 }, (_, i) => {
-        const a = (i / 14) * TAU;
-        return [-4 + 90 * Math.cos(a), 50 * Math.sin(a)];
-      });
-      for (let i = 0; i < 14; i++) {
-        const [ax, az] = wp[i],
-          [bx, bz] = wp[i + 1],
-          L = Math.hypot(bx - ax, bz - az);
-        K.at([(ax + bx) / 2, 0, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax)], () =>
-          ink(K, ST).slab(-L / 2 - 0.6, L / 2 + 0.6, 54, 66.5, -1.2, 1.2)
+        WH = 0xd9d0bd,
+        TEN = [0x7d776a, 1.1, RIB.y, 0.3],
+        RED = 0x9a4b38,
+        OX = 54.2, // the crag's middle in the model: the tail is long
+        M = 60, // the middle ward, the rock's top
+        U = 71, // the upper ward, on a crag of its own
+        T = 48, // the esplanade
+        N = 80, // points round the crag
+        E = 0.8, // how square its plan is (1: an ellipse)
+        hs = (a, b) => {
+          const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+          return s - Math.floor(s);
+        },
+        ss = (a, b, x) => {
+          const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        },
+        // the rock's top, falling 7 m to its west end
+        top = x => M - 7 * ss(30, 120, x),
+        // a point of the plan at angle a (0: west, +x; π / 2: north, the camera): half-axes west, east, north, south
+        plan = (a, aw, ae, an, az) => {
+          const c = Math.cos(a),
+            s = Math.sin(a);
+          return [(c < 0 ? -ae : aw) * Math.abs(c) ** E, (s < 0 ? -az : an) * Math.abs(s) ** E];
+        },
+        // buttresses and gullies down the cliffs: how far a column of the rock stands out (−: in)
+        GULLY = [7, 13, 24, 31, 55, 66],
+        butt = j => 0.5 * Math.sin(j * 1.9 + 0.4) + 0.3 * Math.sin(j * 0.71 + 2.1) + 0.6 * (hs(j, 7) - 0.5) - (GULLY.includes(j) ? 0.9 : 0),
+        block = (b, y0, y1, rh, o = {}) => {
+          B.walls(K, b, y0, y1, o.wall ?? ST);
+          B.roof(K, b, y1, P.gable(rh), o.roof ?? SL, { gable: !o.hip, wall: o.wall ?? ST, ov: 0.3, ovg: 0.1, ridge: o.ridge });
+          if (o.rows) wins(K, b, o.sides ?? 'f', o.wy, o.wy + o.rows * (o.sh ?? 3.6), o.rows, o.cols, o.ww ?? 1.3, o.wh ?? 2.2, { in: 1.5, side: o.side ?? 2, arch: o.arch });
+        };
+      K.at([OX, 0, 0], () => {
+        // the crag, ring over ring: its foot, the top of the grass under the cliffs (tongues of it run up the
+        // gullies), the lower cliff, a ledge's back, two rings of the upper cliff, the rim, and the top inward
+        const rock = [[], [], [], [], [], [], [], [], []];
+        for (let j = 0; j < N; j++) {
+          const a = (j / N) * TAU,
+            b = butt(j),
+            at = (aw, ae, an, az, f) => plan(a, aw, ae, an, az).map(v => v * f),
+            out = (i, amp) => 1 + amp * (b + 0.8 * (hs(j, 30 + i) - 0.5)),
+            p0 = at(160, 160, 93, 82, 1 + 0.07 * (hs(j, 1) - 0.5)),
+            p1 = at(139, 134, 71, 68, out(1, 0.035)),
+            p2 = at(133, 126, 66, 64, out(2, 0.05)),
+            p4 = at(129.5, 122, 62.5, 61, out(4, 0.045)),
+            p5 = at(127, 119.5, 60, 59, out(5, 0.04)),
+            p6 = at(125, 118, 58, 57, Math.max(0.965, 1 + 0.03 * b)),
+            p7 = at(125, 118, 58, 57, 0.55),
+            p8 = at(125, 118, 58, 57, 0.03),
+            d = (1 + 5 * hs(j, 4) ** 2) / Math.hypot(p2[0], p2[1]),
+            p3 = [p2[0] * (1 - d), p2[1] * (1 - d)],
+            yr = top(p6[0]) + 3 * (hs(j, 8) - 0.5) + 1.2 * Math.sin(j * 0.9),
+            y1 = 8 + 8 * Math.max(0, Math.sin(a)) + 9 * (0.6 * (0.5 + 0.5 * Math.sin(j * 0.6 + 1.3)) + 0.4 * hs(j, 2)) - 4 * Math.min(0, b),
+            D = yr - y1,
+            y2 = y1 + D * (0.3 + 0.24 * (hs(j, 3) - 0.5)),
+            y3 = y2 + 1 + 2.5 * hs(j, 5),
+            y4 = Math.max(y3 + 2, y1 + D * (0.62 + 0.16 * (hs(j, 6) - 0.5))),
+            y5 = Math.max(y4 + 2, y1 + D * (0.84 + 0.08 * (hs(j, 9) - 0.5)));
+          [
+            [p0, 0],
+            [p1, y1],
+            [p2, y2],
+            [p3, y3],
+            [p4, y4],
+            [p5, y5],
+            [p6, Math.max(yr, y5 + 1.5)],
+            [p7, top(p7[0])],
+            [p8, top(p8[0])],
+          ].forEach(([p, y], i) => rock[i].push([p[0], y, p[1]]));
+        }
+        // a face's normal: grass holds where it lies gently; the cliffs are fluted upright (ribs along the face)
+        const normal = (i, j) => {
+          const a = rock[i][j],
+            b = rock[i + 1][j],
+            c = rock[i + 1][(j + 1) % N],
+            d = rock[i][(j + 1) % N],
+            u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+            v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]],
+            n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+            l = Math.hypot(n[0], n[1], n[2]) || 1;
+          return n.map(q => Math.abs(q) / l);
+        };
+        K.loft(
+          rock.map(pts => ({ pts })),
+          {
+            caps: 'front',
+            crease: 1,
+            cell: (i, j) => {
+              const k = hs(i * 9 + 1, j);
+              if (i >= 6) return void K.ink(rock[6][j][0] > 60 ? 0x6b7658 : PAVE);
+              const n = normal(i, j);
+              if (n[1] > 0.62) K.ink(GRASS[(k * 3) | 0]);
+              else if (n[1] > 0.5) K.ink(SCREE);
+              else if (hs(j, i + 70) < 0.3) K.ink(ROCK[(k * 4) | 0]);
+              else K.ribs(ROCK[(k * 4) | 0], 5 + 8 * hs(j, i + 50), n[0] > n[2] ? RIB.z : RIB.x, 0.3);
+            },
+          }
         );
-      }
-      const block = (b, y1, rh, o = {}) => {
-        B.walls(K, b, 54, y1, ST);
-        B.roof(K, b, y1, P.gable(rh), SL, { gable: !o.hip, wall: ST, ov: 0.3, ovg: 0.1, ridge: o.ridge });
-        if (o.cols) wins(K, b, o.sides ?? 'f', Y + 2.5, y1 - 0.4, o.rows, o.cols, 1.3, 2.2, { in: 1.5, side: o.side ?? 2 });
-      };
-      // the Half Moon Battery and the gatehouse under it
-      LMK.drum(K, -74, 16, 50, 17, 25, 14, ST);
-      block([-108, -94, 6, 18], 66, 4, { ridge: 'z', rows: 2, cols: 2, sides: 'fl' });
-      // the palace and its tower, the great hall behind, the war memorial along the north side of the square
-      block([-62, -48, -30, 6], 80, 5, { ridge: 'z', rows: 4, cols: 2, sides: 'fl', side: 7 });
-      LMK.drum(K, -64, -8, 54, 3.6, 33, 8, ST);
-      K.ink(0xd8d6d0).cyl([-64, 87, -8], [-64, 90, -8], 0.14, 0.1, 4);
-      K.ink(0x1f3c8a).slab(-63.86, -61, 88.3, 89.9, -8.08, -7.92);
-      block([-44, -10, -38, -26], 76, 6, { rows: 2, cols: 6, sides: 'f' });
-      block([-42, -6, 2, 16], 78, 6, { rows: 2, cols: 7, sides: 'f' });
-      mass(K, box(-24, 17.5, 12, 5), 54, 82, ST[0]);
-      // the governor's house, the New Barracks, the hospital
-      block([8, 26, 14, 25], 70, 4.5, { rows: 3, cols: 5, sides: 'f' });
-      block([32, 86, -14, 2], 82, 5, { hip: 1, rows: 5, cols: 15, sides: 'fr', side: 4 });
-      block([44, 72, 18, 30], 71, 4.5, { rows: 3, cols: 8, sides: 'fr', side: 3 });
-      block([-22, -10, 30, 37], 66, 3, { rows: 1, cols: 3, sides: 'f' });
+        // the tail: the ridge under the esplanade, falling away east; [x, its top, the top's half-width, its foot
+        // to the south and to the north]
+        K.loft(
+          [
+            [-100, T, 22, 70, 92],
+            [-135, T, 22, 63, 86],
+            [-192, T, 22, 56, 76],
+            [-232, T - 6, 15, 50, 64],
+            [-262, 16, 9, 30, 40],
+            [-272, 1, 4, 10, 13],
+          ].map(([x, t, w, zs, zn]) => ({
+            pts: [
+              [x, 0, -zs],
+              [x, t * 0.55, -(w + 0.3 * (zs - w))],
+              [x, t, -w],
+              [x, t, w],
+              [x, t * 0.55, w + 0.3 * (zn - w)],
+              [x, 0, zn],
+            ],
+          })),
+          {
+            caps: 'both',
+            crease: 1,
+            cell: (i, j) => void K.ink(j === 2 ? (i < 2 ? 0x8c8a80 : PAVE) : j === 1 || j === 3 ? GRASS[1] : GRASS[(i * 2) % 3]),
+          }
+        );
+        // the esplanade's parapets
+        for (const s of [-1, 1]) ink(K, ST).slab(-192, -122, T - 2, T + 1.6, s > 0 ? 21.2 : -22.2, s > 0 ? 22.2 : -21.2);
+        // the upper ward's own crag: rock, then masonry up to a parapet round the court
+        const UP = [
+            [-2, -18],
+            [-6, 6],
+            [-14, 22],
+            [-30, 28],
+            [-56, 24],
+            [-76, 18],
+            [-94, 10],
+            [-103, -6],
+            [-98, -28],
+            [-80, -40],
+            [-40, -44],
+            [-8, -38],
+          ],
+          up = (f, y, r = 0) => ({
+            pts: UP.map(([x, z], i) => {
+              const g = f + r * (hs(i, 11) - 0.5);
+              return [-55 + (x + 55) * g, y, -8 + (z + 8) * g];
+            }),
+          });
+        K.loft([up(1.09, M - 4, 0.04), up(1.035, U - 5.5, 0.03), up(1, U + 1.4), up(0.965, U + 1.4), up(0.965, U)], {
+          crease: 1,
+          cell: (i, j) => void (i ? ink(K, ST) : K.ribs(ROCK[(hs(j, 12) * 4) | 0], 7, j > 2 && j < 7 ? RIB.x : RIB.z, 0.3)),
+        });
+        K.ink(PAVE).cap(up(0.965, U).pts, [0, 1, 0]);
+        // the curtain wall along the rock's edge, from the gate round by the north, the west and the south
+        const wall = [];
+        for (let j = -32; j <= 32; j += 2) {
+          const o = plan((j / N) * TAU, 125, 118, 58, 57),
+            yt = top(o[0]) + 3.4;
+          wall.push({
+            pts: [
+              [o[0] * 0.945, yt - 8, o[1] * 0.945],
+              [o[0] * 0.945, yt, o[1] * 0.945],
+              [o[0] * 0.925, yt, o[1] * 0.925],
+              [o[0] * 0.925, yt - 8, o[1] * 0.925],
+            ],
+          });
+        }
+        ink(K, ST).loft(wall, { caps: 'both', crease: 1 });
+        // the Half Moon Battery: a round wall from the esplanade's level up, guns' openings round its top
+        LMK.drum(K, -104, -6, T - 2.5, 20, U + 4.4 - T, 18, ST);
+        for (let k = 3; k <= 9; k++)
+          K.at([-104, 0, -6, Math.PI / 2 - (k * TAU) / 18], () => K.ink(SHADE).rect(-1.3, U - 0.2, 1.3, U + 1.9, 20 * Math.cos(Math.PI / 18) + 0.15));
+        // the gatehouse across the head of the esplanade
+        const gb = [-141, -131, -9, 9];
+        ink(K, ST).slab(-137, -134.5, T - 2, T + 5, -22, 22);
+        B.walls(K, gb, T - 2, T + 10.5, ST);
+        B.parapet(K, gb, T + 10.5, 1.2, ST);
+        B.face(K, gb, 'l', () => hole(K, 0, T + 0.1, 4, 6.5, 'round', 0.2));
+        // the palace along the east side of the square, its tower with the flag; the Great Hall on the south side,
+        // the west side's block
+        block([-94, -78, -40, -10], M - 2, U + 15, 5.5, { ridge: 'z', rows: 3, cols: 2, sides: 'fl', side: 6, wy: U + 2 });
+        const tb = box(-80, -26, 8, 8);
+        B.walls(K, tb, U - 2, U + 24, ST);
+        B.parapet(K, tb, U + 24, 1.3, ST);
+        B.merlons(K, tb, U + 25.3, ST, { w: 1, h: 0.9 });
+        wins(K, tb, 'f', U + 17, U + 23, 1, 1, 1.4, 2.6);
+        LMK.drum(K, -76.3, -22.3, U + 17, 1.7, 10, 8, ST);
+        LMK.cone(K, -76.3, -22.3, U + 27, 2.1, 3.4, 8, SL);
+        K.ink(0xd8d6d0).cyl([-80, U + 24, -26], [-80, U + 32, -26], 0.22, 0.16, 5);
+        K.ink(0x1f4fa0).slab(-79.8, -75.8, U + 29.4, U + 31.8, -26.15, -25.85);
+        block([-74, -40, -46, -34], M - 2, U + 11, 6.5, { rows: 1, cols: 5, wy: U + 2, sh: 6, wh: 4.2, ww: 1.5 });
+        block([-38, -26, -38, -12], U - 2, U + 11, 4.5, { ridge: 'z', rows: 3, cols: 2, sides: 'fr', side: 5, wy: U + 0.6 });
+        // the war memorial on the summit, its apse toward the north; St Margaret's chapel
+        block([-70, -28, -6, 8], U - 2, U + 12, 6, { rows: 1, cols: 6, wy: U + 2, sh: 8, wh: 5.5, ww: 1.5, arch: 'round' });
+        LMK.drum(K, -49, 8, U - 2, 7.5, 15, 8, ST);
+        LMK.cone(K, -49, 8, U + 13, 8, 4.6, 8, SL);
+        block([-28, -18, 12, 19], U - 2, U + 3.5, 3, { rows: 1, cols: 2, wy: U + 0.8, sh: 3, wh: 1.6, ww: 0.9, arch: 'round' });
+        // the Argyle Tower over the gate at the head of the road up
+        const ab = [-96, -84, 24, 36];
+        B.walls(K, ab, M - 2, M + 22, ST);
+        B.parapet(K, ab, M + 22, 1.2, ST);
+        B.merlons(K, ab, M + 23.2, ST, { w: 1.1, h: 0.9 });
+        LMK.pyramid(K, -90, 30, M + 22.3, 9, 4.2, SL);
+        wins(K, ab, 'f', M + 5, M + 19, 2, 1, 1.4, 2.6);
+        B.face(K, ab, 'l', () => hole(K, 0, M + 0.4, 4, 6, 'round', 0.2));
+        // the middle ward: the cart shed behind the north batteries, the governor's house and its wings
+        block([-4, 34, 36, 46], M - 3, M + 4, 3, { rows: 1, cols: 8, wy: M + 0.6 });
+        block([36, 56, -2, 10], M - 3, M + 11, 4.5, { rows: 3, cols: 5, wy: M + 1 });
+        for (const x of [32, 60]) block(box(x, 4.5, 8, 9), M - 3, M + 6.5, 3, { rows: 2, cols: 2, wy: M + 0.4, sh: 3.1, wh: 1.9 });
+        // the New Barracks over the western cliff, the storehouses, the hospital's two blocks
+        block([46, 104, -38, -20], M - 16, M + 20, 5, { hip: 1, rows: 5, cols: 14, sides: 'fr', side: 3, wy: M + 1 });
+        block([62, 100, -12, 0], M - 8, M + 4, 3.5, { rows: 2, cols: 8, wy: M - 2.4, sh: 3.2, wh: 2 });
+        block([70, 104, 16, 28], M - 10, M + 6, 4, { rows: 3, cols: 8, sides: 'fr', wy: M - 3.5, sh: 3.2, wh: 2 });
+        block([108, 118, -6, 22], M - 12, M + 4, 4, { ridge: 'z', rows: 3, cols: 2, sides: 'fr', side: 6, wy: M - 5, sh: 3, wh: 1.9 });
+        // Ramsay Garden at the esplanade's end: white walls, red roofs, a turret
+        block([-226, -210, 6, 20], 30, 56, 4.5, { wall: WH, roof: RED, rows: 3, cols: 4, sides: 'fr', wy: 44, sh: 3.4 });
+        block([-208, -197, 10, 22], 30, 58, 4.5, { wall: WH, roof: RED, ridge: 'z', rows: 3, cols: 3, wy: 47.5, sh: 3.3 });
+        block([-242, -229, 4, 16], 24, 49, 4.5, { wall: WH, roof: RED, rows: 3, cols: 3, sides: 'fl', wy: 38, sh: 3.4 });
+        LMK.drum(K, -209.5, 21, 30, 2.4, 26, 8, WH);
+        LMK.cone(K, -209.5, 21, 56, 3, 5, 8, RED);
+        // the first tenements of the Old Town down the ridge
+        block([-250, -236, -10, 2], 26, 50, 4, { wall: TEN, rows: 4, cols: 3, wy: 35.5, sh: 3.4 });
+        block([-266, -252, -6, 8], 8, 40, 4, { wall: TEN, ridge: 'z', rows: 4, cols: 3, wy: 25, sh: 3.4 });
+      });
     },
   });
   /* the Royal Liver Building, Liverpool: 98.2 m to the tops of the Liver Birds; a block of grey granite about 54 m
@@ -1787,49 +1942,104 @@
     },
   });
 
-  /* the Erasmus Bridge, Rotterdam: 802 m; the pale blue pylon 139 m, kinked half-way up and leaning back from the
-     main span of 284 m, sixteen pairs of stays to it and the back stays to the short span behind; a bascule span
-     of 89 m beyond that; the deck 12.5 m clear of the river */
+  /* the Erasmus Bridge, Rotterdam ("the Swan"; 802 m in all — here the 530 m about its pylon): one pale blue steel
+     pylon 139 m high — two legs astride the deck that lean back from the main span and meet, one trunk on to the
+     kink at about 84 m, and from there an upright mast that tapers to a point —, a long level box behind its foot;
+     16 pairs of stays from the mast to the main span of 284 m, two sets of four back stays from under the mast's
+     head down to the end of that box; behind it the bascule span of 89 m; the deck 33.8 m wide, 12.5 m clear */
   LMK.def('rotterdam', {
     city: 'Rotterdam|NL',
     title: 'the Erasmus Bridge',
     h: 139,
-    w: 802,
+    w: 530,
     build: K => {
-      const BL = 0xa9c6da,
+      const BL = 0xc3d6e5,
+        DECK = [0xb7cbdb, 4.9, RIB.x, 0.35],
         CON = 0xb3b1a9,
-        CAB = 0xdfe4e8,
-        DY = 16.5,
-        px = -75,
-        knee = [-88, 72, 0],
-        top = [-116, 138.2, 0],
-        mast = u => [knee[0] + (top[0] - knee[0]) * u, knee[1] + (top[1] - knee[1]) * u, 0];
-      K.ink(BL).slab(-401, 401, DY - 2.6, DY, -16.5, 16.5);
-      K.ink(0x5c6064).slab(-401, 401, DY, DY + 0.3, -13, 13);
-      for (const x of [-399, -350, -300, 258, 306, 354, 399]) mass(K, box(x, 0, 4, 26), 0, DY - 2.6, CON);
-      for (const x of [-239, -150, 209]) mass(K, box(x, 0, 10, 36), 0, DY - 2.6, CON, { t: [1, 2] });
-      mass(K, box(px, 0, 18, 48), 0, 6, CON);
-      // the pylon: two legs up to the kink, one mast from it
+        DY = 16.6, // the deck's top
+        P = -64, // the pylon's foot; the main span runs toward +x
+        L = 265, // half of what is modelled
+        // the pylon from the side: [height, its front edge, its back edge (from the foot), its half-width]
+        PROF = [
+          [10, 7.2, -2.8, 0],
+          [60, -11.6, -20, 3.6],
+          [84, -20.5, -28.3, 3],
+          [117, -23.4, -28.3, 1.8],
+          [139, -25.2, -26.4, 0.6],
+        ],
+        at = y => {
+          const i = Math.max(1, PROF.findIndex(p => p[0] >= y)),
+            a = PROF[i - 1],
+            b = PROF[i],
+            u = (y - a[0]) / (b[0] - a[0]);
+          return [1, 2, 3].map(k => a[k] + (b[k] - a[k]) * u);
+        },
+        ring = (y, z0, z1) => {
+          const [xf, xb] = at(y);
+          return {
+            pts: [
+              [P + xf, y, z0],
+              [P + xf, y, z1],
+              [P + xb, y, z1],
+              [P + xb, y, z0],
+            ],
+          };
+        };
+      // the piers: under the pylon, the bascule's, the far ends of the bascule and of the main span, the model's ends
+      mass(K, box(P + 2, 0, 22, 46), 0, 10.9, CON, { t: [2, 3] });
+      mass(K, box(P - 93, 0, 14, 44), 0, 13.1, CON, { t: [1, 2] });
+      mass(K, box(P - 181, 0, 8, 38), 0, 14.6, CON, { t: [1, 2] });
+      mass(K, box(P + 284, 0, 7, 30), 0, DY - 2, CON, { t: [1, 3] });
+      for (const x of [-L + 3, L - 3]) mass(K, box(x, 0, 5, 30), 0, DY - 2, CON, { t: [0.6, 3] });
+      // the level box behind the pylon's foot; the main span and the approach beyond it; the bascule's leaf and
+      // the approach behind it; the roadway over them all
+      K.ink(BL).plate(
+        [
+          [P - 90, 12.4],
+          [P + 9, 10.6],
+          [P + 9, DY],
+          [P - 90, DY],
+        ],
+        -17,
+        17
+      );
+      ink(K, DECK).slab(P + 9.3, L, DY - 2.3, DY, -16.9, 16.9);
+      K.ink(0xa3bace).plate(
+        [
+          [P - 179, 14.2],
+          [P - 90.6, 12.7],
+          [P - 90.6, DY],
+          [P - 179, DY],
+        ],
+        -16,
+        16
+      );
+      ink(K, DECK).slab(-L, P - 179.6, DY - 2.3, DY, -16.9, 16.9);
+      K.ink(0x5c6064).slab(-L, L, DY, DY + 0.3, -13.2, 13.2);
+      // the pylon: two legs up to where they meet, the trunk on to the kink, the upright mast
+      K.ink(BL);
       for (const s of [-1, 1])
-        LMK.sweep(
-          K,
-          [
-            [px, 5.6, s * 19],
-            [knee[0], knee[1], s * 1.6],
-          ],
-          u => 3.6 - 0.8 * u,
-          BL,
-          4,
-          { facet: true, turn: Math.PI / 4 }
-        );
-      LMK.sweep(K, [mast(-0.06), mast(0.5), top], u => 3.9 - 2.3 * u, BL, 4, { facet: true, turn: Math.PI / 4 });
-      K.ink(CAB);
+        K.loft([ring(10, s > 0 ? 13 : -18.5, s > 0 ? 18.5 : -13), ring(60, s > 0 ? 0 : -3.6, s > 0 ? 3.6 : 0)], { crease: 1 });
+      K.loft(
+        [60, 84, 117, 139].map(y => ring(y, -at(y)[2], at(y)[2])),
+        { caps: 'front', crease: 1 }
+      );
       for (const s of [-1, 1]) {
-        for (let i = 0; i < 16; i++) K.cyl(mast(0.2 + (0.78 * i) / 15), [px + 28 + (i / 15) * 232, DY, s * 14], 0.35, 0.35, 3, false);
-        for (let j = 0; j < 4; j++) K.cyl(mast(0.88 + 0.035 * j), [-152 + j * 3, DY, s * (7 + j * 1.5)], 0.5, 0.5, 3, false);
+        // the stays to the main span, the highest to the farthest
+        K.ink(0xe2e7eb);
+        for (let i = 0; i < 16; i++) {
+          const y = 88 + (i * 46) / 15,
+            [xf, , hw] = at(y);
+          K.cyl([P + xf - 0.8, y, s * hw * 0.5], [P + 36 + (i * 236) / 15, DY - 0.3, s * 14.6], 0.32, 0.32, 5, false);
+        }
+        // the back stays
+        K.ink(0x8d979f);
+        for (let j = 0; j < 4; j++) K.cyl([P - 27.4, 111 + j * 3, s], [P - 88 + j * 2.6, DY - 0.3, s * 9], 0.45, 0.45, 6, false);
       }
-      // the bascule span's house
-      B.walls(K, box(-239, 21, 7, 6), 0, DY + 6, 0x8fa9ba);
+      // the bridge keeper's cabin by the bascule
+      mass(K, box(P - 93, 23.5, 4, 4), 0, DY + 1, CON);
+      mass(K, box(P - 93, 23.5, 8, 7), DY + 1, DY + 5.5, 0x9fb4c4);
+      wins(K, box(P - 93, 23.5, 8, 7), 'flr', DY + 2.2, DY + 5, 1, 3, 1.8, 2, { side: 2 });
     },
   });
 })();

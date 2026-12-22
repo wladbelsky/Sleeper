@@ -22,6 +22,7 @@ const LMK = (() => {
     BUDGET = 4000, // triangles a landmark, unless it says more
     ink = (K, c) => (Array.isArray(c) ? K.ribs(...c) : K.ink(c));
 
+  let sunk = 0;
   function def(slug, o) {
     const name = 'landmark-' + slug;
     INFRA.def(name, {
@@ -34,8 +35,10 @@ const LMK = (() => {
       len: o.w,
       h: o.h,
       build: K => {
+        sunk = 0;
         o.build(K);
-        return { len: o.w };
+        // (`under`: how far a hill's skirt goes into the ground — see `hill`)
+        return sunk ? { len: o.w, under: sunk } : { len: o.w };
       },
     });
     for (const c of [].concat(o.city || [])) LANDMARKS.BY[c] = name;
@@ -161,15 +164,23 @@ const LMK = (() => {
   }
   /* a hill or a rock a landmark stands on: rings of an ellipse rx × rz about (cx, cz), `prof` [[k, y], …] from its
      foot (k = 1, y = 0) to its top (the last ring is closed: a flat top is two rings at one height), a little
-     uneven (o.rough 0…0.3), n sides */
+     uneven (o.rough 0…0.3), n sides. A big one (SKIRT.from metres across and more) whose foot is on the ground goes
+     on into it — a twentieth of its half-width, SKIRT.max at the most: the land under a hill of a kilometre is not
+     level, and a foot laid flat on it would hang in the air at one side (seen in the wallpaper: Table Mountain) */
+  const SKIRT = { from: 100, k: 0.05, max: 60 };
   function hill(K, cx, cz, rx, rz, prof, col, o = {}) {
     const n = o.n ?? 14,
-      rough = o.rough ?? 0.12;
+      rough = o.rough ?? 0.12,
+      R = Math.max(rx, rz),
+      s = R >= SKIRT.from && Math.abs(prof[0][1]) < 0.01 ? Math.min(SKIRT.max, Math.round(R * SKIRT.k)) : 0;
+    sunk = Math.max(sunk, s);
     ink(K, col);
     return K.loft(
-      prof.map(([k, y], i) => ({
+      (s ? [[prof[0][0], -s], ...prof] : prof).map(([k, y], q) => ({
         pts: Array.from({ length: n }, (_, j) => {
-          const a = (j / n) * TAU,
+          // (the skirt's ring is the foot's, straight down)
+          const i = s ? Math.max(0, q - 1) : q,
+            a = (j / n) * TAU,
             u = 1 + rough * Math.sin(j * 2.4 + i * 1.3 + (o.seed ?? 0));
           return [cx + rx * k * u * Math.cos(a), y, cz + rz * k * u * Math.sin(a)];
         }),

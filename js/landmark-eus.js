@@ -571,70 +571,101 @@
   });
 
   /* the City of Arts and Sciences, Valencia, along the old river bed: the opera house (Palau de les Arts: 230 m
-     long, 75 m high, a white shell under a plume that springs from one end and hangs free over the other), the
-     Hemisfèric (an eye 110 m long and 26 m high, glazed down its sides) and the science museum (220 m by 80 m and
-     41 m high, a row of white ribs leaning over a glass front) */
+     long, 75 m high, a white helmet under a plume that springs from one end and arches over the whole of it), the
+     Hemisfèric (an eye 100 m long and 26 m high: a white lid over glazed sides, the ball of its dome in the middle)
+     and the science museum (41 m high; really 220 m long: 140 m of it here), a row of white ribs leaning over a
+     glass front, their points over the roof. The three stand in shallow pools — here closer together than they
+     really do (their true row is 750 m long), so that each can be told */
   LMK.def('valencia', {
     city: 'Valencia|ES',
     title: 'the City of Arts and Sciences',
     h: 75,
-    w: 751,
-    budget: 8000,
+    w: 430,
     build: K => {
-      const WH = 0xf2f1eb, SH = 0xd8d7d1, GL = 0x27405a, PX = -260, HX = 30, MX = 265, N = 10;
-      /* half an ellipse over the ground at x: from its edge toward the camera over the top to the far edge */
-      const arc = (x, hw, h, z0 = 0) => Array.from({ length: N + 1 }, (_, j) => [x, h * Math.sin((j / N) * Math.PI), z0 + hw * Math.cos((j / N) * Math.PI)]);
-      const shell = (st, x0, glazed) => K.loft(st.map(([x, hw, h]) => ({ pts: arc(x0 + x, hw, h) })), { caps: 'both', crease: 40, cell: (i, j) => (j === N ? false : glazed(i, j) ? K.glass(GLASS.room, 0, GL) : K.ink(WH)) });
-      // the opera house: its terraces, the shell with a glazed band along its side, the plume
-      mass(K, box(PX, 0, 196, 86), 0, 6, SH); K.ink(0x4a5560).rect(PX - 96, 2, PX + 96, 4.4, 43.2);
-      shell([[-101, 5, 7], [-88, 19, 27], [-62, 31, 48], [-32, 37, 60], [0, 39, 65], [30, 37, 63], [60, 30, 52], [86, 18, 33], [101, 5, 9]], PX, (i, j) => i > 0 && i < 7 && (j === 1 || j === 2));
-      K.ink(WH); LMK.sweep(K, LMK.path(18, u => [PX - 113 + 226 * u, 3 + 69.6 * Math.sin(Math.PI * 0.86 * u ** 0.82), 0]), u => 4.2 - 2.9 * u, null, 4, { turn: Math.PI / 4 });
-      for (const s of [-1, 1]) LMK.sweep(K, LMK.path(8, u => [PX + s * (30 + 68 * u), 5 + 50 * Math.sin((Math.PI / 2) * (1 - u)) ** 0.8, 40 - 6 * (1 - u)]), 1.3, WH, 4);
-      // the Hemisfèric: the lid white, its sides glass between ribs
-      const hs = [-55, -45, -31, -16, 0, 16, 31, 45, 55].map(x => { const k = 1 - (x / 55) ** 2; return [x, 0.6 + 27 * k, 0.5 + 25.5 * k ** 0.8]; });
-      shell(hs, HX, (i, j) => j < 3);
-      for (const [x, hw, h] of hs.slice(1, -1)) LMK.sweep(K, arc(HX + x, hw + 0.4, h + 0.4).slice(0, 5).map(p => [p[0], Math.max(p[1], 0.6), p[2]]), 0.45, WH, 3);
-      mass(K, box(HX, 0, 124, 66), 0, 1.2, SH);
-      // the science museum: bay by bay a glass front under leaning ribs that end in points over the roof
-      const mp = [[-40, 0], [40, 0], [40, 13], [27, 40], [6, 31], [-28, 35]];
-      for (let i = 0; i < 20; i++) alongX(K, mp, MX - 110 + i * 11, MX - 99 + i * 11, j => (j === 0 ? false : j === 2 ? K.glass(GLASS.room, 13, GL) : K.ink(j === 1 ? SH : WH)));
-      for (const s of [-1, 1]) K.ink(WH).cap(mp.map(([z, y]) => [MX + s * 110, y, z]), [s, 0, 0]);
-      for (let i = 0; i <= 20; i++) K.ink(WH).prism([[0.2, 44.5], [0.2, 48], [45.5, 25], [40.2, 25.6]], MX - 110.6 + i * 11, MX - 109.4 + i * 11);
+      const WH = 0xf4f3ee, SH = 0xdcdad2, GL = 0x2a4763, GM = 0x3f6080, PO = 0x6fb3c0, OX = -208, OL = 226, OZ = -8, HX = 62, HZ = 46, MX = 72, MZ = -20, BAYS = 14;
+      const AD = [0, 6, 11, 16, 21, 26, 32, 40, 50, 62, 76, 90, 108, 130, 155, 180], A = AD.map(d => (d * Math.PI) / 180), NA = A.length - 1;
+      /* a shell's ring at x: from its edge toward the camera over the top to the far edge (y0: its foot, out: that much proud of it) */
+      const arc = (x, z0, hw, h, y0 = 0, out = 0) => A.map(a => [x, y0 + (h + out - y0) * Math.sin(a) ** 0.85, z0 + (hw + out) * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.85]);
+      /* a white shell through stations [[x, half-width, height, foot], …]; glazed(i, j): that cell is glass */
+      const shell = (st, z0, glazed) => K.loft(st.map(([x, hw, h, y0]) => ({ pts: arc(x, z0, hw, h, y0) })), { caps: 'both', crease: 40, cell: (i, j) => (j === NA ? (st[i][3] + st[i + 1][3] > 0 ? K.ink(WH) : false) : glazed(i, j) ? K.glass(GLASS.room, 0, GL) : K.ink(WH)) });
+      // the paving and the pools
+      K.ink(SH).slab(-215, 215, 0, 0.5, -64, 86, { skip: '-y' });
+      K.ink(PO).slab(-200, -28, 0.5, 1, 44, 82, { skip: '-y' }); K.slab(-6, 132, 0.5, 1, 16, 84, { skip: '-y' }); K.slab(132, 212, 0.5, 1, 18, 52, { skip: '-y' });
+      // the opera house: its terraces, the helmet with an eye of glass down its side, its beak in the air, the plume
+      const fy = s => 5.2 + 66.6 * Math.sin(Math.PI * 0.9 * s ** 0.75);
+      const S = [0.02, 0.05, 0.09, 0.14, 0.2, 0.26, 0.32, 0.38, 0.44, 0.5, 0.56, 0.62, 0.68, 0.74, 0.79, 0.84, 0.89, 0.93, 0.965, 0.99];
+      const os = S.map(s => [OX + OL * s, 43 * Math.sin(Math.PI * s) ** 0.6, fy(s) - 2 - 7 * Math.sin(Math.PI * s), Math.max(0, (s - 0.78) * 95)]);
+      /* a terrace's white edge across the glass: along the shell at ring point ja, from s0 to s1 of its length */
+      const deck = (ja, s0, s1) => LMK.sweep(K, os.filter((_, i) => S[i] >= s0 && S[i] <= s1).map(([x, hw, h, y0]) => arc(x, OZ, hw, h, y0, 0.3)[ja]), 0.8, WH, 3);
+      mass(K, [OX - 4, OX + OL * 0.8, OZ - 48, OZ + 48], 0, 5, SH);
+      shell(os, OZ, (i, j) => ((S[i] + S[i + 1]) / 2 - 0.45) ** 2 / 0.09 + ((AD[j] + AD[j + 1]) / 2 - 19) ** 2 / 169 < 1); deck(3, 0.14, 0.76); deck(5, 0.2, 0.7);
+      K.ink(WH); LMK.sweep(K, LMK.path(24, u => [OX + OL * u, fy(u), OZ]), u => 5 - 3.8 * u, null, 4);
+      K.ink(WH).slab(OX + OL * 0.45 - 1.6, OX + OL * 0.45 + 1.6, fy(0.45) - 9.5, fy(0.45) - 1, OZ - 1.6, OZ + 1.6);
+      // the Hemisfèric: the lid white, its sides glass between ribs, the ball looking out under it
+      const hs = [-50, -44, -34, -22, -10, 0, 10, 22, 34, 44, 50].map(x => { const k = 1 - (x / 50) ** 2; return [HX + x, 1 + 24 * k ** 0.8, 1.2 + 24.8 * k ** 0.7, 0]; });
+      shell(hs, HZ, (i, j) => j < 6 && i > 0 && i < 9);
+      for (const [x, hw, h] of hs.slice(1, -1)) LMK.sweep(K, arc(x, HZ, hw, h, 0, 0.4).slice(0, 8).map(p => [p[0], Math.max(p[1], 0.8), p[2]]), 0.6, WH, 3);
+      dome(K, HX, HZ + 14, 0, 15, 15, 12, WH);
+      // the science museum: bay by bay a glass front under a white roof, and before every bay's edge a white rib that leans back from the ground to a point over the roof
+      const mp = [[-30, 0], [8, 0], [4, 15], [0, 30], [-30, 34]];
+      for (let i = 0; i < BAYS; i++) alongX(K, mp.map(([z, y]) => [MZ + z, y]), MX + i * 10, MX + 10 + i * 10, j => (j === 0 ? false : j === 1 || j === 2 ? K.glass(GLASS.room, 0, GM) : K.ink(j === 3 ? WH : SH)));
+      for (const s of [0, 1]) K.ink(WH).cap(mp.map(([z, y]) => [MX + s * BAYS * 10, y, MZ + z]), [s * 2 - 1, 0, 0]);
+      for (let i = 0; i <= BAYS; i++) { const x = MX + i * 10; K.ink(WH).loft([{ pts: [[x - 2.5, 0.2, MZ + 34], [x + 2.5, 0.2, MZ + 34], [x + 2.5, 0.2, MZ + 28], [x - 2.5, 0.2, MZ + 28]] }, { pts: [[x - 0.6, 41, MZ - 3], [x + 0.6, 41, MZ - 3], [x + 0.6, 33, MZ - 5], [x - 0.6, 33, MZ - 5]] }], { caps: 'both', crease: 1 }); }
     },
   });
 
-  /* the Guggenheim Museum, Bilbao, from the river: about 230 m from its tower by the bridge to its west end, the
-     atrium's "flower" of titanium 55 m over the water; the long gallery like a boat's hull at the left, blocks of
-     pale limestone at the right, walls of glass between */
+  /* the Guggenheim Museum, Bilbao, from the river: about 226 m from its tower beyond the bridge to its west end;
+     the atrium's "flower" of titanium 55 m over the water round a wall of glass, the long gallery (130 m, a fish's
+     body) running east under the road bridge (its deck 23 m up, a red portal over it) to the tower, a bow of
+     titanium toward the river, blocks of pale limestone at the west */
   LMK.def('bilbao', {
     city: 'Bilbao|ES',
     title: 'the Guggenheim Museum',
     h: 55,
-    w: 229,
-    budget: 6000,
-    build: K =>
-      K.at([13, 0, 0], () => {
-        const TI = 0xbfbaac, LS = 0xdccca6, FR = 0xdfe3e3, GL = 0x2b3d4a;
-        /* a twisting leaf of titanium: st [[y, dx, dz, a, b, turn], …] — rounded four-sided rings a by b about (cx + dx, cz + dz) */
-        const petal = (cx, cz, st, n = 8) =>
-          K.ink(TI, KIND.metal).loft(st.map(([y, dx, dz, a, b, rot]) => ({ pts: Array.from({ length: n }, (_, j) => { const t = (j / n) * TAU, c = Math.cos(t), s = Math.sin(t), ex = a * Math.sign(c) * Math.abs(c) ** 0.6, ez = b * Math.sign(s) * Math.abs(s) ** 0.6; return [cx + dx + ex * Math.cos(rot) - ez * Math.sin(rot), y, cz + dz + ex * Math.sin(rot) + ez * Math.cos(rot)]; }) })), { caps: 'front', crease: 35 });
-        // the long gallery: a hull lying along the river
-        K.ink(TI, KIND.metal).loft([[-112, 6, 5, 12], [-100, 5, 11, 20], [-80, 3, 14, 23], [-60, 5, 15, 21], [-40, 3, 15, 24], [-20, 6, 14, 26], [-6, 6, 12, 21]].map(([x, z, w, h]) => ({ pts: [[x, 0, z - w], [x, 0, z + w], [x, 0.5 * h, z + 1.06 * w], [x, 0.9 * h, z + 0.74 * w], [x, h, z + 0.15 * w], [x, 0.95 * h, z - 0.5 * w], [x, 0.6 * h, z - w]] })), { caps: 'both', crease: 35 });
-        // the atrium: leaves of titanium rising round a wall of glass
-        petal(4, 2, [[0, 0, 0, 13, 10, 0.15], [16, 1, 1, 15, 11, 0.3], [32, 2, 0, 12, 9, 0.55], [46, 4, 0, 8, 6, 0.9], [55, 6, 1, 2.5, 2, 1.1]]);
-        petal(24, 10, [[0, 0, 0, 11, 9, -0.2], [14, 2, 1, 12, 10, -0.35], [28, 5, 2, 10, 7, -0.6], [40, 9, 2, 6, 4, -0.8], [45, 11, 2, 2, 1.5, -0.9]]);
-        petal(-12, 12, [[0, 0, 0, 10, 8, 0.3], [13, -2, 1, 11, 9, 0.5], [26, -5, 2, 9, 6, 0.8], [36, -8, 3, 5, 3.5, 1], [41, -10, 3, 1.8, 1.4, 1.1]]);
-        petal(12, -14, [[0, 0, 0, 12, 9, 0], [20, 0, -1, 12, 9, 0.2], [38, 1, -1, 9, 6, 0.4], [48, 2, -1, 4, 3, 0.5]]);
-        const g = [0, 16, 8, 21]; mass(K, g, 0, 40, FR, { t: [1.5, 0] }); LMK.curtain(K, g, 'f', 1, 37, 4, 4.6, { tint: GL, pw: 0.88, gap: 0.12, off: 0.3 });
-        // the limestone blocks at the west, leaves of titanium over them
-        const l1 = box(58, -8, 46, 30), l2 = box(88, 6, 24, 26);
-        mass(K, l1, 0, 23, LS); mass(K, l2, 0, 17, LS); wins(K, l1, 'f', 4, 21, 2, 5, 2.6, 2.6, {}); wins(K, l2, 'fr', 4, 15, 2, 3, 2.4, 2.4, {});
-        petal(46, 11, [[0, 0, 0, 10, 7, -0.1], [12, 1, 1, 11, 8, -0.3], [24, 4, 1, 8, 5, -0.6], [31, 7, 1, 3, 2, -0.8]]);
-        petal(72, -4, [[20, 0, 0, 12, 8, 0.2], [27, -2, 0, 9, 6, 0.45], [33, -4, 0, 3, 2, 0.6]]);
-        // the tower by the bridge: two slabs of stone, a leaf of titanium between them
-        mass(K, box(-124, 0, 5, 10), 0, 42, LS, { t: [0.6, 1] }); mass(K, box(-117.5, 3, 4, 8), 0, 36, LS, { t: [0.4, 1] });
-        petal(-121, 2, [[8, 0, 0, 3.5, 3, 0.2], [24, 0.5, 0, 3.6, 3, 0.5], [40, 1, 0, 2.4, 2, 0.9], [46, 1.4, 0, 0.8, 0.7, 1]], 6);
-      }),
+    w: 226,
+    build: K => {
+      const TI = 0xe3ddcd, TD = 0xd0c9b7, LS = 0xe3d3ae, FR = 0xe2e5e3, GL = 0x2b3d4a, GN = 0x7c9a86, RED = 0xb8352a;
+      /* a ring a by b about (x, z) at y, turned by `rot`, its +a end `tilt` higher than its middle; pw 0.6: a rounded square, 1: an ellipse, 1.4: pointed at its ends (a bow) */
+      const ringOf = ([y, x, z, a, b, rot, tilt = 0], pw, n) => Array.from({ length: n }, (_, j) => { const t = (j / n) * TAU, c = Math.cos(t), s = Math.sin(t), u = Math.sign(c) * Math.abs(c) ** pw, ex = a * u, ez = b * Math.sign(s) * Math.abs(s) ** pw; return [x + ex * Math.cos(rot) - ez * Math.sin(rot), y + tilt * u, z + ex * Math.sin(rot) + ez * Math.cos(rot)]; });
+      /* a volume of titanium standing up, leaning and turning as it rises: st [[y, x, z, a, b, turn, tilt], …]; its top a sheared ridge, not a point */
+      /* the stations between: every span halved, smoothly (Catmull-Rom on each number) */
+      const fine = st => st.flatMap((r, i) => (i === st.length - 1 ? [r] : [r, Array.from({ length: 7 }, (_, k) => { const v = j => st[Math.max(0, Math.min(st.length - 1, j))][k] ?? 0; return 0.5 * (v(i) + v(i + 1)) + 0.0625 * (v(i) + v(i + 1) - v(i - 1) - v(i + 2)); })]));
+      const leaf = (st, col = TI, pw = 0.6, n = 12) => K.ink(col).loft(fine(st).map(r => ({ pts: ringOf(r, pw, n) })), { caps: 'front', crease: 50 });
+      /* a hull of titanium lying along the river: st [[x, z, half-width, height, lean, foot], …] */
+      const hull = (st, col = TI) =>
+        K.ink(col).loft(fine(st).map(([x, z, w, h, l = 0, y0 = 0]) => ({ pts: [[0, -1], [0, 1], [0.5, 1.06], [0.88, 0.76], [1, 0.15], [0.94, -0.5], [0.6, -1]].map(([v, u]) => [x, y0 + v * h, z + u * w + l * v]) })), { caps: 'both', crease: 50 });
+      // the long gallery: a fish's body along the river, a second back behind the first
+      hull([[-104, 4, 3, 8], [-99, 4, 9, 15], [-90, 4, 11, 16, 1], [-78, 4, 12, 17, 1], [-66, 4, 13, 20, 1], [-54, 4, 14, 22, 1], [-42, 4, 14.5, 23, 1], [-30, 4, 15, 25, 1], [-18, 4, 15, 27, 1], [-8, 4, 13, 26, 0], [-2, 4, 8, 20]]);
+      hull([[-66, -8, 5, 16], [-56, -8, 11, 26, -2], [-42, -8, 12, 29, -2], [-28, -8, 12, 31, -2], [-14, -8, 10, 31, 0], [-6, -8, 5, 22]], TD);
+      // the road bridge over it and the red portal at its end
+      K.ink(GN).slab(-100, -80, 21.5, 24, -40, 32); mass(K, box(-90, -34, 14, 3), 0, 21.5, 0xb9b6ad);
+      mass(K, box(-101.2, 29.5, 2.4, 3), 0, 40, RED); mass(K, box(-78.8, 29.5, 2.4, 3), 0, 40, RED); LMK.archway(K, -100, -80, 28, 31, 28, 35.5, 40, RED);
+      // the tower beyond the bridge: two slabs of stone, a leaf of titanium between them
+      mass(K, box(-111, 0, 5, 10), 0, 46, LS, { t: [0.6, 1] }); mass(K, box(-106, 3, 3.6, 8), 0, 40, LS);
+      leaf([[8, -108.6, 2, 3, 3, 0.2], [24, -108.3, 2, 3.2, 3, 0.5], [40, -108, 2, 2.2, 2, 0.9], [48, -107.8, 2, 0.8, 0.7, 1]], TI, 0.6, 6);
+      // the atrium: a crystal of glass between piers of stone
+      const gs = [[0, 9, 15, 9, 7, 0], [13, 9.5, 15.5, 9, 7, 0.08], [26, 10, 15, 8.5, 6.5, 0.16], [39, 10, 14, 7.5, 5.5, 0.24]], bars = gs.map(([y, x, z, a, b, rot]) => ringOf([Math.max(y, 0.4), x, z, a + 0.2, b + 0.2, rot], 0.7, 10).slice(0, 6));
+      K.loft(gs.map(r => ({ pts: ringOf(r, 0.7, 10) })), { caps: 'front', crease: 1, cell: (i, j) => (j < 5 ? K.glass(GLASS.room, 0, GL) : K.ink(FR)) });
+      for (let j = 0; j < 6; j++) LMK.sweep(K, bars.map(r => r[j]), 0.3, FR, 3);
+      for (const r of bars.slice(1)) LMK.sweep(K, r, 0.3, FR, 3);
+      mass(K, [-4, 1, 4, 19], 0, 36, LS); mass(K, [18, 22, 6, 18], 0, 28, LS);
+      // the flower: volumes of titanium rising and turning round and over it, their tops sheared
+      leaf([[0, 8, -6, 14, 11, 0.2], [20, 9, -6, 15, 11, 0.3], [38, 11, -5, 13, 8, 0.5], [48, 13, -4, 11, 4, 0.7, 4], [51, 14, -3.5, 10, 1.2, 0.8, 4]]);
+      leaf([[0, -12, 9, 9, 8, 0.3], [14, -13, 10, 10, 8, 0.5], [28, -16, 11, 9, 5.5, 0.8], [37, -19, 12, 8, 2.5, 1, 3], [40, -20, 12.3, 7.5, 1, 1.05, 3.5]]);
+      leaf([[0, 28, 9, 10, 9, -0.2], [14, 29, 10, 11, 9, -0.4], [28, 31, 12, 10, 6, -0.65], [39, 33, 14, 9, 3, -0.9, -3], [43, 34, 14.5, 8.5, 1, -0.95, -3.5]]);
+      leaf([[28, 7, 5, 9, 7, 0], [38, 6, 8, 9, 6, -0.3], [46, 4, 10, 8, 3.5, -0.6, -2], [49, 3, 11, 7.5, 1, -0.7, -2.5]], TD);
+      leaf([[0, -6, -12, 10, 8, 0.1], [20, -8, -12, 11, 9, 0.3], [36, -11, -11, 11, 8, 0.55], [45, -13, -10, 10, 7, 0.75, 3]], TD);
+      leaf([[0, 26, -10, 10, 8, -0.1], [18, 28, -10, 11, 9, -0.3], [32, 31, -9, 11, 8, -0.5], [41, 33, -8, 10, 6.5, -0.7, -3]], TD);
+      leaf([[0, -22, 16, 8, 6, 0.4], [10, -23, 17, 9, 6.5, 0.55], [20, -25, 18, 8.5, 4, 0.75, 2], [27, -27, 18.5, 8, 1, 0.9, 3]], TD);
+      // the bow toward the river: its ridge rises and hangs out over the water
+      leaf([[0, 47, 16, 15, 8, 1.57], [12, 47, 19, 16, 8.5, 1.57], [24, 47.5, 24, 15, 7, 1.6], [32, 48, 28, 14, 4, 1.62, 3], [36, 48, 30, 13.5, 1, 1.62, 4]], TI, 1.4);
+      // the west: blocks of limestone, titanium over, behind and before them
+      K.at([74, 0, -6, 0.1], () => { const b = box(0, 0, 44, 28); mass(K, b, 0, 22, LS); wins(K, b, 'f', 9, 18, 1, 3, 3.2, 4.5, {}); });
+      K.at([99, 0, 8, -0.08], () => { const b = box(0, 0, 24, 24); mass(K, b, 0, 15, LS); wins(K, b, 'fr', 6, 12, 1, 2, 3, 3.6, {}); });
+      leaf([[18, 72, -8, 14, 9, 0.15], [28, 71, -8, 14, 8, 0.3], [35, 69, -7, 12, 4, 0.5, 2], [38, 68, -7, 11, 1, 0.55, 2.5]], TD);
+      leaf([[0, 90, -22, 12, 8, 0.2], [16, 88, -22, 13, 8, 0.4], [28, 85, -21, 11, 5, 0.6, 2], [33, 84, -21, 10, 1, 0.65, 3]]);
+      hull([[50, 24, 3, 6], [58, 25, 7, 11, 1], [72, 26, 8, 13, 2], [86, 25, 7, 11, 1], [96, 23, 3, 6]]);
+    },
   });
 
   /* the Mosque-Cathedral of Córdoba from the river at its south: a walled rectangle of 130 m by 180 m, walls of

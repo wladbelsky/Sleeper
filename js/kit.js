@@ -1098,7 +1098,7 @@ const KIT = (() => {
       return e;
     })();
     if (o.cut) {
-      const { screenCoordinate, cross, dFdx, dFdy } = THREE.TSL;
+      const { screenCoordinate, cross, dFdx, dFdy, log2, exp2 } = THREE.TSL;
       m.alphaToCoverage = true;
       m.opacityNode = Fn(() => {
         /* the panels' frame: across a wall (x, or z on a wall that looks along x) and up it; on what looks up or
@@ -1111,13 +1111,25 @@ const KIT = (() => {
           // (x unless the wall clearly looks along x: a wall at 45° must not waver between the two)
           h = mix(mix(P.x, P.z, step(f2.z.mul(1.2), f2.x)), P.x, flat),
           v = mix(P.y, P.z, flat),
-          q = vec2(h, v).div(max(K.y, 0.01)),
+          q0 = vec2(h, v).div(max(K.y, 0.01)),
           mode = floor(K.z.add(0.5)),
-          w = K.w;
+          w = K.w,
+          /* far away, where a bar would be thinner than a pixel, the panels are drawn twice, then four times as
+             large (the bars with them): ironwork stays ironwork — bars a pixel wide, cells of several — instead of
+             a veil of noise, and it stays on the model, not on the screen. Further still — a panel under two and a
+             half pixels (a slim mast, one panel wide, would break into dashes), or a bar under a fifth of one — the
+             face is closed */
+          g0 = max(fwidth(q0.x), fwidth(q0.y)),
+          far = log2(max(g0.div(w), 1)),
+          lod = min(floor(far.add(0.999)), 2),
+          shut = max(step(2.4, far), step(0.4, g0)),
+          sc = exp2(lod.negate()),
+          q = q0.mul(sc);
         /* how much of a pixel a family of bars covers: bars `bw` wide where `t` is whole, averaged over the pixel's
-           width in `t` — so it is exact near and the bars' mean share far away */
-        const bars = (t, bw) => {
-          const f = max(fwidth(t), 1e-4),
+           width in `t` (`f`: taken from the panels as written, then scaled — a derivative across a step of `lod`
+           would be a line of wrong pixels) */
+        const bars = (t, t0, bw) => {
+          const f = max(fwidth(t0).mul(sc), 1e-4),
             I = x => floor(x).mul(bw).add(min(fract(x), bw)),
             c = t.add(bw.mul(0.5));
           return I(c.add(f.mul(0.5)))
@@ -1127,12 +1139,12 @@ const KIT = (() => {
         const diag = one(step(2.5, mode)),
           rails = step(0.5, mode),
           posts = step(1.5, mode),
-          open = one(bars(q.x.add(q.y), w.mul(1.414)).mul(diag))
-            .mul(one(bars(q.x.sub(q.y), w.mul(1.414)).mul(diag)))
-            .mul(one(bars(q.y, w).mul(rails)))
-            .mul(one(bars(q.x, w).mul(posts))),
+          open = one(bars(q.x.add(q.y), q0.x.add(q0.y), w.mul(1.414)).mul(diag))
+            .mul(one(bars(q.x.sub(q.y), q0.x.sub(q0.y), w.mul(1.414)).mul(diag)))
+            .mul(one(bars(q.y, q0.y, w).mul(rails)))
+            .mul(one(bars(q.x, q0.x, w).mul(posts))),
           ign = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189)),
-          a = mix(float(1), one(open).add(ign.sub(0.5).mul(U.cut)), is(KIND.lattice)).toVar();
+          a = mix(float(1), max(one(open), shut).add(ign.sub(0.5).mul(U.cut)), is(KIND.lattice)).toVar();
         a.lessThan(U.cut.mul(0.5)).discard();
         return min(a, 1);
       })();

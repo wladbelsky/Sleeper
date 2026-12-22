@@ -919,45 +919,56 @@
     },
   });
 
-  /* Landmark 72 (Keangnam Hanoi Landmark Tower): the 72-storey tower of blue glass, 336 m to its top floor, and
-     the two 48-storey towers of flats, 212 m, in a row beside it on a podium of five storeys. The towers' plans
-     are judged from photographs: 66 × 46 m and 62 × 36 m */
+  /* Landmark 72 (Keangnam Hanoi Landmark Tower): the tower of dark blue glass — 72 storeys, 336 m to its top
+     floor, 350 m with its mast — whose head steps in twice and ends in two prongs with a notch between them,
+     white piers up its corners; beside it, side by side, the two towers of flats — 48 storeys, 212 m — in the
+     same glass, their heads stepped and notched alike; all three on one podium of five storeys. The towers' plans
+     are judged from photographs: 62 × 44 m and 58 × 34 m */
   LMK.def('hanoi', {
     city: 'Hanoi|VN',
     title: 'Landmark 72',
-    h: 336,
-    w: 246.6,
-    budget: 5000,
+    h: 350,
+    w: 248.6,
     build: K => {
-      const FR = 0x9db3c7,
-        WH = 0xdfe3e6,
-        TINT = 0x2e5c8a,
-        o = { tint: TINT, pw: 0.84, gap: 0.2, off: 0.3 },
-        pod = box(0, 6, 246, 72);
-      LMK.mass(K, pod, 0, 24, 0xc2c4c4);
-      LMK.curtain(K, pod, 'flr', 3, 22, 30, 9.5, { off: 0.3, side: 8, tint: 0x2f4354 });
-      // the great tower: its head steps in twice
-      const X = 88;
-      for (const [w, d, y0, y1, n] of [
-        [66, 46, 24, 296, 9],
-        [52, 38, 296, 322, 7],
-        [36, 28, 322, 336, 5],
-      ]) {
-        const b = box(X, 0, w, d);
-        LMK.mass(K, b, y0, y1, FR);
-        LMK.curtain(K, b, 'flr', y0 + 2, y1 - 2, n, 13.6, { ...o, side: Math.round(n * 0.7) });
-        B.band(K, b, y1 - 1.6, 1.6, WH, 0.5);
-      }
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.ink(WH).slab(X + sx * 33 - 1.6, X + sx * 33 + 1.6, 24, 300, sz * 23 - 1.6, sz * 23 + 1.6);
-      for (const y of [92, 160, 228]) B.band(K, box(X, 0, 66, 46), y, 2.4, WH, 0.5);
-      // the two towers of flats
-      for (const x of [-4, -90]) {
-        const b = box(x, 0, 62, 36);
-        LMK.mass(K, b, 24, 204, 0xc9c8c0);
-        LMK.curtain(K, b, 'flr', 26, 202, 10, 11, { tint: 0x34526e, pw: 0.7, gap: 0.3, off: 0.3, side: 6 });
-        K.ink(FR).slab(x - 9, x + 9, 24, 207, 17, 19.5);
-        LMK.mass(K, box(x, 0, 44, 28), 204, 212, 0xb5b8b8);
-      }
+      const DB = 0x4f6f90,
+        LB = 0x9fb2c2,
+        WH = 0xe6eaec,
+        GY = 0xc4c7c8,
+        TINT = 0x1b3d6a,
+        G = { tint: TINT, pw: 0.88, gap: 0.24, off: 0.3 },
+        pod = box(0, 4, 248, 80);
+      /* a tower about (x, z): a body w × d from the podium to y1, a head that steps in at y2 and y3 and ends in
+         two prongs at y4; `col` what is between the bands of glass, n bays across the front and m across an end,
+         piers up the corners and either side of the middle bay */
+      const tower = (x, z, w, d, y1, y2, y3, y4, col, n, m) => {
+        const b = box(x, z, w, d),
+          b2 = box(x, z, w * 0.8, d * 0.86),
+          b3 = box(x, z, w * 0.58, d * 0.72),
+          pw = w * 0.2;
+        LMK.mass(K, b, 24, y1, col);
+        LMK.curtain(K, b, 'flr', 26, y1 - 2, n, 7.6, { ...G, side: m });
+        LMK.mass(K, b2, y1, y2, col);
+        LMK.curtain(K, b2, 'flr', y1 + 1.5, y2 - 1.5, n - 1, 7.6, { ...G, side: m - 1 });
+        LMK.mass(K, b3, y2, y3, col);
+        LMK.curtain(K, b3, 'flr', y2 + 1.5, y3 - 1.5, n - 2, 7.6, { ...G, side: m - 1 });
+        for (const s of [-1, 1]) {
+          const p = box(x + s * (w * 0.29 - pw / 2 - 1), z, pw, d * 0.6);
+          LMK.mass(K, p, y3, y4, col);
+          LMK.curtain(K, p, 'flr', y3 + 1, y4 - 1, 1, 7.6, { ...G, side: 2 });
+        }
+        // the lines up it: a pier at every corner — it stands over the body's roof —, two up the middle of the front
+        K.ink(WH);
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) K.slab(x + sx * (w / 2 - 0.9) - 1.7, x + sx * (w / 2 - 0.9) + 1.7, 24, y1 + 5, z + sz * (d / 2 - 0.9) - 1.7, z + sz * (d / 2 - 0.9) + 1.7);
+          K.slab(x + sx * w * 0.1 - 0.8, x + sx * w * 0.1 + 0.8, 24, y1 + 2.4, z + d / 2 - 0.4, z + d / 2 + 1);
+        }
+        for (const [bb, y] of [[b, y1], [b2, y2], [b3, y3]]) B.band(K, bb, y - 1.2, 1.4, WH, 0.5);
+      };
+      LMK.mass(K, pod, 0, 24, GY);
+      LMK.curtain(K, pod, 'flr', 3, 22, 20, 6.3, { tint: 0x27415c, pw: 0.9, gap: 0.3, off: 0.3, side: 6 });
+      tower(88, 6, 62, 44, 292, 312, 326, 336, DB, 5, 3);
+      K.ink(WH, KIND.metal).cyl([88, 326, 6], [88, 350, 6], 1, 0.3, 6);
+      for (const x of [-24, -94]) tower(x, -4, 58, 34, 190, 200, 206, 212, LB, 4, 3);
     },
   });
 
