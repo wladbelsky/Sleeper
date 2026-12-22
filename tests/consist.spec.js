@@ -26,6 +26,7 @@ test('a consist: every theme and preset at every length, something that pulls at
             out.bad.push(['seed', theme]);
           if (cars === 9) out.kinds[theme + ':' + preset] = CONSIST.kindOf(l);
         }
+    out.thumbs = STOCK.names().filter(n => !D[n].part && !(THUMBS[n] || '').startsWith('data:image/'));
     out.custom = [
       CONSIST.custom([{ name: 'sov-sleeper' }, { name: 'sov-electric' }]).ok,
       CONSIST.custom([{ name: 'sov-electric' }, { name: 'nothing' }, { name: 'sov-tank' }]),
@@ -70,6 +71,8 @@ test('a consist: every theme and preset at every length, something that pulls at
   expect(r.kinds['soviet:express']).toBe('pass');
   expect(r.kinds['american:bulk']).toBe('freight');
   expect(r.kinds['asian:fast']).toBe('pass');
+  // every vehicle of the register has its baked thumbnail
+  expect(r.thumbs).toEqual([]);
   expect(r.custom[0]).toBe(false);
   expect(r.custom[1].ok).toBe(true);
   expect(r.custom[1].list.length).toBe(2);

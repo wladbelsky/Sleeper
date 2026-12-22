@@ -274,7 +274,11 @@ so that thousands of unique buildings need not be modelled. What was found:
   Its finding about the place: behind a town's rows a landmark is hardly seen (in the high pose not at all) — it
   needs a plot of its own in the first rows (where the style's generic landmark stands), and close by only the
   model works. Its recommendation: models, about a hundred of the best known, the style's generic landmark for
-  the rest. **Not decided: the user's call** (the trial's files are with the helper, not in the repository).
+  the rest.
+- **Decided (the user, 2026-12-22): no photographs — models on the kit, one a city, of middling detail, standing
+  far off.** The helper session drafts the list (508 cities, names checked against js/data/cities.js; the user is
+  still trimming it) and will build them; by its estimate 171 of them are lower than 40 m and will need a place
+  nearer the line or a gap in the town — how they are set is not decided yet.
 
 ## 7. Showroom, review, tests
 

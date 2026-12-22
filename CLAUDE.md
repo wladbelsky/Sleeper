@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → train → depot → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → train → depot → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -92,7 +92,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=39`.
+  (WE's CEF caches aggressively). Current: `v=40`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -370,7 +370,9 @@ what was done, and what comes next — and wait for their word before the next s
    a whole train by a preset) — kept in `STORE` 'train'; **no Wallpaper Engine properties for it** (the user,
    2026-12-22: "through the settings it would be too involved"), and themes may be mixed. **The traffic is the
    country's** (`CONSIST.themeOf(iso, continent)`): what comes the other way in Europe is European whatever one's
-   own train is. Plan as written: the real consist on the track (bogies on the rails, couplers, slack, speed profile),
+   own train is. Thumbnails: `js/data/thumbs.js`, baked by `tools/test.ps1 -c tools/thumbs.config.js` (again when a
+   vehicle's model changes). **Stage 4 to do (the user)**: a wagon's cargo changes by itself at a freight station —
+   loaded or unloaded there —, the panel's "Next cargo" stays for choosing by hand. Plan as written: the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
    both), braking into a stop and the camera rising ahead of it, dwell, loading and unloading, split-flap board (local
@@ -383,7 +385,10 @@ what was done, and what comes next — and wait for their word before the next s
    audio); browser-only sound.
 8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
 9. **Landmarks** (estimate first) — recognisable silhouettes for the ≥ 1M cities in the skyline / station view.
-10. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
+10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the
+    end of the plan, before the optimisations): every panel — the depot, the map, the HUD, the settings — for looks,
+    for fit on small and large screens (the depot covers the train under ~900 px of height), for what a click does.
+11. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
     - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
       auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.

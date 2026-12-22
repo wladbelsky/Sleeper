@@ -2,7 +2,8 @@
 /* The depot: the panel one's own train is put together in (the user, 2026-12-22: "by a button on the wallpaper
    itself — through the settings it would be too involved"). Clicks only: Wallpaper Engine passes no wheel and no
    keys, so the train's row is paged.
-   - the train as a row of vehicles, its head at the left; a click selects one;
+   - the train as a row of vehicles, **its head at the right** — as it runs on the screen (the user, 2026-12-22) —,
+     each a side view baked by tools/thumbs.spec.js (js/data/thumbs.js); a click selects one;
    - what the selected one may be done with: moved toward the head or the tail, turned round, given its next cargo
      or paint, taken out;
    - the catalogue: a tab a theme, three sections — what pulls, coaches, wagons; a click adds one behind the
@@ -99,6 +100,10 @@ const DEPOT = (() => {
       d = v && D()[v.name],
       pages = Math.floor(Math.max(0, list.length - 1) / PAGE) + 1,
       S = CONSIST.stock(tab),
+      pic = (name, flip) =>
+        typeof THUMBS !== 'undefined' && THUMBS[name]
+          ? `<img src="${THUMBS[name]}" alt=""${flip ? ' class="flip"' : ''}>`
+          : '',
       btn = (act, arg, text, off, cls = '') =>
         `<button data-act="${act}" data-arg="${esc(arg)}"${off ? ' disabled' : ''}${cls ? ` class="${cls}"` : ''}>${esc(text)}</button>`,
       row = list
@@ -106,25 +111,33 @@ const DEPOT = (() => {
         .map((c, k) => {
           const i = page * PAGE + k,
             def = D()[c.name];
-          return `<button class="car ${def.kind}${i === sel ? ' sel' : ''}" data-act="pick" data-arg="${i}" title="${esc(def.title)}">${esc(
-            def.title
-          )}${c.cargo && c.cargo !== 'none' ? '<br>' + esc(c.cargo) : ''}${c.flip ? ' ↺' : ''}</button>`;
+          return `<button class="car ${def.kind}${i === sel ? ' sel' : ''}" data-act="pick" data-arg="${i}" title="${esc(def.title)}">${pic(
+            c.name,
+            c.flip
+          )}<span>${esc(def.title)}${c.cargo && c.cargo !== 'none' ? ' · ' + esc(c.cargo) : ''}</span></button>`;
         })
         .join(''),
       section = (title, names) =>
-        `<div><div class="t">${title}</div>${names.map(n => btn('add', n, D()[n].title, list.length >= CONSIST.MAX + 3)).join('')}</div>`;
+        `<div><div class="t">${title}</div>${names
+          .map(
+            n =>
+              `<button class="item" data-act="add" data-arg="${n}"${list.length >= CONSIST.MAX + 3 ? ' disabled' : ''} title="${esc(
+                D()[n].title
+              )}">${pic(n)}<span>${esc(D()[n].title)}</span></button>`
+          )
+          .join('')}</div>`;
     el.innerHTML =
       `<div class="h"><b>Train</b><span>${list.length} vehicles${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</span>${btn(
         'close',
         '',
         'Close'
       )}</div>` +
-      `<div class="row">${btn('prev', '', '‹', page === 0)}<div class="cars">${row}</div>${btn('next', '', '›', page >= pages - 1)}</div>` +
-      `<div class="row tools">${btn('left', '', '← Toward the head', !v || sel === 0)}${btn(
-        'right',
+      `<div class="row">${btn('next', '', '‹', page >= pages - 1)}<div class="cars">${row}</div>${btn('prev', '', '›', page === 0)}</div>` +
+      `<div class="row tools">${btn('right', '', '← Toward the tail', !v || sel === list.length - 1)}${btn(
+        'left',
         '',
-        'Toward the tail →',
-        !v || sel === list.length - 1
+        'Toward the head →',
+        !v || sel === 0
       )}${btn('turn', '', 'Turn round', !v)}${btn('cargo', '', 'Next cargo', !v || !(d.cargo && d.cargo.length > 1))}${btn(
         'paint',
         '',

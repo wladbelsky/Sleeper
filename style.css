@@ -234,6 +234,7 @@ button:hover {
 }
 #depot .cars {
   display: flex;
+  flex-direction: row-reverse;
   flex: 1;
   gap: 3px;
   min-height: 40px;
@@ -290,4 +291,29 @@ button:hover {
 }
 #depot button:disabled {
   opacity: 0.35;
+}
+#depot img {
+  display: block;
+  width: 100%;
+  border-radius: 3px;
+}
+#depot img.flip {
+  transform: scaleX(-1);
+}
+#depot .car {
+  padding: 2px;
+}
+#depot .car span,
+#depot .item span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  margin-top: 2px;
+}
+#depot .cat .item {
+  width: 104px;
+  padding: 2px;
+  vertical-align: top;
 }
