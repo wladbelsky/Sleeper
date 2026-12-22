@@ -378,6 +378,11 @@ so that thousands of unique buildings need not be modelled. What was found:
    - **the back of a town** ✅ (the user, 2026-12-22: "a village ends after one block") — behind the rows built
      in full, 170–320 m of `town-far`: houses and blocks in a dozen faces each with a pane that lights, among
      trees, thinning out with the distance (js/city.js `BACK`).
-   - part 2 — roads and road vehicles; part 3 — industry, water and boats; part 4 — animals, things in the sky.
+   - **part 2** ✅ — `js/road.js`: eleven road vehicles (generic, a draw a kind and paint, lamps by night), the
+     fleet of every style and the side it keeps, `road-country`; a town's traffic moves along its streets and
+     cars stand before houses and in yards. Left: the forms are boxes (a cabin of glass on a body) — wheel
+     arches, bonnets and a bus's window pillars if they are ever seen close; no junctions (a car turns round at
+     its street's end); traffic on the land's roads, at level crossings and waiting at them (stage 4 / 6);
+   - part 3 — industry, water and boats; part 4 — animals, things in the sky.
    - part 5 — the seasons (bare trees, trees under snow; the land's colours with them) and fields as things
      (crops in rows, vineyards, rice paddies in water).

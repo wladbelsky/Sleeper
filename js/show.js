@@ -360,7 +360,7 @@ const SHOW = (() => {
     if (S.town) {
       const st = S.town.stats;
       rows.push(
-        `${S.city}  ${st.segments * CITY.SEG} m  ${st.buildings} buildings  ${st.decor} trees and fences  ${st.draws} draw calls  ${st.tris} tris`
+        `${S.city}  ${st.segments * CITY.SEG} m  ${st.buildings} buildings  ${st.decor} trees and fences  ${st.cars} cars (${st.moving} moving)  ${st.draws} draw calls  ${st.tris} tris`
       );
     }
     rows.push(
@@ -498,6 +498,7 @@ const SHOW = (() => {
     st.pantograph = toward(st.pantograph, S.pantoTo, dt, 0.35);
     st.load = toward(st.load, S.loadTo, dt, 0.4);
     S.row.tick(dt, st);
+    if (S.town) S.town.tick(dt);
     S.openNow = toward(S.openNow ?? S.open, S.open, dt, 0.5);
     for (const t of S.things)
       t.tick(dt, {

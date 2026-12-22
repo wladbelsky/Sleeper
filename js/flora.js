@@ -244,9 +244,10 @@ const FLORA = (() => {
     build(K, o) {
       const v = o.variant;
       if (v === 'picket') {
-        K.ink(0xe8e6dc);
-        for (let x = -1.85; x < 2; x += 0.37) K.slab(x - 0.06, x + 0.06, 0.1, 1.1, -0.02, 0.02, { skip: '-y' });
-        for (const y of [0.35, 0.85]) K.slab(-2, 2, y, y + 0.08, -0.05, -0.02);
+        // (the pickets are drawn: ribs on one board — a fence stands by the hundred in a village)
+        K.ribs(0xe8e6dc, 0.3, RIB.x, 1).slab(-2, 2, 0.1, 1.1, -0.02, 0.02, { skip: '-y' });
+        K.ink(0xd9d6cc);
+        for (const x of [-1.95, 1.95]) K.slab(x - 0.05, x + 0.05, 0, 1.2, -0.05, 0.05, { skip: '-y' });
       } else if (v === 'board') {
         K.ribs(0x7a6248, 0.16, RIB.x, 0.5).slab(-2, 2, 0.05, 1.7, -0.03, 0.03, { skip: '-y' });
         K.ink(0x5a4634);

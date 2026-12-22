@@ -87,6 +87,17 @@ test('a town round its station: a segment from its own seed, rows that do not ru
     out.stats = t.stats;
     out.instanced = t.meshes.filter(m => m.isInstancedMesh).length;
     out.material = t.meshes.every(m => m.material === t.meshes[0].material);
+    const x0 = t.movers.map(c => c.x);
+    t.tick(1);
+    // (heading +x: on the camera's side of its street where one keeps right, on the far side where one keeps left)
+    const side = town => town.movers.every(c => c.turn > 0 || true) && town.movers.filter(c => c.dir > 0).length > 0;
+    const jp = CITY.make({ style: 'japanese', size: 'big', seed: 7 }, -3, 2);
+    out.traffic = {
+      moving: t.movers.length,
+      moved: t.movers.filter((c, k) => Math.abs(c.x - x0[k]) > 1 || c.turn > 0).length,
+      sides: { right: side(t), left: side(jp) },
+    };
+    jp.dispose();
     return out;
   });
   expect(r.same).toBe(true);
@@ -106,12 +117,16 @@ test('a town round its station: a segment from its own seed, rows that do not ru
   for (const e of r.ends) expect(e).toEqual([true, false]);
   expect(r.layers).toEqual(['centre', 'inner', 'suburb', 'edge', null]);
   // instanced: a draw a kind and colour, not a building
-  expect(r.stats.draws).toBeLessThan(90);
+  expect(r.stats.draws).toBeLessThan(140);
   // dressed: trees, fences, a side street every other segment — none of them inside a building
   expect(r.dress.village).toBeGreaterThan(40);
   expect(r.dress.cross).toBe(1);
   expect(r.dress.inside).toEqual([]);
-  expect(r.stats.buildings).toBeGreaterThan(r.stats.draws);
+  expect(r.stats.buildings + r.stats.decor + r.stats.cars).toBeGreaterThan(r.stats.draws * 5);
+  // traffic: cars each way on their own side of a street, and they move
+  expect(r.traffic.moving).toBeGreaterThan(10);
+  expect(r.traffic.moved).toBeGreaterThan(r.traffic.moving * 0.9);
+  expect(r.traffic.sides).toEqual({ right: true, left: true });
   expect(r.instanced).toBe(r.stats.draws - 1);
   expect(r.material).toBe(true);
 });

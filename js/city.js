@@ -297,6 +297,30 @@ const CITY = (() => {
       if (X0 && next)
         thing('town-cross', '', '', CROSS / 2, (L.zs + next.zs) / 2, Math.PI / 2, (next.zs - L.zs - 2 * ROAD) / 10);
     });
+    // cars that stand: one before a house here and there, a row of them in the yard behind a block
+    const carOf = (rr, moving) => {
+      const fleet = ROADS.FLEET[o.style] || ROADS.FLEET.russian,
+        mix = Object.fromEntries(
+          Object.entries(fleet).filter(e => moving || !['bus', 'truck', 'tractor'].includes(e[0]))
+        ),
+        kind = pick(mix, rr()),
+        lv = Object.keys(INFRA.DEFS['car-' + kind].liveries);
+      return ['car-' + kind, '', lv[Math.floor(rr() * lv.length)]];
+    };
+    out.carOf = carOf;
+    laid.forEach(L => {
+      const built = items.filter(it => it.front === L.front).sort((a, b) => a.x0 - b.x0);
+      if (homes) {
+        for (const it of built)
+          if (rd() < 0.4 && it.x0 - 3.4 > X0) thing(...carOf(rd), it.x0 - 1.9, L.front + 3.6, -Math.PI / 2);
+      } else if (rd() < 0.75) {
+        const n = 3 + Math.floor(rd() * 5),
+          x = X0 + 6 + rd() * (SEG - X0 - 12 - n * 2.7);
+        for (let j = 0; j < n; j++)
+          if (rd() < 0.8)
+            thing(...carOf(rd), x + j * 2.7, L.front + L.deep + 3.2, rd() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+      }
+    });
     // the railway is fenced off from the town: concrete panels (boards along a village), not before the station
     if (!atStation)
       for (let x = 2; x < SEG; x += 4) thing('town-fence', layer === 'village' ? 'board' : 'panel', '', x, LINE);
@@ -363,6 +387,7 @@ const CITY = (() => {
         const key = name + '|' + variant + '|' + livery;
         if (!by.has(key)) by.set(key, { name, variant, livery, at: [] });
         by.get(key).at.push(x, z, ry, sx, s);
+        return by.get(key).at.length / 5 - 1;
       };
     for (let i = i0; i <= i1; i++) {
       const p = plan(o, i);
@@ -372,8 +397,56 @@ const CITY = (() => {
       for (const z of p.streets) add('town-street', o.style, '', (i + 0.5) * SEG, z);
       for (const d of p.dress) add(d.name, d.variant, d.livery, d.x, d.z, d.ry, d.sx, d.s);
     }
+    /* the traffic: along every street, as far as it runs through these segments at one depth, cars each way — on
+       the right, or on the left where the style's country keeps left; at the street's end a car turns round.
+       More of them the nearer the centre */
+    const movers = [],
+      rt = seeded(hash(o.seed >>> 0, i0 + 0x8000, 4242)),
+      hand = ROADS.LEFT[o.style] ? -1 : 1,
+      DENS = { centre: 1.1, inner: 0.8, suburb: 0.4, edge: 0.15, village: 0.12 },
+      lanes = new Map();
+    for (const p of plans)
+      for (const z of p.streets) {
+        const k = Math.round(z * 10);
+        if (!lanes.has(k)) lanes.set(k, []);
+        lanes.get(k).push(p);
+      }
+    for (const [k, ps] of lanes) {
+      const runs = [];
+      for (const p of ps.sort((a, b) => a.i - b.i)) {
+        const last = runs[runs.length - 1];
+        if (last && last[last.length - 1].i === p.i - 1) last.push(p);
+        else runs.push([p]);
+      }
+      for (const run of runs) {
+        const xa = run[0].i * SEG + 4,
+          xb = (run[run.length - 1].i + 1) * SEG - 4,
+          dens = run.reduce((a, p) => a + DENS[p.layer], 0) / run.length;
+        if (xb - xa < 150) continue;
+        for (const dir of [1, -1]) {
+          const n = Math.round(((xb - xa) / 100) * dens * (0.6 + rt() * 0.8)),
+            v = 7 + rt() * 6;
+          for (let j = 0; j < n; j++) {
+            const [name, variant, livery] = plans[0].carOf(rt, true),
+              x = xa + rt() * (xb - xa),
+              z = k / 10 - 1.7 * dir * hand;
+            movers.push({
+              key: name + '|' + variant + '|' + livery,
+              k: add(name, variant, livery, x, z, dir > 0 ? 0 : Math.PI),
+              x,
+              zs: k / 10,
+              dir,
+              v,
+              xa,
+              xb,
+              turn: 0,
+            });
+          }
+        }
+      }
+    }
     const group = new THREE.Group(),
-      stats = { segments: plans.length, buildings: 0, decor: 0, draws: 0, tris: 0 },
+      stats = { segments: plans.length, buildings: 0, decor: 0, cars: 0, moving: movers.length, draws: 0, tris: 0 },
       M = new THREE.Matrix4(),
       Q = new THREE.Quaternion(),
       UP = new THREE.Vector3(0, 1, 0),
@@ -403,7 +476,9 @@ const CITY = (() => {
       meshes.push(m);
       stats.draws++;
       stats.tris += t.tris * n;
-      if (g.name === 'town-' + o.style) stats.buildings += n;
+      g.mesh = m;
+      if (g.name.startsWith('car-')) stats.cars += n;
+      else if (g.name === 'town-' + o.style) stats.buildings += n;
       else if (g.name !== 'town-street') stats.decor += n;
     }
     // the ground under it: the land's fields end at a town
@@ -430,6 +505,40 @@ const CITY = (() => {
       stats,
       plans,
       meshes,
+      movers,
+      /* the traffic moves: dt seconds on */
+      tick(dt) {
+        const touched = new Set();
+        for (const c of movers) {
+          const lane = d => c.zs - 1.7 * d * hand;
+          let x = c.x,
+            z = lane(c.dir),
+            ry = c.dir > 0 ? 0 : Math.PI;
+          if (c.turn > 0) {
+            // (turning round at the street's end: half a circle onto the other lane)
+            c.turn = Math.max(0, c.turn - dt / 1.8);
+            const u = 1 - c.turn,
+              e = u * u * (3 - 2 * u);
+            x = c.x - c.dir * Math.sin(Math.PI * e) * 2.2;
+            z = lane(-c.dir) + (lane(c.dir) - lane(-c.dir)) * e;
+            ry = (c.dir > 0 ? Math.PI : 0) + Math.PI * e * hand;
+          } else {
+            c.x += c.dir * c.v * dt;
+            if (c.x > c.xb || c.x < c.xa) {
+              c.x = Math.min(c.xb, Math.max(c.xa, c.x));
+              c.dir = -c.dir;
+              c.turn = 1;
+            }
+            x = c.x;
+            z = lane(c.dir);
+            ry = c.dir > 0 ? 0 : Math.PI;
+          }
+          const m = by.get(c.key).mesh;
+          m.setMatrixAt(c.k, M.compose(V.set(x, 0, -z), Q.setFromAxisAngle(UP, ry), SC.set(1, 1, 1)));
+          touched.add(m);
+        }
+        for (const m of touched) m.instanceMatrix.needsUpdate = true;
+      },
       dispose() {
         for (const m of meshes) {
           if (m.userData.own) m.geometry.dispose();
