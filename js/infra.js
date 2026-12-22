@@ -145,6 +145,13 @@ const INFRA = (() => {
       () => K.slab(-l / 2, l / 2, -h / 2, h / 2, -w / 2, w / 2, o)
     );
   };
+  /* write `fn` as it is, or mirrored along the line (a road that drives on the left, a ship's other end) → what a
+     bone's turn about y or z is to be multiplied by */
+  const handed = (K, mirror, fn) => {
+    if (mirror) K.at(new THREE.Matrix4().makeScale(-1, 1, 1), fn);
+    else fn();
+    return mirror ? -1 : 1;
+  };
   /* a signal's head, looking toward −X from (x, y, z) (o.ry: another way — 0 toward +Z): a board w × h with its
      back, a lens and a visor for every lamp [{ u, v (on the board, from its middle), col, ch, r }]; o.round: the
      board's corners; o.rim: a pale edge */
@@ -191,6 +198,7 @@ const INFRA = (() => {
     wire,
     lattice,
     bar,
+    handed,
     head,
     post,
   };

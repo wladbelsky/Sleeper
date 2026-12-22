@@ -10,7 +10,7 @@
    channels: A and B the two reds in turn, C what burns while it is shut, D the white that winks while it is open.
    Where the road drives on the left (`lht`) the whole crossing is built mirrored. */
 (() => {
-  const { RT, BT, COL, DIM, head } = INFRA,
+  const { RT, BT, COL, DIM, head, handed } = INFRA,
     A = LAMP.fw,
     B = LAMP.fr,
     C = LAMP.rw,
@@ -275,12 +275,6 @@
             );
   }
   const crossing = (name, d) => INFRA.def(name, { group: 'crossing', place: 'line', over: 0.4, clean: 0.75, ...d });
-  /* build `fn` as it is, or mirrored along the line for a road that drives on the left → the sign bones turn by */
-  const handed = (K, lht, fn) => {
-    if (lht) K.at(new THREE.Matrix4().makeScale(-1, 1, 1), fn);
-    else fn();
-    return lht ? -1 : 1;
-  };
 
   crossing('cross-half', {
     title: 'Level crossing: half barriers',

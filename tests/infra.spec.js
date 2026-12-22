@@ -251,3 +251,65 @@ test('a bridge: the abutment takes the first pier’s place, the piers follow th
   expect(r.deep.seat).toBeCloseTo(1.6 - r.seat, 5);
   expect(r.deep.afoot).toBeCloseTo(-9, 5);
 });
+
+test('a ferry: one hull of joined units at the slip, the ramps and the link span move, the radar turns', async ({
+  wp,
+}) => {
+  await wp.boot({
+    page: 'models.html',
+    query:
+      'm=none&i=ferry-slip,ferry-end:stern@blue,ferry-deck@blue,ferry-bridge@blue,ferry-deck:open@blue,ferry-end:bow@blue&hour=12',
+  });
+  const r = await wp.eval(() => {
+    const T = SHOW.things,
+      bone = (t, name) => t.mesh.userData.bones[t.mesh.userData.tpl.bones.findIndex(b => b.name === name)],
+      at = open => {
+        SHOW.open = open;
+        __t.sim(4);
+        return {
+          span: bone(T[0], 'span').rz,
+          stern: bone(T[1], 'ramp').rz,
+          bow: bone(T[5], 'ramp').rz,
+          lamps: T[0].mesh.userData.kitL.toArray(),
+          radar: bone(T[3], 'radar').ry,
+        };
+      };
+    __t.render();
+    const ships = INFRA.names().filter(n => INFRA.DEFS[n].group === 'ferry' && INFRA.DEFS[n].liveries),
+      tracks = LAND.slots.filter(s => s.track && s.group.visible).map(s => [s.group.position.x, s.track.visible]);
+    return {
+      x: T.map(t => t.mesh.position.x),
+      lens: T.map(t => t.len),
+      cut: SHOW.cut,
+      sea: SHOW.depthNow,
+      tracks,
+      liveries: ships.map(n => Object.keys(INFRA.DEFS[n].liveries).join()),
+      slots: ships.map(n => Object.keys(Object.values(INFRA.DEFS[n].liveries)[0]).join()),
+      colours: T.slice(1).map(t => t.livery),
+      up: at(0),
+      down: at(1),
+    };
+  });
+  // end to end; the land's track ends where the slip begins, at the end of one of its segments
+  for (let i = 0; i < 5; i++) expect(r.x[i + 1] - r.x[i]).toBeCloseTo((r.lens[i] + r.lens[i + 1]) / 2, 5);
+  expect(r.cut[0]).toBeCloseTo(r.x[0] - r.lens[0] / 2, 5);
+  expect(Math.abs(r.cut[0] % 100)).toBeLessThan(1e-6);
+  expect(r.sea).toBe(3);
+  expect(r.tracks.length).toBeGreaterThan(3);
+  for (const [x, seen] of r.tracks) expect(seen, 'the track at ' + x).toBe(x + 100 <= r.cut[0] + 0.01);
+  // one set of liveries, the same slots, for every unit of a ship
+  expect(new Set(r.liveries).size).toBe(1);
+  expect(new Set(r.slots).size).toBe(1);
+  expect(r.colours).toEqual(['blue', 'blue', 'blue', 'blue', 'blue']);
+  // free of the shore: the span raised, both ramps up (the bow's the other way round), red to the train
+  expect(r.up.span).toBeGreaterThan(0.05);
+  expect(r.up.stern).toBeLessThan(-1);
+  expect(r.up.bow).toBeGreaterThan(1);
+  expect(r.up.lamps).toEqual([0, 0, 1, 0]);
+  // made fast: all of them down, green
+  expect(r.down.span).toBeCloseTo(0, 5);
+  expect(r.down.stern).toBeCloseTo(0, 5);
+  expect(r.down.bow).toBeCloseTo(0, 5);
+  expect(r.down.lamps).toEqual([1, 0, 0, 0]);
+  expect(r.down.radar).not.toBeCloseTo(r.up.radar, 2);
+});

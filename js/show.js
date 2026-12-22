@@ -5,11 +5,13 @@
    ?m=    what stands on the track, coupled in a row: names separated by commas, each `name[:cargo][@livery][~]`
           (`:*` every cargo of it, `~` turned end for end), or `all` (default), or `theme:soviet`, or `none`
    ?i=    infrastructure laid out along the line: `name[:variant][@livery][~]` (`:*` every variant, `~` turned
-          round), `all`, or `group:catenary` (track | catenary | signal | lineside | crossing | bridge | tunnel);
+          round), `all`, or `group:catenary` (track | catenary | signal | lineside | crossing | bridge | tunnel | ferry);
           ?aspect=clear|caution|stop|double  ?open=1 (points thrown, a crossing open to the road)
           Bridges and tunnels join end to end; with a bridge the land gives way to a valley ?depth= m deep (the
           deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
-          ?gap= m between things that do not join (3).
+          A ferry's units join too: the sea under them, the land's track cut from the slip on (the scene is moved
+          so that a segment of it ends there). ?gap= m between things that do not join (3). ?mx= m the train's row
+          is moved along the line by.
    ?view= fit | cruise | high | close | side | front | top   (or ?az= ?el= ?d= ?look=x,y,z)
    ?hour= the sun's hour (12);  ?doors=1  ?panto=0  ?load=0.5  ?kmh=60  ?livery=N (each vehicle's N-th livery)
    Drag turns the view, the wheel zooms, the buttons do the rest. */
@@ -89,7 +91,7 @@ const SHOW = (() => {
       S.row.dispose();
     }
     S.row = STOCK.consist(parse(S.spec), { seed: 1 });
-    S.row.group.position.set(S.row.length / 2, LAND.RAIL_Y, LAND.TRACKS.ours);
+    S.row.group.position.set(S.row.length / 2 + num('mx', 0), LAND.RAIL_Y, LAND.TRACKS.ours);
     scene.add(S.row.group);
     things();
     info();
@@ -129,13 +131,18 @@ const SHOW = (() => {
     const joins = (a, b) =>
         a.def.group === b.def.group &&
         (a.def.group === 'bridge' ||
+          a.def.group === 'ferry' ||
           (a.def.group === 'tunnel' && (a.name === 'tunnel-lining' || b.name === 'tunnel-lining'))),
       gap = (a, b) => (a && b ? (joins(a, b) ? 0 : S.gap) : 0),
       isSpan = t => t && t.def.group === 'bridge' && t.name !== 'bridge-abutment';
     S.span = list.reduce((a, t, i) => a + t.len + gap(t, list[i + 1]), 0);
+    const FAR = 4000;
     let x = -S.span / 2,
       xa = Infinity,
-      xb = -Infinity;
+      xb = -Infinity,
+      sea = false,
+      fa = -FAR,
+      fb = FAR;
     list.forEach((t, i) => {
       const d = t.def,
         z = d.place === 'line' ? 0 : d.place === 'track' ? -(LAND.TRACKS.ours + 4.1) : -(d.z ?? LAND.TRACKS.ours + 3.6);
@@ -151,14 +158,31 @@ const SHOW = (() => {
         xa = Math.min(xa, x + (t.name === 'bridge-abutment' && !t.flip ? t.len - 1.2 : 0));
         xb = Math.max(xb, x + (t.name === 'bridge-abutment' && t.flip ? 1.2 : t.len));
       }
+      if (d.group === 'ferry') {
+        // a ship: the sea from the slip on this shore to the slip on the other, or as far as one can see
+        sea = true;
+        if (t.name === 'ferry-slip') {
+          if (t.flip) fb = x + t.len;
+          else fa = x;
+        }
+      }
       x += t.len + gap(t, list[i + 1]);
       scene.add(t.mesh);
       S.things.push(t);
     });
+    S.cut = null;
+    if (sea) {
+      // the land's track ends at the slip: the whole scene is moved so that this is where a segment of it ends
+      const dx = fa > -FAR ? Math.round(fa / 100) * 100 - fa : 0;
+      for (const t of list) t.mesh.position.x += dx;
+      [xa, xb] = [fa + (fa > -FAR ? dx : 0), fb + (fb < FAR ? dx : 0)];
+      S.cut = [xa, xb];
+    }
+    for (const s of LAND.slots) if (s.track) s.track.visible = true;
     valley(xa, xb, list);
   }
-  /* with a bridge the near land gives way: water (or a dry floor) `depth` under the formation, an embankment up to
-     each end of the bridge. The same kit and material: nothing compiles. */
+  /* with a bridge or a ship the near land gives way: water (or a dry floor) `depth` under the formation, an
+     embankment up to each end of the bridge — or to the slip. The same kit and material: nothing compiles. */
   function valley(xa, xb, list) {
     if (S.pit) {
       scene.remove(S.pit);
@@ -174,7 +198,7 @@ const SHOW = (() => {
         s.poles.visible = !on;
       }
     if (!on) return;
-    const d = (S.depthNow = S.depth || Math.max(...list.map(t => (t.def.group === 'bridge' ? t.depth : 0)))),
+    const d = (S.depthNow = S.depth || Math.max(...list.map(t => t.depth || 0))),
       K = KIT.open(7),
       FAR = 4000;
     if (URLQ.get('floor') === 'grass') K.ink(0x6f8c3e);
@@ -185,16 +209,17 @@ const SHOW = (() => {
       [-FAR, xa],
       [xb, FAR],
     ])
-      K.prism(
-        [
-          [-d - 1, -7 - 1.5 * (d + 1)],
-          [0, -7],
-          [0, 7],
-          [-d - 1, 7 + 1.5 * (d + 1)],
-        ],
-        x0,
-        x1
-      );
+      if (x1 - x0 > 1)
+        K.prism(
+          [
+            [-d - 1, -7 - 1.5 * (d + 1)],
+            [0, -7],
+            [0, 7],
+            [-d - 1, 7 + 1.5 * (d + 1)],
+          ],
+          x0,
+          x1
+        );
     S.pit = KIT.mesh(KIT.close(), {}, 0);
     S.pit.castShadow = false;
     scene.add(S.pit);
@@ -376,6 +401,11 @@ const SHOW = (() => {
   function draw() {
     place();
     LAND.update(S.cam, 1);
+    // (a ship lies where the land's track would run)
+    if (S.cut)
+      for (const s of LAND.slots)
+        if (s.track)
+          s.track.visible = s.group.position.x + 100 <= S.cut[0] + 0.01 || s.group.position.x >= S.cut[1] - 0.01;
     SKY.place(S.cam, target);
     pass.camera = S.cam;
     pipe.render();

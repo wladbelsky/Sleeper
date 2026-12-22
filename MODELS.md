@@ -253,6 +253,8 @@ camera's distance, not copied blind.
      repeat to any length, piers stretch to the valley's depth), tunnels (`js/infra-tunnel.js`: five portals and the
      tunnel cut open for the camera). The road vehicles that wait at a crossing come with the land kit (§6); a road
      bridge over the line with the stations (§5);
-   - part 3 — the train ferry and its slip.
+   - **part 3** ✅ — the train ferry (`js/infra-ferry.js`): a double-ended ship with an open rail deck, of joined
+     units (two ends with their ramps, lengths of deck with or without a deckhouse, the bridge), five liveries; the
+     slip (quay, link span, gantry, berth). Infrastructure is complete: 40 things, 77 with their variants.
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).

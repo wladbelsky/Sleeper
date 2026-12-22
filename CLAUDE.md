@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -62,6 +62,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/infra-crossing.js` | level crossings (the road across the double track at x = 0, its ramps; `st.open` 1 = open to the road, `st.t` flashes the lamps; left-hand roads are built mirrored): `cross-half` (automatic half barriers: red / american / yellow), `cross-manned` (a keeper's: plates — booth, barriers, plates rising out of the road; gates — four swinging gates; lifting — long booms with a skirt and a disc, a lodge), `cross-open` (signs alone: cross / buck) |
 | `js/infra-bridge.js` | bridges as rows of spans (deck top at y = 0, carrying the land's ballast and track; a span brings the pier under its −X end; piers follow `st.depth`, `st.pier: 0` leaves the first out, steel is the livery slot `steel`): `bridge-truss` (warren / parker / arch, 80 m), `bridge-deck` (deck truss / steel arch between towers, 80 m), `bridge-girder` (deck / through, 30 m), `bridge-arch` (stone / brick viaduct, 20 m an arch), `bridge-viaduct` (box 40 m / beam 30 m), `bridge-sea` (span 60 m / the cable-stayed span 240 m), `bridge-road` (over a road: girder / arch / frame), `bridge-abutment` (stone / concrete; `st.seat`); `INFRA.archWall`, `INFRA.MASONRY` |
 | `js/infra-tunnel.js` | `tunnel-portal` (stone / brick / concrete / box / hood; looks toward −X, its back at +len / 2) and `tunnel-lining` (the tunnel cut open for the camera — far wall and vault — in 50 m units: stone / concrete / box; its lamps burn by day) |
+| `js/infra-ferry.js` | the train ferry — a double-ended ship with an open rail deck (a railing, not a wall, on the camera's side; the houses along the far side; the bridge across on legs over the trains), built of joined units: `ferry-end` (stern / bow: the hull's end, king posts, the ramp on a bone), `ferry-deck` (house / open, 25 m), `ferry-bridge` (30 m: wheelhouse, funnels, mast, the radar turning) — one livery for all (`hull`, `boot`, `super`, `funnel`, `band`) — and `ferry-slip` (the quay's head, the link span on its hinge, the gantry, the berth); `st.open` 1 = ramps and span down |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
@@ -76,7 +77,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=12`.
+  (WE's CEF caches aggressively). Current: `v=13`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -181,6 +182,11 @@ Reply to the user in Russian; code, docs and commits stay English.
     hides the near land and puts water (`floor=grass`: a dry floor) `depth=` under the formation.
   - **A tunnel** is `[portal, lining × n, portal turned round]`. The lining is only what the camera may see: the
     hill over and in front of it is the land's to cut (stage 5).
+  - **A ferry** is `[ferry-end:stern, ferry-deck × n, ferry-bridge, ferry-deck × n, ferry-end:bow]`, as long as
+    the train; at a shore `ferry-slip` stands before it (turned round on the other shore), the ship's first unit
+    beginning where the slip ends. The ship's rails are its own (their top at `INFRA.RT` at the slip; its waterline
+    2.6 m under y = 0): the land's track ends at the slip, at a segment's end. All the units move as one body
+    (stage 6: the swell, the crossing itself; the pantograph comes down aboard).
   - **Bone turns** are Euler angles about the model's axes: about x, +z goes **down** for a positive angle (y' =
     −z · sin a) — the plates of `cross-manned` were first written the other way.
   - The user: signals look at the train, so the camera sees them edge on — **a glow is to be added to them later**
@@ -248,7 +254,8 @@ what was done, and what comes next — and wait for their word before the next s
    wagons; rounded), **North American ✅** (3 locomotives, 5 passenger cars, 8 freight cars and the caboose), **East
    Asian ✅** (3 locomotives, a high-speed set of 3, a commuter set of 2, a night train of 4, 7 freight wagons), **Indian ✅** (2 locomotives, 5 passenger cars, 4 freight
    wagons and the brake van) — all five themes done —, 2.4 infrastructure — **part 1 ✅** (the register, the track kit, the overhead line, signals, lineside), **part 2 ✅**
-   (level crossings, bridges, tunnel portals and the cut-open tunnel); part 3: the train ferry —, 2.5 stations, 2.6 the land kit.
+   (level crossings, bridges, tunnel portals and the cut-open tunnel), **part 3 ✅** (the train ferry and its slip) —
+   2.4 done —, 2.5 stations, 2.6 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

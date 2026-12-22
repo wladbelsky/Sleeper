@@ -544,6 +544,8 @@
     }
   }
   INFRA.archWall = archWall;
+  INFRA.column = column;
+  INFRA.railing = railing;
   /* a parapet along both edges of a wall W each way, a string course under it, a pilaster at each end of it */
   function parapet(K, L, W, c, y0) {
     K.sym(() => {

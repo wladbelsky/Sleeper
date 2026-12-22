@@ -226,6 +226,40 @@ const MODELS = [
     name: 'infra-tunnel-inside',
     q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue&i=tunnel-lining:concrete,tunnel-lining:concrete,tunnel-lining:stone,tunnel-lining:box&az=84&el=8&d=120&look=10,3,0&hour=14',
   },
+  // stage 2.4, part 3: the train ferry
+  {
+    name: 'infra-ferry-slip',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner,sov-sleeper&mx=-96&i=ferry-slip,ferry-end:stern,ferry-deck,ferry-deck:open,ferry-bridge,ferry-deck:open,ferry-deck,ferry-end:bow&az=62&el=12&d=230&look=-10,3,0&hour=10&open=1',
+  },
+  {
+    name: 'infra-ferry-aboard',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner,sov-sleeper&mx=-30&i=ferry-slip,ferry-end:stern,ferry-deck,ferry-deck:open,ferry-bridge,ferry-deck:open,ferry-deck,ferry-end:bow&az=70&el=9&d=130&look=20,3,2&hour=10&open=1',
+  },
+  { name: 'infra-ferry-slip-up', q: 'm=none&i=ferry-slip,ferry-end:stern&az=58&el=14&d=110&look=42,4,0&hour=15' },
+  {
+    name: 'infra-ferry-sea',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner,sov-sleeper&mx=-64&i=ferry-end:stern,ferry-deck,ferry-deck:open,ferry-bridge,ferry-deck:open,ferry-deck,ferry-end:bow&az=76&el=7&d=300&look=0,3,2&hour=17',
+  },
+  {
+    name: 'infra-ferry-sea-side',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner,sov-sleeper&mx=-64&i=ferry-end:stern,ferry-deck,ferry-deck:open,ferry-bridge,ferry-deck:open,ferry-deck,ferry-end:bow&az=90&el=5&d=160&look=10,4,2&hour=11',
+  },
+  {
+    name: 'infra-ferry-bridge',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner,sov-sleeper&mx=-64&i=ferry-end:stern,ferry-deck,ferry-deck:open,ferry-bridge,ferry-deck:open,ferry-deck,ferry-end:bow&az=56&el=10&d=70&look=0,5,0&hour=15',
+  },
+  {
+    name: 'infra-ferry-bow',
+    q: 'm=none&i=ferry-end:stern,ferry-deck,ferry-deck:open,ferry-bridge,ferry-deck:open,ferry-deck,ferry-end:bow&az=24&el=9&d=120&look=70,3,0&hour=10',
+  },
+  {
+    name: 'infra-ferry-night',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper@blue,sov-diner,sov-sleeper&mx=-64&i=ferry-end:stern,ferry-deck,ferry-deck:open,ferry-bridge,ferry-deck:open,ferry-deck,ferry-end:bow&az=76&el=7&d=300&look=0,3,2&hour=22.6',
+  },
+  {
+    name: 'infra-ferry-liveries',
+    q: 'm=none&i=ferry-end:stern@blue,ferry-bridge@blue,ferry-end:bow@blue,ferry-end:stern@white,ferry-bridge@white,ferry-end:bow@white,ferry-end:stern@green,ferry-bridge@green,ferry-end:bow@green,ferry-end:stern@red,ferry-bridge@red,ferry-end:bow@red&az=70&el=8&d=560&look=0,3,0&hour=13&gap=20',
+  },
   // the Indian theme: -g "ind-"
   { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
   { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },
