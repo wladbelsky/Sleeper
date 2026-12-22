@@ -527,6 +527,17 @@ const MODELS = [
   },
   // the railway places: -g "place-"
   { name: 'place-hump', q: 'm=none&i=yard-hump,yard-tracks,yard-tracks&az=66&el=20&d=300&look=10,2,-22&hour=11' },
+  {
+    name: 'place-yard',
+    q: 'm=none&i=yard-throat:in,yard-tracks,yard-tracks,depot-shed:shed&az=62&el=24&d=380&look=0,2,-22&hour=11',
+  },
+  { name: 'place-yard-throat', q: 'm=none&i=yard-throat:in,yard-tracks&az=70&el=16&d=220&look=-20,2,-14&hour=15' },
+  {
+    name: 'place-yard-whole',
+    q: 'm=none&i=yard-throat:in,yard-tracks,yard-throat:neck,yard-hump,yard-tracks,yard-throat:out&az=50&el=30&d=900&look=0,2,-22&hour=11',
+  },
+  { name: 'place-yard-round', q: 'm=none&i=yard-throat:in,depot-shed:round&az=66&el=24&d=330&look=20,2,-26&hour=11' },
+  { name: 'place-track-close', q: 'm=none&i=yard-tracks,yard-tracks&az=80&el=9&d=60&look=0,1,-8&hour=16' },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump,yard-tracks&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump,yard-tracks&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {

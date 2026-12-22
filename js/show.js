@@ -142,12 +142,12 @@ const SHOW = (() => {
     }
     // what joins end to end (a bridge's spans and abutments, a tunnel's portal and lining) stands without a gap
     const joins = (a, b) =>
-        a.def.group === b.def.group &&
-        ((a.def.join && a.def.join === b.def.join) ||
-          a.def.group === 'bridge' ||
-          a.def.group === 'ferry' ||
-          (a.def.group === 'station' && a.variant === b.variant) ||
-          (a.def.group === 'tunnel' && (a.name === 'tunnel-lining' || b.name === 'tunnel-lining'))),
+        (a.def.join && a.def.join === b.def.join) ||
+        (a.def.group === b.def.group &&
+          (a.def.group === 'bridge' ||
+            a.def.group === 'ferry' ||
+            (a.def.group === 'station' && a.variant === b.variant) ||
+            (a.def.group === 'tunnel' && (a.name === 'tunnel-lining' || b.name === 'tunnel-lining')))),
       gap = (a, b) => (a && b ? (joins(a, b) ? 0 : S.gap) : 0),
       isSpan = t => t && t.def.group === 'bridge' && t.name !== 'bridge-abutment';
     S.span = list.reduce((a, t, i) => a + t.len + gap(t, list[i + 1]), 0);

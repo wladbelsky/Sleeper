@@ -69,7 +69,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/station-big.js` | the great stations: `station-big` (1–5M: eight tracks, 100 m) and `station-hub` (> 5M: twelve, 125 m) — the platforms, their roof by `STYLE[k].shed` (`arch`: a vault of iron and glass, two over a hub; `slab`: one flat roof on tall columns; `canopies`), subways, and the building (`GRAND`: the style's blocks grown, a tower in stages, a campanile, a great dome, minarets) — and `station-big-hall` / `station-hub-hall` (25 m of platforms under the roof); `st.end` 'w' / 'e' closes a vault's end with a screen |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
-| `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard (`yard-hump`: the hump, the fan of one track into eight, retarders, the tower; `yard-tracks`: 50 m of the bowl; they join), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
+| `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of eight tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
 | `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
 | `js/place-border.js` | `border-post` (three variants — `house`: the customs house with a gantry; `gate`: an arch over the line, barracks, a concrete tower, two fences; `halt`: a hut and a lookout far from anywhere —; the customs house, inspection platforms and gantry, a barrier across both tracks, the two flags — stand-ins of three bands in the livery's colours until stage 5 —, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, spare bogies; `changer`: the small shed of variable-gauge trains) |
 | `js/town.js` | what a town is built of: `town-<style>` for each of the ten styles, its variants the nine **kinds** (`house-a/b/c`, `block-low/mid/high`, `shop`, `landmark`, `tower`), its liveries the style's palette of four (slot `wall`); `TOWN.house` (a house from a table of options), `TOWN.flats` (`BUILD.block` under a rule of its own: `panel(...)`, `plain(R)`), `TOWN.shops`, `TOWN.tower`, the ten landmarks; `TOWN.BUDGET` (triangles a kind) |
@@ -85,7 +85,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=18`.
+  (WE's CEF caches aggressively). Current: `v=19`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -214,13 +214,19 @@ Reply to the user in Russian; code, docs and commits stay English.
     fraction: where in it; not given: at rest); `st.lift` 0–1 the jacks; `st.open` the barrier; `st.turn` the
     turntable. Units that join say `join: '<key>'` (the yard, the gauge hall). A thing that leans (a leg, a brace)
     starts on a pad above the ground, or its corner dips under it. The land gives way to a place as to a station.
-  - **A place's tracks are the line's own** (the user, 2026-12: the yard and the depot looked unconnected to our
-    rails): `PLACE.siding` / `PLACE.path` lay sleepers one by one and rails with bright heads as js/land.js does,
-    on the same ballast (`PLACE.bed`, or a field of ballast from the line's bed back), with `clean: 1`; a yard and
-    a depot are joined to the line's far track by a lead (`lead(x0, x1, z)`: a curve and its counter-curve).
-  - **Night has no light yet** (the user, 2026-12): lamps glow but light nothing. Wanted: pools of light on the
-    ground and the walls under lamps — faked in the kit's material or as decals, not real lights (the rule
-    "lamps are not lights" stays) — with the signals' glow, in stage 7.
+  - **A place's tracks are the line's own, and a yard is a row of modules** (the user, 2026-12-22): sleepers drawn
+    on one flat face by the kit's material (`K.ties`: a strip at the sleepers' top with their ends down its sides —
+    380 triangles for 50 m of eight tracks), rails with bright heads, the line's ballast. Nothing is joined to the
+    line inside a model: `yard-throat` (`in` / `out`: a ladder off the line's far track, the eight tracks turning
+    off it; `neck`: eight into the hump's one), `yard-tracks` (50 m), `yard-hump`, and `depot-shed` all share the
+    grid `YZ(k)` and `join: 'yard'` — the generator (stage 4) picks how long a yard is and what ends it.
+  - **Night needs real light** (the user, 2026-12-22: "lamps that light nothing leave the night unreadable; Forward
+    Air Base and Code 3 had dynamic lights at no cost worth naming"). Stage 7: real point / spot lights through
+    three's clustered lighting on WebGPU, as CarrierWallpaper does (`ClusteredLighting`, a pool of pooled lights
+    fed by requests each step — its `GLOW`; ~100 on screen): floodlight masts, platform and street lamps, the
+    train's headlights (spot lights that reach along the track) and the signals' glow. On the WebGL 2 fallback a
+    small fixed set (the headlights and the nearest few). The kit's lamps stay emissive faces; a def's `lamps(st)`
+    is where a thing will say where its lights are.
   - **The land gives way to a station** (the user, 2026-12: trees stood in a station in a review sheet): where a
     station, its further tracks and its building stand, the wallpaper's land has no trees, poles or anything else
     of its own, and is level (stage 4 places stations: clear the footprint — a city's station reaches 40 m behind
@@ -264,7 +270,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Warm every shader under the splash, then 4 settle frames; anything that appears later must exist (hidden) at warm-up.
 - A mesh removed for good: dispose the geometry **and** `forget()` its render objects (three keeps a record per object
   drawn until its material is disposed — Fishy leaked 5 MB/h).
-- ≤ 8 vertex buffers per pipeline on WebGPU; no `DynamicDrawUsage`; lamps are not lights (emissive / sprites / baked);
+- ≤ 8 vertex buffers per pipeline on WebGPU; no `DynamicDrawUsage`; a lamp is an emissive face, its light a request to the pooled clustered lights (stage 7), never a light of its own;
   a NaN guard before bloom; a fallback chain when frames come out black (no bloom → WebGL 2).
 - In a standard TSL material: `normalize(d)` / `inverseSqrt`, never a vector over its own length (an Adreno driver
   refused the pipeline and WebGPU dropped the whole pass).

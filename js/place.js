@@ -48,15 +48,31 @@ const PLACE = (() => {
      o.stop: 'w', 'e' or 'we' — a buffer stop at those ends */
   function siding(K, x0, x1, z, o = {}) {
     if (o.bed !== false) bed(K, [x0, 0, z], [x1, 0, z]);
-    K.ink(o.ties ?? WOOD);
-    for (let x = x0 + 0.3; x < x1 - 0.1; x += 0.6)
-      K.slab(x - 0.12, x + 0.12, BT - 0.02, BT + 0.08, z - 1.3, z + 1.3, { skip: '-y-z' });
+    strip(K, [x0, RT, z], [x1, RT, z], o);
     for (const s of [-1, 1]) {
       const zr = z + (s * G) / 2;
-      K.ink(RAIL).slab(x0, x1, BT + 0.08, RT - 0.02, zr - 0.04, zr + 0.04, { skip: '-y' });
+      K.ink(RAIL).slab(x0, x1, RT - 0.19, RT - 0.02, zr - 0.04, zr + 0.04, { skip: '-y' });
       K.ink(HEAD, KIND.metal).slab(x0, x1, RT - 0.02, RT, zr - 0.0375, zr + 0.0375, { skip: '-y' });
     }
     for (const e of o.stop || '') buffer(K, e === 'w' ? x0 + 0.6 : x1 - 0.6, z, e === 'w' ? -1 : 1);
+  }
+  /* the sleepers of a track from a to b (its rails' top): drawn on one flat face by the kit's material (`K.ties`) —
+     a place's tracks lie far from the camera and there are many of them. o.ry: the turn of the frame this is written
+     in (`K.at`), the material reads the model's own frame */
+  function strip(K, a, b, o = {}) {
+    const dx = b[0] - a[0],
+      dz = b[2] - a[2],
+      l = Math.hypot(dx, dz) || 1,
+      off = (p, w, dy = -0.19) => [p[0] - (dz / l) * w, p[1] + dy, p[2] + (dx / l) * w];
+    K.ties(o.ties ?? WOOD, Math.atan2(dz, dx) - (o.ry ?? 0));
+    K.quadO(off(a, -1.3), off(a, 1.3), off(b, 1.3), off(b, -1.3), [0, 1, 0]);
+    // (the sleepers' ends: the same drawing on the two sides)
+    for (const s of [-1, 1])
+      K.quadO(off(a, s * 1.3, BT - RT), off(b, s * 1.3, BT - RT), off(b, s * 1.3), off(a, s * 1.3), [
+        (-dz / l) * s,
+        0,
+        (dx / l) * s,
+      ]);
   }
   /* a bed of ballast under a track from a to b, as the line's own: its top, its two shoulders */
   function bed(K, a, b) {
@@ -66,36 +82,26 @@ const PLACE = (() => {
     K.ink(BALLAST);
     bar(K, [a[0], BT / 2, a[2]], [b[0], BT / 2, b[2]], 3.8, BT, { skip: '-y' });
   }
-  /* a track through points [[x, y: its rails' top, z], …] (a curve, a slope), made as the line's own track is:
-     sleepers one by one, rails with their bright heads; o.bed: on a bed of its own */
+  /* a track through points [[x, y: its rails' top, z], …] (a curve, a slope): sleepers, rails with their bright
+     heads; o.bed: on a bed of its own */
   function path(K, pts, o = {}) {
-    let carry = 0.3;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i],
         b = pts[i + 1],
         dx = b[0] - a[0],
         dz = b[2] - a[2],
         l = Math.hypot(dx, dz) || 1,
-        at = t => [a[0] + dx * t, a[1] + (b[1] - a[1]) * t, a[2] + dz * t],
         off = (p, w, dy) => [p[0] - (dz / l) * w, p[1] + dy, p[2] + (dx / l) * w];
       if (o.bed) bed(K, a, b);
-      K.ink(WOOD);
-      for (; carry < l; carry += 0.6) {
-        const p = at(carry / l);
-        bar(K, off(p, -1.3, BT + 0.03 - RT), off(p, 1.3, BT + 0.03 - RT), 0.24, 0.1, { skip: '-y' });
-      }
-      carry -= l;
+      strip(K, a, b, o);
       for (const s of [-1, 1]) {
         K.ink(RAIL);
-        bar(K, off(a, (s * G) / 2, -0.15), off(b, (s * G) / 2, -0.15), 0.08, 0.26, { skip: '-y' });
+        bar(K, off(a, (s * G) / 2, -0.105), off(b, (s * G) / 2, -0.105), 0.08, 0.17, { skip: '-y' });
         K.ink(HEAD, KIND.metal);
         bar(K, off(a, (s * G) / 2, -0.01), off(b, (s * G) / 2, -0.01), 0.075, 0.02, { skip: '-y' });
       }
     }
   }
-  /* the track that leaves the line's far track at x0 and comes to z1 at x1: one curve and its counter-curve */
-  const lead = (x0, x1, z1, n = 8) =>
-    Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, RT, -TZ + (z1 + TZ) * smoothstep(0, n, i)]);
   /* a floodlight mast at (x, z) from y, h high: a round pole, or o.lattice: a tower of angle iron; at its head a
      frame of lamps that look down toward o.ry (0: +z) */
   function mast(K, x, z, y, h, o = {}) {
@@ -265,6 +271,72 @@ const PLACE = (() => {
     K.ink(SHOULDER).quadO([x0, 0, zb - 1.5], [x1, 0, zb - 1.5], [x1, BT, zb], [x0, BT, zb], [0, 1, -1]);
   };
 
+  /* a fan: the one track at (x0, ZH) into two, four, eight — the bowl's — over 102 m toward d (1: +x), each time
+     through a pair of curves */
+  const lvl = (s, g) => ZH - (g - (2 ** s - 1) / 2) * 4.6 * (YN / 2 ** s);
+  function fan(K, x0, d) {
+    for (let s = 1; s <= 3; s++)
+      for (let g = 0; g < 2 ** s; g++) {
+        const xa = x0 + d * (s - 1) * 34,
+          za = lvl(s - 1, g >> 1),
+          zb = lvl(s, g),
+          pts = [];
+        for (let i = 0; i <= 6; i++) pts.push([xa + (d * i * 26) / 6, RT, za + (zb - za) * smoothstep(0, 6, i)]);
+        pts.push([xa + d * 34, RT, zb]);
+        path(K, pts);
+      }
+  }
+
+  /* how a yard begins and ends: a ladder that leaves the line's far track and crosses the yard, a track of the
+     eight turning off it at every 4.6 m (`in`; `out`: the same the other way round, back into the line), and the
+     `neck`: the eight into the one that climbs the hump. A yard is a row of these units: throat, tracks, (neck,
+     hump, tracks,) throat — and a depot may end it instead */
+  yard('yard-throat', {
+    title: 'Marshalling yard: the throat',
+    variants: ['in', 'out', 'neck'],
+    len: 200,
+    budget: 6000,
+    build(K, o) {
+      if (o.variant === 'neck') {
+        field(K, -55, 55, YB);
+        for (let k = 0; k < YN; k++) siding(K, -55, -51, YZ(k), { bed: false });
+        fan(K, 51, -1);
+        siding(K, 51, 55, ZH, { bed: false });
+        return { len: 110 };
+      }
+      const d = o.variant === 'in' ? 1 : -1,
+        M = 0.25, // the ladder's slope
+        D = 9.6, // a curve's length
+        xs = -97,
+        zs = -TZ - 1.2,
+        xl = xs + D,
+        front = -(TZ + 1.9),
+        ladZ = x => zs - M * Math.max(0, x - xl),
+        xk = k => xl + (zs - YZ(k) - 1.2) / M, // where track k turns off
+        X = pts => pts.map(p => [d * p[0], p[1], p[2]]),
+        five = fn => Array.from({ length: 5 }, (_, i) => fn(i / 4));
+      // the ground: ballast from the line's bed back to behind the ladder
+      for (let x = -100; x < 100; x += 10) {
+        const zb = x => Math.max(YB, Math.min(front - 0.5, ladZ(x) - 3.2)),
+          [a, b] = d > 0 ? [x, x + 10] : [-x - 10, -x],
+          [za, zc] = d > 0 ? [zb(x), zb(x + 10)] : [zb(x + 10), zb(x)];
+        K.ink(BALLAST).quadO([a, BT, za], [b, BT, zc], [b, BT, front], [a, BT, front], [0, 1, 0]);
+        K.ink(SHOULDER).quadO([a, 0, za - 1.5], [b, 0, zc - 1.5], [b, BT, zc], [a, BT, za], [0, 1, -1]);
+      }
+      // the ladder: off the line's far track in a curve, then straight across the yard
+      path(K, X([...five(t => [xs + D * t, RT, -TZ - (M * D * t * t) / 2]), [xk(YN - 1), RT, YZ(YN - 1) + 1.2]]));
+      for (let k = 0; k < YN; k++) {
+        // a track turns off the ladder and runs on along the line; a point machine by its blades
+        path(K, X([...five(t => [xk(k) + D * t, RT, YZ(k) + 1.2 - M * D * (t - (t * t) / 2)]), [100, RT, YZ(k)]]));
+        K.ink(DARK).slab(d * xk(k) - 0.45, d * xk(k) + 0.45, BT, BT + 0.3, YZ(k) + 3.1, YZ(k) + 3.6, { skip: '-y' });
+      }
+      K.ink(DARK).slab(d * xs - 0.45, d * xs + 0.45, BT, BT + 0.3, -TZ - 2.2, -TZ - 1.7, { skip: '-y' });
+      mast(K, d * 30, YB - 1.5, 0, 30, { lattice: true, n: 5 });
+      mast(K, d * -55, -24, 0, 24, { n: 3 });
+      return { len: 200 };
+    },
+  });
+
   yard('yard-tracks', {
     title: 'Marshalling yard: the bowl, 50 m',
     len: 50,
@@ -284,8 +356,6 @@ const PLACE = (() => {
       const hump = x => 3.4 * (x < -40 ? smoothstep(-100, -40, x) : 1 - smoothstep(-40, -4, x)),
         XF = -4; // where the fan begins
       field(K, -100, 100, YB);
-      // the way in from the line: off its far track and along the yard to the first track of the bowl
-      path(K, [...lead(-99.5, -56, YZ(0)), [XF + 102, RT, YZ(0)]]);
       // the hump: a bank that carries one track up to its crest and down the steep side
       const rings = [],
         top = [];
@@ -303,18 +373,7 @@ const PLACE = (() => {
       }
       K.ink(BALLAST).loft(rings, { caps: 'both', crease: 20 });
       path(K, top);
-      // the fan: one track into two, four, eight, each time through a pair of curves
-      const lvl = (s, g) => ZH - (g - (2 ** s - 1) / 2) * 4.6 * (YN / 2 ** s);
-      for (let s = 1; s <= 3; s++)
-        for (let g = 0; g < 2 ** s; g++) {
-          const x0 = XF + (s - 1) * 34,
-            za = lvl(s - 1, g >> 1),
-            zb = lvl(s, g),
-            pts = [];
-          for (let i = 0; i <= 6; i++) pts.push([x0 + (i * 26) / 6, RT, za + (zb - za) * smoothstep(0, 6, i)]);
-          pts.push([x0 + 34, RT, zb]);
-          path(K, pts);
-        }
+      fan(K, XF, 1);
       for (let k = 0; k < YN; k++) siding(K, XF + 102, 100, YZ(k), { bed: false });
       // retarders: beams that grip the wheels — the master on the hump's slope, one on each of the four groups
       const retarder = (x0, y0, x1, y1, z) => {
@@ -371,6 +430,7 @@ const PLACE = (() => {
     group: 'depot',
     title: 'Locomotive depot',
     place: 'line',
+    join: 'yard',
     variants: ['shed', 'plaster', 'timber', 'modern', 'round'],
     len: 125,
     budget: 12000,
@@ -422,19 +482,21 @@ const PLACE = (() => {
       if (lk) {
         // four roads into a long shed under two roofs, a ventilator along each ridge; tall windows down its
         // side; its workshop and (an old one's) the chimney of the boiler house at the far end
-        const b = [-12, 36, -33, -11.5],
-          TR = [-15, -20, -25, -30],
+        // (the yard's tracks come in from the west: two run on past its front, four are its roads, two end)
+        const b = [-12, 36, -42.2, -20.2],
+          TR = [3, 4, 5, 6].map(YZ),
           st = lk.st,
-          ws = [20, 37.3, -44, -33];
-        ground(K, -37.5, 37.5, -45, -(TZ + 1.9), BALLAST, BT);
-        path(K, [...lead(-37, -16, TR[0], 6), [-11.6, RT, TR[0]]]);
-        for (const z of TR.slice(1)) siding(K, -37.5, -11.6, z, { bed: false });
+          ws = [20, 37.3, -53.2, -42.2];
+        ground(K, -37.5, 37.5, -55, -(TZ + 1.9), BALLAST, BT);
+        for (const k of [0, 1]) siding(K, -37.5, 37.5, YZ(k), { bed: false });
+        for (const k of [2, 7]) siding(K, -37.5, -20, YZ(k), { bed: false, stop: 'e' });
+        for (const z of TR) siding(K, -37.5, -11.6, z, { bed: false });
         walls(K, b, 0, 9, lk.wall);
         band(K, b, 0, 0.9, lk.flat ? 0x8f8d86 : st, 0.06);
         band(K, b, 8.7, 0.3, st, 0.1);
         for (const [z0, z1] of [
-          [-33, -22.25],
-          [-22.25, -11.5],
+          [-42.2, -31.2],
+          [-31.2, -20.2],
         ]) {
           const rb = [b[0], b[1], z0, z1];
           roof(K, rb, 9, P.gable(lk.rh), lk.roof, { gable: true, ridge: 'x', wall: lk.wall, ov: 0.3, ovg: 0.05 });
@@ -485,7 +547,7 @@ const PLACE = (() => {
           B.turned(
             K,
             14,
-            -39,
+            -48,
             0,
             [
               [1.7, 0],
@@ -498,15 +560,15 @@ const PLACE = (() => {
             lk.stack,
             { caps: 'both' }
           );
-          K.ink(0x1c1d1f, KIND.dark).cyl([14, 25, -39], [14, 25.05, -39], 0.8, 0.8, 8, true);
+          K.ink(0x1c1d1f, KIND.dark).cyl([14, 25, -48], [14, 25.05, -48], 0.8, 0.8, 8, true);
         }
-        mast(K, -30, -38, 0, 18, { n: 3 });
+        mast(K, -30, -48, 0, 18, { n: 3 });
         return { len: 75 };
       }
       const st = 0xc9b790;
       // a roundhouse: nine stalls in an arc behind the turntable, a door to each from the table, the roof falling
       // away from a high front wall; smoke jacks over the stalls
-      const C = [0, -26],
+      const C = [0, YZ(3)],
         R0 = 13.4,
         R1 = 30,
         R2 = 52,
@@ -515,8 +577,11 @@ const PLACE = (() => {
         DA = ((140 / N) * Math.PI) / 180,
         H1 = 9,
         H2 = 6.5;
+      // (of the yard's tracks one runs on to the table, the others end before it)
       ground(K, -62.5, 62.5, -80, -FAR, 0x7d7a72);
-      path(K, [...lead(-61.5, -26, C[1]), [-R0, RT, C[1]]], { bed: true });
+      field(K, -62.5, -50, YB);
+      for (let k = 0; k < YN; k++) if (k !== 3) siding(K, -62.5, -52, YZ(k), { bed: false, stop: 'e' });
+      siding(K, -62.5, -R0, C[1]);
       for (let i = 0; i < N; i++) {
         const a = A0 + (i + 0.5) * DA,
           t = Math.tan(DA / 2);
@@ -528,7 +593,7 @@ const PLACE = (() => {
               [R0, RT, 0],
               [R1 + 0.6, RT, 0],
             ],
-            { bed: true }
+            { bed: true, ry: -a }
           );
           const w1 = R1 * t,
             w2 = R2 * t;

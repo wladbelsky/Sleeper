@@ -9,7 +9,7 @@
    (one small buffer per livery, cached) — so a model is made once, a livery costs a colour buffer, a mesh nothing.
 
    - **kind** (`KIND`): what a face is made of; the one material (`KIT.material`) shades them all — painted steel (with
-     ribs, grime, dust low down), bare metal, glass (the sky by day, lit by night, each window its own), lamps
+     ribs, grime, dust low down), bare metal, glass (the sky by day, lit by night, each window its own), sleepers drawn on a flat face (`ties`), lamps
      (emissive: lamps are not lights), black rubber, wheels (their faces turn in the shader).
    - **bone**: what moves. A part written inside `KIT.rig(bone, …)` follows that bone: a rigid transform about the
      bone's pivot, set per mesh (`KIT.pose`) and applied in the vertex shader — doors, pantographs, loads take no draw
@@ -125,6 +125,12 @@ const KIT = (() => {
   /* painted, ribbed: ribs `pitch` m apart repeating along `axis` (RIB), `depth` 0–1 */
   function ribs(col, pitch, axis = RIB.y, depth = 0.6) {
     return ink(col, KIND.paint, pitch, axis, depth);
+  }
+  /* sleepers drawn on a flat face (a track far from the camera: one quad a length of it, not a box a sleeper): the
+     colour is the sleepers', ballast between them; `angle` the way the track runs in the model's frame (from +x
+     toward +z), `pitch` m from sleeper to sleeper */
+  function ties(col, angle = 0, pitch = 0.6) {
+    return ink(col, KIND.paint, pitch, 10 + angle, 1);
   }
   /* glass: each pane written after this gets a number of its own (its chance to be lit) from the model's stream */
   function glass(mode = GLASS.saloon, sill = 0, col = 0x101c24) {
@@ -781,11 +787,36 @@ const KIT = (() => {
 
     /* ribs: a wave along one of the model's axes, faded out where a pixel is wider than a rib */
     const rc = mix(mix(P.y, P.x, step(0.5, K.z)), P.z, step(1.5, K.z)).div(max(K.y, 0.01)),
-      ribOn = isPaint.mul(step(0.001, K.y)).mul(one(ss(0.3, 0.7, fwidth(rc)))),
+      tieOn = isPaint.mul(step(5, K.z)),
+      ribOn = isPaint
+        .mul(step(0.001, K.y))
+        .mul(one(tieOn))
+        .mul(one(ss(0.3, 0.7, fwidth(rc)))),
       ribDir = mix(mix(vec3(0, 1, 0), vec3(1, 0, 0), step(0.5, K.z)), vec3(0, 0, 1), step(1.5, K.z)),
       wave = sin(rc.mul(TAU)),
       slope = cos(rc.mul(TAU)).mul(K.w).mul(ribOn).mul(-0.9);
-    m.normalNode = normalize(normalViewGeometry.add(transformNormalToView(ribDir).mul(slope)));
+    /* ties (kit.b = 10 + the track's angle): a sleeper 0.4 of the pitch wide, its edges turned away, a shadow at its
+       foot on the ballast; far away the mean of sleeper and ballast */
+    const ta = K.z.sub(10),
+      tDir = vec3(cos(ta), 0, sin(ta)),
+      tc = P.x.mul(tDir.x).add(P.z.mul(tDir.z)).div(max(K.y, 0.01)),
+      tw = max(fwidth(tc), 0.001),
+      ts = fract(tc).sub(0.5),
+      tf = abs(ts),
+      tFar = ss(0.25, 0.6, tw),
+      tie = mix(one(ss(float(0.2).sub(tw), float(0.2).add(tw), tf)), float(0.4), tFar),
+      tEdge = ss(0.12, 0.2, tf)
+        .mul(one(ss(0.2, 0.23, tf)))
+        .mul(one(tFar))
+        .mul(tieOn),
+      tFoot = ss(0.19, 0.21, tf)
+        .mul(one(ss(0.21, 0.34, tf)))
+        .mul(one(tFar))
+        .mul(tieOn),
+      tSlope = step(0, ts).mul(2).sub(1).mul(tEdge).mul(0.9);
+    m.normalNode = normalize(
+      normalViewGeometry.add(transformNormalToView(ribDir).mul(slope)).add(transformNormalToView(tDir).mul(tSlope))
+    );
 
     /* glass: each pane its own number (with the mesh's seed: two cars of a kind differ) */
     const gr = fract(K.y.add(A.w.mul(0.618))),
@@ -837,6 +868,9 @@ const KIT = (() => {
         wear = U.wear.mul(painted);
       // the grooves between ribs a little darker
       c.mulAssign(one(one(wave).mul(0.5).mul(K.w).mul(ribOn).mul(0.22)));
+      // sleepers on a flat face: ballast between them
+      c.assign(mix(c, vec3(0.195, 0.168, 0.133), tieOn.mul(one(tie))));
+      c.mulAssign(one(tFoot.mul(0.35)));
       // a wheel
       const face = c
         .mul(wn.mul(0.5).add(0.6))
@@ -932,6 +966,7 @@ const KIT = (() => {
     shade,
     kind,
     ribs,
+    ties,
     glass,
     lampInk,
     wheelInk,
