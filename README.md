@@ -16,9 +16,6 @@ More trains, stations and the rest of the scenery come in the next stages (see `
 |---|---|
 | Hemisphere | East (Eurasia, Africa, Oceania) or West (the Americas); each keeps its own journey |
 | Journey speed | Real time, or 5× / 20× / 60× / 240× faster |
-| Train: theme | Soviet, European, North American, East Asian or Indian rolling stock |
-| Train: what it is | Express, night train, fast train, mixed freight, coal and ore, tank train, containers |
-| Train: cars | 2 – 30 behind the locomotive |
 | Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My PC's clock*: your own hour, wherever the train is |
 | Zoom | The camera's distance |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |

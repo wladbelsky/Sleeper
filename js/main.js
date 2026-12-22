@@ -33,9 +33,6 @@ const PROP = {
   zoom: v => {
     CFG.zoom = clamp(+v || 100, 50, 200);
   },
-  traintheme: v => TRAIN.set({ theme: v }),
-  trainpreset: v => TRAIN.set({ preset: v }),
-  traincars: v => TRAIN.set({ cars: CONSIST.clampCars(v) }),
   mapview: v => {
     CFG.mapView = v === 'hidden' ? 'hidden' : 'mini';
     if (ready && document.body.dataset.map !== 'full') HUD.mapView(CFG.mapView);
@@ -122,6 +119,7 @@ const HUD = (() => {
       .getElementById('mapbtn')
       .addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     mapView(CFG.mapView);
+    DEPOT.init();
   }
   return { init, update, mapView };
 })();
@@ -311,6 +309,9 @@ function init() {
   if (we && we.hemisphere) CFG.hemi = we.hemisphere.value === 'W' ? 'W' : 'E';
   SETTINGS.preload();
   const away = JOURNEY.load(startCity());
+  // (the train put together in the depot panel is kept; ?train= wins)
+  const kept = STORE.get('train');
+  if (kept && Array.isArray(kept.custom) && !URLQ.has('train')) CFG.train.custom = kept.custom;
   initRenderer();
   SKY.init(scene);
   LAND.init(scene);

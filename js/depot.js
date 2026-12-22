@@ -1,0 +1,166 @@
+'use strict';
+/* The depot: the panel one's own train is put together in (the user, 2026-12-22: "by a button on the wallpaper
+   itself — through the settings it would be too involved"). Clicks only: Wallpaper Engine passes no wheel and no
+   keys, so the train's row is paged.
+   - the train as a row of vehicles, its head at the left; a click selects one;
+   - what the selected one may be done with: moved toward the head or the tail, turned round, given its next cargo
+     or paint, taken out;
+   - the catalogue: a tab a theme, three sections — what pulls, coaches, wagons; a click adds one behind the
+     selected vehicle (or at the tail); a row of presets fills the whole train at once.
+   Every change goes to the train at once, under way too (`TRAIN.set`) — unless nothing would pull it: then the
+   panel says so and the train stays as it was. The list is kept (`STORE` 'train'). */
+const DEPOT = (() => {
+  const PAGE = 14; // vehicles in the row at a time
+  let el,
+    list = [],
+    sel = -1,
+    page = 0,
+    tab = 'soviet',
+    why = '';
+  const D = () => STOCK.DEFS,
+    esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  /* the train as it runs → the list the panel works on (a locomotive of two sections is one entry) */
+  function current() {
+    const c = CFG.train.custom && CONSIST.custom(CFG.train.custom);
+    return (c && c.ok ? c.list : CONSIST.list(CFG.train, CFG.seed)).map(v => ({ ...v }));
+  }
+  function themeOf(name) {
+    for (const k in CONSIST.THEMES) if (name.startsWith(CONSIST.THEMES[k].prefix)) return k;
+    return 'soviet';
+  }
+  /* the list → the train, if something pulls it */
+  function apply() {
+    const c = CONSIST.custom(list);
+    why = c.ok ? '' : c.why === 'empty' ? 'Add a locomotive' : 'Nothing pulls it: put a locomotive at the head';
+    if (c.ok) {
+      TRAIN.set({ custom: list.map(v => ({ ...v })) });
+      STORE.set('train', { custom: CFG.train.custom });
+    }
+    draw();
+  }
+
+  const ACT = {
+    close: () => void open(false),
+    prev: () => void (page = Math.max(0, page - 1)),
+    next: () => void (page = Math.min(Math.floor(Math.max(0, list.length - 1) / PAGE), page + 1)),
+    pick: i => void (sel = sel === +i ? -1 : +i),
+    tab: k => void (tab = k),
+    add: name => {
+      const at = sel >= 0 ? sel + 1 : list.length,
+        cargo = (D()[name].cargo || []).find(c => c !== 'none');
+      if (list.length >= CONSIST.MAX + 3) return;
+      list.splice(at, 0, cargo ? { name, cargo } : { name });
+      sel = at;
+      page = Math.floor(at / PAGE);
+      return true;
+    },
+    remove: () => {
+      if (sel < 0) return;
+      list.splice(sel, 1);
+      sel = Math.min(sel, list.length - 1);
+      return true;
+    },
+    left: () => move(-1),
+    right: () => move(1),
+    turn: () => {
+      if (sel < 0) return;
+      list[sel].flip = !list[sel].flip;
+      return true;
+    },
+    cargo: () => cycle('cargo', v => D()[v.name].cargo || []),
+    paint: () => cycle('livery', v => Object.keys(D()[v.name].liveries)),
+    preset: k => {
+      const cars = Math.max(CONSIST.MIN, list.filter(v => D()[v.name] && D()[v.name].kind !== 'loco').length || 9);
+      list = CONSIST.list({ theme: tab, preset: k, cars }, CFG.seed + list.length);
+      sel = -1;
+      page = 0;
+      return true;
+    },
+  };
+  function move(d) {
+    const to = sel + d;
+    if (sel < 0 || to < 0 || to >= list.length) return;
+    [list[sel], list[to]] = [list[to], list[sel]];
+    sel = to;
+    page = Math.floor(sel / PAGE);
+    return true;
+  }
+  function cycle(key, options) {
+    if (sel < 0) return;
+    const o = options(list[sel]);
+    if (o.length < 2) return;
+    list[sel][key] = o[(o.indexOf(list[sel][key] ?? o[0]) + 1) % o.length];
+    return true;
+  }
+
+  function draw() {
+    const v = sel >= 0 ? list[sel] : null,
+      d = v && D()[v.name],
+      pages = Math.floor(Math.max(0, list.length - 1) / PAGE) + 1,
+      S = CONSIST.stock(tab),
+      btn = (act, arg, text, off, cls = '') =>
+        `<button data-act="${act}" data-arg="${esc(arg)}"${off ? ' disabled' : ''}${cls ? ` class="${cls}"` : ''}>${esc(text)}</button>`,
+      row = list
+        .slice(page * PAGE, page * PAGE + PAGE)
+        .map((c, k) => {
+          const i = page * PAGE + k,
+            def = D()[c.name];
+          return `<button class="car ${def.kind}${i === sel ? ' sel' : ''}" data-act="pick" data-arg="${i}" title="${esc(def.title)}">${esc(
+            def.title
+          )}${c.cargo && c.cargo !== 'none' ? '<br>' + esc(c.cargo) : ''}${c.flip ? ' ↺' : ''}</button>`;
+        })
+        .join(''),
+      section = (title, names) =>
+        `<div><div class="t">${title}</div>${names.map(n => btn('add', n, D()[n].title, list.length >= CONSIST.MAX + 3)).join('')}</div>`;
+    el.innerHTML =
+      `<div class="h"><b>Train</b><span>${list.length} vehicles${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</span>${btn(
+        'close',
+        '',
+        'Close'
+      )}</div>` +
+      `<div class="row">${btn('prev', '', '‹', page === 0)}<div class="cars">${row}</div>${btn('next', '', '›', page >= pages - 1)}</div>` +
+      `<div class="row tools">${btn('left', '', '← Toward the head', !v || sel === 0)}${btn(
+        'right',
+        '',
+        'Toward the tail →',
+        !v || sel === list.length - 1
+      )}${btn('turn', '', 'Turn round', !v)}${btn('cargo', '', 'Next cargo', !v || !(d.cargo && d.cargo.length > 1))}${btn(
+        'paint',
+        '',
+        'Next paint',
+        !v || Object.keys(d.liveries).length < 2
+      )}${btn('remove', '', 'Take out', !v)}</div>` +
+      `<div class="row tabs">${Object.keys(CONSIST.THEMES)
+        .map(k => btn('tab', k, CONSIST.THEMES[k].title, false, k === tab ? 'on' : ''))
+        .join('')}</div>` +
+      `<div class="row presets">${CONSIST.PRESETS.map(k => btn('preset', k, CONSIST.TITLES[k])).join('')}</div>` +
+      `<div class="cat">${section('Locomotives and sets', S.locos)}${section('Coaches', S.pass)}${section('Wagons', S.freight)}</div>`;
+  }
+
+  function open(on) {
+    if (on) {
+      list = current();
+      sel = -1;
+      page = 0;
+      why = '';
+      tab = list.length ? themeOf(list[0].name) : 'soviet';
+      draw();
+    }
+    el.hidden = !on;
+    document.getElementById('trainbtn').textContent = on ? 'Close train' : 'Train';
+  }
+  function init() {
+    el = document.getElementById('depot');
+    document.getElementById('trainbtn').addEventListener('click', () => open(el.hidden));
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button[data-act]');
+      if (!b || b.disabled) return;
+      // (what changes the train goes to it at once; the rest only redraws the panel)
+      if (ACT[b.dataset.act](b.dataset.arg)) apply();
+      else if (b.dataset.act !== 'close') draw();
+    });
+  }
+
+  return { init, open, state: () => ({ list, sel, page, tab, why }) };
+})();

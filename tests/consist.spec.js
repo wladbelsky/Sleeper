@@ -84,3 +84,60 @@ test('a consist: every theme and preset at every length, something that pulls at
   expect(r.stretch).toBeLessThan(0.111 * (r.gaps.length - 1) + 0.001);
   for (const g of r.gaps.slice(1)) expect(g).toBeGreaterThan(5);
 });
+
+test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a train nothing pulls is not set; kept', async ({
+  wp,
+  page,
+}) => {
+  await wp.boot({});
+  const click = sel => page.click(sel),
+    state = () =>
+      wp.eval(() => ({
+        ...DEPOT.state(),
+        train: TRAIN.vehicles().map(v => v.name),
+        kept: (STORE.get('train') || {}).custom || null,
+        hidden: document.getElementById('depot').hidden,
+      }));
+  await click('#trainbtn');
+  const a = await state();
+  expect(a.hidden).toBe(false);
+  expect(a.list.length).toBeGreaterThan(5);
+  // a tank wagon from the Soviet tab goes to the tail, and into the train at once
+  await click('#depot button[data-act="add"][data-arg="sov-tank"]');
+  const b = await state();
+  expect(b.list.length).toBe(a.list.length + 1);
+  expect(b.train[b.train.length - 1]).toBe('sov-tank');
+  expect(b.kept[b.kept.length - 1].name).toBe('sov-tank');
+  // toward the head, turned round, its next paint
+  await click('#depot button[data-act="left"]');
+  await click('#depot button[data-act="turn"]');
+  const c = await state();
+  expect(c.list[c.sel].name).toBe('sov-tank');
+  expect(c.sel).toBe(b.list.length - 2);
+  expect(c.list[c.sel].flip).toBe(true);
+  // another theme's tab: its express in place of the whole train
+  await click('#depot button[data-act="tab"][data-arg="american"]');
+  await click('#depot button[data-act="preset"][data-arg="express"]');
+  const d = await state();
+  expect(d.train[0]).toBe('am-streamliner');
+  expect(d.train.every(n => n.startsWith('am-'))).toBe(true);
+  // the locomotives taken out: nothing pulls it — the panel says so and the train stays
+  await click('#depot .car[data-arg="0"]');
+  for (let k = 0; k < 2; k++) await click('#depot button[data-act="remove"]');
+  const e = await state();
+  expect(e.why).toContain('pulls');
+  // (with one of its two it still ran; without both it stays as it last ran)
+  expect(e.train).toEqual(d.train.slice(1));
+  // a locomotive of another theme at the head: mixed trains are allowed
+  await click('#depot button[data-act="tab"][data-arg="indian"]');
+  await click('#depot button[data-act="add"][data-arg="ind-diesel"]');
+  await click('#depot button[data-act="left"]');
+  const f = await state();
+  expect(f.why).toBe('');
+  expect(f.train[0]).toBe('ind-diesel');
+  await click('#depot button[data-act="close"]');
+  expect((await state()).hidden).toBe(true);
+  // kept: the page loaded again starts with the same train
+  await wp.boot({});
+  expect((await state()).train).toEqual(f.train);
+});

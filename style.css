@@ -192,3 +192,92 @@ button:hover {
 #ask {
   z-index: 4;
 }
+
+/* the depot: the train as a row of vehicles, what a selected one may be done with, the catalogue to add from */
+#depot {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: min(1180px, 94vw);
+  background: #0b1724f2;
+  border: 1px solid #36536b;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+#depot .h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+#depot .h b {
+  font-weight: 600;
+}
+#depot .h .warn {
+  color: #ffb366;
+}
+#depot .row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  margin: 6px 0;
+}
+#depot .cars {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  min-height: 46px;
+}
+#depot .car {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 3px;
+  font-size: 11px;
+  line-height: 1.15;
+  overflow: hidden;
+  border-radius: 5px;
+  border: 1px solid #36536b;
+  background: #1c3247;
+}
+#depot .car.loco {
+  background: #5a2a26;
+  flex-grow: 1.25;
+}
+#depot .car.pass {
+  background: #23503a;
+}
+#depot .car.freight {
+  background: #4a3c26;
+}
+#depot .car.sel {
+  outline: 2px solid #ffd27a;
+}
+#depot .tools button,
+#depot .tabs button,
+#depot .presets button {
+  padding: 4px 10px;
+}
+#depot .tabs button.on {
+  background: #2f5a80;
+}
+#depot .cat {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1.6fr;
+  gap: 10px;
+  margin-top: 8px;
+}
+#depot .cat .t {
+  opacity: 0.7;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+#depot .cat button {
+  margin: 0 4px 4px 0;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+#depot button:disabled {
+  opacity: 0.35;
+}

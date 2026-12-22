@@ -11,7 +11,8 @@ const TRAIN = (() => {
   const DOORS = 0.6; // 1/s: how fast the doors open and close
   const SLACK = { pass: 0.05, freight: 0.11 }; // m of play in a coupling
   const RUN = 6; // 1/s: how fast one coupling runs in or out; the next follows it
-  const st = { x: 0, v: 0, doors: 0, pull: 1, stretch: 0 };
+  const SWAY = 0.0045; // rad: how far a vehicle rolls on its springs at speed
+  const st = { x: 0, v: 0, doors: 0, pull: 1, stretch: 0, t: 0 };
   let train,
     scene,
     kind = 'pass',
@@ -38,14 +39,12 @@ const TRAIN = (() => {
   /* another train: the same place on the line, the same speed; the old one's meshes are let go (their templates
      and geometries stay: the next train of the theme uses them again) */
   function set(o = {}) {
-    const theme = CFG.train.theme;
     Object.assign(CFG.train, o);
     if (!train) return;
     scene.remove(train.group);
     train.dispose();
     build();
     update(0);
-    if (theme !== CFG.train.theme) ONCOMING.retheme();
   }
 
   /* the speed the journey asks for, in m/s on screen */
@@ -75,6 +74,15 @@ const TRAIN = (() => {
         train.vehicles[i].mesh.position.x = train.vehicles[i].x - off;
       }
       st.stretch = off;
+      /* every vehicle rolls a little on its springs, each in its own time, the faster the more (and nods as the
+         train brakes or gathers way) */
+      st.t += dt * (0.4 + st.v / 30);
+      const k = Math.min(1, st.v / 12);
+      train.vehicles.forEach((v, i) => {
+        const p = i * 1.7;
+        v.mesh.rotation.x = (Math.sin(st.t * 3.1 + p) + 0.5 * Math.sin(st.t * 7.3 + p * 2.1)) * SWAY * k;
+        v.mesh.rotation.z = (v.flip ? -1 : 1) * Math.max(-0.004, Math.min(0.004, -a * 0.006));
+      });
     }
     // a passenger train's doors open once it stands at a station, and close before it leaves
     const open = kind === 'pass' && JOURNEY.st.phase === 'dwell' && st.v < 0.01 ? 1 : 0;
@@ -103,7 +111,7 @@ const ONCOMING = (() => {
   let group,
     train,
     scene,
-    again = false,
+    theme = '',
     rnd = null;
 
   function init(sc) {
@@ -111,16 +119,23 @@ const ONCOMING = (() => {
     rnd = seeded(CFG.seed * 7717 + 3);
     make();
   }
-  /* what comes the other way is of the theme the user's train is of: a freight of one of four kinds, now and then a
-     passenger train; made anew when the theme changes (once it is out of sight) */
+  /* what comes the other way is of the country the train is in (the user, 2026-12-22: "in Europe, European
+     trains" — whatever one's own train is): a freight of one of four kinds, now and then a passenger train; made
+     anew, out of sight, when the line has come into another theme's country */
+  function region() {
+    const r = JOURNEY.route,
+      c = r && WORLD.countries[WORLD.countryAt(r, JOURNEY.st.km)];
+    return c ? CONSIST.themeOf(c.iso, c.cont) : 'soviet';
+  }
   function make() {
     if (train) {
       scene.remove(group);
       train.dispose();
     }
     const preset = ['mixed', 'bulk', 'tank', 'box', 'mixed', 'express'][Math.floor(rnd() * 6)];
+    theme = region();
     train = STOCK.consist(
-      CONSIST.list({ theme: CFG.train.theme, preset, cars: preset === 'express' ? 10 : 20 }, CFG.seed + 50),
+      CONSIST.list({ theme, preset, cars: preset === 'express' ? 10 : 20 }, CFG.seed + 50 + Math.floor(rnd() * 99)),
       { seed: CFG.seed + 50 }
     );
     group = train.group;
@@ -135,10 +150,7 @@ const ONCOMING = (() => {
       half = (cam.position.z - LAND.TRACKS.other) * tanH,
       cx = cam.position.x + ORIGIN.x;
     if (!st.on) {
-      if (again) {
-        again = false;
-        make();
-      }
+      if (theme !== region()) make();
       st.wait -= dt;
       if (st.wait > 0) return;
       // it comes in from beyond the right edge of the frame
@@ -162,5 +174,5 @@ const ONCOMING = (() => {
     if (st.on) group.position.x = st.x - ORIGIN.x;
   }
 
-  return { init, update, rebase, st, retheme: () => (again = true) };
+  return { init, update, rebase, st, theme: () => theme };
 })();

@@ -188,8 +188,28 @@ const CONSIST = (() => {
       freight: names.filter(k => D()[k].kind === 'freight'),
     };
   }
+  /* the theme of a country's railways (ISO code, continent): what one meets on the line there */
+  const BY_ISO = {
+    soviet: 'RU BY UA KZ UZ TM KG TJ AZ AM GE MD LT LV EE MN',
+    asian: 'CN JP KR KP TW VN TH MY ID PH SG LA KH MM HK',
+    indian: 'IN PK BD LK NP',
+    american: 'US CA MX AU NZ',
+  };
+  function themeOf(iso, cont) {
+    for (const k in BY_ISO) if (BY_ISO[k].split(' ').includes(iso)) return k;
+    return (
+      {
+        Europe: 'european',
+        Asia: 'european',
+        Africa: 'indian',
+        'South America': 'indian',
+        'North America': 'american',
+        Oceania: 'american',
+      }[cont] || 'european'
+    );
+  }
   /* is it a passenger train (doors open at a station, lit windows) or a freight */
   const kindOf = l => (l.some(v => has(v.name) && D()[v.name].kind === 'pass') ? 'pass' : 'freight');
 
-  return { THEMES, PRESETS, TITLES, MIN, MAX, list, custom, stock, kindOf, clampCars };
+  return { THEMES, PRESETS, TITLES, MIN, MAX, list, custom, stock, kindOf, clampCars, themeOf };
 })();
