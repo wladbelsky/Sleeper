@@ -56,6 +56,7 @@ const CITY = (() => {
     arabian: { street: 'palm', garden: ['palm', 'acacia', 'shrub'], fence: 'wall' },
     african: { street: 'acacia', garden: ['acacia', 'palm', 'shrub'], fence: 'rail' },
   };
+  const LINE = 16.5; // the fence between the railway and the town, metres behind the line's middle
   const CROSS = 11; // what a side street takes of a segment's frontage
 
   /* what a layer is made of in a city of rank r (0 a village … 4 a metropolis): rows from the line back, each
@@ -299,6 +300,9 @@ const CITY = (() => {
       if (X0 && next)
         thing('town-cross', '', '', CROSS / 2, (L.zs + next.zs) / 2, Math.PI / 2, (next.zs - L.zs - 2 * ROAD) / 10);
     });
+    // the railway is fenced off from the town: concrete panels (boards along a village), not before the station
+    if (!atStation)
+      for (let x = 2; x < SEG; x += 4) thing('town-fence', layer === 'village' ? 'board' : 'panel', '', x, LINE);
     // a village lies among its trees
     if (layer === 'village' || layer === 'edge')
       for (let k = 0; k < (layer === 'village' ? 12 : 7); k++) tree(any(), rd() * SEG, zs - ROAD + 4 + rd() * 55);

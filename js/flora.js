@@ -5,7 +5,8 @@
    the origin. They are made to stand by the thousand: `KIT.instances`, turned and scaled a little each (js/city.js
    plants them along a town's streets and in its gardens; the land of stage 4 will take them for its woods in
    place of js/land.js's two shapes).
-   `town-fence` (4 m of a garden's fence: pickets, boards, a wall, a hedge, rails), `town-garden` (a plot of beds)
+   `town-fence` (4 m of a fence: a garden's pickets, boards, wall, hedge or rails; `panel`: the concrete fence
+   between a town and the railway), `town-garden` (a plot of beds)
    and `town-cross` (10 m of a side street, stretched to fit between two streets) are what a town's plots are
    dressed with. */
 const FLORA = (() => {
@@ -236,7 +237,7 @@ const FLORA = (() => {
     title: 'Garden fence, 4 m',
     place: 'side',
     z: 14,
-    variants: ['picket', 'board', 'wall', 'hedge', 'rail'],
+    variants: ['picket', 'board', 'wall', 'hedge', 'rail', 'panel'],
     len: 4,
     budget: 260,
     clean: 1,
@@ -253,6 +254,12 @@ const FLORA = (() => {
       } else if (v === 'wall') {
         K.ink(0xd9d2c0).slab(-2, 2, 0, 1.5, -0.14, 0.14, { skip: '-y' });
         K.ink(0xa8644a).slab(-2, 2, 1.5, 1.62, -0.2, 0.2);
+      } else if (v === 'panel') {
+        // the railway's own: panels of concrete between posts, 2.4 m high
+        K.ribs(0xb4b1a6, 0.5, RIB.y, 0.35).slab(-2, 2, 0.15, 2.3, -0.05, 0.05, { skip: '-y' });
+        K.ink(0x9a978c);
+        for (const x of [-1.93, 1.93]) K.slab(x - 0.09, x + 0.09, 0, 2.45, -0.09, 0.09, { skip: '-y' });
+        K.slab(-2, 2, 0, 0.18, -0.07, 0.07, { skip: '-y' });
       } else if (v === 'hedge') {
         K.ink(0x3f6f30).slab(-2, 2, 0, 1.3, -0.4, 0.4, { t: [0, 0.12], skip: '-y' });
       } else {
