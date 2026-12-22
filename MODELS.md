@@ -389,6 +389,9 @@ so that thousands of unique buildings need not be modelled. What was found:
      coaster, a quay. A works stands on the edge of a town in every third segment. Left: smoke and steam
      (stage 6, with the weather), water itself — rivers, the sea, a harbour's basin are the land's (stage 4 / 5);
      boats do not move yet;
-   - part 4 — animals, things in the sky.
+   - **part 4** ✅ — `js/fauna.js`: nine animals (two stances, coats, legs and head on bones: a herd that
+     stands is instanced, one that walks is a mesh an animal), a skein of birds whose wings beat; an airliner, a
+     helicopter, a hot-air balloon. Left: where they are — herds by the biome, flocks, an aeroplane on approach
+     to a metropolis — is stage 5 / 6; the forms are boxes (they are seen from 150 m and further).
    - part 5 — the seasons (bare trees, trees under snow; the land's colours with them) and fields as things
      (crops in rows, vineyards, rice paddies in water).

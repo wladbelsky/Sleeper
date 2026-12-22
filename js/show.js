@@ -11,7 +11,7 @@
           Bridges and tunnels join end to end; with a bridge the land gives way to a valley ?depth= m deep (the
           deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
           A ferry's units join too: the sea under them, the land's track cut from the slip on (the scene is moved
-          so that a segment of it ends there). ?gap= m between things that do not join (3). ?city=<style>:<size> the town round a station (js/city.js; ?s=a,b the stretch shown, ?cseed=). ?stop= the buffer stop set where a track ends (frame / prism / post / mound / striped; else a mound ends a yard's track, a frame any other). ?mx= m the train's row
+          so that a segment of it ends there). ?gap= m between things that do not join (3). ?city=<style>:<size> the town round a station (js/city.js; ?s=a,b the stretch shown, ?cseed=). ?walk=1 sets the animals walking. ?stop= the buffer stop set where a track ends (frame / prism / post / mound / striped; else a mound ends a yard's track, a frame any other). ?mx= m the train's row
           is moved along the line by. `.name` lays a thing over the one before it (people on a platform:
           `i=station-wide:russian,.station-people:russian`); ?crowd=0…1 how many of them, ?canopy=0 no roof over
           the island platform. ?work= where a loading cycle is (its fraction; not given: it runs), ?lift=0…1 the
@@ -59,6 +59,7 @@ const SHOW = (() => {
     city: URLQ.get('city') || '',
     town: null,
     pond: null,
+    walk: num('walk', 0),
     crowd: num('crowd', 1),
     canopy: num('canopy', 1),
     work: num('work', -1),
@@ -300,9 +301,20 @@ const SHOW = (() => {
     }
     if (
       list.some(t =>
-        ['station', 'yard', 'depot', 'freight', 'border', 'town', 'works', 'water', 'road', 'flora'].includes(
-          t.def.group
-        )
+        [
+          'station',
+          'yard',
+          'depot',
+          'freight',
+          'border',
+          'town',
+          'works',
+          'water',
+          'road',
+          'flora',
+          'fauna',
+          'sky',
+        ].includes(t.def.group)
       )
     )
       for (const s of LAND.slots)
@@ -536,6 +548,7 @@ const SHOW = (() => {
     for (const t of S.things)
       t.tick(dt, {
         aspect: S.aspect,
+        walk: S.walk,
         open: S.openNow,
         t: T,
         depth: S.depthNow,

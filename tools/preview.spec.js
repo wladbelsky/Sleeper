@@ -625,6 +625,22 @@ const MODELS = [
     q: 'm=none&i=boat-ship,boat-fishing@red,boat-small:sail&az=62&el=10&d=170&look=0,6,-30&hour=17&gap=8',
   },
   { name: 'city-works', q: 'm=none&city=russian:city&s=2300,2900&az=66&el=18&d=560&look=2600,6,-120&hour=14' },
+  {
+    name: 'fauna-farm',
+    q: 'm=none&i=animal-cow:*,animal-horse:*,animal-sheep:*,animal-goat:*&az=65&el=10&d=26&look=0,1,-12&hour=14&gap=1.2',
+  },
+  {
+    name: 'fauna-wild',
+    q: 'm=none&i=animal-camel:*,animal-deer,animal-reindeer,animal-kangaroo:*,animal-elephant:*&az=65&el=10&d=40&look=0,1.6,-12&hour=14&gap=1.5',
+  },
+  {
+    name: 'fauna-walk',
+    q: 'm=none&i=animal-horse@grey,animal-cow@black,animal-elephant,bird-flock&walk=1&az=80&el=8&d=44&look=0,1.6,-12&hour=17&gap=2',
+  },
+  {
+    name: 'sky-things',
+    q: 'm=none&i=sky-airliner,sky-helicopter,sky-balloon,sky-balloon@blue&az=62&el=10&d=120&look=0,10,-40&hour=14&gap=6',
+  },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {

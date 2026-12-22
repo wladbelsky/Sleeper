@@ -63,18 +63,22 @@ const WORKS = (() => {
   /* a cooling tower: the waist of a hyperboloid, its rim on a ring of legs */
   function cooling(K, x, z, r, h) {
     const n = 14;
+    // (its legs: a ring of struts in pairs under the rim, inside the shell's line — it stands on whatever ground it
+    // is set on: its basin is the place's, not the model's)
     K.ink(0x8a8a84);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU,
-        b = ((i + 0.5) / n) * TAU;
-      bar(
-        K,
-        [x + r * Math.cos(a), 0.4, z + r * Math.sin(a)],
-        [x + r * 0.97 * Math.cos(b), 4, z + r * 0.97 * Math.sin(b)],
-        0.5,
-        0.5
-      );
-    }
+    for (let i = 0; i < n; i++)
+      for (const s of [-1, 1]) {
+        const a = ((i + 0.5) / n) * TAU,
+          b = ((i + 0.5 + s * 0.42) / n) * TAU;
+        K.cyl(
+          [x + r * 0.93 * Math.cos(b), 0.3, z + r * 0.93 * Math.sin(b)],
+          [x + r * 0.925 * Math.cos(a), 4.6, z + r * 0.925 * Math.sin(a)],
+          0.3,
+          0.3,
+          5,
+          false
+        );
+      }
     B.turned(
       K,
       x,
