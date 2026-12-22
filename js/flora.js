@@ -382,14 +382,15 @@ const FLORA = (() => {
     clean: 1,
     build(K, o) {
       const v = o.variant,
-        crop = (col, h, pitch, depth = 0.9) =>
-          K.ribs(col, pitch, RIB.x, depth).slab(-25, 25, 0, h, -50, 0, { skip: '-y' });
-      if (v === 'wheat') crop(0xd2b25a, 0.9, 0.5);
-      else if (v === 'green') crop(0x6f9a3c, 0.5, 0.5);
-      else if (v === 'maize') crop(0x4f8a34, 2.3, 0.9, 1);
-      else if (v === 'rape') crop(0xe2c82a, 1.2, 0.6, 0.6);
-      else if (v === 'stubble') crop(0xb89a5a, 0.18, 0.4);
-      else if (v === 'ploughed') crop(0x5a4634, 0.22, 0.9, 1);
+        // (h: its height; rows `pitch` apart, `deep` to the earth between them — the shader's: KIT.crop)
+        crop = (col, h, pitch, deep, ragged) =>
+          K.crop(col, pitch, deep, ragged).slab(-25, 25, 0, h, -50, 0, { skip: '-y' });
+      if (v === 'wheat') crop(0xdcbb60, 0.9, 0.5, 0.34, 1);
+      else if (v === 'green') crop(0x74a03e, 0.5, 0.7, 0.4, 0.9);
+      else if (v === 'maize') crop(0x568f38, 2.3, 1.1, 1.3, 0.9);
+      else if (v === 'rape') crop(0xecd22e, 1.2, 0, 0.7, 1);
+      else if (v === 'stubble') crop(0xc2a464, 0.18, 0.6, 0.16, 0.6);
+      else if (v === 'ploughed') crop(0x67503c, 0.3, 1.1, 0.34, 0.5);
       else if (v === 'vineyard') {
         K.ink(0x8a7a52).slab(-25, 25, 0, 0.05, -50, 0, { skip: '-y' });
         for (let x = -23.8; x < 25; x += 2.4) {
@@ -409,7 +410,7 @@ const FLORA = (() => {
         K.ink(0x6fae3e);
         for (let x = -23; x < 24; x += 1.6) K.slab(x - 0.12, x + 0.12, 0.31, 0.55, -48.5, -1.5, { skip: '-y' });
       } else {
-        K.ink(0x86a84a).slab(-25, 25, 0, 0.12, -50, 0, { skip: '-y' });
+        K.crop(0x8fb150, 0, 0.12, 0.8).slab(-25, 25, 0, 0.12, -50, 0, { skip: '-y' });
         K.ink(0xc9b26a);
         for (const [x, z, a] of [
           [-16, -12, 0.3],

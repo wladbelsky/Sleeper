@@ -236,5 +236,5 @@ const SKY = (() => {
   /* the still map drawn again at the next frame (something that stands was changed) */
   const fresh = () => (CAST.fresh = true);
 
-  return { init, update, place, moving, fresh, state, P, U, SHADOW, CAST };
+  return { init, update, place, moving, fresh, state, P, U, SHADOW, CAST, sun: toSun };
 })();

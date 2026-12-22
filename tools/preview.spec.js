@@ -113,6 +113,10 @@ const SHOTS = [
     run: 1,
     country: 'farm',
   },
+  { name: 'front-cruise', query: 'hour=15&ts=1&from=Berlin,DE&train=european:fast:6', to: ['Hamburg', 'DE'], run: 42 },
+  { name: 'front-night', query: 'hour=22&ts=1&from=Chicago,US&hemi=W', to: ['Detroit', 'US'], run: 34 },
+  { name: 'front-japan', query: 'hour=10&ts=1&from=Osaka,JP', run: 8 },
+  { name: 'front-village', query: 'hour=15&ts=1&from=Krasnodar,RU', to: ['Tbilisi', 'GE'], run: 30 },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
 ];
 for (const s of SHOTS)

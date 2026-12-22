@@ -291,7 +291,7 @@ function clockText() {
 /* the hour where the train is → the sky, and the models' lamps and windows by it */
 function setSky(p) {
   SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
-  KIT.light(1 - smoothstep(-5, 3, SKY.state.el), SKY.P.zen, SKY.P.hor);
+  KIT.light(1 - smoothstep(-5, 3, SKY.state.el), SKY.P.zen, SKY.P.hor, SKY.sun);
 }
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;

@@ -99,6 +99,48 @@ test('the country is laid ahead and let go behind: fields on the land, nothing t
   expect(r.zones).toBe(true);
 });
 
+// (a journey is kept from boot to boot: a page of its own for every town)
+for (const from of ['Tver,RU', 'Berlin,DE', 'Osaka,JP', 'Delhi,IN', 'Nairobi,KE', 'Milan,IT'])
+  test(`by a town the camera’s side is more than fields, all of it under the line of sight: ${from}`, async ({
+    wp,
+  }) => {
+    await wp.boot({ query: 'hour=12&ts=1&from=' + from });
+    const r = await wp.eval(() => {
+      const out = { names: {}, tall: [], draws: 0 },
+        M = new THREE.Matrix4(),
+        B = new THREE.Box3(),
+        of = new Map();
+      __t.sim(6);
+      for (const n of Object.keys(INFRA.DEFS))
+        if (['front', 'town', 'field', 'road', 'flora'].includes(INFRA.DEFS[n].group))
+          for (const v of INFRA.DEFS[n].variants || ['']) of.set(INFRA.template(n, v), n);
+      out.draws = COUNTRY.stats().draws;
+      for (const s of COUNTRY.stretches.values())
+        for (const m of s.made ? s.made.meshes : []) {
+          if (!m.isInstancedMesh) continue;
+          const t = m.userData.tpl,
+            n = of.get(t);
+          for (let i = 0; i < m.count; i++) {
+            m.getMatrixAt(i, M);
+            B.min.set(...t.min);
+            B.max.set(...t.max);
+            B.applyMatrix4(M);
+            if (B.max.z < 8) continue;
+            out.names[n] = (out.names[n] || 0) + 1;
+            // (what lies flat may reach under the line: a road, a yard)
+            if (B.max.y > 0.9 + 0.14 * (B.min.z - 2)) out.tall.push([n, B.max.y, B.min.z]);
+          }
+        }
+      return out;
+    });
+    expect(r.tall).toEqual([]);
+    expect(r.names['road-country']).toBeGreaterThan(3);
+    expect(
+      Object.keys(r.names).filter(n => /^front-|^town-(?!fence|garden|cross|street)/.test(n)).length
+    ).toBeGreaterThan(1);
+    expect(r.draws).toBeLessThan(420);
+  });
+
 test('the line strip: the route’s cities in order, the hour at each stop, gone with its setting and under the full map', async ({
   wp,
 }) => {

@@ -21,7 +21,7 @@
    Frame of a model: metres, +Y up; vehicles +X the front, origin at the centre on the rail top. Faces are wound
    outward (the material is one-sided; a test checks). No Math.random. */
 
-const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5 };
+const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5, crop: 7 }; // (6: a landmark's ironwork)
 /* what a pane of glass is (kit.b): a saloon window (lit by night, each by its own chance, people and seats inside), a
    cab (dark by night but for the glow of its desk), frosted (a lavatory), dark (an engine room), a doorway (what is
    seen when a door is open: dark by day; by night the vestibule under its one lamp, not a lit panel), a vestibule's
@@ -125,6 +125,13 @@ const KIT = (() => {
   /* painted, ribbed: ribs `pitch` m apart repeating along `axis` (RIB), `depth` 0–1 */
   function ribs(col, pitch, axis = RIB.y, depth = 0.6) {
     return ink(col, KIND.paint, pitch, axis, depth);
+  }
+  /* what grows in a field, on the plain top and sides of a box: rows `pitch` m apart that run along z, `deep` m from
+     their crowns to the earth between them, `ragged` 0–1 how uneven they are. No geometry: the pixels look for the
+     point where the eye's ray meets the rows (see `relief` in `material`), so that rows hide one another, open and
+     close as one passes and are lit from the sun's side. pitch 0: no rows, tufts alone (a meadow) */
+  function crop(col, pitch, deep, ragged = 0.5) {
+    return ink(col, KIND.crop, pitch, deep, ragged);
   }
   /* a roadway along the model's x, `hw` its half-width about z = 0: paint that traffic keeps clear — snow stays on
      it only along its edges and in patches (kit.c = hw / 16, with no ribs) */
@@ -784,6 +791,7 @@ const KIT = (() => {
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
     U.time = uniform(0); // s: what sways, sways by it
     U.wind = uniform(1); // how hard it blows (0: nothing sways)
+    U.sun = uniform(new THREE.Vector3(0.3, 0.8, 0.5)); // toward the light that casts the shadows
   }
   uniforms();
   /* o.dust: [y0, y1] — below y0 a model is as dusty as it gets, above y1 clean (vehicles: the running gear) */
@@ -824,6 +832,13 @@ const KIT = (() => {
       cos,
       pow,
       fwidth,
+      dFdx,
+      dFdy,
+      log2,
+      clamp: tclamp,
+      If,
+      Loop,
+      Break,
       smoothstep: ss,
       min,
     } = THREE.TSL;
@@ -864,7 +879,8 @@ const KIT = (() => {
       isGlass = is(KIND.glass),
       isLamp = is(KIND.lamp),
       isDark = is(KIND.dark),
-      isWheel = is(KIND.wheel);
+      isWheel = is(KIND.wheel),
+      isCrop = is(KIND.crop);
 
     /* ribs: a wave along one of the model's axes, faded out where a pixel is wider than a rib */
     const rc = mix(mix(P.y, P.x, step(0.5, K.z)), P.z, step(1.5, K.z)).div(max(K.y, 0.01)),
@@ -941,6 +957,108 @@ const KIT = (() => {
         .add(on(LAMP.rr).mul(L.w));
     };
 
+    /* a field seen in relief: from where the eye's ray enters the crop's top it goes on down in steps until it is
+       under the crowns there — the shade there is how deep it got and which way that side of the row looks. Only a
+       field's pixels pay for it (a branch: textures are read at a level worked out before it). Where rows are
+       narrower than a pixel their mean is left */
+    const relief = c => {
+      const wx = dFdx(P.x)
+          .mul(dFdx(positionWorld.x))
+          .add(dFdy(P.x).mul(dFdy(positionWorld.x))),
+        // (a field on the camera's side is turned by half a turn: its own axes against the world's)
+        turn = mix(float(-1), float(1), step(0, wx)),
+        foot = max(fwidth(P.x), 1e-4),
+        footZ = max(fwidth(P.z), 1e-4),
+        // (the tufts' texture: 8 texels a metre across the rows, 4 along them)
+        lod = max(log2(max(foot.mul(8), footZ.mul(2))), 0),
+        rowsOn = one(ss(0.25, 0.6, foot.div(max(K.y, 0.05)))).mul(step(0.01, K.y));
+      If(isCrop.greaterThan(0.5), () => {
+        const pitch = max(K.y, 0.05),
+          deep = max(K.z, 0.02),
+          // a height 0 … 1 at a point of the field
+          at = q => {
+            const n = texture(NOISE, vec2(q.x.mul(8 / 64), q.y.mul(4 / 64))).level(lod),
+              tuft = n.r.mul(0.65).add(n.g.mul(0.35)),
+              row = cos(q.x.div(pitch).add(n.b.sub(0.5).mul(K.w).mul(0.35)).mul(TAU))
+                .mul(0.5)
+                .add(0.5),
+              shape = mix(float(0.75), ss(0.08, 0.72, row), rowsOn);
+            return shape.mul(one(tuft.mul(K.w).mul(0.55)));
+          },
+          down = V.mul(-1),
+          run = vec2(down.x, down.z).mul(turn).div(max(down.y.negate(), 0.07)).mul(deep),
+          p0 = vec2(P.x, P.z).add(iSeed.mul(3.7)).toVar(),
+          p = vec2(p0).toVar(),
+          t = float(0).toVar(),
+          was = float(1).toVar(),
+          tWas = float(0).toVar(),
+          hit = float(0).toVar(),
+          N = 12;
+        const top = step(0.5, G.y);
+        If(top.greaterThan(0.5), () => {
+          Loop(N, () => {
+            const h = at(p0.add(run.mul(t))).toVar(),
+              gap = one(t).sub(h).toVar(); // (how far the ray is above the crop here)
+            If(gap.lessThanEqual(0), () => {
+              // (between this step and the last: where the two lines cross)
+              hit.assign(mix(tWas, t, was.div(max(was.sub(gap), 1e-4))));
+              Break();
+            });
+            was.assign(gap);
+            tWas.assign(t);
+            t.addAssign(1 / (N - 1));
+            hit.assign(1);
+          });
+          p.assign(p0.add(run.mul(hit)));
+          const e = max(foot, pitch.mul(0.12)),
+            h0 = at(p),
+            hx = at(p.add(vec2(e, 0))),
+            gx = hx.sub(h0).div(e).mul(deep).mul(turn),
+            nn = normalize(vec3(tclamp(gx, -1.6, 1.6).negate(), 1, 0)),
+            // the light on that side of the row against the light on level ground (the material's own light is laid
+            // on over this)
+            up = max(U.sun.y, 0.15),
+            lit = tclamp(max(tdot(nn, U.sun), 0).div(up), 0.35, 1.7);
+          c.mulAssign(mix(float(1), lit, 0.6));
+          // (ears and leaves: fine grain on what the ray met, gone where a pixel is wider)
+          const ears = texture(NOISE, vec2(p.x.mul(0.31), p.y.mul(0.17))).level(
+            max(log2(max(foot.mul(20), footZ.mul(5))), 0)
+          ).r;
+          c.mulAssign(ears.sub(0.5).mul(0.55).mul(K.w).add(1));
+          // (dark between the rows, light on the crowns)
+          c.mulAssign(mix(float(1.14), float(0.42), hit.mul(hit).mul(0.4).add(hit.mul(0.6))));
+        }).Else(() => {
+          // its side: stalks, darker toward the foot
+          const s = mix(P.x, P.z, step(0.5, abs(G.x))),
+            st = texture(NOISE, vec2(s.mul(0.7), P.y.mul(0.12))).level(lod);
+          c.mulAssign(
+            st.r
+              .mul(0.5)
+              .add(0.62)
+              .mul(
+                ss(-0.3, 1.0, P.y.div(max(deep, 0.1)))
+                  .mul(0.6)
+                  .add(0.45)
+              )
+          );
+        });
+        // patches where it grows thicker or paler; and the wind's gusts running over it
+        const patch = texture(NOISE, vec2(P.x.mul(0.006), P.z.mul(0.009)).add(iSeed)).level(0),
+          gust = texture(
+            NOISE,
+            vec2(P.x.mul(0.0021).add(P.z.mul(0.003)), P.z.mul(0.0016)).sub(U.time.mul(0.006))
+          ).level(0).r;
+        c.mulAssign(patch.g.mul(0.26).add(0.87));
+        c.mulAssign(
+          ss(0.5, 0.75, gust)
+            .mul(U.wind)
+            .mul(0.12)
+            .mul(ss(0.1, 0.35, deep))
+            .add(0.97)
+        );
+      });
+    };
+
     m.colorNode = Fn(() => {
       const c = vec3(C).toVar();
       const n1 = texture(NOISE, vec2(P.x.mul(0.083).add(P.z.mul(0.05)), P.y.mul(0.11).add(P.z.mul(0.071)))),
@@ -973,6 +1091,7 @@ const KIT = (() => {
             .mul(one(min(A.z, 1)))
         )
       );
+      relief(c);
       // foliage (kit.c = 0.9, no ribs): the leaves' clumps, laid on from three sides in the model's own frame, each
       // tree its own patch of them — light on a clump's crown, dark between clumps, a tint a clump
       const leafOn = isPaint.mul(step(0.8, K.w)).mul(one(step(0.001, K.y))),
@@ -1002,7 +1121,7 @@ const KIT = (() => {
           U.snow
             .mul(ss(0.45, 0.85, G.y))
             .mul(A.z.mul(0.3).add(0.7))
-            .mul(isPaint)
+            .mul(isPaint.add(isCrop.mul(0.9)))
             .mul(n1.g.mul(0.25).add(0.72))
             // (a roadway: its edges and a patch here and there)
             .mul(
@@ -1079,8 +1198,9 @@ const KIT = (() => {
     return m;
   }
   /* the hour → the material: `night` 0–1, the sky's two colours for the glass */
-  function light(night, up, low) {
+  function light(night, up, low, sun) {
     U.night.value = night;
+    if (sun) U.sun.value.copy(sun);
     if (up) U.skyUp.value.copy(up);
     if (low) U.skyLow.value.copy(low);
   }
@@ -1096,6 +1216,7 @@ const KIT = (() => {
     ribs,
     ties,
     road,
+    crop,
     leaf,
     glass,
     lampInk,

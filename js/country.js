@@ -13,7 +13,7 @@
    Farmland and woods come in runs (`farmed`), not by the coin. Where a town is laid over a stretch (js/line.js) only
    its free 100 m pieces are dressed; it is made again when that changes.
 
-   On the camera's side everything is low: fields, shrubs, garden beds by a town — and the **road** along the line
+   On the camera's side everything is low: fields, shrubs; by a town streets of low houses, industry, shops (js/front.js) — and the **road** along the line
    (most stretches; always by a town), with cars that drive with the train and against it. The road ends by turning
    away, toward the camera. */
 const COUNTRY = (() => {
@@ -112,6 +112,21 @@ const COUNTRY = (() => {
     stretches.set(k, s);
     return s;
   }
+  /* how tall a thing may stand whose far side is z from the line on the camera's side: under the line of sight from
+     the camera at its lowest to our rails (the train is never hidden; the road before it may be) */
+  const HEAD = z => 0.9 + 0.14 * (z - 2);
+  /* the style's own houses that are low enough to stand before the train, or the bungalow */
+  const LOW = new Map();
+  function lowHouses(style) {
+    let l = LOW.get(style);
+    if (!l) {
+      l = ['house-a', 'house-b', 'house-c'].filter(k => INFRA.template('town-' + style, k).max[1] < 7.7);
+      l = l.map(k => ({ name: 'town-' + style, variant: k }));
+      if (l.length < 2) for (const v of ['a', 'b']) l.push({ name: 'front-bungalow', variant: v });
+      LOW.set(style, l);
+    }
+    return l;
+  }
   /* the stretch's 100 m pieces that no town covers */
   function free(s) {
     return [0, 1, 2, 3].map(i => {
@@ -143,7 +158,9 @@ const COUNTRY = (() => {
       },
       put = (name, variant, livery, x, z, o = {}) => {
         const w = o.w ?? 1;
-        if (open(x - w, x + w)) items.push({ name, variant, livery, x, z, ry: 0, sx: 1, sz: 1, s: 1, ...o });
+        // (a town keeps the far side to itself; what lies on the camera's side goes past it)
+        if (z > NEAR || open(x - w, x + w))
+          items.push({ name, variant, livery, x, z, ry: 0, sx: 1, sz: 1, s: 1, ...o });
       },
       liveries = (name, n = 9) => Object.keys(INFRA.DEFS[name].liveries).slice(0, n),
       tree = (sp, x, z, k = 1) =>
@@ -319,6 +336,155 @@ const COUNTRY = (() => {
     const town = i => i >= 0 && i < 4 && !fr[i],
       // (so far behind the road that a crop does not hide the cars' wheels)
       zf = road ? ROAD_Z + 11 : NEAR + 3;
+    /* what stands there: by a town more than fields (the user, 2026-12-22) — streets of low houses, industry, car
+       parks and a filling station; the bigger the town and the nearer its station, the less land is left. Two
+       pieces are mostly of one kind, so that a street runs on; a village at the line has a few houses too */
+    const what = [0, 1, 2, 3].map(() => ''),
+      placeOf = i =>
+        LINE.places.find(p => s.x0 + i * SEG < p.x + p.half + 5 && s.x0 + (i + 1) * SEG > p.x - p.half - 5);
+    let kindWas = '';
+    for (let i = 0; i < 4; i++) {
+      const p = town(i) ? placeOf(i) : null,
+        u = rnd(),
+        keep = i % 2 === 1 && rnd() < 0.75;
+      if (p) {
+        const far = Math.abs(s.x0 + (i + 0.5) * SEG - p.x) / p.half,
+          mix =
+            p.size === 'village'
+              ? { homes: 5, '': 5 }
+              : p.size === 'town'
+                ? { homes: 5, works: 2, shops: 1.3, '': 1 + far * 2 }
+                : { homes: 3.6, works: 3, shops: 2.4, '': far * 2.4 };
+        let v = u * Object.values(mix).reduce((a, b) => a + b, 0);
+        what[i] = keep && town(i - 1) ? kindWas : Object.keys(mix).find(q => (v -= mix[q]) < 0) || '';
+      } else if (s.kind === 'village' && !s.back) what[i] = keep ? kindWas : u < 0.4 ? 'homes' : '';
+      kindWas = what[i];
+    }
+    /* one piece built over. Everything goes in at the distance its height asks for (`HEAD`) */
+    const fleet = [];
+    for (let n = 0; n < 4; n++) {
+      // (few makes a stretch: each is a draw of its own)
+      const mix = Object.keys(ROADS.FLEET[s.style] || ROADS.FLEET.russian).filter(
+          c => !['bus', 'truck', 'tractor', 'rickshaw'].includes(c)
+        ),
+        c = 'car-' + any(mix);
+      fleet.push([c, any(liveries(c))]);
+    }
+    const back = (name, variant, sc = 1) => {
+      // the nearest to the line a thing's front may be
+      const t = INFRA.template(name, variant);
+      return Math.max(ROAD_Z + 9, 2 + (t.max[1] * sc - 0.9) / 0.14 + 0.3) - t.min[2] * sc;
+    };
+    function built(kind, i, low, bush) {
+      const xa = i * SEG,
+        style = placeOf(i)?.style || s.style,
+        clear = (a, b) => !cross || b < cross - 8 || a > cross + 8,
+        put1 = (name, variant, livery, x, z, o) => {
+          const t = INFRA.template(name, variant);
+          if (clear(xa + x + t.min[0], xa + x + t.max[0])) low(name, variant, livery, xa + x, z, { up: -0.05, ...o });
+        },
+        // a young tree: as tall as its place allows
+        sapling = (x, z) => {
+          const sp = any(G.garden),
+            v = rnd() < 0.5 ? 'a' : 'b',
+            t = INFRA.template('tree-' + sp, v),
+            // (its crown reaches toward the line, whichever way it is turned)
+            wide = Math.hypot(Math.max(t.max[0], -t.min[0]), Math.max(t.max[2], -t.min[2])),
+            sc = Math.min(0.95, HEAD(z) / (t.max[1] + 0.14 * wide)) * (0.75 + rnd() * 0.24);
+          low('tree-' + sp, v, any(liveries('tree-' + sp, 3)), xa + x, z, { ry: rnd() * 6, s: sc, up: -0.05 });
+        },
+        car = (x, z, ry) => {
+          const c = any(fleet);
+          put1(c[0], '', c[1], x, z, { ry, up: 0.09 });
+        };
+      if (kind === 'homes') {
+        const H = lowHouses(style),
+          lv = H.map(h => liveries(h.name)),
+          front = Math.max(...H.map(h => back(h.name, h.variant))) + 1,
+          st = front + 5.5, // the street before the houses, its middle
+          side = i % 2 === 0,
+          x0 = side ? CITY.CROSS : 1;
+        put1('town-street', style, '', 50, st, { fit: [50, 5.5], up: 0.03 });
+        if (side) {
+          const za = ROAD_Z + 4.4,
+            zb = st - 5.4;
+          put1('town-cross', '', '', x0 / 2, (za + zb) / 2, { ry: Math.PI / 2, sx: (zb - za) / 10, up: 0.02 });
+        }
+        for (const row of [front, st + 5.5 + 11]) {
+          let x = x0 + 2 + rnd() * 3;
+          for (let n = 0; n < 12; n++) {
+            const h = Math.floor(rnd() * H.length),
+              t = INFRA.template(H[h].name, H[h].variant),
+              w = t.max[0] - t.min[0];
+            if (x + w > SEG - 2) break;
+            if (rnd() < 0.88) {
+              put1(H[h].name, H[h].variant, any(lv[h].slice(0, 3)), x - t.min[0], row);
+              if (rnd() < 0.4) car(x + w + 1.7, row - 2.5, Math.PI / 2);
+            }
+            x += w + 3.6 + rnd() * 3;
+          }
+        }
+        // the gardens behind them, toward the line: beds, young trees; a fence along the road
+        for (let x = x0 + 6; x < SEG - 5; x += 9.5) {
+          const u = rnd();
+          if (u < 0.35 && front - 12 > zf + 6)
+            put1('town-garden', rnd() < 0.7 ? 'beds' : 'crop', '', x, (zf + front - 9) / 2, { up: 0 });
+          else if (u < 0.75) sapling(x + rnd() * 3, zf + 2 + rnd() * 3);
+          else bush(xa + x, zf + 1 + rnd() * 3);
+        }
+        for (let x = x0 + 2; x < SEG; x += 4) if (rnd() < 0.93) low('town-fence', G.fence, '', xa + x, zf - 1.6);
+        for (let x = x0 + 4; x < SEG; x += 14) if (rnd() < 0.6) sapling(x, st + 5);
+      } else if (kind === 'works') {
+        const y = rnd() < 0.5 ? 'concrete' : rnd() < 0.5 ? 'asphalt' : 'gravel';
+        for (const x of [25, 75]) put1('front-yard', y, '', x, zf + 40, { fit: [25, 20], up: 0.02 });
+        const all = [
+          ['front-workshop', rnd() < 0.5 ? 'brick' : 'render'],
+          ['front-depot', ''],
+          ['front-garages', rnd() < 0.5 ? 'brick' : 'panel'],
+          ['front-tanks', ''],
+          ['front-boxes', 'a'],
+          ['front-boxes', 'b'],
+          ['front-heaps', ''],
+          ['front-piles', ''],
+        ];
+        // two lines of them, no thing twice
+        for (const z of [0, 24]) {
+          let x = 3 + rnd() * 5;
+          for (let n = 0; n < 6 && all.length; n++) {
+            const [name, v] = all.splice(Math.floor(rnd() * all.length), 1)[0],
+              t = INFRA.template(name, v),
+              w = t.max[0] - t.min[0];
+            if (x + w > SEG - 2) continue;
+            const lv = INFRA.DEFS[name].liveries ? any(liveries(name)) : '';
+            put1(name, v, lv, x - t.min[0], Math.max(back(name, v), zf + 13) + z + rnd() * 3, { up: 0.06 });
+            x += w + 5 + rnd() * 5;
+          }
+        }
+        for (const x of [25, 75]) put1('front-yard', y, '', x, zf + 60, { sz: 0.5, fit: [25, 10], up: 0.02 });
+        for (let n = 0; n < 5; n++) car(8 + n * 2.8 + (i % 2) * 30, zf + 4, Math.PI / 2);
+        if (rnd() < 0.7) put1('car-truck', '', any(liveries('car-truck')), 60 + rnd() * 25, zf + 4.5, { up: 0.09 });
+        for (const x of [12.5, 37.5, 62.5, 87.5]) put1('side-fence', 'mesh', '', x, zf - 1.8);
+      } else {
+        // shops: a car park with its cars, a flat store behind it, a filling station by the road
+        const fuel = rnd() < 0.55,
+          x0 = fuel ? 50 : 0;
+        if (fuel) {
+          put1('front-yard', 'asphalt', '', 25, zf + 40 - 4, { fit: [25, 20], up: 0.02 });
+          put1('front-fuel', '', any(liveries('front-fuel')), 24, back('front-fuel', '') + 1, { up: 0.08 });
+          put1('front-yard', 'asphalt', '', 25, zf + 56, { sz: 0.5, fit: [25, 10], up: 0.02 });
+          for (const x of [14, 21]) car(x, back('front-fuel', '') - 1.2, 0);
+          put1('front-depot', '', any(liveries('front-depot')), 25, zf + 40, { up: 0.08 });
+        }
+        for (let x = x0 + 25; x < SEG; x += 50) {
+          put1('front-yard', 'parking', '', x, zf + 36, { fit: [25, 20], up: 0.02 });
+          put1('front-yard', 'asphalt', '', x, zf + 56, { sz: 0.5, fit: [25, 10], up: 0.02 });
+          for (const z of [zf + 36 - 32.6, zf + 36 - 27.4, zf + 36 - 12.6, zf + 36 - 7.4])
+            for (let b = 0; b < 18; b++)
+              if (rnd() < 0.42) car(x - 22.1 + b * 2.6, z, rnd() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+        }
+        for (let x = x0 + 6; x < SEG; x += 12) if (rnd() < 0.7) sapling(x, zf - 2);
+      }
+    }
     for (let i = 0; i < 4; i++) {
       const xa = i * SEG,
         gap = x => cross && Math.abs(x - cross) < 8,
@@ -333,17 +499,15 @@ const COUNTRY = (() => {
             up: -0.3,
           });
       if (road) low('road-country', 'asphalt', '', xa + 50, ROAD_Z);
-      if (town(i)) {
-        // by a town: allotments behind the road, hedges round them
-        for (let x = 5; x < SEG - 4; x += 9.5)
-          for (const z of [zf + 8, zf + 21])
-            if (rnd() < 0.72) low('town-garden', rnd() < 0.6 ? 'beds' : 'crop', '', xa + x, z);
-        for (let x = 2; x < SEG; x += 4) if (rnd() < 0.9) low('town-fence', G.fence, '', xa + x, zf + 1.4);
-        for (let n = 0; n < 9; n++) bush(xa + rnd() * SEG, zf + 28 + rnd() * 26);
-      } else if (s.kind !== 'wild' && s.kind !== 'meadow') {
-        // fields: 100 m of a crop, a low one before a high one
-        if (i % 2 === 0 || !fr[i - 1]) {
-          const two = i % 2 === 0 && fr[i + 1],
+      const byTown = town(i);
+      if (what[i]) built(what[i], i, low, bush);
+      else if (byTown || (s.kind !== 'wild' && s.kind !== 'meadow')) {
+        // fields: up to 200 m of a crop, a low one before a high one; by a town a fence before them (no small
+        // allotments there: the user, 2026-12-22 — the fields before a station were too small)
+        if (byTown) for (let x = 2; x < SEG; x += 4) if (rnd() < 0.94) low('town-fence', G.fence, '', xa + x, zf + 0.6);
+        const like = n => n >= 0 && n < 4 && !what[n] && town(n) === byTown;
+        if (i % 2 === 0 || !like(i - 1)) {
+          const two = i % 2 === 0 && like(i + 1),
             a = xa + 2.5,
             b = xa + (two ? 200 : 100) - 2.5,
             lowCrops = crops.filter(c => !['maize', 'vineyard', 'rape'].includes(c)),
@@ -354,7 +518,7 @@ const COUNTRY = (() => {
                 [cross + 7, b],
               ].filter(e => e[1] - e[0] > 20)
             : [[a, b]])
-            field(c0, p, q, zf, 2, 1);
+            field(c0, p, q, zf + (byTown ? 2 : 0), 2, 1);
         }
         for (let n = 0; n < 3; n++) bush(xa + rnd() * SEG, zf - 1.5);
       } else for (let n = 0; n < 16; n++) bush(xa + rnd() * SEG, zf + 2 + Math.pow(rnd(), 1.3) * 60);

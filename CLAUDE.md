@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → front → fauna → city → consist → terminal → board → train → depot → line → country → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -84,6 +84,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: every species has the livery `snow`, those that turn `autumn` and a variant `bare`; `field` (50 m by 50: nine crops); `town-fence` (picket / board / wall / hedge / rail / panel, 4 m), `town-garden`, `town-cross` (a side street, stretched between two streets) |
 | `js/road.js` | `ROADS`: road vehicles — `car-<kind>` (sedan, hatch, wagon, suv, pickup, van, minibus, bus, truck, tractor, rickshaw: generic forms of ~200–300 triangles, paints as liveries, lamps that burn by night), `road-country` (100 m: asphalt, earth, a highway), `FLEET` (what a style's streets carry) and `LEFT` (where one keeps left) |
 | `js/works.js` | `WORKS`: industry and what floats — group `works`: `works-factory` (hall / plant / power / mill), `works-warehouse`, `works-chimney`, `works-cooling`, `works-turbine` (the rotor turns), `works-pumpjack` (the beam nods), `port-crane` (slews); group `water`: `boat-barge` (coal / sand / empty / tug), `boat-small` (row / motor / sail), `boat-fishing`, `boat-ship` (a coaster), `port-quay`. A works' front is z = 0 and it reaches back; a vessel's y = 0 is the water (`under`) |
+| `js/front.js` | what stands on the camera's side by a town, all of it low (group `front`): `front-yard` (paved; one a car park), `front-garages`, `front-workshop` (saw-tooth roof), `front-depot`, `front-tanks`, `front-boxes` (containers), `front-heaps`, `front-piles`, `front-fuel` (a filling station), `front-bungalow` (for the styles whose own houses are all tall) |
 | `js/fauna.js` | `FAUNA`: animals — `animal-<kind>` (cow, horse, sheep, goat, camel, deer, reindeer, elephant: `beast` from a table; kangaroo), stances `stand` / `graze`, coats as liveries, legs and head as bones (`st.walk` sets them walking; a standing herd is instanced), `bird-flock` (seven birds, every wing a bone) — and group `sky`: `sky-airliner`, `sky-helicopter` (rotors turn), `sky-balloon` |
 | `js/city.js` | `CITY`: the generator of the town round a station — `plan(o, i)` lays one 100 m segment from its own seed (its layer by the distance from the station: centre / inner / suburb / edge, or a village; rows of buildings along streets by the layer's `recipe` for the city's size; the skyline behind; the landmark once), `plan().dress` what the rows are dressed with and what stands behind them (trees, fences, beds, side streets, the railway's fence; `town-far`: the rest of the town in a few faces a building, thinning out with the distance: a stream of its own, so the buildings stay put), `make(o, i0, i1)` a group of instanced meshes (`KIT.instances`: one draw a kind and colour), the streets (`town-street`) and the ground |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
@@ -98,7 +99,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=49`.
+  (WE's CEF caches aggressively). Current: `v=50`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -407,8 +408,12 @@ what was done, and what comes next — and wait for their word before the next s
    them) and built 750 m ahead; crops, cattle and level crossings by the style (`COUNTRY.FARM`); a town's free
    pieces only. `LAND.zone({ soft })`: farmland — the hills smoothed by 88 %, the ground rising evenly from the line
    so that the fields lie open to a low camera; a field is sheared onto it by its four corners. **The camera's side**
-   is dressed too, all of it low (the test: under the line of sight to our rails): fields, allotments by a town, a
-   road along the line with a dozen cars (`COUNTRY.cars`, reused for ever; at the road's end they turn off). A
+   is dressed too: fields (large ones), a road along the line with a dozen cars (`COUNTRY.cars`, reused for ever; at
+   the road's end they turn off), and by a town (the user, 2026-12-22: "why only fields?") 100 m pieces of streets
+   with low houses, industry, shops with a car park or a filling station (js/front.js), fields among them toward the
+   town's edge; a village at the line has a few houses too. **Everything there stands under the line of sight** from
+   the camera at its lowest to our rails: `HEAD(z)`, the taller the further from the line (a test in every style).
+   A
    crossing shuts for our train and for one the other way. What stage 5 takes over: which kinds of stretch and crops
    a biome has (a desert has none), the old cones of the land's own forest. `js/strip.js`: the route as a metro line,
    the train standing still on it (property `linestrip`); the hour at a stop is `JOURNEY.eta(km)` from now, in that
@@ -416,7 +421,11 @@ what was done, and what comes next — and wait for their word before the next s
    other trains on it go to cities the graph really joins, seeded by the city and the clock; writing whose letters
    join is one flap. **To do: native names** — GeoNames' first alternate name is sometimes wrong (Tver is «Твер»,
    Xuchang a suburb's name); the board makes it plain. The language-tagged `alternateNamesV2` would put it right (a
-   download: ask). Dull surfaces (`clean` > 0.55) are rougher in the kit's material: a low sun turned roads white.
+   download: ask). **Fields in relief** (`KIND.crop`, `KIT.crop(col, pitch, deep, ragged)`; the user, 2026-12-22): a field is still one
+   box — in the pixel shader the eye's ray goes on down into the crop (12 steps at most, in a branch only a field's
+   pixels take) till it meets a row: rows hide one another, are lit from the sun's side (`U.sun`), gusts run over
+   them; where a row is narrower than a pixel its mean is left. Not yet measured on a real GPU, nor watched for
+   shimmer in motion. Dull surfaces (`clean` > 0.55) are rougher in the kit's material: a low sun turned roads white.
 5. **The land** — all biomes from Köppen + elevation (bake the climate grid), region dressing, real far ridges, rivers
    and bridges at real crossings, lakes and coasts, seasons by hemisphere, weather by climate.
 6. **Themes & borders** — `auto` theme by region, border posts with flags, gauge breaks (bogie exchange), locomotive
@@ -425,6 +434,12 @@ what was done, and what comes next — and wait for their word before the next s
    audio); browser-only sound.
 8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
 9. **Landmarks** (estimate first) — recognisable silhouettes for the ≥ 1M cities in the skyline / station view.
+   To do when the branch `landmarks` is merged (measured by the helper session, 2026-12-22): **only small houses or
+   parks before a landmark** (the user's wish, passed on by it): a wedge opening from the landmark toward the line, nothing
+   over ~9–15 m in it, and the landmark to one side of the station, whose roof hides all under ~35 m; the distance
+   by width too (max of height × 9 and width / 0.6, giants further than 4500 m); the hills' feet seated in the land;
+   the lens: a dark fringe and a halo round what is kept sharp (weigh by the marks pass's alpha, keep the marks out of
+   what is blurred); a hidden mesh with `KIND.lattice` for the warm-up.
 10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the
     end of the plan, before the optimisations): every panel — the depot, the map, the HUD, the settings — for looks,
     for fit on small and large screens (the depot covers the train under ~900 px of height), for what a click does.

@@ -316,6 +316,7 @@ const SHOW = (() => {
           'border',
           'town',
           'works',
+          'front',
           'water',
           'road',
           'flora',
@@ -397,7 +398,7 @@ const SHOW = (() => {
       ms = Date.UTC(2026, 5, 21) + (S.hour - lon / 15) * 3600e3;
     SKY.update(ms, 52, lon, 90);
     st.night = 1 - smoothstep(-5, 3, SKY.state.el);
-    KIT.light(st.night, SKY.P.zen, SKY.P.hor);
+    KIT.light(st.night, SKY.P.zen, SKY.P.hor, SKY.sun);
   }
   function info() {
     const el = document.getElementById('info');
