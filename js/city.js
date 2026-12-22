@@ -496,6 +496,8 @@ const CITY = (() => {
       if (movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery))
         m.boundingSphere.set(V.set((i0 + i1 + 1) * (SEG / 2), 0, -150), (i1 - i0 + 1) * (SEG / 2) + 350);
       m.frustumCulled = true;
+      // (cars that drive: their shadows are drawn every frame, those of what stands are kept)
+      if (movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery)) SKY.moving(m);
       group.add(m);
       meshes.push(m);
       stats.draws++;

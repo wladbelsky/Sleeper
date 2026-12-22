@@ -24,7 +24,21 @@ const SKY = (() => {
   };
   const NAMES = ['zen', 'hor', 'sun', 'sky', 'gnd'];
   const LIGHT = { SUN: 3.0, SKY: 1.4, FILL: 0.35, NIGHT_SKY: 1.3, MOON: 0.9 };
-  const SHADOW = { size: 2048, box: 70, far: 400 };
+  /* the sun's shadows lie in two maps, the darker of the two taken (PitWall's way: what stands is not drawn again and
+     again). `still`: the land, trees, houses, fences — its box is MARGIN wider than what is needed and laid ahead of
+     the train; drawn again EVERY second, or at once when the box is outrun, the sun jumps, the origin moves or land is
+     built. `move`: what is on the layer MOVE (`SKY.moving(mesh)`: rolling stock, a street's cars), every frame */
+  const SHADOW = {
+    box: 70, // m each way round the camera's target
+    far: 400,
+    MARGIN: 20, // m; at 120 km/h a second is 33 m, half of it ahead
+    STILL: 2560, // the maps' sizes: a texel of 7 cm in both
+    MOVING: 2048,
+    EVERY: 1, // s
+    JUMP: Math.cos(0.005), // rad
+    MOVE: 1, // the layer
+    FADE: 0.9, // of the box: from here to its edge the shadows of what stands fade out
+  };
   const U = {};
   const dir = new THREE.Vector3(0, 1, 0);
   let dome, sunLight, hemi, fill;
@@ -35,6 +49,91 @@ const SKY = (() => {
     while (i < KEYS.length - 2 && el > KEYS[i + 1][0]) i++;
     const t = clamp((el - KEYS[i][0]) / (KEYS[i + 1][0] - KEYS[i][0]), 0, 1);
     NAMES.forEach((n, k) => P[n].copy(C[i][k]).lerp(C[i + 1][k], t));
+  }
+
+  /* one shadow map: a caster that gives no light, its box `half` m each way round where `aim` puts it */
+  const CAST = { still: null, move: null, at: -Infinity, was: -1, built: -1, origin: 0, x: 0, fresh: true, drawn: 0 };
+  const UP = new THREE.Vector3(0, 1, 0),
+    ZERO = new THREE.Vector3(),
+    P0 = new THREE.Vector3(),
+    P1 = new THREE.Vector3(),
+    toSun = new THREE.Vector3();
+  function caster(scene, half, size, mask) {
+    const light = new THREE.Object3D(),
+      s = new THREE.DirectionalLight().shadow;
+    light.target = new THREE.Object3D();
+    light.castShadow = true;
+    light.shadow = s;
+    s.mapSize.set(size, size);
+    Object.assign(s.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: SHADOW.far * 2 });
+    s.camera.layers.mask = mask;
+    s.bias = -0.0005;
+    s.normalBias = 0.05;
+    s.autoUpdate = false;
+    scene.add(light, light.target);
+    // (m, inv: the sun's frame and back; c: the box's centre in it; dir: where the sun stood)
+    return {
+      light,
+      texel: (2 * half) / size,
+      m: new THREE.Matrix4(),
+      inv: new THREE.Matrix4(),
+      c: new THREE.Vector3(),
+      dir: new THREE.Vector3(),
+    };
+  }
+  /* the box round a point, moved by whole texels: an edge does not crawl as the box goes along */
+  function aim(k, p) {
+    const L = k.light;
+    k.dir.copy(toSun);
+    k.m.lookAt(toSun, ZERO, UP);
+    k.inv.copy(k.m).invert();
+    k.c.copy(p).applyMatrix4(k.inv);
+    k.c.x = Math.round(k.c.x / k.texel) * k.texel;
+    k.c.y = Math.round(k.c.y / k.texel) * k.texel;
+    L.target.position.copy(k.c).applyMatrix4(k.m);
+    L.position.copy(toSun).multiplyScalar(SHADOW.far).add(L.target.position);
+    L.updateMatrixWorld();
+    L.target.updateMatrixWorld();
+    L.shadow.updateMatrices(L);
+    L.shadow.needsUpdate = true;
+  }
+  function shadows(target) {
+    const K = CAST.still,
+      M = SHADOW.MARGIN;
+    toSun.copy(sunLight.position).sub(target).normalize();
+    aim(CAST.move, target);
+    // a frame drawn while time stands (the warm-up, a review sheet, a test): the scene may have been changed by hand,
+    // so the still map is drawn too, and once more when time goes on
+    const stands = T === CAST.was,
+      off = P0.copy(target).applyMatrix4(K.inv).sub(K.c);
+    CAST.was = T;
+    if (
+      !(
+        stands ||
+        CAST.fresh ||
+        T - CAST.at >= SHADOW.EVERY ||
+        T < CAST.at ||
+        Math.abs(off.x) > M ||
+        Math.abs(off.y) > M ||
+        K.dir.dot(toSun) < SHADOW.JUMP ||
+        CAST.origin !== ORIGIN.x ||
+        CAST.built !== LAND.STATS.built
+      )
+    )
+      return;
+    // laid ahead by half of what was travelled since the last time
+    const x = target.x + ORIGIN.x,
+      gone = x - CAST.x;
+    P1.copy(target);
+    if (Math.abs(gone) < 2 * M) P1.x += gone / 2;
+    aim(K, P1);
+    Object.assign(CAST, { at: stands ? -Infinity : T, x, origin: ORIGIN.x, built: LAND.STATS.built, fresh: false });
+    CAST.drawn++;
+  }
+  /* a mesh that moves: its shadow is drawn every frame, in the map of its own */
+  function moving(mesh) {
+    mesh.layers.set(SHADOW.MOVE);
+    return mesh;
   }
 
   function init(scene) {
@@ -64,17 +163,28 @@ const SKY = (() => {
     // the three lights, once
     sunLight = new THREE.DirectionalLight(0xffffff, 1);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(SHADOW.size, SHADOW.size);
-    Object.assign(sunLight.shadow.camera, {
-      left: -SHADOW.box,
-      right: SHADOW.box,
-      top: SHADOW.box,
-      bottom: -SHADOW.box,
-      near: 1,
-      far: SHADOW.far * 2,
-    });
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.normalBias = 0.05;
+    // a map's colour is never read, only its depth: one byte a pixel, not four
+    const SN = THREE.ShadowNode.prototype,
+      target = SN.setupRenderTarget;
+    SN.setupRenderTarget = function (shadow, builder) {
+      const r = target.call(this, shadow, builder);
+      r.shadowMap.texture.format = THREE.RedFormat;
+      return r;
+    };
+    // (1 | 1 << 30: three takes a mask of layer 0 alone for "the camera's own")
+    CAST.still = caster(scene, SHADOW.box + SHADOW.MARGIN, SHADOW.STILL, 1 | (1 << 30));
+    CAST.move = caster(scene, SHADOW.box, SHADOW.MOVING, 1 << SHADOW.MOVE);
+    /* the still map reaches further than the box round the camera's target, and not evenly: it is read only inside
+       that box (the moving map's, laid anew every frame), fading out at its edge — else the shadows' far edge would
+       jump each time the map is drawn */
+    const { min, shadow, renderGroup, vec4: v4, abs, smoothstep: soft } = THREE.TSL,
+      inBox = uniform(CAST.move.light.shadow.matrix).setGroup(renderGroup),
+      q = abs(inBox.mul(v4(positionWorld, 1)).xy.sub(0.5)).mul(2),
+      out = soft(SHADOW.FADE, 1, max(q.x, q.y));
+    sunLight.shadow.shadowNode = min(
+      mix(shadow(CAST.still.light, CAST.still.light.shadow), 1, out),
+      shadow(CAST.move.light, CAST.move.light.shadow)
+    );
     hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
     fill = new THREE.DirectionalLight(0xffffff, 1);
     scene.add(sunLight, sunLight.target, hemi, fill, fill.target);
@@ -103,6 +213,7 @@ const SKY = (() => {
 
   /* lights and the dome round the camera's target; called each frame */
   function place(camera, target) {
+    camera.layers.enable(SHADOW.MOVE);
     dome.position.copy(camera.position);
     const up = Math.max(dir.y, 0.08);
     sunLight.target.position.copy(target);
@@ -113,6 +224,7 @@ const SKY = (() => {
     sunLight.intensity = LIGHT.SUN * day + LIGHT.MOON * (1 - smoothstep(-6, -1, state.el));
     if (state.el < -1)
       sunLight.position.set(-dir.x, Math.max(-dir.y, 0.3), -dir.z).normalize().multiplyScalar(SHADOW.far).add(target);
+    shadows(target);
     hemi.color.copy(P.sky);
     hemi.groundColor.copy(P.gnd);
     hemi.intensity = lerp(LIGHT.NIGHT_SKY, LIGHT.SKY, state.day);
@@ -123,5 +235,8 @@ const SKY = (() => {
     fill.intensity = LIGHT.FILL * (0.3 + 0.7 * state.day);
   }
 
-  return { init, update, place, state, P, U, SHADOW };
+  /* the still map drawn again at the next frame (something that stands was changed) */
+  const fresh = () => (CAST.fresh = true);
+
+  return { init, update, place, moving, fresh, state, P, U, SHADOW, CAST };
 })();

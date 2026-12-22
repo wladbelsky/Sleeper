@@ -145,6 +145,13 @@ Reply to the user in Russian; code, docs and commits stay English.
   way runs on the far track (`other` −2.05); left-hand running (Japan, India, Britain…) swaps them in stage 6.
   `ONCOMING` (train.js): one pooled freight consist shown while it passes, every 70–220 s, 55–100 km/h; stage 7 brings
   the real traffic.
+- **Shadows: what stands is kept** (the user, 2026-12-22: as in PitWall). Two maps, the darker taken: `still` (land,
+  trees, houses) drawn again once a second, or at once when its box is outrun, the sun jumps, the origin moves or land is
+  built; `move` every frame, only what is on the layer `SKY.SHADOW.MOVE`. **Whatever moves must be told so:
+  `SKY.moving(mesh)`** (`STOCK.make` and a town's driving cars do it) or its shadow stands still for up to a second;
+  something that stands and was changed: `SKY.fresh()`. A frame drawn while `T` stands draws both. Cached = drawn anew,
+  to the pixel. RTX 5080, 2560×1440, a frame: a Russian city 1.73 → 1.45 ms, a Chinese metropolis 2.12 → 1.86;
+  what is left of the shadows' cost is the driving cars, a draw call a kind and colour.
 - Floating origin: `ORIGIN.x` moves by whole `STEP`s (2000 m) when the train passes; `LAND.rebase` / `CAM.rebase`.
 - Sky time (property `timemode`): **local** — now, at the train's position (the sun as it really stands there);
   **pc** — the PC clock's hour as local solar time wherever the train is. `?hour=H` forces H o'clock local solar time
@@ -291,7 +298,8 @@ Reply to the user in Russian; code, docs and commits stay English.
   `requestAnimationFrame` (`__t.sim(sec)` = `step(0.05)` per tick), storage cleared on the first load, any page error
   fails the test.
 - `world.spec.js` (pure world over the baked data), `journey.spec.js` (map, click, running, time away, hemispheres),
-  `scene.spec.js` (the corridor, the camera, the sun, the oncoming train, the time of day), `models.spec.js` (every
+  `scene.spec.js` (the corridor, the camera, the sun, the oncoming train, the time of day), `shadow.spec.js` (the kept
+  shadows), `models.spec.js` (every
   vehicle; boots `models.html`: `wp.boot({ page: 'models.html', query })`), `repo.spec.js` (cache-buster — the
   showroom's tags too, load order line above, properties, labels, comments, formatting).
 - Review sheets: `tools/test.ps1 -c tools/preview.config.js [-g models]` → `review/*.png` (git-ignored).
@@ -371,3 +379,7 @@ what was done, and what comes next — and wait for their word before the next s
 8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
 9. **Landmarks** (estimate first) — recognisable silhouettes for the ≥ 1M cities in the skyline / station view.
 10. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
+    - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
+      js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
+      auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.
+    - **Measure it on the user's other PC (Intel UHD 770)** — not available yet; the target there is 30 fps.
