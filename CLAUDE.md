@@ -87,7 +87,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=28`.
+  (WE's CEF caches aggressively). Current: `v=29`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -155,6 +155,14 @@ Reply to the user in Russian; code, docs and commits stay English.
   `InstancedMesh` with the same geometry and the same material (a second pipeline of it: the instanced one). The
   shader adds the instance's number to the windows' seed, so no two light alike. No bones in it; ribs on a turned
   instance are shaded as if it were not turned (instances are only moved so far).
+- **Culling a town** (measured on the RTX 5080 by the helper session, 2026-12-22): one `InstancedMesh` a kind,
+  colour and **stretch of the line** (`CITY.make(o, i0, i1)`: 200–400 m), its bounding sphere computed,
+  `frustumCulled` on — three culls it for the camera and for the shadow pass (a metropolis: 22 draws and 138k
+  triangles in the cruise view in place of 34 and 1.81M). Not `@three.ez/instanced-mesh` (InstancedMesh2): its
+  stable version is WebGL-only, its beta is pinned to one three minor (throws on r187), patches three's internals
+  and gives every mesh a cache key of its own (300–500 ms at the first frame of a stretch). **Never compact or
+  reorder a stretch's instances**: the windows are seeded by `instanceIndex`, and they would flicker by night.
+  Detail by distance, if it is ever needed: another geometry for a whole stretch.
 - A model is **code**, written through `KIT` (`js/kit.js`) into a **template**; `KIT.mesh(template, livery)` is one
   mesh, **one draw call**, all with the one kit material (one pipeline for every model, warmed with the scene).
   Vertex buffers: position, normal, `kit` (kind + 16 · bone, a, b, c), `kitc` (colour, sRGB bytes) — 4 of the 8.

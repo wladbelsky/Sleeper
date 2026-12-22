@@ -384,12 +384,21 @@ const CITY = (() => {
       const d = INFRA.DEFS[g.name],
         t = INFRA.template(g.name, g.variant),
         n = g.at.length / 5,
-        m = KIT.instances(t, d.liveries ? d.liveries[g.livery] : {}, n, (stats.draws * 0.37) % 1);
+        // (a seed of the stretch's own: the same kind's windows light otherwise alike in every stretch)
+        m = KIT.instances(
+          t,
+          d.liveries ? d.liveries[g.livery] : {},
+          n,
+          (((stats.draws * 0.37 + i0 * 0.113) % 1) + 1) % 1
+        );
       for (let k = 0; k < n; k++) {
         const [x, z, ry, sx, s] = g.at.slice(5 * k, 5 * k + 5);
         m.setMatrixAt(k, M.compose(V.set(x, 0, -z), Q.setFromAxisAngle(UP, ry), SC.set(s * sx, s, s)));
       }
       m.instanceMatrix.needsUpdate = true;
+      // (culled as one: a stretch that is out of the camera's sight, or of the sun's shadow box, is not drawn)
+      m.computeBoundingSphere();
+      m.frustumCulled = true;
       group.add(m);
       meshes.push(m);
       stats.draws++;
