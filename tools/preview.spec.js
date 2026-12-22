@@ -380,6 +380,10 @@ const SHOTS = [
     arrive: 14,
   },
   { name: 'board-flaps', query: 'hour=15&ts=240&from=Tver,RU', to: ['Moscow', 'RU'], run: 1, arrive: 2, flaps: 1 },
+  { name: 'board-size-town', query: 'hour=12&from=Kostroma,RU', run: 6 },
+  { name: 'board-size-town-us', query: 'hour=12&from=Santa Rosa,US&hemi=W', run: 6 },
+  { name: 'board-size-city', query: 'hour=12&from=Tver,RU', run: 6 },
+  { name: 'board-size-big', query: 'hour=12&from=Lyon,FR', run: 6 },
   { name: 'board-delhi', query: 'hour=9&from=Delhi,IN&train=indian:night:8', run: 13 },
   { name: 'board-cairo', query: 'hour=9&from=Cairo,EG', run: 13 },
   {
@@ -1423,6 +1427,75 @@ for (const [name, q, a, b, from, to, wait] of [
         return { wait: JOURNEY.st.wait, phase: JOURNEY.st.phase, x: TRAIN.st.x - (p() ? p().x : 0) };
       },
       [b, from, to, wait]
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
+/* the overhead line and the change of locomotives (js/wires.js, js/rails.js, js/train.js): the parts in the showroom;
+   under way in one country and another; at the marks of a route (`mark`: which of them that is a stop), at a stage of
+   the change: -g rails- */
+for (const [name, q] of [
+  ['rails-models-diesel', 'm=asia-diesel&view=high&hour=13'],
+  ['rails-models-end', 'm=none&i=cat-end&az=62&el=14&d=160&look=0,4,0&hour=13'],
+])
+  test(name, async ({ wp }) => {
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ page: 'models.html', query: q });
+    await wp.eval(() => {
+      __t.sim(4);
+      __t.render();
+      document.getElementById('bar').style.display = 'none';
+    });
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
+for (const [name, q, a, b, o] of [
+  ['rails-soviet', 'hour=13&ts=1', 'Moscow,RU', 'Vladimir,RU', { run: 90 }],
+  ['rails-european', 'hour=13&ts=1', 'Paris,FR', 'Lyon,FR', { run: 90 }],
+  ['rails-german', 'hour=11&ts=1', 'Berlin,DE', 'Hamburg,DE', { run: 90 }],
+  ['rails-chinese', 'hour=13&ts=1', 'Beijing,CN', 'Shanghai,CN', { run: 90 }],
+  ['rails-japanese', 'hour=13&ts=1', 'Tokyo,JP', 'Osaka,JP', { run: 90 }],
+  ['rails-indian', 'hour=13&ts=1', 'Delhi,IN', 'Agra,IN', { run: 90 }],
+  ['rails-american', 'hour=13&ts=1&hemi=W', 'Chicago,US', 'Dallas,US', { run: 90 }],
+  ['rails-station-soviet', 'hour=13&ts=1', 'Moscow,RU', '', { run: 3 }],
+  ['rails-station-european', 'hour=13&ts=1', 'Berlin,DE', '', { run: 3 }],
+  ['rails-station-chinese', 'hour=13&ts=1', 'Beijing,CN', '', { run: 3 }],
+  ['rails-swap-off', 'hour=13&ts=60', 'Moscow,RU', 'Beijing,CN', { mark: 0, stage: 'off', run: 9 }],
+  ['rails-swap-on', 'hour=13&ts=60', 'Moscow,RU', 'Beijing,CN', { mark: 0, stage: 'on', run: 14 }],
+  ['rails-swap-couple', 'hour=13&ts=60', 'Moscow,RU', 'Beijing,CN', { mark: 0, stage: 'couple', run: 1 }],
+  ['rails-swap-left', 'hour=13&ts=60', 'Moscow,RU', 'Beijing,CN', { mark: 0, stage: '', run: 26 }],
+  ['rails-border-off', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', { mark: 0, stage: 'off', run: 9 }],
+  ['rails-border-on', 'hour=13&ts=20', 'Warsaw,PL', 'Minsk,BY', { mark: 0, stage: 'on', run: 16 }],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q + '&from=' + a });
+    const at = await wp.eval(
+      ([b, o]) => {
+        const at = () => [LINE.standing(), (TRAIN.shunting || {}).stage, JOURNEY.st.phase, TRAIN.headKey()];
+        if (b) JOURNEY.go(WORLD.byName(...b.split(',')).id);
+        const r = JOURNEY.route,
+          out = { marks: RAILS.along(r).map(m => [Math.round(m.km), m.wire, m.theme, !!m.ev && JOURNEY.swap(m.ev)]) };
+        if (o.mark !== undefined) {
+          const ev = RAILS.along(r).filter(m => m.ev && JOURNEY.swap(m.ev))[o.mark].ev;
+          for (let i = 0; i < 40000 && JOURNEY.st.km < ev.km - 3; i++)
+            skip(Math.max(1, Math.min(600, ((ev.km - 2.6 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+          out.before = at();
+          for (let i = 0; i < 1600 && !TRAIN.shunting; i++) __t.sim(0.25);
+          for (let i = 0; i < 800 && ((TRAIN.shunting || {}).stage || '') !== o.stage; i++) __t.sim(0.25);
+        }
+        __t.sim(o.run);
+        out.at = at();
+        out.off = (TRAIN.shunting || {}).off;
+        out.wait = JOURNEY.st.wait;
+        out.laid = WIRES.list().length;
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        return out;
+      },
+      [b, o]
     );
     console.log(name, JSON.stringify(at));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });

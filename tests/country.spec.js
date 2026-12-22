@@ -301,3 +301,39 @@ test('the departure board: the station’s name by turns in two scripts, one’s
   expect(r.end.ahead).toBeLessThan(60);
   expect(r.end.up).toBe(true);
 });
+
+test('the departure board is as large as the station: small at a small one, fewer rows, its writing whole', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12' });
+  const r = await wp.eval(() => {
+    const out = [];
+    const near = { town: [1.2e5, 2e5], city: [4e5, 6e5], big: [1.2e6, 2e6], metropolis: [8e6, 5e7] };
+    const g0 = [];
+    for (let turn = 0; turn < 2; turn++)
+      for (const k in near) {
+        const c = WORLD.cities.find(c => c.cc === 'RU' && c.pop > near[k][0] && c.pop < near[k][1]);
+        JOURNEY.load(c.id);
+        anew(true);
+        __t.sim(4);
+        __t.render();
+        const p = LINE.places[0],
+          b = new THREE.Box3().setFromObject(BOARD.mesh);
+        if (!turn)
+          out.push({ size: p.size, k, w: b.max.x - b.min.x, top: b.max.y, text: BOARD.text(), up: BOARD.mesh.visible });
+        g0[turn] = renderer.info.memory.geometries;
+      }
+    return { out, leak: g0[1] - g0[0] };
+  });
+  let w = 0;
+  for (const o of r.out) {
+    expect(o.size).toBe(o.k);
+    expect(o.up).toBe(true);
+    expect(o.w).toBeGreaterThan(w);
+    w = o.w;
+    expect(o.text[0]).toMatch(/ \d\d:\d\d$/);
+  }
+  expect(r.out.map(o => o.text.length)).toEqual([3, 5, 6, 6]);
+  expect(r.out[0].w).toBeLessThan(13);
+  expect(r.out[0].top).toBeLessThan(8);
+});

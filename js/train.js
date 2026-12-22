@@ -2,7 +2,13 @@
 /* The visible train, and what comes the other way: consists of the models (js/stock.js), put together by
    js/consist.js from `CFG.train` — a theme, a preset, a number of cars (or a list made by hand).
    `x` is the locomotive's nose in world metres along the line (float64); in the scene it is x − ORIGIN.x. The visible
-   speed follows the journey: under way the geographic speed, kept believable (≤ VMAX); at a stop it brakes to a stand. */
+   speed follows the journey: under way the geographic speed, kept believable (≤ VMAX); at a stop it brakes to a stand.
+
+   **What pulls it** is by the railway it is on (js/rails.js `dress`: wires or none, whose country). Where that
+   changes the train stops, and the locomotive is changed before one's eyes (`sh`): it is uncoupled and runs on ahead
+   out of the frame, another backs onto the train; the coaches stand where they stood. A train that is to be the
+   country's (`CFG.train.auto`) is another altogether when a trip begins in another theme's country: the whole of it
+   leaves, the other draws in from behind. The journey's clock waits for it. */
 
 const TRAIN = (() => {
   const VMAX = 120 / 3.6; // m/s on screen, whatever the time scale
@@ -17,24 +23,84 @@ const TRAIN = (() => {
     scene,
     kind = 'pass',
     gen = 0,
-    slack = [];
+    slack = [],
+    key = ''; // the locomotives at its head (`RAILS.headKey`)
+  /* the change of locomotives: stage '' | wait | off | gap | on | couple, `off`: how far what moves is from its place
+     (m, + ahead), its speed, `n`: how many vehicles move, `all`: the whole train changes */
+  const sh = { stage: '', off: 0, v: 0, t: 0, n: 0, all: false, late: 0 };
+  const PACE = { one: 9, all: 15 }, // m/s
+    PULL = 0.55, // m/s²
+    PANTO = 0.5; // 1/s: how fast a pantograph goes up or down
 
   /* the consist asked for (CFG.train: { theme, preset, cars } — or a list made by hand in the depot) */
   function listed() {
     const c = CFG.train.custom && CONSIST.custom(CFG.train.custom);
     return c && c.ok ? c.list : CONSIST.list(CFG.train, CFG.seed);
   }
+  /* the railway under it: wires or none, the theme of the country (a mark of `RAILS.along`) */
+  const railway = () => (JOURNEY.route ? RAILS.at(JOURNEY.route, JOURNEY.st.km) : { wire: true, theme: 'soviet' }),
+    dress = state => RAILS.dress(listed(), state, { auto: CFG.train.auto, made: !!CFG.train.custom, seed: CFG.seed });
   function build() {
-    const list = listed().map((q, item) => ({ ...q, item }));
+    const state = railway(),
+      list = dress(state).map(q => ({ ...q, n: q.eng ? 0 : q.item + 1 }));
     kind = CONSIST.kindOf(list);
+    key = RAILS.headKey(list);
     train = STOCK.consist(list, { seed: CFG.seed });
     gen++;
     // every coupling stretched: a train that stands was brought to a stand under power
     slack = train.vehicles.map(() => 1);
     st.pull = 1;
+    // (its pantographs up under the wires — but for a set that is towed)
+    for (const v of train.vehicles) {
+      v.up = v.def.power === 'electric' && state.wire && (v.eng || !train.vehicles[0].eng) ? 1 : 0;
+      v.panto = v.up;
+    }
     scene.add(train.group);
   }
+  /* the vehicles where they are, from the play of their couplings */
+  function place() {
+    let off = 0;
+    train.vehicles.forEach((v, i) => {
+      if (i) off += (slack[i] * 0.5 + 0.5) * SLACK[kind];
+      v.mesh.position.x = v.x - off + (sh.stage && i < sh.n ? sh.off : 0);
+    });
+    st.stretch = off;
+  }
+  /* what pulls it is another: its cars stay where they are */
+  function rehead() {
+    const cars = t => t.vehicles.filter(v => !v.eng),
+      old = cars(train),
+      i0 = train.vehicles.length - old.length,
+      was = sh.stage,
+      look = CAM.focused == null ? -1 : (train.vehicles[CAM.focused] || { item: -1 }).item,
+      nose = st.x;
+    sh.stage = '';
+    place();
+    const keep = old.map((v, i) => ({ s: slack[i0 + i], up: v.panto })),
+      x = old.length ? st.x + old[0].mesh.position.x : 0;
+    scene.remove(train.group);
+    train.dispose();
+    build();
+    const now = cars(train),
+      j0 = train.vehicles.length - now.length;
+    if (old.length && now.length === old.length) {
+      keep.forEach((q, i) => {
+        slack[j0 + i] = q.s;
+        now[i].panto = q.up;
+      });
+      place();
+      st.x = x - now[0].mesh.position.x;
+      LINE.moved(st.x - nose);
+      CAM.moved(st.x - nose);
+    }
+    // (the one looked at is another in the row, or gone)
+    if (look >= 0) CAM.focus(train.vehicles.findIndex(v => v.item === look));
+    sh.stage = was;
+    sh.n = sh.all ? train.vehicles.length : j0;
+  }
   function init(sc) {
+    // (a train that is to be the country's, and none is kept: the one of the country it starts in)
+    if (CFG.train.auto && !CFG.train.kept) CFG.train.theme = railway().theme;
     scene = sc;
     build();
   }
@@ -43,12 +109,104 @@ const TRAIN = (() => {
   function set(o = {}) {
     Object.assign(CFG.train, o);
     if (!train) return;
+    sh.stage = '';
     scene.remove(train.group);
     train.dispose();
     build();
+    JOURNEY.refresh();
     update(0);
     // (the stations ahead are laid by what the train is: js/line.js)
     if (typeof LINE !== 'undefined') LINE.refit();
+  }
+
+  /* kept over a restart: what it is made of, and whether it is the country's */
+  function keep() {
+    const { theme, preset, cars, custom, auto } = CFG.train;
+    STORE.set('train', { theme, preset, cars, custom, auto });
+  }
+
+  /* ---------- the change of locomotives ---------- */
+  /* is it to be another train altogether: at the start of a trip */
+  const other = () => CFG.train.auto && JOURNEY.st.km < 1e-6 && railway().theme !== CFG.train.theme;
+  /* does what pulls it not belong on the railway it is on */
+  const wrong = () => other() || RAILS.headKey(dress(railway())) !== key;
+  /* where the frame ends at our track, from the nose: [left, right] (m) */
+  function frame() {
+    const c = CAM.view,
+      h = Math.tan(((c.fov / 2) * Math.PI) / 180) * c.aspect * (c.position.z - LAND.TRACKS.ours),
+      x = c.position.x + ORIGIN.x - st.x;
+    return [x - h, x + h];
+  }
+  function becomeLocal() {
+    Object.assign(CFG.train, { theme: railway().theme, custom: null });
+    keep();
+  }
+  function shunt(dt) {
+    const js = JOURNEY.st;
+    if (!sh.stage) {
+      // (looked at twice a second)
+      sh.t -= dt;
+      if (sh.t > 0 && !sh.need) return;
+      sh.t = 0.5;
+      sh.need = js.phase !== 'arrived' && js.phase !== 'idle' && wrong();
+      if (!sh.need) return void (sh.late = 0);
+      const stands = LINE.standing();
+      // under way with the wrong one (a gap made up, a trip loaded): it is simply the right one
+      sh.late += stands || st.v > 0.01 ? 0 : dt;
+      if (js.phase !== 'dwell' || sh.late > 20) {
+        if (other()) becomeLocal();
+        rehead();
+        JOURNEY.refresh();
+        sh.need = false;
+        return;
+      }
+      js.wait = Math.max(js.wait, 8);
+      if (!stands || LINE.working()) return;
+      Object.assign(sh, { stage: 'wait', t: 0, off: 0, v: 0, all: other(), need: false });
+      sh.n = sh.all ? train.vehicles.length : train.vehicles.filter(v => v.eng).length;
+    }
+    js.wait = Math.max(js.wait, 8);
+    sh.t += dt;
+    const top = sh.all ? PACE.all : PACE.one,
+      len = train.vehicles.slice(0, sh.n).reduce((a, v) => a + v.length, 0),
+      go = s => Object.assign(sh, { stage: s, t: 0 });
+    if (sh.stage === 'wait') {
+      if (sh.t > 3 && (!sh.all || st.doors < 0.01)) go('off');
+    } else if (sh.stage === 'off') {
+      // (nothing at the head of a set that drives itself: nothing goes)
+      sh.v = Math.min(top, sh.v + PULL * dt);
+      sh.off += sh.v * dt;
+      if (!sh.n || sh.off > Math.max(120, frame()[1]) + len + 15) {
+        if (sh.all) becomeLocal();
+        rehead();
+        // the other one, out of the frame: a train behind, a locomotive ahead
+        sh.off = sh.all ? Math.min(-120, frame()[0]) - 15 : Math.max(120, frame()[1]) + 50;
+        sh.v = 0;
+        go('gap');
+      }
+    } else if (sh.stage === 'gap') {
+      if (sh.t > 3) {
+        // (a set that was towed drives itself again: nothing comes)
+        if (sh.n) go('on');
+        else return done();
+      }
+    } else if (sh.stage === 'on') {
+      const d = Math.abs(sh.off);
+      sh.v = Math.min(top, sh.v + PULL * dt, Math.sqrt(2 * 0.3 * d) + 0.2);
+      sh.off -= Math.sign(sh.off) * Math.min(d, sh.v * dt);
+      if (Math.abs(sh.off) < 1e-3) {
+        sh.off = sh.v = 0;
+        go('couple');
+      }
+    } else if (sh.t > 3) return done();
+    const way = sh.stage === 'on' ? -Math.sign(sh.off) : 1;
+    train.vehicles.forEach((v, i) => (v.run = i < sh.n ? way * sh.v : 0));
+  }
+  function done() {
+    Object.assign(sh, { stage: '', off: 0, v: 0, t: 0, all: false });
+    for (const v of train.vehicles) v.run = undefined;
+    JOURNEY.refresh();
+    LINE.refit(true);
   }
 
   /* the speed the journey asks for, in m/s on screen */
@@ -66,7 +224,8 @@ const TRAIN = (() => {
   }
 
   function update(dt) {
-    const w = want(),
+    if (dt > 0) shunt(dt);
+    const w = sh.stage ? 0 : want(),
       v0 = st.v;
     st.v = st.v < w ? Math.min(w, st.v + ACC[kind] * dt) : Math.max(w, st.v - BRAKE[kind] * dt);
     st.x += st.v * dt;
@@ -77,15 +236,12 @@ const TRAIN = (() => {
       const a = (st.v - v0) / dt;
       if (a > 0.02) st.pull = 1;
       else if (a < -0.02) st.pull = -1;
-      const gap = SLACK[kind];
-      let off = 0;
-      for (let i = 1; i < slack.length; i++) {
-        if (i === 1 || Math.abs(slack[i - 1] - st.pull) < 0.25)
-          slack[i] += Math.max(-RUN * dt, Math.min(RUN * dt, st.pull - slack[i]));
-        off += (slack[i] * 0.5 + 0.5) * gap;
-        train.vehicles[i].mesh.position.x = train.vehicles[i].x - off;
-      }
-      st.stretch = off;
+      if (!sh.stage)
+        for (let i = 1; i < slack.length; i++)
+          if (i === 1 || Math.abs(slack[i - 1] - st.pull) < 0.25)
+            slack[i] += Math.max(-RUN * dt, Math.min(RUN * dt, st.pull - slack[i]));
+      place();
+      for (const v of train.vehicles) v.panto += Math.max(-PANTO * dt, Math.min(PANTO * dt, v.up - v.panto));
       /* every vehicle rolls a little on its springs, each in its own time, the faster the more (and nods as the
          train brakes or gathers way) */
       st.t += dt * (0.4 + st.v / 30);
@@ -98,16 +254,39 @@ const TRAIN = (() => {
     }
     // a passenger train's doors open once it stands at a station, and close before it leaves
     const open =
-      kind === 'pass' && JOURNEY.st.phase === 'dwell' && st.v < 0.01 && LINE.stopX() != null && !LINE.border() ? 1 : 0;
+      kind === 'pass' &&
+      JOURNEY.st.phase === 'dwell' &&
+      st.v < 0.01 &&
+      LINE.stopX() != null &&
+      !LINE.border() &&
+      !sh.all
+        ? 1
+        : 0;
     st.doors = open ? Math.min(1, st.doors + DOORS * dt) : Math.max(0, st.doors - DOORS * dt);
-    train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors, pantograph: 1 });
+    train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors });
   }
 
   return {
     init,
     set,
+    keep,
     update,
     st,
+    ready: () => !!train,
+    /* its locomotive (or all of it) being changed: null, or { stage, off, all } */
+    get shunting() {
+      return sh.stage ? sh : null;
+    },
+    wrong,
+    /* where the locomotive that is being changed is coupled, from the nose (m); null: none is */
+    couplingX() {
+      if (!sh.stage || sh.all || sh.stage === 'couple') return null;
+      const v = train.vehicles.find(q => !q.eng);
+      return v ? v.mesh.position.x + v.length / 2 : null;
+    },
+    /* what is at its head now, and what would be in a state { wire, theme } */
+    headKey: () => key,
+    headIn: state => RAILS.headKey(dress(state)),
     length: () => train.length,
     head: () => st.x - ORIGIN.x,
     vehicles: () => train.vehicles,
@@ -130,6 +309,7 @@ const ONCOMING = (() => {
     train,
     scene,
     theme = '',
+    what = '',
     rnd = null;
 
   function init(sc) {
@@ -141,9 +321,10 @@ const ONCOMING = (() => {
      trains" — whatever one's own train is): a freight of one of four kinds, now and then a passenger train; made
      anew, out of sight, when the line has come into another theme's country */
   function region() {
-    const r = JOURNEY.route,
-      c = r && WORLD.countries[WORLD.countryAt(r, JOURNEY.st.km)];
-    return c ? CONSIST.themeOf(c.iso, c.cont) : 'soviet';
+    const r = JOURNEY.route;
+    if (!r) return 'soviet';
+    // (under wires an electric, a diesel where there are none)
+    return RAILS.themeOf(WORLD.countryAt(r, JOURNEY.st.km)) + (RAILS.at(r, JOURNEY.st.km).wire ? '' : ' -');
   }
   function make() {
     if (train) {
@@ -151,11 +332,12 @@ const ONCOMING = (() => {
       train.dispose();
     }
     const preset = ['mixed', 'bulk', 'tank', 'box', 'mixed', 'express'][Math.floor(rnd() * 6)];
-    theme = region();
-    train = STOCK.consist(
-      CONSIST.list({ theme, preset, cars: preset === 'express' ? 10 : 20 }, CFG.seed + 50 + Math.floor(rnd() * 99)),
-      { seed: CFG.seed + 50 }
-    );
+    what = region();
+    theme = what.split(' ')[0];
+    const seed = CFG.seed + 50 + Math.floor(rnd() * 99),
+      wire = theme === what,
+      list = CONSIST.list({ theme, preset, cars: preset === 'express' ? 10 : 20 }, seed);
+    train = STOCK.consist(RAILS.dress(list, { wire, theme }, { seed }), { seed: CFG.seed + 50 });
     group = train.group;
     // it runs the other way: the group turned round, the nose at its origin facing −X
     group.rotation.y = Math.PI;
@@ -168,7 +350,7 @@ const ONCOMING = (() => {
       half = (cam.position.z - LAND.TRACKS.other) * tanH,
       cx = cam.position.x + ORIGIN.x;
     if (!st.on) {
-      if (theme !== region()) make();
+      if (what !== region()) make();
       st.wait -= dt;
       // (none passes a train that is being looked at at a border)
       if (LINE.border()) st.wait = Math.max(st.wait, 12);

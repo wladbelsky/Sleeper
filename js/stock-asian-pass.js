@@ -165,6 +165,7 @@
     theme: 'asian',
     kind: 'loco',
     power: 'electric',
+    set: true, // (it drives itself: nothing is uncoupled from it)
     title: 'High-speed end car',
     gauge: HS.G,
     liveries: HS.LIVERIES,
@@ -423,6 +424,7 @@
     theme: 'asian',
     kind: 'loco',
     power: 'electric',
+    set: true, // (it drives itself: nothing is uncoupled from it)
     title: 'Commuter end car',
     gauge: CM.G,
     liveries: CM.LIVERIES,

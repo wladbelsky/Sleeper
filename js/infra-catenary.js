@@ -75,18 +75,23 @@
       group: 'catenary',
       title,
       place: 'line',
+      // (a line is laid from its parts — js/wires.js: one support, `a` at −25 or `b` at +25, or the wires alone)
+      variants: ['whole', 'a', 'b', 'w'],
       len: 100,
       budget,
-      build(K) {
-        build(K);
-        wires(K, TZ);
-        wires(K, -TZ);
+      build(K, o) {
+        const v = o.variant || 'whole';
+        build(K, { whole: XS, a: [-25], b: [25], w: [] }[v], v === 'whole' || v === 'w');
+        if (v === 'whole' || v === 'w') {
+          wires(K, TZ);
+          wires(K, -TZ);
+        }
         return { len: 100 };
       },
     });
 
-  def('cat-arm', 'Overhead line: one mast, an arm over both tracks', 1800, K => {
-    for (const x of XS) {
+  def('cat-arm', 'Overhead line: one mast, an arm over both tracks', 1800, (K, xs, long) => {
+    for (const x of xs) {
       // the mast on the far side, a boom out over both tracks held by two stays, a drop to each track
       hmast(K, x, -MZ, 10.9, STEEL);
       K.ink(STEEL);
@@ -98,8 +103,8 @@
       drop(K, x, 9.0, -TZ, ZINC);
     }
   });
-  def('cat-portal', 'Overhead line: a rigid portal on concrete masts', 2400, K => {
-    for (const x of XS) {
+  def('cat-portal', 'Overhead line: a rigid portal on concrete masts', 2400, (K, xs, long) => {
+    for (const x of xs) {
       for (const s of [-1, 1]) {
         base(K, x, s * MZ, 0.55);
         K.ink(CONCRETE).cyl([x, 0.3, s * MZ], [x, 10.2, s * MZ], 0.22, 0.15, 8, true);
@@ -125,8 +130,8 @@
       drop(K, x, 9.3, -TZ);
     }
   });
-  def('cat-fast', 'Overhead line: the high-speed line, a mast and bracket to each track', 2000, K => {
-    for (const x of XS)
+  def('cat-fast', 'Overhead line: the high-speed line, a mast and bracket to each track', 2000, (K, xs, long) => {
+    for (const x of xs)
       for (const s of [-1, 1]) {
         hmast(K, x, s * MZ, 9.6, CONCRETE);
         bracket(K, x, s * (MZ - 0.14), s * TZ);
@@ -134,25 +139,26 @@
         insulator(K, [x, 9.6, s * MZ], [x, 10.05, s * MZ]);
         K.ink(ZINC, KIND.metal).cyl([x, 9.2, s * MZ], [x, 9.2, s * (MZ + 0.6)], 0.025, 0.025, 4, true);
       }
-    for (const s of [-1, 1]) {
-      wire(
-        K,
-        [-50, -25, 0, 25, 50].map(x => [x, 10.05 - 0.35 * (1 - ((x - Math.round(x / 50) * 50) / 25) ** 2), s * MZ]),
-        0.018
-      );
-      wire(
-        K,
-        [-50, -25, 0, 25, 50].map(x => [
-          x,
-          9.2 - 0.3 * (1 - ((x - Math.round(x / 50) * 50) / 25) ** 2),
-          s * (MZ + 0.6),
-        ]),
-        0.016
-      );
-    }
+    if (long)
+      for (const s of [-1, 1]) {
+        wire(
+          K,
+          [-50, -25, 0, 25, 50].map(x => [x, 10.05 - 0.35 * (1 - ((x - Math.round(x / 50) * 50) / 25) ** 2), s * MZ]),
+          0.018
+        );
+        wire(
+          K,
+          [-50, -25, 0, 25, 50].map(x => [
+            x,
+            9.2 - 0.3 * (1 - ((x - Math.round(x / 50) * 50) / 25) ** 2),
+            s * (MZ + 0.6),
+          ]),
+          0.016
+        );
+      }
   });
-  def('cat-lattice', 'Overhead line: lattice masts, a bracket to each track', 2800, K => {
-    for (const x of XS)
+  def('cat-lattice', 'Overhead line: lattice masts, a bracket to each track', 2800, (K, xs, long) => {
+    for (const x of xs)
       for (const s of [-1, 1]) {
         base(K, x, s * MZ, 0.55);
         K.ink(ZINC, KIND.metal);
@@ -160,8 +166,8 @@
         bracket(K, x, s * (MZ - 0.2), s * TZ);
       }
   });
-  def('cat-tube', 'Overhead line: a portal of steel tube', 2000, K => {
-    for (const x of XS) {
+  def('cat-tube', 'Overhead line: a portal of steel tube', 2000, (K, xs, long) => {
+    for (const x of xs) {
       K.ink(ZINC, KIND.metal);
       for (const s of [-1, 1]) {
         base(K, x, s * MZ, 0.45);
@@ -182,20 +188,21 @@
       drop(K, x, 9.2, TZ);
       drop(K, x, 9.2, -TZ);
     }
-    for (const s of [-1, 1])
-      wire(
-        K,
-        [-50, -25, 0, 25, 50].map(x => [
-          x,
-          10.6 - 0.35 * (1 - ((x - Math.round(x / 50) * 50) / 25) ** 2),
-          s * (MZ + 0.85),
-        ]),
-        0.018
-      );
+    if (long)
+      for (const s of [-1, 1])
+        wire(
+          K,
+          [-50, -25, 0, 25, 50].map(x => [
+            x,
+            10.6 - 0.35 * (1 - ((x - Math.round(x / 50) * 50) / 25) ** 2),
+            s * (MZ + 0.85),
+          ]),
+          0.018
+        );
   });
-  def('cat-headspan', 'Overhead line: a headspan between two tall masts', 2600, K => {
+  def('cat-headspan', 'Overhead line: a headspan between two tall masts', 2600, (K, xs, long) => {
     const ZH = TZ + 5.2;
-    for (const x of XS) {
+    for (const x of xs) {
       for (const s of [-1, 1]) {
         base(K, x, s * ZH, 0.7);
         K.ink(STEEL);
@@ -228,5 +235,51 @@
         K.ink(ZINC, KIND.metal).cyl([x, CW + 0.55, zt - 1.0], [x, CW + 0.03, zt + stagger(x)], 0.02, 0.02, 4, true);
       }
     }
+  });
+  /* where the overhead line ends (at its west edge it takes the wires over; turned round: where one begins): a portal
+     the wires of both tracks are tied to, and the board that tells the driver to lower the pantograph */
+  INFRA.def('cat-end', {
+    group: 'catenary',
+    title: 'Overhead line: its end, a portal the wires are tied to',
+    place: 'line',
+    len: 100,
+    budget: 900,
+    build(K) {
+      const X = -18;
+      for (const s of [-1, 1]) hmast(K, X, s * MZ, 10, STEEL);
+      K.ink(STEEL).slab(X - 0.12, X + 0.12, 9.1, 9.45, -MZ, MZ);
+      for (const s of [-1, 1]) {
+        const zt = s * TZ;
+        wire(
+          K,
+          [
+            [-50, MS, zt],
+            [X - 0.9, 9.0, zt],
+          ],
+          0.018,
+          0x4a4038
+        );
+        wire(
+          K,
+          [
+            [-50, CW, zt],
+            [-38, CW + 0.35, zt],
+            [X - 0.9, 8.7, zt + 0.2],
+          ],
+          0.022,
+          0x5a4634
+        );
+        insulator(K, [X - 0.9, 9.0, zt], [X - 0.12, 9.2, zt], 0.07);
+        insulator(K, [X - 0.9, 8.7, zt + 0.2], [X - 0.12, 9.12, zt + 0.2], 0.07);
+        // the stay that holds the mast against their pull
+        K.ink(ZINC, KIND.metal).cyl([X, 9.3, s * MZ], [X + 7, 0.1, s * MZ], 0.03, 0.03, 4, false);
+      }
+      K.at(K.frame(-30, 3.4, MZ - 0.2, -Math.PI / 2), () => {
+        K.ink(0x2a5aa8).slab(-0.42, 0.42, -0.42, 0.42, -0.03, 0);
+        K.ink(0xe8e8e2).rect(-0.28, -0.08, 0.28, 0.08, 0.012);
+      });
+      K.ink(ZINC, KIND.metal).cyl([-29.96, 0, MZ - 0.2], [-29.96, 3.2, MZ - 0.2], 0.04, 0.04, 5, false);
+      return { len: 100 };
+    },
   });
 })();

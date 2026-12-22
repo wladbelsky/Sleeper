@@ -12,6 +12,7 @@ const JOURNEY = (() => {
     [Infinity, 20],
   ]; // population up to → minutes at 1×
   const CHECK = 5; // minutes at 1× a train stands at a border post
+  const SWAP = 8; // … where its locomotive is changed
   const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
   let route = null,
     stopSet = new Set(),
@@ -23,9 +24,28 @@ const JOURNEY = (() => {
   };
 
   const checkFor = ts => Math.max(60, (CHECK * 60) / Math.sqrt(Math.max(1, ts)));
-  /* does the train stop at an event of its route: a city it was given as a stop, a border it is looked at */
-  const halts = ev => (ev.kind === 'city' ? stopSet.has(ev.city) : ev.kind === 'border' && ev.check),
-    waitAt = ev => (ev.kind === 'city' ? dwellFor(ev.city, CFG.timeScale) : checkFor(CFG.timeScale));
+  /* … where its locomotive is changed: about 80 s of it are to be seen (js/train.js) */
+  const swapFor = ts => Math.max(100, (SWAP * 60) / Math.sqrt(Math.max(1, ts)));
+  /* the events at which it is, for the train as it is (js/rails.js: the wires end, another country's railways) */
+  let swaps = null;
+  function swap(ev) {
+    if (!swaps) {
+      swaps = new Set();
+      for (const m of RAILS.along(route)) {
+        const c = m.ev && RAILS.change(route, m.ev);
+        if (c && TRAIN.headIn(c.before) !== TRAIN.headIn(c.after)) swaps.add(m.ev);
+      }
+    }
+    return swaps.has(ev);
+  }
+  /* does the train stop at an event of its route: a city it was given as a stop, a border it is looked at, a place
+     where its locomotive is changed */
+  const halts = ev => (ev.kind === 'city' ? stopSet.has(ev.city) : ev.kind === 'border' && ev.check) || swap(ev),
+    waitAt = ev =>
+      Math.max(
+        ev.kind === 'border' ? checkFor(CFG.timeScale) : stopSet.has(ev.city) ? dwellFor(ev.city, CFG.timeScale) : 0,
+        swap(ev) ? swapFor(CFG.timeScale) : 0
+      );
 
   function findNext() {
     nextStop = route.events.find(ev => ev.km > st.km + 1e-6 && halts(ev)) || null;
@@ -41,6 +61,7 @@ const JOURNEY = (() => {
     const r = WORLD.route(from, to);
     if (!r) return false;
     route = r;
+    swaps = null;
     st.from = from;
     st.to = to;
     if (!keep) {
@@ -49,6 +70,11 @@ const JOURNEY = (() => {
       st.stops = [...WORLD.pickStops(r, seeded(CFG.seed * 7919 + from * 104729 + to * 31 + st.trip))];
       st.phase = from === to ? 'arrived' : 'run';
       st.wait = from === to ? AUTO_WAIT : 0;
+      // (the way there is another railway than the way here was: first the locomotive is changed, or the train)
+      if (from !== to && TRAIN.ready() && TRAIN.wrong()) {
+        st.phase = 'dwell';
+        st.wait = swapFor(CFG.timeScale);
+      }
     }
     stopSet = new Set(st.stops);
     findNext();
@@ -115,7 +141,7 @@ const JOURNEY = (() => {
         st.wait = AUTO_WAIT;
       } else {
         st.phase = 'dwell';
-        st.wait = dwellFor(city, CFG.timeScale);
+        st.wait = waitAt(nextStop);
       }
       findNext();
     }
@@ -221,6 +247,12 @@ const JOURNEY = (() => {
       return atBorder();
     },
     halts,
+    swap,
+    /* the train is another: where it stops may be too */
+    refresh() {
+      swaps = null;
+      if (route) findNext();
+    },
     step: tick,
     advance,
     go,

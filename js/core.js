@@ -43,7 +43,8 @@ const CFG = {
   dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
   strip: true, // the line strip over the scene (js/strip.js)
-  train: { theme: 'soviet', preset: 'express', cars: 9, custom: null }, // js/consist.js
+  // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js)
+  train: { theme: 'soviet', preset: 'express', cars: 9, custom: null, auto: true },
 };
 if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';
 if (URLQ.has('ts')) CFG.timeScale = Math.max(0.1, +URLQ.get('ts') || 1);
@@ -52,7 +53,7 @@ if (URLQ.get('dof') === '0') CFG.dof = false;
 // ?train=theme:preset:cars (review sheets, tests)
 if (URLQ.has('train')) {
   const [theme, preset, cars] = URLQ.get('train').split(':');
-  Object.assign(CFG.train, { theme, preset: preset || 'express', cars: +cars || 9 });
+  Object.assign(CFG.train, { theme, preset: preset || 'express', cars: +cars || 9, auto: false });
 }
 
 /* localStorage, prefixed (file:// pages share one origin with the sibling wallpapers), never throwing: storage throws

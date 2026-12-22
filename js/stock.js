@@ -472,9 +472,9 @@ const PARTS = {
       deg = Math.PI / 180,
       A_REF = 28 * deg,
       A_MIN = 3 * deg,
-      A_MAX = 36 * deg,
       beta = a => Math.acos((C + L1 * Math.cos(a)) / L2),
       top = a => yp + L1 * Math.sin(a) + L2 * Math.sin(beta(a)),
+      A_MAX = PARTS.risen(a => y + top(a) + 0.09),
       kx = -d * L1 * Math.cos(A_REF),
       ky = yp + L1 * Math.sin(A_REF),
       hx = d * C,
@@ -723,6 +723,14 @@ const PARTS = {
       4
     );
   },
+  /* the angle of a pantograph's lower arm at which its strips are at the wire: `h(a)` their height over the rails */
+  WIRE: 5.88,
+  risen(h) {
+    let a = 0.05,
+      b = 1.05;
+    for (let i = 0; i < 24; i++) h((a + b) / 2) < PARTS.WIRE ? (a = (a + b) / 2) : (b = (a + b) / 2);
+    return (a + b) / 2;
+  },
   /* A diamond pantograph on its insulators at (x, y) on a roof: a base, two lower frames hinged on it, two upper
      frames hinged on those, the head with its two strips. Written risen (the pose it works in); its five bones fold
      it. Returns set(bones, q): q = 0 folded … 1 up to the wire. Written in a frame that is not turned (the bones
@@ -735,9 +743,9 @@ const PARTS = {
       deg = Math.PI / 180,
       A_REF = 30 * deg,
       A_MIN = 3 * deg,
-      A_MAX = 34 * deg,
       beta = a => Math.acos((b + L1 * Math.cos(a)) / L2),
       top = a => yp + L1 * Math.sin(a) + L2 * Math.sin(beta(a)),
+      A_MAX = PARTS.risen(a => y + top(a) + 0.11),
       kx = b + L1 * Math.cos(A_REF),
       ky = yp + L1 * Math.sin(A_REF),
       hy = top(A_REF),
@@ -935,10 +943,15 @@ const STOCK = (() => {
           all.push({ ...q, name: p.name || q.name, flip: !!p.flip !== !!q.flip, livery: q.livery });
     }
     all.forEach((q, i) => {
-      const v = make(q.name, { livery: q.livery ?? o.livery, cargo: q.cargo, seed: (o.seed || 0) + i * 0.37 + 0.11 });
+      const v = make(q.name, {
+        livery: q.livery ?? o.livery,
+        cargo: q.cargo,
+        seed: (o.seed || 0) + (q.n ?? i) * 0.37 + 0.11,
+      });
       v.flip = !!q.flip;
       v.load = q.load;
-      v.item = q.item; // (which entry of the list it stands for: js/train.js)
+      v.item = q.item; // (which entry of the list it stands for, is it a locomotive at the head: js/train.js)
+      v.eng = !!q.eng;
       // its front coupler (or, turned round, its rear one) at −off
       v.mesh.rotation.y = v.flip ? Math.PI : 0;
       v.mesh.position.x = -off - (v.flip ? -v.couplers[0] : v.couplers[1]);
@@ -959,7 +972,14 @@ const STOCK = (() => {
             tail = i === n - 1 ? 1 : 0,
             L = v.flip ? { rw: head, fr: tail } : { fw: head, rr: tail };
           L.cab = head * night;
-          v.tick(dt, { ...st, load: v.load ?? st.load, lights: st.lights || L });
+          // (one that moves by itself, or has its own pantograph up or down)
+          v.tick(dt, {
+            ...st,
+            v: v.run ?? st.v,
+            pantograph: v.panto ?? st.pantograph,
+            load: v.load ?? st.load,
+            lights: st.lights || L,
+          });
         });
       },
       dispose() {

@@ -42,7 +42,6 @@ test('a consist: every theme and preset at every length, something that pulls at
     // (till the camera has settled and the town in its view is built)
     __t.sim(10);
     const geo0 = renderer.info.memory.geometries,
-      m0 = meshes(),
       x0 = TRAIN.st.x;
     for (let k = 0; k < 6; k++) {
       TRAIN.set({ theme: ['european', 'asian', 'soviet'][k % 3], preset: ['bulk', 'fast', 'express'][k % 3], cars: 9 });
@@ -51,7 +50,7 @@ test('a consist: every theme and preset at every length, something that pulls at
     out.swap = {
       first,
       back: TRAIN.vehicles().length,
-      meshes: [m0, meshes()],
+      meshes: [meshes()],
       x: TRAIN.st.x >= x0,
       kind: TRAIN.kind(),
     };
@@ -62,6 +61,7 @@ test('a consist: every theme and preset at every length, something that pulls at
       __t.sim(0.5);
     }
     out.geo = [geo0, geo1, renderer.info.memory.geometries];
+    out.swap.meshes.push(meshes());
     TRAIN.set({ theme: 'soviet', preset: 'mixed', cars: 20 });
     __t.sim(60);
     out.stretch = TRAIN.st.stretch;

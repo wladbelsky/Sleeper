@@ -10,9 +10,11 @@ At a border the train stops before the barrier, under the two countries' flags, 
 to the horizon on both sides; free
 borders, as within the Schengen area, are only a sign it runs past.
 
+The main lines of the world are under wires about as they really are. Where the wires end, or another country's railways
+begin, the locomotive is changed while the coaches wait.
+
 **Status: stage 6, themes and borders** — trains of five themes, cities with their stations and landmarks, the land,
-its rivers and its weather are there; locomotive changes, gauge breaks, ferries and long bridges, then lights and
-sound come next (see `CLAUDE.md`, "Plan").
+its rivers and its weather are there; gauge breaks, ferries and long bridges, then lights and sound come next (see `CLAUDE.md`, "Plan").
 
 ## Properties
 
@@ -26,7 +28,7 @@ sound come next (see `CLAUDE.md`, "Plan").
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Runs while closed, up to | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
 
-**Your train.** The **Train** button opens the depot: the train as a row of vehicles, a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian), and whole trains by a click (express, night train, fast train, mixed freight, coal and ore, tank train, containers). Add, take out, reorder, turn round, change the cargo or the paint — the train changes at once, under way too. The trains you meet are those of the country you are in.
+**Your train.** The **Train** button opens the depot: the train as a row of vehicles, a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian), and whole trains by a click (express, night train, fast train, mixed freight, coal and ore, tank train, containers). Add, take out, reorder, turn round, change the cargo or the paint — the train changes at once, under way too. **Local trains** (on by default): the locomotive is always the country's, and a trip that begins in another part of the world begins with its train; putting a train together by hand turns this off — then only a locomotive that cannot run there (an electric without wires) is replaced. The trains you meet are those of the country you are in.
 
 In a browser: the ⚙ drawer, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?seed=N`.
 

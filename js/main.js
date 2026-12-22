@@ -78,6 +78,7 @@ function setHemi(h) {
   CFG.hemi = h;
   if (ready) {
     JOURNEY.load(startCity());
+    TRAIN.set(CFG.train.auto ? { theme: RAILS.at(JOURNEY.route, JOURNEY.st.km).theme, custom: null } : {});
     CLIME.reset();
     WEATHER.reset();
     WATER.reset();
@@ -108,8 +109,11 @@ const HUD = (() => {
       phase = {
         run: WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way',
         dwell: JOURNEY.border
-          ? `At the border: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
-          : 'Stopped at ' + C[JOURNEY.origin()].name,
+          ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
+            `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
+          : TRAIN.shunting || TRAIN.wrong()
+            ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
+            : 'Stopped at ' + C[JOURNEY.origin()].name,
         arrived: r.from === r.to ? 'Waiting for a destination' : 'Arrived',
         idle: 'Waiting',
       }[st.phase],
@@ -339,6 +343,7 @@ function step(dt) {
   // (one stretch built a step: a town's first, the country's when no town wants one)
   COUNTRY.update(dt, CAM.view, LINE.update(dt, CAM.view));
   DRESS.update(CAM.view);
+  WIRES.update(dt, CAM.view);
   BOARD.update(dt);
   ONCOMING.update(dt, CAM.view);
   LAND.update(CAM.view, 1);
@@ -382,10 +387,16 @@ function init() {
   if (we) for (const k in we) if (PROP[k] && k !== 'hemisphere') PROP[k](we[k].value);
   if (we && we.hemisphere) CFG.hemi = we.hemisphere.value === 'W' ? 'W' : 'E';
   SETTINGS.preload();
-  const away = JOURNEY.load(startCity());
   // (the train put together in the depot panel is kept; ?train= wins)
   const kept = STORE.get('train');
-  if (kept && Array.isArray(kept.custom) && !URLQ.has('train')) CFG.train.custom = kept.custom;
+  if (kept && !URLQ.has('train')) {
+    for (const k of ['theme', 'preset', 'cars']) if (kept[k]) CFG.train[k] = kept[k];
+    if (Array.isArray(kept.custom)) CFG.train.custom = kept.custom;
+    // (one kept from before there was such a choice was made by hand)
+    CFG.train.auto = kept.auto ?? !kept.custom;
+    CFG.train.kept = true;
+  }
+  const away = JOURNEY.load(startCity());
   initRenderer();
   SKY.init(scene);
   LAND.init(scene);
@@ -394,6 +405,7 @@ function init() {
   TRAIN.init(scene);
   ONCOMING.init(scene);
   BORDER.init(scene);
+  WIRES.init(scene);
   LINE.init(scene);
   COUNTRY.init(scene);
   DRESS.init(scene);
@@ -412,6 +424,7 @@ function init() {
   LINE.update(0, CAM.view, Infinity);
   COUNTRY.update(0, CAM.view, Infinity);
   DRESS.update(CAM.view);
+  WIRES.update(0, CAM.view);
   BOARD.update(0);
   const p = JOURNEY.where();
   if (p) setSky(p);

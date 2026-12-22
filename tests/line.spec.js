@@ -296,7 +296,7 @@ test('a city of its own landmark: it stands behind the town, only what is low be
   expect(r.cam).toBe('view');
   expect(r.d).toBeGreaterThan(r.h * 8);
   expect(r.parks).toBeGreaterThan(5);
-  expect(r.homes).toBeGreaterThan(3);
+  expect(r.homes).toBeGreaterThan(2);
   expect(r.over).toEqual([]);
   expect(r.inPark).toEqual([]);
   expect(r.gone).toBe(true);

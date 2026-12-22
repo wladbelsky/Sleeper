@@ -334,7 +334,7 @@ so that thousands of unique buildings need not be modelled. What was found:
      car, the guard's and luggage van with the last vehicle's cross; the open wagon, the covered van, the tank wagon,
      the container flat, the four-wheel brake van. Passenger stock on buffers and a screw coupling, goods stock on the
      centre coupler, locomotives on both. Envelope 3.4 × 4.7 m.
-   All five themes are built: 80 vehicles.
+   All five themes are built: 81 vehicles (the East Asian Co-Co diesel came with stage 6: a line without wires).
 4. **Railway infrastructure** (§4), in three parts, each stopped for review:
    - **part 1** ✅ — `js/infra.js` (the register `INFRA`: variants, `place`, signal aspects), `models.html?i=`,
      `tests/infra.spec.js`; the track kit (plain track on wood / concrete / slab, the crossover and the turnout with

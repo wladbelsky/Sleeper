@@ -17,7 +17,8 @@ const DEPOT = (() => {
     sel = -1,
     page = 0,
     tab = 'soviet',
-    why = '';
+    why = '',
+    preset = 'express';
   const D = () => STOCK.DEFS,
     esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -26,17 +27,19 @@ const DEPOT = (() => {
     const c = CFG.train.custom && CONSIST.custom(CFG.train.custom);
     return (c && c.ok ? c.list : CONSIST.list(CFG.train, CFG.seed)).map(v => ({ ...v }));
   }
-  function themeOf(name) {
-    for (const k in CONSIST.THEMES) if (name.startsWith(CONSIST.THEMES[k].prefix)) return k;
-    return 'soviet';
-  }
-  /* the list → the train, if something pulls it */
-  function apply() {
+  const themeOf = CONSIST.themeBy;
+  /* the list → the train, if something pulls it. Put together by hand it is one's own from then on, not the
+     country's; a whole train of the country's theme by a click stays the country's: the next is of that kind too */
+  function apply(what) {
     const c = CONSIST.custom(list);
     why = c.ok ? '' : c.why === 'empty' ? 'Add a locomotive' : 'Nothing pulls it: put a locomotive at the head';
     if (c.ok) {
-      TRAIN.set({ custom: list.map(v => ({ ...v })) });
-      STORE.set('train', { custom: CFG.train.custom });
+      const o = { custom: list.map(v => ({ ...v })) };
+      if (what !== 'preset' || tab !== CFG.train.theme) o.auto = false;
+      if (what === 'preset')
+        Object.assign(o, { theme: tab, preset, cars: list.filter(v => D()[v.name].kind !== 'loco').length });
+      TRAIN.set(o);
+      TRAIN.keep();
     }
     draw();
   }
@@ -49,7 +52,7 @@ const DEPOT = (() => {
       // (chosen already: no longer chosen, but the camera stays with it)
       const again = sel === +i;
       sel = again ? -1 : +i;
-      if (!again) CAM.focus(sel);
+      if (!again) CAM.focus(TRAIN.vehicles().findIndex(v => v.item === sel));
     },
     tab: k => void (tab = k),
     add: name => {
@@ -76,12 +79,20 @@ const DEPOT = (() => {
     },
     cargo: () => cycle('cargo', v => D()[v.name].cargo || []),
     paint: () => cycle('livery', v => Object.keys(D()[v.name].liveries)),
+    /* the country's trains: from the next trip on the train is the country's; what pulls it is so at once */
+    auto: () => {
+      CFG.train.auto = !CFG.train.auto;
+      if (CFG.train.auto && list.length) CFG.train.theme = themeOf(list[0].name);
+      TRAIN.set();
+      TRAIN.keep();
+    },
     preset: k => {
+      preset = k;
       const cars = Math.max(CONSIST.MIN, list.filter(v => D()[v.name] && D()[v.name].kind !== 'loco').length || 9);
       list = CONSIST.list({ theme: tab, preset: k, cars }, CFG.seed + list.length);
       sel = -1;
       page = 0;
-      return true;
+      return 'preset';
     },
   };
   function move(d) {
@@ -98,6 +109,14 @@ const DEPOT = (() => {
     if (o.length < 2) return;
     list[sel][key] = o[(o.indexOf(list[sel][key] ?? o[0]) + 1) % o.length];
     return true;
+  }
+
+  /* what pulls it at the moment, if that is not what heads the list */
+  function note() {
+    const v = TRAIN.vehicles()[0];
+    if (!v.eng || !list.length || v.name === list[0].name) return '';
+    const wire = !JOURNEY.route || RAILS.at(JOURNEY.route, JOURNEY.st.km).wire;
+    return ` · pulled here by: ${v.def.title}${wire ? '' : ' (no overhead line)'}`;
   }
 
   function draw() {
@@ -132,7 +151,7 @@ const DEPOT = (() => {
           )
           .join('')}</div>`;
     el.innerHTML =
-      `<div class="h"><b>Train</b><span>${list.length} vehicles${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</span>${btn(
+      `<div class="h"><b>Train</b><span>${list.length} vehicles${esc(note())}${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</span>${btn(
         'close',
         '',
         'Close'
@@ -151,9 +170,15 @@ const DEPOT = (() => {
       )}${btn('remove', '', 'Take out', !v)}</div>` +
       `<div class="row tabs">${Object.keys(CONSIST.THEMES)
         .map(k => btn('tab', k, CONSIST.THEMES[k].title, false, k === tab ? 'on' : ''))
-        .join('')}<span class="gap"></span><span class="t">A whole train:</span>${CONSIST.PRESETS.map(k =>
-        btn('preset', k, CONSIST.TITLES[k])
-      ).join('')}</div>` +
+        .join('')}<span class="gap"></span>${btn(
+        'auto',
+        '',
+        'Local trains: ' + (CFG.train.auto ? 'on' : 'off'),
+        false,
+        CFG.train.auto ? 'on' : ''
+      )}<span class="t">A whole train:</span>${CONSIST.PRESETS.map(k => btn('preset', k, CONSIST.TITLES[k])).join(
+        ''
+      )}</div>` +
       `<div class="cat">${section('Locomotives and sets', S.locos)}${section('Coaches', S.pass)}${section('Wagons', S.freight)}</div>`;
   }
 
@@ -179,7 +204,8 @@ const DEPOT = (() => {
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled) return;
       // (what changes the train goes to it at once; the rest only redraws the panel)
-      if (ACT[b.dataset.act](b.dataset.arg)) apply();
+      const what = ACT[b.dataset.act](b.dataset.arg);
+      if (what) apply(what);
       else if (b.dataset.act !== 'close') draw();
     });
   }

@@ -25,14 +25,15 @@ const CONSIST = (() => {
     },
     MIN = 2,
     MAX = 30;
-  /* a theme: what pulls a passenger train and a freight (several names: one is drawn; `n`: how many of them at the
-     head, the second turned round), its coaches by role, its wagons by role, what closes a freight */
+  /* a theme: what pulls a passenger train and a freight (several names: one is drawn; `diesel`: what does where there
+     are no wires, if none of those can; `heads`: how many of them, the second turned round), its coaches by role, its wagons by role, what closes a freight */
   const THEMES = {
     soviet: {
       title: 'Soviet',
       prefix: 'sov-',
       pass: ['sov-electric'],
       freight: ['sov-freight-electric', 'sov-freight-diesel'],
+      diesel: ['sov-freight-diesel'],
       coach: {
         seat: 'sov-compartment',
         sleep: 'sov-sleeper',
@@ -47,6 +48,7 @@ const CONSIST = (() => {
       prefix: 'eur-',
       pass: ['eur-electric'],
       freight: ['eur-electric', 'eur-diesel'],
+      diesel: ['eur-diesel'],
       coach: { seat: 'eur-coach', sleep: 'eur-couchette', first: 'eur-coach', diner: 'eur-bistro' },
       wagon: { open: 'eur-open', tank: 'eur-tank', box: 'eur-flat', boxCargo: ['c20x3', 'c40c20', 'swap'] },
       // a push-pull: the locomotive pushes double-deck coaches, a driving trailer leads the other way
@@ -71,6 +73,7 @@ const CONSIST = (() => {
       prefix: 'asia-',
       pass: ['asia-express'],
       freight: ['asia-electric', 'asia-twin'],
+      diesel: ['asia-diesel'],
       coach: { seat: 'asia-coach', sleep: 'asia-sleeper', first: 'asia-sleeper', diner: 'asia-diner', van: 'asia-van' },
       wagon: { open: 'asia-gondola', tank: 'asia-tank', box: 'asia-container', boxCargo: ['c12x5', 'c31x2', 'c20x3'] },
       // the high-speed set: an end car, cars — one in four with a pantograph —, an end car turned round
@@ -108,6 +111,21 @@ const CONSIST = (() => {
     const name = pick(names, rnd);
     return T.heads === 2 && !D()[name].unit ? [{ name }, { name, flip: true }] : [{ name }];
   };
+
+  /* what can pull a train of `kind` in a theme, with wires over the line or without them */
+  function engines(T, kind, wire) {
+    const names = T[kind],
+      l = names.filter(n => has(n) && (D()[n].power === 'electric') === wire);
+    return l.length ? l : wire ? names : T.diesel || names;
+  }
+  const headOf = (theme, kind, wire, rnd) => {
+      const T = THEMES[theme] || THEMES.soviet;
+      return head(T, engines(T, kind, wire), rnd);
+    },
+    /* does a theme have an electric for it */
+    powered = (theme, kind) => (THEMES[theme] || THEMES.soviet)[kind].some(n => has(n) && D()[n].power === 'electric'),
+    /* the theme a vehicle is of */
+    themeBy = name => Object.keys(THEMES).find(k => name.startsWith(THEMES[k].prefix)) || 'soviet';
 
   function passenger(T, n, rnd, night) {
     const C = T.coach,
@@ -211,5 +229,20 @@ const CONSIST = (() => {
   /* is it a passenger train (doors open at a station, lit windows) or a freight */
   const kindOf = l => (l.some(v => has(v.name) && D()[v.name].kind === 'pass') ? 'pass' : 'freight');
 
-  return { THEMES, PRESETS, TITLES, MIN, MAX, list, custom, stock, kindOf, clampCars, themeOf };
+  return {
+    THEMES,
+    PRESETS,
+    TITLES,
+    MIN,
+    MAX,
+    list,
+    custom,
+    stock,
+    head: headOf,
+    powered,
+    themeBy,
+    kindOf,
+    clampCars,
+    themeOf,
+  };
 })();

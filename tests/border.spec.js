@@ -71,7 +71,7 @@ test('which borders the train is stopped at', async ({ wp }) => {
 
 test('at a border post: a stand before the barrier, the guards along the train, up it goes, and on', async ({ wp }) => {
   test.setTimeout(240000);
-  await wp.boot({ query: 'ts=20&from=Warsaw,PL' });
+  await wp.boot({ query: 'ts=20&from=Warsaw,PL&train=european:night:9' });
   const o = await wp.eval(() => {
     JOURNEY.go(WORLD.byName('Minsk', 'BY').id);
     const ev = JOURNEY.route.events.find(e => e.kind === 'border'),

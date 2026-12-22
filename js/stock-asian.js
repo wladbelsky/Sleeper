@@ -148,6 +148,73 @@ const ASIA = { G: 1.435, GN: 1.067, CPL: 0.45 };
     },
   });
 
+  /* ---------- the mainland's diesel: the same six axles under a lower, longer body, a slanting face with one wide
+     windscreen, a window for every cylinder, the radiators' fans at one end — where the wires have not come ---------- */
+  STOCK.def('asia-diesel', {
+    theme: 'asian',
+    kind: 'loco',
+    power: 'diesel',
+    title: 'Diesel (Co-Co)',
+    gauge: ASIA.G,
+    liveries: {
+      green: { body: 0x2f6a45, band: 0xe6d9a0, roof: 0x5a6064, frame: 0x26282a, trim: 0xd8d8d2 },
+      blue: { body: 0x2c4f86, band: 0xe8e8e2, roof: 0x62666a, frame: 0x26282a, trim: 0xd8d8d2 },
+      orange: { body: 0xd2571c, band: 0xf0e2b0, roof: 0x62666a, frame: 0x26282a, trim: 0xd8d8d2 },
+    },
+    build(K) {
+      const G = ASIA.G,
+        hw = 1.52,
+        Y = { f: 1.2, sole: 1.5, b0: 1.72, b1: 2.12, w1: 3.0, cant: 3.52, top: 3.92 },
+        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 5, pow: 2.3 }),
+        NOSE = { ring, hw, XF: 9.7, R: 0.7, nk: 5, wy: Y.b1, rake: 20, bulge: 0.2, chin: 0.14, chinY: Y.sole },
+        XN = PARTS.body(K, { ...NOSE, screen: 3, both: true, wrap: 4, cols: [0, 0.05, 0.95, 1], paint: paint(K) }),
+        XB = XN + 0.08,
+        CP = XB + ASIA.CPL,
+        lean = PARTS.lean(NOSE);
+      for (const s of [-1, 1]) {
+        const white = s > 0 ? LAMP.fw : LAMP.rw,
+          red = s > 0 ? LAMP.fr : LAMP.rr;
+        K.end(s, XN, () => {
+          ASIA.lamps(K, white, red, 1.6, 0.78);
+          K.ink('band').greek(-0.3, 1.82, 0.6, 0.2, 1, 0.014);
+        });
+        K.at(K.frame(s * (XN + 0.01 - lean(3.3)), 3.3, 0, (s * Math.PI) / 2), () => PARTS.twin(K, 0, 0, white, 0.08));
+        ASIA.end(K, s, XB, 'frame', 0.78, Y.f, 1.4, 0);
+        K.at(K.frame(0, 0, 0, s > 0 ? 0 : Math.PI), () => {
+          plough(K, XB, 1.34);
+          for (const z of [-1, 1]) K.side(z, hw, () => ASIA.cabSide(K, 7.6, Y.sole + 0.02, 2.24, 2.94));
+        });
+      }
+      for (const s of [-1, 1])
+        K.side(s, hw, () => {
+          // the engine room's windows, the filters over them; the radiators' shutters; the name
+          for (let i = 0; i < 6; i++)
+            K.pane(-1.9 + i * 1.5, 2.3, -1.2 + i * 1.5, 2.86, { mode: GLASS.dark, r: 0.12, frame: 0x1c1d1f, fw: 0.03 });
+          K.ribs('body*0.7', 0.08, RIB.y, 1).rect(-1.9, 3.06, 6.3, 3.4, 0.012);
+          K.ribs(0x1d1f21, 0.11, RIB.y, 1).rect(-6.9, 2.24, -2.7, 3.36, 0.012);
+          K.ink('body*0.85');
+          for (const x of [-6.94, -5.54, -4.14, -2.7]) K.slab(x - 0.035, x + 0.035, 2.2, 3.4, 0.012, 0.045);
+          K.ink('trim').greek(1.2, 1.8, 1.8, 0.26, 1, 0.012);
+        });
+      /* the roof: three fans over the radiators, the exhaust and its silencer, two hatches */
+      for (const x of [-6.2, -4.8, -3.4]) {
+        K.ink(0x1a1b1c, KIND.dark).cyl([x, Y.top - 0.04, 0], [x, Y.top + 0.04, 0], 0.54, 0.54, 12, true);
+        K.ink('roof*0.8').cyl([x, Y.top - 0.22, 0], [x, Y.top + 0.1, 0], 0.62, 0.6, 12, false);
+      }
+      K.ink(0x3a3c3e).slab(-0.7, 1.5, Y.top - 0.1, Y.top + 0.26, -0.48, 0.48, { t: [0.12, 0.1] });
+      K.ink(0x0c0c0c, KIND.dark).slab(0.9, 1.3, Y.top + 0.26, Y.top + 0.27, -0.2, 0.2);
+      K.ink('roof*0.9');
+      for (const x of [3.2, 5.4]) K.slab(x - 0.75, x + 0.75, Y.top - 0.1, Y.top + 0.06, -0.55, 0.55);
+      // the fuel tank between the bogies
+      K.ink('frame');
+      PARTS.tank(K, -2.7, 2.7, 0.76, 0, 0.55, 12);
+      K.sym(() => K.slab(-2.2, 2.2, 0.62, Y.f, 0.7, 1.28));
+      PARTS.bogieLoco(K, -5.7, G, { wb: 1.95, leaf: false });
+      PARTS.bogieLoco(K, 5.7, G, { wb: 1.95, leaf: false });
+      return { couplers: [-CP, CP], bogies: [-5.7, 5.7], smoke: [1.1, Y.top + 0.3, 0] };
+    },
+  });
+
   /* ---------- the narrow gauge's express electric: three two-axle bogies under one body, a cab at each end with a
      band of cream across its face, two diamond pantographs — it takes the night train ---------- */
   STOCK.def('asia-express', {

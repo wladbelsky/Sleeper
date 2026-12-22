@@ -538,10 +538,12 @@ const BORDER = (() => {
         : nose > -500 && tail < BOOM + 4,
       q = ONCOMING.st,
       other = q.on && q.x - p.x < BOOM + 420 && q.x + ONCOMING.length() - p.x > BOOM - 4,
-      up = ours || other;
+      // (a locomotive that is changed runs out through it, the other comes in)
+      swap = !!TRAIN.shunting && Math.abs(nose) < 100,
+      up = ours || other || swap;
     p.lift = up ? Math.min(1, p.lift + dt / LIFT) : Math.max(0, p.lift - dt / LIFT);
-    p.units[0].tick(dt, { t: T, open: p.lift, go: ours && p.lift >= 0.97 ? 1 : 0 });
-    for (const g of p.guards) walk(p, g, dt, o.standing && !ours);
+    p.units[0].tick(dt, { t: T, open: p.lift, go: (ours || swap) && p.lift >= 0.97 ? 1 : 0 });
+    for (const g of p.guards) walk(p, g, dt, o.standing && !ours && !(swap && p.lift));
   }
 
   /* the country the line is in at world x: what the journey says, but for the metres between it and the posts laid
