@@ -65,24 +65,20 @@ const CITY = (() => {
   function recipe(r, layer) {
     const row = (mix, fill) => ({ mix, fill }),
       only = m => Object.fromEntries(Object.entries(m).filter(e => e[1] > 0));
-    if (layer === 'village') return { ground: 0x7a8450, rows: [row(HOUSES, 0.5), row(HOUSES, 0.35)] };
+    // (five streets of a village, four to six of a town's houses: built in full — a house is a few hundred triangles
+    // and a row of them one draw; what stands behind them is `BACK`)
+    if (layer === 'village') return { ground: 0x7a8450, rows: [0.55, 0.5, 0.45, 0.4, 0.3].map(f => row(HOUSES, f)) };
     if (layer === 'edge')
       return {
         ground: 0x7a8450,
-        rows: [row(HOUSES, 0.4), row(HOUSES, 0.3), ...(r >= 3 ? [row(HOUSES, 0.25)] : [])],
+        rows: [0.45, 0.4, 0.35, 0.25].map(f => row(HOUSES, f)),
       };
     if (layer === 'suburb') {
       const mid = only({ ...HOUSES, 'block-low': r >= 2 ? 2 : 0 }),
         back = only({ ...HOUSES, 'block-low': r >= 2 ? 4 : 0, 'block-mid': r >= 3 ? 2 : 0 });
       return {
         ground: 0x808654,
-        rows: [
-          row(HOUSES, 0.75),
-          row(mid, 0.7),
-          row(back, 0.65),
-          ...(r >= 2 ? [row(back, 0.6)] : []),
-          ...(r >= 3 ? [row(back, 0.6)] : []),
-        ],
+        rows: [row(HOUSES, 0.75), row(mid, 0.7), row(back, 0.65), row(back, 0.6), row(back, 0.6), row(mid, 0.55)],
       };
     }
     if (layer === 'inner') {
@@ -306,9 +302,9 @@ const CITY = (() => {
     /* behind the rows: the rest of the town, as far as one sees — buildings in a few faces (`town-far`) among
        trees, each in a cell of its own, fewer the further back; none where a tower of the skyline stands */
     const BACK = {
-        village: { deep: 230, homes: 18, blocks: 0, tall: 0, trees: 30 },
-        edge: { deep: 170, homes: 11, blocks: 0, tall: 0, trees: 20 },
-        suburb: { deep: 280, homes: 26, blocks: r >= 2 ? 4 : 0, tall: 0, trees: 30 },
+        village: { deep: 150, homes: 9, blocks: 0, tall: 0, trees: 30 },
+        edge: { deep: 130, homes: 7, blocks: 0, tall: 0, trees: 22 },
+        suburb: { deep: 200, homes: 14, blocks: r >= 2 ? 4 : 0, tall: 0, trees: 26 },
         inner: { deep: 320, homes: r < 2 ? 14 : 4, blocks: r < 2 ? 5 : 12, tall: r >= 3 ? 3 : 0, trees: 14 },
         centre: { deep: 320, homes: r < 1 ? 10 : 0, blocks: 12, tall: r >= 2 ? 3 : 0, trees: 10 },
       }[layer],
