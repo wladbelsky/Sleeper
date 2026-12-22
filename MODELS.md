@@ -75,7 +75,7 @@ Every theme has its gauge (car widths follow it), 2–4 locomotives, a passenger
 | European | 1435 | 2.9 × 4.3 m | short, clean, **round** (roofs, fronts), white / blue / red bands, pantographs everywhere |
 | North American | 1435 | 3.3 × 6.2 m (double stack) | very long freights, big hoods, yellow / grey / black |
 | East Asian | 1435 (China, high-speed) / 1067 (Japan) | 3.4 × 4.8 m / 2.95 × 4.1 m | sleek, white with a colour band, precise |
-| Indian | 1676 | 3.25 × 4.5 m | bright (blue / red / maroon / cream), barred windows, people at the doors |
+| Indian | 1676 | 3.4 × 4.7 m | bright (blue / red / maroon / cream), barred windows, people at the doors |
 
 **Locomotives** (each: cab(s) with windows, headlights, marker lights; roof equipment; bogies with wheelsets visible
 through the frame; a driver silhouette in the cab; animated: wheels, pantograph up/down where electric, exhaust
@@ -232,7 +232,13 @@ camera's distance, not copied blind.
      the mainland's green coaches: too like the Soviet ones); the container wagon
      with its row of small containers, the tank wagon, the flat wagon, the coal gondola, the boxcar, the covered
      hopper, the enclosed car carrier. Envelope 3.4 × 4.8 m.
-   - **Indian** — next.
+   - **Indian** ✅ — `js/stock-indian*.js`, broad gauge: the passenger Co-Co electric, the long-hood Co-Co diesel
+     (a cattle guard under each); the general coach and the sleeper (doors open, people standing in them and on the
+     steps — a bone, so an empty train carries none —, bars across the windows), the air-conditioned coach, the pantry
+     car, the guard's and luggage van with the last vehicle's cross; the open wagon, the covered van, the tank wagon,
+     the container flat, the four-wheel brake van. Passenger stock on buffers and a screw coupling, goods stock on the
+     centre coupler, locomotives on both. Envelope 3.4 × 4.7 m.
+   All five themes are built: 80 vehicles.
 4. **Railway infrastructure** (§4).
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).

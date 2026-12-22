@@ -132,6 +132,28 @@ const MODELS = [
     name: 'am-liveries',
     q: 'm=am-streamliner@blue,am-coach@blue,am-streamliner@green,am-coach@green,am-streamliner@tuscan,am-coach@tuscan,am-streamliner@orange,am-coach@orange&az=78&el=9&d=330&look=0,3,2&hour=13',
   },
+  // the Indian theme: -g "ind-"
+  { name: 'ind-locos', q: 'm=ind-electric,ind-diesel&az=56&el=10&d=70&look=4,2.8,2&hour=10' },
+  { name: 'ind-electric', q: 'm=ind-electric,ind-general&az=36&el=9&d=30&look=14,2.6,2&hour=10' },
+  { name: 'ind-diesel', q: 'm=ind-diesel@blue&az=44&el=10&d=30&look=2,2.6,2&hour=10' },
+  {
+    name: 'ind-train',
+    q: 'm=ind-electric,ind-pantry,ind-ac,ind-sleeper,ind-general,ind-guard&az=70&el=8&d=170&look=10,3,2&hour=11',
+  },
+  { name: 'ind-doors', q: 'm=ind-general,ind-sleeper&az=64&el=7&d=44&look=4,2.4,2&hour=15' },
+  { name: 'ind-tail', q: 'm=ind-ac,ind-guard&az=122&el=8&d=44&look=-16,2.6,2&hour=15&doors=1' },
+  {
+    name: 'ind-night',
+    q: 'm=ind-electric,ind-pantry,ind-ac,ind-sleeper,ind-general,ind-guard&az=80&el=6&d=200&look=0,3,2&hour=22.6',
+  },
+  {
+    name: 'ind-freight',
+    q: 'm=ind-diesel,ind-open,ind-open:ore@grey,ind-van,ind-tank,ind-flat:c40,ind-brake&az=68&el=12&d=150&look=0,2.8,2&hour=14&doors=1',
+  },
+  {
+    name: 'ind-liveries',
+    q: 'm=ind-general@maroon,ind-general@red,ind-general@green,ind-general@cream,ind-electric@red,ind-electric@green&az=76&el=9&d=230&look=0,3,2&hour=13',
+  },
   // the East Asian theme: -g "asia-"
   { name: 'asia-express', q: 'm=asia-express,asia-van~&az=38&el=9&d=30&look=14,2.6,2&hour=10' },
   { name: 'asia-night-train', q: 'm=asia-sleeper,asia-diner,asia-van&az=118&el=7&d=64&look=-8,2.6,2&hour=15&doors=1' },

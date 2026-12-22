@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -51,6 +51,9 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/stock-asian.js` | the East Asian theme — sleek and precise, two gauges (1435 the mainland and the high-speed lines, 1067 the narrow gauge): `ASIA` (an end: sill + knuckle coupler; lamps, a gangway, a cab's side) and its locomotives — the mainland's heavy Co-Co electric, the narrow gauge's express electric (three bogies, two diamond pantographs) and twin-unit freight electric (a `unit` of two) |
 | `js/stock-asian-pass.js` | its passenger trains: the high-speed set — end car (kind `loco`; the body lofted out into a 7.6 m nose ring by ring: `low` / `top` / `wide`, the windscreen, a side window and the lamps are cells of that skin), car, car with the pantograph; the narrow-gauge commuter set — end car, car (four doors a side: all the leaves that slide one way share a bone); the narrow gauge's night train — sleeper, seating car, dining car, power and luggage van with the train's lit name on its end (one `night` builder; the mainland's green coaches were too like the Soviet ones: the user, 2026-12-22) |
 | `js/stock-asian-freight.js` | its freight wagons: container wagon with a row of small containers and tank wagon (narrow gauge); flat wagon (five loads), coal gondola (heaps), boxcar, covered hopper, enclosed car carrier |
+| `js/stock-indian.js` | the Indian theme — broad gauge (1676), bright: `IND` (a passenger end: buffers + screw coupling; a goods end: the centre coupler; locomotives carry both; the cattle guard; `person`: someone leaning out of a door) and its locomotives — passenger Co-Co electric, long-hood Co-Co diesel |
+| `js/stock-indian-pass.js` | its passenger cars, one `coach` builder: general coach and sleeper (doors stand open, people ride in them on a `people` bone that `load` 0 empties; bars across the windows), air-conditioned coach (sealed, tinted), pantry car, guard's and luggage van (the cross of the last vehicle on its end) |
+| `js/stock-indian-freight.js` | its freight wagons: open wagon (heaps), covered van, tank wagon, container flat, four-wheel brake van |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
@@ -65,7 +68,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=9`.
+  (WE's CEF caches aggressively). Current: `v=10`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -212,8 +215,9 @@ what was done, and what comes next — and wait for their word before the next s
    runs this stage on a stronger model for quality; it has sub-stages of its own (`MODELS.md` §8), each stopped for
    review: **2.1 kit & showroom ✅**, **2.2 the Soviet theme ✅** (4 locomotives, 5 passenger cars, 7 freight wagons,
    running in the wallpaper), 2.3 the other four themes — **European ✅** (3 locomotives, 5 passenger cars, 8 freight
-   wagons; rounded), **North American ✅** (3 locomotives, 5 passenger cars, 9 freight cars and the caboose), **East
-   Asian ✅** (3 locomotives, a high-speed set of 3, a commuter set of 2, a night train of 4, 7 freight wagons), Indian —, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
+   wagons; rounded), **North American ✅** (3 locomotives, 5 passenger cars, 8 freight cars and the caboose), **East
+   Asian ✅** (3 locomotives, a high-speed set of 3, a commuter set of 2, a night train of 4, 7 freight wagons), **Indian ✅** (2 locomotives, 5 passenger cars, 4 freight
+   wagons and the brake van) — all five themes done —, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
