@@ -37,110 +37,163 @@ const FLORA = (() => {
     );
   const trunk = (K, h, r = 0.18, col = BARK, x = 0, z = 0) =>
     K.ink(col).cyl([x, 0, z], [x, h, z], r, r * 0.7, 5, false);
-  function species(name, title, len, liveries, build) {
+  /* a tree that has shed its leaves: a trunk h high, boughs that fork from it, twigs at their ends */
+  function bare(K, h, col = BARK, spread = 0.5, r = 0.2) {
+    K.ink(col).cyl([0, 0, 0], [0, h * 0.55, 0], r, r * 0.6, 5, false);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.4,
+        y0 = h * (0.3 + 0.08 * i),
+        p = [Math.cos(a) * h * spread * 0.5, y0 + h * 0.3, Math.sin(a) * h * spread * 0.5],
+        q = [p[0] * 1.5, Math.min(h, p[1] + h * 0.2), p[2] * 1.5];
+      bar(K, [0, y0, 0], p, r * 0.5, r * 0.5);
+      bar(K, p, q, r * 0.28, r * 0.28);
+      bar(K, p, [p[0] * 0.7 + p[2] * 0.3, p[1] + h * 0.22, p[2] * 0.7 - p[0] * 0.3], r * 0.25, r * 0.25);
+    }
+    bar(K, [0, h * 0.5, 0], [0.1, h, -0.1], r * 0.4, r * 0.4);
+  }
+  /* o: { autumn: its leaves' colour in autumn (a tree that turns), bare: (K) → the tree without them (a third
+     variant, `bare`: winter) }; every species has the livery `snow` */
+  function species(name, title, len, liveries, build, o = {}) {
+    liveries = { ...liveries, ...(o.autumn ? { autumn: o.autumn } : {}), snow: o.snow ?? 0xdfe6e6 };
     SPECIES.push(name);
     INFRA.def('tree-' + name, {
       group: 'flora',
       title,
       place: 'side',
       z: 14,
-      variants: ['a', 'b'],
+      variants: o.bare ? ['a', 'b', 'bare'] : ['a', 'b'],
       liveries: Object.fromEntries(Object.entries(liveries).map(([k, c]) => [k, { leaf: c }])),
       budget: 420,
       len,
       clean: 1,
-      build: (K, o) => {
-        build(K, o.variant === 'b');
+      build: (K, v) => {
+        if (v.variant === 'bare') o.bare(K);
+        else build(K, v.variant === 'b');
         return { len };
       },
     });
   }
 
   // a spruce: tiers of dark cones; b: taller and slimmer
-  species('spruce', 'Spruce', 6, { dark: 0x2f5f2c, green: 0x3b6f33, blue: 0x3a6a4a }, (K, b) => {
-    const h = b ? 15 : 11,
-      r = b ? 2.3 : 2.8,
-      n = b ? 5 : 4;
-    trunk(K, 2.2, 0.2);
-    for (let i = 0; i < n; i++) {
-      const t = i / n,
-        y = 1.6 + t * (h - 3.4),
-        rr = r * (1 - t * 0.72);
+  species(
+    'spruce',
+    'Spruce',
+    6,
+    { dark: 0x2f5f2c, green: 0x3b6f33, blue: 0x3a6a4a },
+    (K, b) => {
+      const h = b ? 15 : 11,
+        r = b ? 2.3 : 2.8,
+        n = b ? 5 : 4;
+      trunk(K, 2.2, 0.2);
+      for (let i = 0; i < n; i++) {
+        const t = i / n,
+          y = 1.6 + t * (h - 3.4),
+          rr = r * (1 - t * 0.72);
+        crown(
+          K,
+          0,
+          0,
+          y,
+          [
+            [rr, 0],
+            [rr * 0.55, (h - 1.6) / n],
+            [0.06, ((h - 1.6) / n) * (i === n - 1 ? 1.9 : 1.5)],
+          ],
+          7,
+          i % 2 ? 'leaf*0.9' : 'leaf',
+          i * 0.4
+        );
+      }
+    },
+    { snow: 0xc9d8d2 }
+  );
+  // a pine: a long bare trunk, its crown high up in two or three flat clouds
+  species(
+    'pine',
+    'Pine',
+    7,
+    { green: 0x4a7a3a, dark: 0x3a6a34, grey: 0x5a8050 },
+    (K, b) => {
+      const h = b ? 16 : 12;
+      trunk(K, h - 2, 0.26, 0x8a5a3a);
+      blob(K, 0, h - 4.4, 0, 3.1, 3);
+      blob(K, b ? 1.2 : -0.9, h - 2.6, 0.5, 2.2, 2.6, 'leaf*0.92');
+      if (b) {
+        bar(K.ink(0x8a5a3a), [0, h - 7, 0], [-2.4, h - 5.6, 0.6], 0.14, 0.14);
+        blob(K, -2.6, h - 6.2, 0.7, 1.7, 1.9, 'leaf*0.95');
+      }
+    },
+    { snow: 0xc9d8d2 }
+  );
+  // a birch: a white trunk, a light crown that hangs
+  species(
+    'birch',
+    'Birch',
+    5,
+    { light: 0x86b04a, green: 0x6a9c3c, gold: 0xc9a83a },
+    (K, b) => {
+      const h = b ? 13 : 10;
+      trunk(K, h * 0.7, 0.14, 0xe6e2d6);
+      K.ink(0x2a2a28);
+      for (const y of [1.1, 2.3, 3.2]) K.slab(-0.15, 0.15, y, y + 0.12, -0.15, 0.15);
       crown(
         K,
         0,
         0,
-        y,
+        h * 0.3,
         [
-          [rr, 0],
-          [rr * 0.55, (h - 1.6) / n],
-          [0.06, ((h - 1.6) / n) * (i === n - 1 ? 1.9 : 1.5)],
+          [0.9, 0],
+          [2.1, h * 0.2],
+          [1.8, h * 0.45],
+          [0.4, h * 0.7],
         ],
-        7,
-        i % 2 ? 'leaf*0.9' : 'leaf',
-        i * 0.4
+        7
       );
-    }
-  });
-  // a pine: a long bare trunk, its crown high up in two or three flat clouds
-  species('pine', 'Pine', 7, { green: 0x4a7a3a, dark: 0x3a6a34, grey: 0x5a8050 }, (K, b) => {
-    const h = b ? 16 : 12;
-    trunk(K, h - 2, 0.26, 0x8a5a3a);
-    blob(K, 0, h - 4.4, 0, 3.1, 3);
-    blob(K, b ? 1.2 : -0.9, h - 2.6, 0.5, 2.2, 2.6, 'leaf*0.92');
-    if (b) {
-      bar(K.ink(0x8a5a3a), [0, h - 7, 0], [-2.4, h - 5.6, 0.6], 0.14, 0.14);
-      blob(K, -2.6, h - 6.2, 0.7, 1.7, 1.9, 'leaf*0.95');
-    }
-  });
-  // a birch: a white trunk, a light crown that hangs
-  species('birch', 'Birch', 5, { light: 0x86b04a, green: 0x6a9c3c, gold: 0xc9a83a }, (K, b) => {
-    const h = b ? 13 : 10;
-    trunk(K, h * 0.7, 0.14, 0xe6e2d6);
-    K.ink(0x2a2a28);
-    for (const y of [1.1, 2.3, 3.2]) K.slab(-0.15, 0.15, y, y + 0.12, -0.15, 0.15);
-    crown(
-      K,
-      0,
-      0,
-      h * 0.3,
-      [
-        [0.9, 0],
-        [2.1, h * 0.2],
-        [1.8, h * 0.45],
-        [0.4, h * 0.7],
-      ],
-      7
-    );
-    if (b) blob(K, 1.1, h * 0.28, -0.4, 1.4, 3.2, 'leaf*0.93');
-  });
+      if (b) blob(K, 1.1, h * 0.28, -0.4, 1.4, 3.2, 'leaf*0.93');
+    },
+    { autumn: 0xd2ac34, bare: K => bare(K, 11, 0xe6e2d6, 0.28, 0.14) }
+  );
   // an oak (any broad-leaved tree): a short trunk, a wide crown in two or three clouds
-  species('oak', 'Broad-leaved tree', 9, { ...GREENS, autumn: 0xc9862e, blossom: 0xf0b8c8 }, (K, b) => {
-    const h = b ? 12 : 9;
-    trunk(K, h * 0.42, 0.3);
-    blob(K, 0, h * 0.3, 0, 3.6, h * 0.62);
-    blob(K, 1.9, h * 0.26, 1.2, 2.5, h * 0.48, 'leaf*0.92');
-    blob(K, -1.8, h * 0.3, -1.0, 2.3, h * 0.44, 'leaf*1.06');
-    if (b) blob(K, 0.3, h * 0.66, -0.4, 2.4, h * 0.36, 'leaf*1.04');
-  });
+  species(
+    'oak',
+    'Broad-leaved tree',
+    9,
+    { ...GREENS, blossom: 0xf0b8c8 },
+    (K, b) => {
+      const h = b ? 12 : 9;
+      trunk(K, h * 0.42, 0.3);
+      blob(K, 0, h * 0.3, 0, 3.6, h * 0.62);
+      blob(K, 1.9, h * 0.26, 1.2, 2.5, h * 0.48, 'leaf*0.92');
+      blob(K, -1.8, h * 0.3, -1.0, 2.3, h * 0.44, 'leaf*1.06');
+      if (b) blob(K, 0.3, h * 0.66, -0.4, 2.4, h * 0.36, 'leaf*1.04');
+    },
+    { autumn: 0xc9862e, bare: K => bare(K, 10, BARK, 0.55, 0.3) }
+  );
   // a poplar: a column
-  species('poplar', 'Poplar', 4, { green: 0x5a8f3a, dark: 0x46793a, light: 0x7aa544 }, (K, b) => {
-    const h = b ? 19 : 14;
-    trunk(K, 2, 0.22);
-    crown(
-      K,
-      0,
-      0,
-      1.4,
-      [
-        [0.7, 0],
-        [1.5, h * 0.25],
-        [1.3, h * 0.6],
-        [0.25, h - 1.4],
-      ],
-      7
-    );
-  });
+  species(
+    'poplar',
+    'Poplar',
+    4,
+    { green: 0x5a8f3a, dark: 0x46793a, light: 0x7aa544 },
+    (K, b) => {
+      const h = b ? 19 : 14;
+      trunk(K, 2, 0.22);
+      crown(
+        K,
+        0,
+        0,
+        1.4,
+        [
+          [0.7, 0],
+          [1.5, h * 0.25],
+          [1.3, h * 0.6],
+          [0.25, h - 1.4],
+        ],
+        7
+      );
+    },
+    { autumn: 0xd6b23a, bare: K => bare(K, 16, BARK, 0.16, 0.22) }
+  );
   // a cypress: a dark spindle
   species('cypress', 'Cypress', 3, { dark: 0x2c4f2c, green: 0x355c30, olive: 0x4a6238 }, (K, b) => {
     const h = b ? 14 : 10;
@@ -311,5 +364,63 @@ const FLORA = (() => {
     },
   });
 
-  return { SPECIES, GREENS };
+  /* A field, 50 m along the line and 50 m back (its front at z = 0): what grows in it by the variant — the rows
+     run away from the line, so that they open and close as the train passes. Wheat ripe and green, maize, rape in
+     flower, stubble, ploughed earth; a vineyard on its wires; a paddy under water between its bunds; a meadow
+     with its hay in bales */
+  INFRA.def('field', {
+    group: 'field',
+    title: 'Field, 50 m',
+    place: 'side',
+    z: 14,
+    variants: ['wheat', 'green', 'maize', 'rape', 'stubble', 'ploughed', 'vineyard', 'paddy', 'hay'],
+    len: 50,
+    budget: 950,
+    clean: 1,
+    build(K, o) {
+      const v = o.variant,
+        crop = (col, h, pitch, depth = 0.9) =>
+          K.ribs(col, pitch, RIB.x, depth).slab(-25, 25, 0, h, -50, 0, { skip: '-y' });
+      if (v === 'wheat') crop(0xd2b25a, 0.9, 0.5);
+      else if (v === 'green') crop(0x6f9a3c, 0.5, 0.5);
+      else if (v === 'maize') crop(0x4f8a34, 2.3, 0.9, 1);
+      else if (v === 'rape') crop(0xe2c82a, 1.2, 0.6, 0.6);
+      else if (v === 'stubble') crop(0xb89a5a, 0.18, 0.4);
+      else if (v === 'ploughed') crop(0x5a4634, 0.22, 0.9, 1);
+      else if (v === 'vineyard') {
+        K.ink(0x8a7a52).slab(-25, 25, 0, 0.05, -50, 0, { skip: '-y' });
+        for (let x = -23.8; x < 25; x += 2.4) {
+          K.ink(0x4f7f34).slab(x - 0.3, x + 0.3, 0.55, 1.7, -48.5, -1.5, { t: [0.08, 0] });
+          K.ink(0x6a5540);
+          for (const z of [-49, -25, -1]) K.slab(x - 0.06, x + 0.06, 0.05, 1.8, z - 0.06, z + 0.06, { skip: '-y' });
+        }
+      } else if (v === 'paddy') {
+        K.ink(0x6f6248).slab(-25, 25, 0, 0.3, -50, 0, { skip: '-y' });
+        K.glass(GLASS.dark, 0, 0x3a5a5a).quadO(
+          [-24, 0.31, -49],
+          [24, 0.31, -49],
+          [24, 0.31, -1],
+          [-24, 0.31, -1],
+          [0, 1, 0]
+        );
+        K.ink(0x6fae3e);
+        for (let x = -23; x < 24; x += 1.6) K.slab(x - 0.12, x + 0.12, 0.31, 0.55, -48.5, -1.5, { skip: '-y' });
+      } else {
+        K.ink(0x86a84a).slab(-25, 25, 0, 0.12, -50, 0, { skip: '-y' });
+        K.ink(0xc9b26a);
+        for (const [x, z, a] of [
+          [-16, -12, 0.3],
+          [-4, -30, 1.2],
+          [9, -9, 2],
+          [15, -38, 0.8],
+          [-19, -42, 1.7],
+          [2, -20, 2.6],
+        ])
+          K.at(K.frame(x, 0.75, z, a), () => K.cyl([-0.6, 0, 0], [0.6, 0, 0], 0.63, 0.63, 8, true));
+      }
+      return { len: 50 };
+    },
+  });
+
+  return { SPECIES, GREENS, bare };
 })();

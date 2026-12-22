@@ -641,6 +641,27 @@ const MODELS = [
     name: 'sky-things',
     q: 'm=none&i=sky-airliner,sky-helicopter,sky-balloon,sky-balloon@blue&az=62&el=10&d=120&look=0,10,-40&hour=14&gap=6',
   },
+  {
+    name: 'flora-seasons',
+    q: 'm=none&i=tree-birch:a@autumn,tree-oak:b@autumn,tree-poplar:b@autumn,tree-birch:bare,tree-oak:bare,tree-poplar:bare,tree-spruce:b@snow,tree-pine:a@snow,tree-shrub:b@snow&az=80&el=8&d=62&look=0,6,-14&hour=13&gap=2',
+  },
+  { name: 'flora-fields', q: 'm=none&i=field:*&az=70&el=13&d=330&look=0,2,-30&hour=15&gap=0' },
+  {
+    name: 'flora-fields-low',
+    q: 'i=field:vineyard,field:maize,field:wheat,field:paddy,field:hay&m=eur-electric&az=84&el=5&d=170&look=0,6,-10&hour=16&gap=0',
+  },
+  {
+    name: 'cam-village-autumn',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=russian:village&s=-300,300&season=autumn&view=cruise&hour=15',
+  },
+  {
+    name: 'cam-village-winter',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=russian:village&s=-300,300&season=winter&view=cruise&hour=13',
+  },
+  {
+    name: 'cam-suburb-spring',
+    q: 'm=none&city=japanese:city&s=1300,1900&season=spring&az=68&el=18&d=520&look=1600,5,-80&hour=11',
+  },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {

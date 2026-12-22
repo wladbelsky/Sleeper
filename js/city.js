@@ -160,7 +160,7 @@ const CITY = (() => {
       laid = [],
       // (every other segment begins with a side street across its rows)
       X0 = i % 2 === 0 ? CROSS : 0,
-      out = { i, layer, items, streets, dress, ground: R.ground, depth: 0 },
+      out = { i, layer, items, streets, dress, ground: o.season === 'winter' ? 0xe2e6e8 : R.ground, depth: 0 },
       put = (kind, x, front) => {
         const f = foot(o.style, kind);
         items.push({
@@ -253,16 +253,19 @@ const CITY = (() => {
       tree = (sp, x, z) => {
         const lv = Object.keys(INFRA.DEFS['tree-' + sp].liveries),
           bloom = sp === 'oak' && G.blossom && rd() < G.blossom;
-        thing(
-          'tree-' + sp,
-          rd() < 0.5 ? 'a' : 'b',
-          bloom ? 'blossom' : lv[Math.floor(rd() * Math.min(3, lv.length))],
-          x,
-          z,
-          rd() * 6.283,
-          1,
-          0.8 + rd() * 0.45
-        );
+        // (the season: leaves turned in autumn, shed in winter — the evergreens under snow —, blossom in spring;
+        // the same draws from the stream whatever the season, so that a tree stands where it stood)
+        const d = INFRA.DEFS['tree-' + sp],
+          season = o.season || 'summer';
+        let variant = rd() < 0.5 ? 'a' : 'b',
+          livery = bloom ? 'blossom' : lv[Math.floor(rd() * Math.min(3, lv.length))];
+        if (season === 'winter') {
+          if (d.variants.includes('bare')) variant = 'bare';
+          else if (sp !== 'palm' && sp !== 'bamboo' && sp !== 'acacia') livery = 'snow';
+        } else if (season === 'autumn' && d.liveries.autumn && !(variant === 'a' && livery === lv[0]))
+          livery = 'autumn';
+        else if (season === 'spring' && d.liveries.blossom && variant === 'a') livery = 'blossom';
+        thing('tree-' + sp, variant, livery, x, z, rd() * 6.283, 1, 0.8 + rd() * 0.45);
       },
       any = () => G.garden[Math.floor(rd() * G.garden.length)];
     laid.forEach((L, n) => {

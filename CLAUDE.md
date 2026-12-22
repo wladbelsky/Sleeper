@@ -73,7 +73,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
 | `js/place-border.js` | `border-post` (three variants — `house`: the customs house with a gantry; `gate`: an arch over the line, barracks, a concrete tower, two fences; `halt`: a hut and a lookout far from anywhere —; the customs house, inspection platforms and gantry, a barrier across both tracks, the two flags — stand-ins of three bands in the livery's colours until stage 5 —, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, spare bogies; `changer`: the small shed of variable-gauge trains) |
 | `js/town.js` | what a town is built of: `town-<style>` for each of the ten styles, its variants the nine **kinds** (`house-a/b/c`, `block-low/mid/high`, `shop`, `landmark`, `tower`), its liveries the style's palette of four (slot `wall`); `TOWN.house` (a house from a table of options), `TOWN.flats` (`BUILD.block` under a rule of its own: `panel(...)`, `plain(R)`), `TOWN.shops`, `TOWN.tower`, the ten landmarks; `TOWN.BUDGET` (triangles a kind) |
-| `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: `town-fence` (picket / board / wall / hedge / rail, 4 m), `town-garden`, `town-cross` (a side street, stretched between two streets) |
+| `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: every species has the livery `snow`, those that turn `autumn` and a variant `bare`; `field` (50 m by 50: nine crops); `town-fence` (picket / board / wall / hedge / rail / panel, 4 m), `town-garden`, `town-cross` (a side street, stretched between two streets) |
 | `js/road.js` | `ROADS`: road vehicles — `car-<kind>` (sedan, hatch, wagon, suv, pickup, van, minibus, bus, truck, tractor, rickshaw: generic forms of ~200–300 triangles, paints as liveries, lamps that burn by night), `road-country` (100 m: asphalt, earth, a highway), `FLEET` (what a style's streets carry) and `LEFT` (where one keeps left) |
 | `js/works.js` | `WORKS`: industry and what floats — group `works`: `works-factory` (hall / plant / power / mill), `works-warehouse`, `works-chimney`, `works-cooling`, `works-turbine` (the rotor turns), `works-pumpjack` (the beam nods), `port-crane` (slews); group `water`: `boat-barge` (coal / sand / empty / tug), `boat-small` (row / motor / sail), `boat-fishing`, `boat-ship` (a coaster), `port-quay`. A works' front is z = 0 and it reaches back; a vessel's y = 0 is the water (`under`) |
 | `js/fauna.js` | `FAUNA`: animals — `animal-<kind>` (cow, horse, sheep, goat, camel, deer, reindeer, elephant: `beast` from a table; kangaroo), stances `stand` / `graze`, coats as liveries, legs and head as bones (`st.walk` sets them walking; a standing herd is instanced), `bird-flock` (seven birds, every wing a bone) — and group `sky`: `sky-airliner`, `sky-helicopter` (rotors turn), `sky-balloon` |
@@ -90,7 +90,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=32`.
+  (WE's CEF caches aggressively). Current: `v=33`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -340,8 +340,9 @@ what was done, and what comes next — and wait for their word before the next s
    along every street on their own side, turning round at its end; cars standing before houses and in yards).
    **Part 3 ✅**: industry and what floats (`js/works.js`); a works stands on the edge of a town here and there.
    **Part 4 ✅**: animals and what is in the sky (`js/fauna.js`). Next:
-   **part 5 (the user, 2026-12-22: "put it in the plan")**: the seasons of what grows — bare and snow-laden trees
-   beside the autumn and blossom there are —, and fields as things: crops in rows, vineyards, paddies.
+   **Part 5 ✅**: the seasons of what grows (a town's `season`: leaves turned, shed — a `bare` variant —, the
+   evergreens under snow, blossom) and `field` (wheat, maize, rape, stubble, ploughed earth, a vineyard, a
+   paddy, hay). **2.7 is done.** Left of stage 2: the landmark trial and the check on a real GPU.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /
