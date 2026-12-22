@@ -652,6 +652,16 @@ const LAND = (() => {
     };
     // (darker while it is wet: js/weather.js)
     mats.ground.colorNode = THREE.TSL.vec3(1).mul(KIT.U.wet.mul(-0.28).add(1));
+    // (the light of lamps: js/lamps.js)
+    {
+      const { Fn, positionWorld, normalWorld, diffuseColor, cameraPosition, normalize } = THREE.TSL;
+      for (const k in mats)
+        mats[k].emissiveNode = Fn(() => {
+          const wet = k === 'tree' ? 0 : k === 'track' ? 0.6 : 0.25,
+            l = LAMPS.shine(positionWorld, normalWorld, normalize(cameraPosition.sub(positionWorld)));
+          return diffuseColor.rgb.mul(l.d).add(l.s.mul(KIT.U.wet.mul(wet)));
+        })();
+    }
     TRACK_GEO.set(1520, trackGeometry(100));
     POLE_GEO = poleGeometry(100);
     for (const b of BANDS) for (let i = 0; i < b.pool; i++) slots.push(makeSlot(b));

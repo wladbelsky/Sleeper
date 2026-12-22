@@ -1,0 +1,480 @@
+'use strict';
+/* The light of lamps (the user, 2026-12-22: "lamps that light nothing leave the night unreadable"). Nothing here is a
+   light of three's: a light that comes or goes would recompile every lit material, and a town has hundreds.
+   - **What gives light is read off the models**: every lens written with `K.lampInk` (js/kit.js) and every pane of a
+     saloon or a room is found in a template once (`of`): its place, the way it looks, its colour, the channel it burns
+     on. What sort of lamp it is follows from that (`sort`): a street lamp, a floodlight on a mast, a headlight, a
+     signal, a window. A new model's lamps shine without a word more.
+   - **The field**: the lamps near the camera (255 at the most) lie in a small texture, and a grid of CELL m squares
+     over the ground says which of them reach where (8 a square, the strongest there). A lit material adds
+     `LAMPS.shine(P, N, V, wet)`: a pixel looks its square up and adds only those. By day a uniform's branch skips it.
+   - **Halos**: a soft disc round every lamp that is seen, larger in fog and rain; signals have theirs by day too
+     (they look at the train, not at the camera). One draw call.
+   `update(camera)` is called before each frame: lamps move with what carries them. */
+const LAMPS = (() => {
+  const MAX = 255, // lamps in the field (0 in the grid: none)
+    CELL = 7, // m
+    NX = 96,
+    NZ = 50,
+    Z0 = -200, // the grid's far edge
+    HALOS = 1024,
+    EVERY = 0.4, // s between looks at what there is in the scene
+    AHEAD = 60; // m beyond the frame's edges
+  /* sorts of lamps: E: the light on what lies under it (of the sun's scale), reach: m or × its height; halo: its
+     radius (m) and strength */
+  const SORT = {
+    street: { E: 0.85, reach: 3.4, halo: [1.5, 0.55] },
+    mast: { E: 0.7, reach: 3, halo: [5, 0.9] },
+    head: { E: 26, reach: 150, halo: [3.2, 1.5] },
+    car: { E: 5, reach: 30, halo: [1.1, 0.7] },
+    signal: { E: 0.06, reach: 4, halo: [1.15, 1.1] },
+    low: { E: 0.2, reach: 6, halo: [0.7, 0.4] },
+    sign: { E: 0.12, reach: 6, halo: [1.2, 0.15] },
+    beacon: { E: 0, reach: 0, halo: [2.4, 0.9] },
+    window: { E: 0.3, reach: 9, halo: null },
+    room: { E: 0.22, reach: 9, halo: null },
+  };
+  const U = {};
+  let scene = null,
+    halos = null,
+    field = null, // lamps: 3 rows — place and reach; colour and wrap; the way it looks and its cone
+    grid = null, // a square's lamps: two texels of four numbers
+    spots = null, // halos: 2 rows — place and size; colour
+    list = [], // what carries lamps: { mesh, i (an instance), lamps }
+    seen = -Infinity;
+  const stats = { lamps: 0, halos: 0, carriers: 0 };
+
+  /* ---------- a template's lamps ---------- */
+  const lin = b => {
+    const x = b / 255;
+    return x < 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  };
+  const CACHE = new WeakMap(),
+    NONE = [];
+  function of(t) {
+    let r = CACHE.get(t);
+    if (!r) CACHE.set(t, (r = read(t)));
+    return r;
+  }
+  function read(t) {
+    const kit = t.attr.kit.array,
+      pos = t.attr.position.array,
+      nor = t.attr.normal.array,
+      ix = t.index.array,
+      B = 16,
+      all = [],
+      at = new Map();
+    for (let i = 0; i < ix.length; i += 3) {
+      const a = ix[i],
+        bone = Math.floor(kit[a * 4] / B),
+        kind = Math.round(kit[a * 4] - bone * B);
+      if (kind !== KIND.lamp && kind !== KIND.glass) continue;
+      const b = ix[i + 1],
+        c = ix[i + 2],
+        p = k => (pos[a * 3 + k] + pos[b * 3 + k] + pos[c * 3 + k]) / 3,
+        q = [p(0), p(1), p(2)],
+        e = k => pos[b * 3 + k] - pos[a * 3 + k],
+        f = k => pos[c * 3 + k] - pos[a * 3 + k],
+        A = 0.5 * Math.hypot(e(1) * f(2) - e(2) * f(1), e(2) * f(0) - e(0) * f(2), e(0) * f(1) - e(1) * f(0)),
+        n = [nor[a * 3], nor[a * 3 + 1], nor[a * 3 + 2]];
+      let key, col, ch, r, win;
+      if (kind === KIND.glass) {
+        const m = Math.round(kit[a * 4 + 2]),
+          saloon = m === GLASS.saloon || m === GLASS.bright;
+        // (a pane that looks up or down lights nothing one sees; a room's: the ground floor's)
+        if ((!saloon && m !== GLASS.room) || Math.abs(n[1]) > 0.5 || (!saloon && q[1] > 4.4)) continue;
+        win = saloon ? 'window' : 'room';
+        const step = saloon ? 6 : 9,
+          along = Math.abs(n[2]) > 0.6 ? 0 : 2;
+        key = [win, bone, Math.sign(Math.round(n[2 - along])), along, Math.floor(q[along] / step)].join();
+        ((col = [1, 0.74, 0.46]), (ch = 0), (r = 1e3));
+      } else {
+        const L = t.slot[a] ? [255, 240, 200] : [t.lit[a * 3], t.lit[a * 3 + 1], t.lit[a * 3 + 2]],
+          c3 = L.map(lin),
+          top = Math.max(...c3, 1e-4);
+        // (a white lamp's light a little paler than its lens: pure yellow made the grass glow)
+        col = c3.map(v => v / top);
+        if (Math.min(...col) > 0.18) col = col.map(v => Math.pow(v, 0.6));
+        ch = Math.round(kit[a * 4 + 1]);
+        if (kit[a * 4 + 3] * top < 0.12) continue;
+        key = [bone, ch, L.join('.')].join();
+        // (what burns close together is one light: a headlight's lamps, a mast's frame)
+        r = ch ? 0.4 : q[1] < 1.6 ? 1.2 : 0.7 + 0.07 * Math.min(q[1], 60);
+        if (ch && col[2] > 0.4) r = 2.6;
+      }
+      const near = at.get(key) || (at.set(key, []), at.get(key));
+      let g = near.find(g => Math.hypot(g.p[0] / g.A - q[0], g.p[1] / g.A - q[1], g.p[2] / g.A - q[2]) < 2 * r);
+      if (!g) {
+        g = { p: [0, 0, 0], n: [0, 0, 0], A: 0, bone, ch, col, win };
+        near.push(g);
+        all.push(g);
+      }
+      const w = Math.max(A, 1e-6);
+      for (let k = 0; k < 3; k++) ((g.p[k] += q[k] * w), (g.n[k] += n[k] * w));
+      g.A += w;
+    }
+    if (!all.length) return NONE;
+    return all
+      .map(g => ({
+        p: new THREE.Vector3(...g.p.map(v => v / g.A)),
+        n: new THREE.Vector3(...g.n.map(v => v / g.A)),
+        A: g.A,
+        bone: g.bone,
+        ch: g.ch,
+        col: g.col,
+        win: g.win,
+      }))
+      .sort((a, b) => b.A - a.A)
+      .slice(0, 60)
+      .map(sort)
+      .filter(Boolean);
+  }
+  /* what a lamp is, by where it is and how it looks: → its light: I, R (m), the cone (the cosine of its edge; −2: all
+     round), `wrap` (how much of it falls on what is turned away) */
+  function sort(g) {
+    const y = g.p.y,
+      side = Math.hypot(g.n.x, g.n.z),
+      white = Math.min(...g.col) > 0.18,
+      cool = g.col[2] >= 0.9 && g.col[0] < 0.4,
+      red = !white || cool;
+    let k;
+    if (g.win) k = g.win;
+    // (a vehicle's white lamps look out of its own end; a signal looks toward −X whatever it shows)
+    else if (g.ch) k = white && !cool && g.n.x * (g.ch === LAMP.rw ? -1 : 1) > 0.5 ? 'head' : 'signal';
+    else if (y > 45) k = 'beacon';
+    else if (red) k = y > 9 ? 'beacon' : y < 1.6 && side > 0.5 ? 'low' : 'signal';
+    else if (y < 1.6 && Math.abs(g.n.x) > 0.55) k = 'car';
+    else if (side > 0.8 && y < 14) k = 'sign';
+    else if (y > 13) k = 'mast';
+    else k = y > 1.9 ? 'street' : 'low';
+    const S = SORT[k],
+      h = Math.max(1, y),
+      down = k === 'street' || k === 'mast',
+      R = down ? Math.min(100, Math.max(6, S.reach * h)) : S.reach,
+      d = g.n.clone();
+    if (k === 'low' && red) ((g.weak = true), (g.halo = [0.6, 0.3]));
+    let cone = -2,
+      wrap = 0.2,
+      I = S.E * (g.weak ? 1.2 : 6);
+    if (down) {
+      // (as much light on the ground whatever its height; it looks down, a mast's the way its frame does)
+      I = S.E * h * h;
+      d.set(d.x * 0.5, -1, d.z * 0.5).normalize();
+      cone = k === 'mast' ? 0.12 : -0.25;
+    } else if (k === 'head' || k === 'car') {
+      // (dipped a little; what lies flat before it is lit more than it would be: one has to see the track)
+      I = S.E * 9;
+      d.y = -0.05;
+      d.normalize();
+      cone = k === 'head' ? 0.94 : 0.86;
+      wrap = 0.55;
+    } else if (g.win) {
+      I = S.E * 5 * Math.min(1.4, 0.3 + g.A / 5);
+      d.y -= 0.35;
+      d.normalize();
+      cone = -0.1;
+    } else if (d.lengthSq() > 0.09) d.normalize();
+    else d.set(0, -1, 0);
+    return { ...g, k, d, I, R, cone, wrap, halo: g.halo || S.halo, lens: side > 0.5 ? g.n.clone().normalize() : null };
+  }
+
+  /* ---------- what there is ---------- */
+  const _m = new THREE.Matrix4(),
+    _w = new THREE.Matrix4(),
+    _b = new THREE.Matrix4(),
+    _p = new THREE.Vector3(),
+    _d = new THREE.Vector3(),
+    _c = new THREE.Vector3(),
+    _r = new THREE.Vector3(),
+    _u = new THREE.Vector3(),
+    _f = new THREE.Vector3();
+  function look() {
+    list.length = 0;
+    scene.traverseVisible(o => {
+      const t = o.isMesh && o.userData.tpl;
+      if (!t) return;
+      const lamps = of(t);
+      if (lamps.length) list.push({ mesh: o, lamps, own: lamps.some(l => l.ch) });
+    });
+    stats.carriers = list.length;
+  }
+  const pool = Array.from({ length: 2048 }, () => ({
+      p: new THREE.Vector3(),
+      d: new THREE.Vector3(),
+      L: null,
+      on: 0,
+      w: 0,
+    })),
+    picked = [];
+  let ids, near;
+
+  function update(cam, night = KIT.U.night.value) {
+    if (!scene) return;
+    if (Math.abs(T - seen) >= EVERY || seen === -Infinity) {
+      seen = T;
+      look();
+    }
+    cam.updateMatrixWorld();
+    _c.setFromMatrixPosition(cam.matrixWorld);
+    cam.matrixWorld.extractBasis(_r, _u, _f);
+    U.right.value.copy(_r);
+    U.up.value.copy(_u);
+    const tan = Math.tan((cam.fov * Math.PI) / 360),
+      wide = tan * cam.aspect,
+      thick = WEATHER.cur ? clamp((WEATHER.cur.fog || 0) + 0.5 * (WEATHER.cur.rain || 0), 0, 1) : 0,
+      x0 = Math.round((_c.x - (NX * CELL) / 2) / CELL) * CELL;
+    let n = 0,
+      h = 0;
+    const H = spots.image.data,
+      F = field.image.data;
+    picked.length = 0;
+    const put = (L, on, M) => {
+      // (its place: the bone it is on has moved it already)
+      const q = pool[n];
+      q.p.copy(L.p).applyMatrix4(M);
+      const depth = -_p.copy(q.p).applyMatrix4(cam.matrixWorldInverse).z,
+        half = Math.max(0, depth) * wide;
+      if (Math.abs(_p.x) > half + AHEAD + L.R || depth < -L.R) return;
+      q.d.copy(L.d).transformDirection(M);
+      if (L.halo && depth > 1 && Math.abs(_p.x) < half + 8 && h < HALOS) {
+        // (a lens is seen from before it; a signal's glow from its side too)
+        let f = 1;
+        if (L.lens) {
+          _d.copy(L.lens).transformDirection(M);
+          const c = (_d.x * (_c.x - q.p.x) + _d.y * (_c.y - q.p.y) + _d.z * (_c.z - q.p.z)) / _c.distanceTo(q.p);
+          f = L.k === 'signal' ? 0.45 + 0.55 * Math.max(0, c) : smoothstep(-0.12, 0.7, c);
+          if (L.k === 'head' || L.k === 'car') f = 0.25 * smoothstep(-0.15, 0.05, c) + 0.75 * f * f;
+        }
+        const dark = L.ch ? 0.3 + 0.7 * night : night,
+          air = 1 - smoothstep(SKY.U.fogNear.value, SKY.U.fogFar.value, depth),
+          s = f * on * dark * air * L.halo[1] * (1 + 0.6 * thick);
+        if (s > 0.01) {
+          H.set([q.p.x, q.p.y, q.p.z, L.halo[0] * (0.6 + 0.4 * f) * (1 + 1.6 * thick)], h * 4);
+          H.set([L.col[0] * s, L.col[1] * s, L.col[2] * s, 0], (HALOS + h) * 4);
+          h++;
+        }
+      }
+      // (the field: by night, what reaches the grid)
+      if (night < 0.02 || !(L.I > 0) || n >= pool.length - 1) return;
+      const g = L.R + 4;
+      if (q.p.x < x0 - g || q.p.x > x0 + NX * CELL + g || q.p.z < Z0 - g || q.p.z > Z0 + NZ * CELL + g) return;
+      q.L = L;
+      q.on = on * (L.ch ? 1 : night) * night;
+      q.w = (q.on * L.I) / (60 + Math.max(0, Math.abs(_p.x) - half) * 4 + depth) / (L.win ? 3 : 1);
+      n++;
+      picked.push(q);
+    };
+    for (const o of list) {
+      const m = o.mesh,
+        u = m.userData;
+      // (by day only what burns by day: signals, headlights)
+      if (!m.visible || !m.parent || (night < 0.01 && !o.own)) continue;
+      m.updateWorldMatrix(true, false);
+      const L = u.kitL;
+      const count = m.isInstancedMesh ? m.count : 1;
+      for (let i = 0; i < count; i++) {
+        let M = m.matrixWorld;
+        if (m.isInstancedMesh) {
+          m.getMatrixAt(i, _m);
+          M = _m.premultiply(m.matrixWorld);
+          // (far along the line: none of it is looked at)
+          const e = M.elements;
+          if (Math.abs(e[12] - _c.x) > 1200) continue;
+        }
+        for (const l of o.lamps) {
+          const on = l.ch ? L.getComponent(l.ch - 1) : u.kitA.y < -0.5 ? 0 : 1; // (a car that stands: out)
+          if (on < 0.02) continue;
+          let W = M;
+          if (u.tpl.bones.length && l.bone) W = _w.multiplyMatrices(M, _b.fromArray(u.kitB, l.bone * 16));
+          put(l, on, W);
+        }
+      }
+    }
+    if (picked.length > MAX) {
+      picked.sort((a, b) => b.w - a.w);
+      picked.length = MAX;
+    }
+    // the squares
+    ids.fill(0);
+    near.fill(0);
+    const G = grid.image.data;
+    picked.forEach((q, i) => {
+      const L = q.L,
+        k = q.on * L.I;
+      F.set([q.p.x, q.p.y, q.p.z, L.R], i * 4);
+      F.set([L.col[0] * k, L.col[1] * k, L.col[2] * k, L.wrap], (MAX + i) * 4);
+      F.set([q.d.x, q.d.y, q.d.z, L.cone], (2 * MAX + i) * 4);
+      const beam = L.cone > 0.5,
+        a = beam ? q.p.x + q.d.x * L.R : q.p.x,
+        b = beam ? q.p.z + q.d.z * L.R : q.p.z,
+        g = beam ? L.R * 0.28 : L.R,
+        i0 = Math.max(0, Math.floor((Math.min(q.p.x, a) - g - x0) / CELL)),
+        i1 = Math.min(NX - 1, Math.floor((Math.max(q.p.x, a) + g - x0) / CELL)),
+        j0 = Math.max(0, Math.floor((Math.min(q.p.z, b) - g - Z0) / CELL)),
+        j1 = Math.min(NZ - 1, Math.floor((Math.max(q.p.z, b) + g - Z0) / CELL));
+      for (let j = j0; j <= j1; j++)
+        for (let c = i0; c <= i1; c++) {
+          const dx = x0 + (c + 0.5) * CELL - q.p.x,
+            dz = Z0 + (j + 0.5) * CELL - q.p.z;
+          let d2 = dx * dx + dz * dz;
+          if (beam) {
+            // (how far the square lies off the beam's middle)
+            const s = clamp(dx * q.d.x + dz * q.d.z, 0, L.R),
+              ox = dx - q.d.x * s,
+              oz = dz - q.d.z * s,
+              w = 0.3 * s + CELL;
+            if (ox * ox + oz * oz > w * w) continue;
+          } else {
+            const e = Math.max(0, Math.sqrt(d2) - CELL * 0.71);
+            if (e > L.R) continue;
+            d2 = e * e;
+          }
+          const f = Math.max(0.02, 1 - d2 / (L.R * L.R)),
+            v = (k * f * f) / (d2 + 12),
+            o = (j * NX + c) * 8;
+          // (kept with the strongest first)
+          let s = 7;
+          if (v <= near[o + 7]) continue;
+          while (s > 0 && near[o + s - 1] < v) {
+            near[o + s] = near[o + s - 1];
+            ids[o + s] = ids[o + s - 1];
+            s--;
+          }
+          near[o + s] = v;
+          ids[o + s] = i + 1;
+        }
+    });
+    if (picked.length || U.on.value) {
+      G.set(ids);
+      grid.needsUpdate = field.needsUpdate = true;
+    }
+    U.on.value = picked.length ? 1 : 0;
+    U.org.value.set(x0, Z0);
+    halos.count = h;
+    halos.visible = h > 0;
+    if (h) spots.needsUpdate = true;
+    stats.lamps = picked.length;
+    stats.halos = h;
+  }
+
+  /* ---------- the shader's part ---------- */
+  /* inside a `Fn`: the lamps' light at P (the scene's metres) on a face looking along N → { d: on a dull face (× its
+     colour), s: what a wet face sends back toward V (× how wet; `gloss`: how sharp) } */
+  function shine(P, N, V, gloss = 90) {
+    const { vec3, ivec2, int, float, floor, If, Loop, Break, textureLoad, dot, max, min, smoothstep, mix, normalize } =
+        THREE.TSL,
+      d = vec3(0).toVar(),
+      s = vec3(0).toVar();
+    ready();
+    const q = P.xz.sub(U.org).div(CELL).toVar();
+    If(
+      U.on
+        .greaterThan(0.5)
+        .and(q.x.greaterThanEqual(0))
+        .and(q.y.greaterThanEqual(0))
+        .and(q.x.lessThan(NX))
+        .and(q.y.lessThan(NZ)),
+      () => {
+        const c = ivec2(floor(q)).toVar();
+        Loop({ start: int(0), end: int(8), type: 'int', condition: '<' }, ({ i }) => {
+          const t = textureLoad(grid, ivec2(c.x.mul(2).add(i.div(4)), c.y)).toVar(),
+            id = int(floor(t.element(i.mod(4)).mul(255).add(0.5))).toVar();
+          If(id.equal(0), () => {
+            Break();
+          });
+          const a = textureLoad(field, ivec2(id.sub(1), 0)).toVar(),
+            b = textureLoad(field, ivec2(id.sub(1), 1)).toVar(),
+            e = textureLoad(field, ivec2(id.sub(1), 2)).toVar(),
+            L = a.xyz.sub(P).toVar(),
+            d2 = max(dot(L, L), 0.01).toVar(),
+            l = L.div(d2.sqrt()).toVar(),
+            r = d2.div(a.w.mul(a.w)),
+            win = max(float(1).sub(r.mul(r)), 0),
+            cone = smoothstep(e.w, mix(e.w, float(1), 0.5), dot(l.negate(), e.xyz)),
+            // (a strong lamp does not burn what is right beside it)
+            f = win
+              .mul(win)
+              .mul(cone)
+              .div(d2.add(a.w.mul(a.w).mul(0.004)).add(2))
+              .toVar();
+          d.addAssign(b.xyz.mul(f).mul(max(dot(N, l).mul(float(1).sub(b.w)).add(b.w), 0)));
+          if (V) {
+            const hv = max(dot(N, normalize(l.add(V))), 0);
+            s.addAssign(b.xyz.mul(min(f.mul(3), 1.5)).mul(hv.pow(gloss)));
+          }
+        });
+      }
+    );
+    return { d, s };
+  }
+
+  function ready() {
+    if (field) return;
+    const tex = (data, w, h, type) => {
+      const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, type);
+      t.minFilter = t.magFilter = THREE.NearestFilter;
+      t.generateMipmaps = false;
+      t.needsUpdate = true;
+      return t;
+    };
+    field = tex(new Float32Array(MAX * 3 * 4), MAX, 3, THREE.FloatType);
+    spots = tex(new Float32Array(HALOS * 2 * 4), HALOS, 2, THREE.FloatType);
+    grid = tex(new Uint8Array(NX * 2 * NZ * 4), NX * 2, NZ, THREE.UnsignedByteType);
+    ids = new Uint8Array(NX * NZ * 8);
+    near = new Float32Array(NX * NZ * 8);
+    const { uniform } = THREE.TSL;
+    U.on = uniform(0);
+    U.org = uniform(new THREE.Vector2());
+    U.right = uniform(new THREE.Vector3(1, 0, 0));
+    U.up = uniform(new THREE.Vector3(0, 1, 0));
+  }
+  function init(sc) {
+    scene = sc;
+    ready();
+    const {
+        vec3,
+        float,
+        int,
+        ivec2,
+        instanceIndex,
+        textureLoad,
+        positionGeometry,
+        varying,
+        length,
+        max,
+        normalize,
+        cameraPosition,
+        distance,
+      } = THREE.TSL,
+      mat = new THREE.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+      }),
+      id = int(instanceIndex),
+      a = textureLoad(spots, ivec2(id, 0)),
+      b = varying(textureLoad(spots, ivec2(id, 1)).xyz, 'vHaloC'),
+      q = varying(positionGeometry.xy, 'vHaloQ'),
+      // (never under a couple of pixels; a little before the lamp, out of its own housing)
+      size = max(a.w, distance(cameraPosition, a.xyz).mul(0.0035)),
+      out = normalize(cameraPosition.sub(a.xyz)).mul(0.5);
+    mat.positionNode = a.xyz
+      .add(out)
+      .add(U.right.mul(positionGeometry.x.mul(size)))
+      .add(U.up.mul(positionGeometry.y.mul(size)));
+    const r = length(q),
+      soft = max(float(1).sub(r), 0),
+      core = max(float(1).sub(r.mul(4.5)), 0);
+    mat.colorNode = vec3(b).mul(soft.mul(soft).mul(soft).mul(0.55).add(core.mul(core).mul(1.6)));
+    const g = new THREE.PlaneGeometry(2, 2);
+    halos = new THREE.InstancedMesh(g, mat, HALOS);
+    for (let i = 0; i < HALOS; i++) halos.setMatrixAt(i, _m.identity());
+    halos.frustumCulled = false;
+    halos.renderOrder = 15;
+    halos.count = 0;
+    halos.visible = false;
+    scene.add(halos);
+  }
+  return { init, update, shine, of, stats, U, SORT, picked, again: () => (seen = -Infinity) };
+})();

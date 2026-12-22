@@ -630,9 +630,10 @@ const CITY = (() => {
   function make(o, i0, i1) {
     const plans = [],
       by = new Map(),
-      add = (name, variant, livery, x, z, ry = 0, sx = 1, s = 1) => {
-        const key = name + '|' + variant + '|' + livery;
-        if (!by.has(key)) by.set(key, { name, variant, livery, at: [] });
+      // (`stands`: a car that is parked — no lamps, so a mesh of its own)
+      add = (name, variant, livery, x, z, ry = 0, sx = 1, s = 1, stands = false) => {
+        const key = name + '|' + variant + '|' + livery + (stands ? '|stands' : '');
+        if (!by.has(key)) by.set(key, { name, variant, livery, stands, at: [] });
         by.get(key).at.push(x, z, ry, sx, s);
         return by.get(key).at.length / 5 - 1;
       };
@@ -646,7 +647,7 @@ const CITY = (() => {
           add(it.name, (d.variants || [''])[0], Object.keys(d.liveries || {})[0] || '', it.x, it.z);
         } else add('town-' + o.style, it.kind, it.livery, it.x, it.z);
       for (const z of p.streets) add('town-street', o.style, '', (i + 0.5) * SEG, z);
-      for (const d of p.dress) add(d.name, d.variant, d.livery, d.x, d.z, d.ry, d.sx, d.s);
+      for (const d of p.dress) add(d.name, d.variant, d.livery, d.x, d.z, d.ry, d.sx, d.s, d.name.startsWith('car-'));
     }
     /* the traffic: along every street, as far as it runs through these segments at one depth, cars each way — on
        the right, or on the left where the style's country keeps left; at the street's end a car turns round.
@@ -722,15 +723,16 @@ const CITY = (() => {
       m.instanceMatrix.needsUpdate = true;
       // (its `clean`: a tree's 2 sets it swaying)
       m.userData.kitA.z = d.clean ?? 1;
+      if (g.stands) m.userData.kitA.y = -1;
       // (culled as one: a stretch that is out of the camera's sight, or of the sun's shadow box, is not drawn)
       m.computeBoundingSphere();
+      const drives = !g.stands && movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery);
       // (a mesh of cars that move: they drive hundreds of metres from where they were set — its sphere is the whole
       // stretch's, or a car would vanish in the frame; found on the RTX 5080, 2026-12-22)
-      if (movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery))
-        m.boundingSphere.set(V.set((i0 + i1 + 1) * (SEG / 2), 0, -150), (i1 - i0 + 1) * (SEG / 2) + 350);
+      if (drives) m.boundingSphere.set(V.set((i0 + i1 + 1) * (SEG / 2), 0, -150), (i1 - i0 + 1) * (SEG / 2) + 350);
       m.frustumCulled = true;
       // (cars that drive: their shadows are drawn every frame, those of what stands are kept)
-      if (movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery)) SKY.moving(m);
+      if (drives) SKY.moving(m);
       group.add(m);
       meshes.push(m);
       stats.draws++;

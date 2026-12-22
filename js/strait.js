@@ -318,6 +318,8 @@ const STRAIT = (() => {
           u.mesh.position.set(p.shore + d * x - p.x, u.y, z);
           u.mesh.rotation.y = (o.way && !on ? Math.PI : 0) + (o.ry || 0);
           if (name === 'ferry-slip') u.mesh.userData.kitA.y = 1.35;
+          // (what does not stand on the road, waiting to go on, is parked: lamps out)
+          if (name.startsWith('car-') && (!o.way || o.lv)) u.mesh.userData.kitA.y = -1;
           p.group.add(u.mesh);
           p.units.push(u);
         });
@@ -376,7 +378,11 @@ const STRAIT = (() => {
     put('port-stuff', any(['crates', 'cable']), -12, 88, { y: 0.1 });
     put('port-stuff', 'nets', 6, 84, { y: 0.1 });
     put('port-stuff', any(['drums', 'cable']), -8, 112, { y: 0.1 });
-    put(any(['car-van', 'car-truck']), '', 1, 49, { way: true, y: 0.12 });
+    put(any(['car-van', 'car-truck']), '', 1, 49, { ry: on ? 0 : Math.PI, y: 0.12 });
+
+    // --- lamps: along the road, and further off among the goods
+    for (let k = -18; k > -back; k -= 36) put('port-lamp', 'low', k, 30.4, { y: 0.1 });
+    for (let k = 4; k > -back; k -= 44) put('port-lamp', 'high', k, 83, { y: 0.1 });
 
     // --- a border: the zone's fences from the post out to both sides, the cars' own control on the road, who keeps watch
     if (cross) {

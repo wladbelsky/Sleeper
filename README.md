@@ -13,7 +13,7 @@ borders, as within the Schengen area, are only a sign it runs past.
 The main lines of the world are under wires about as they really are. Where the wires end, or another country's railways
 begin, the locomotive is changed while the coaches wait.
 
-**Status: stage 6, themes and borders** — trains of five themes, cities with their stations and landmarks, the land,
+**Status: stage 7, light and life** (the light of lamps is in) — trains of five themes, cities with their stations and landmarks, the land,
 its rivers and its weather are there, at a break of gauge the cars get other bogies, and the train crosses the sea by a long bridge or aboard a ferry (with passport control on both quays when the other shore is another country);
 marshalling yards are at work, other lines branch off and join. Lights, life and sound come next (see `CLAUDE.md`, "Plan").
 

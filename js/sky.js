@@ -1,13 +1,13 @@
 'use strict';
 /* The sky over the train: a dome that follows the camera (zenith to horizon, the sun's glow), the colours of the hour
    from the sun's real elevation where the train is, and the three lights of the scene (sun, sky, fill) — fixed, never
-   added or removed (a new light recompiles every lit material). Lamps are not lights. */
+   added or removed (a new light recompiles every lit material). The light of lamps is js/lamps.js. */
 
 const SKY = (() => {
   /* the palette by the sun's elevation (degrees): zenith, horizon, sunlight, sky light, ground bounce */
   const KEYS = [
-    [-18, '#060c1e', '#16203a', '#3d4a70', '#2c3a66', '#0c0f18'],
-    [-9, '#0a1530', '#232d52', '#3d4a70', '#34426e', '#10121a'],
+    [-18, '#080f22', '#1b2742', '#66769c', '#46547c', '#161a24'],
+    [-9, '#0c1834', '#27325a', '#5a688e', '#46547c', '#161a24'],
     [-3, '#16244a', '#6a4a5e', '#3a2030', '#4a4a78', '#1a1418'],
     [0, '#2a4372', '#e08a5a', '#ff9a55', '#7a7aa0', '#3a2a22'],
     [6, '#3a64a0', '#f0b88a', '#ffc890', '#9ab0d0', '#4a4030'],
@@ -23,7 +23,7 @@ const SKY = (() => {
     gnd: new THREE.Color(),
   };
   const NAMES = ['zen', 'hor', 'sun', 'sky', 'gnd'];
-  const LIGHT = { SUN: 3.0, SKY: 1.4, FILL: 0.35, NIGHT_SKY: 1.3, MOON: 0.9 };
+  const LIGHT = { SUN: 3.0, SKY: 1.4, FILL: 0.35, NIGHT_SKY: 2.1, MOON: 1.5 };
   /* the sun's shadows lie in two maps, the darker of the two taken (PitWall's way: what stands is not drawn again and
      again). `still`: the land, trees, houses, fences — its box is MARGIN wider than what is needed and laid ahead of
      the train; drawn again EVERY second, or at once when the box is outrun, the sun jumps, the origin moves or land is
@@ -228,13 +228,13 @@ const SKY = (() => {
     hemi.groundColor.copy(P.gnd);
     // (under cloud the light comes from all of the sky; lightning is all over it too)
     hemi.intensity =
-      lerp(LIGHT.NIGHT_SKY, LIGHT.SKY, state.day) * lerp(lerp(4.5, 1.45, state.day), 1, WEATHER.cur.sun) +
+      lerp(LIGHT.NIGHT_SKY, LIGHT.SKY, state.day) * lerp(lerp(2.2, 1.45, state.day), 1, WEATHER.cur.sun) +
       3.2 * WEATHER.flash * WEATHER.flash;
     // the fill: the bright sky behind the camera, lighting the side of the train it sees
     fill.target.position.copy(target);
     fill.position.set(0, 0.6, 1).multiplyScalar(100).add(target);
     fill.color.copy(P.sky);
-    fill.intensity = LIGHT.FILL * (0.3 + 0.7 * state.day);
+    fill.intensity = LIGHT.FILL * (1.6 - 0.6 * state.day);
   }
 
   /* the still map drawn again at the next frame (something that stands was changed) */

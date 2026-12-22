@@ -815,6 +815,7 @@ const COUNTRY = (() => {
       l.forEach((it, i) => m.setMatrixAt(i, matrix(s, it)));
       m.instanceMatrix.needsUpdate = true;
       m.userData.kitA.z = d.clean ?? 1;
+      if (l[0].name.startsWith('car-')) m.userData.kitA.y = -1; // (all of these stand: lamps out)
       m.computeBoundingSphere();
       m.frustumCulled = true;
       group.add(m);

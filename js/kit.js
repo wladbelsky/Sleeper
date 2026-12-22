@@ -14,7 +14,7 @@
    - **bone**: what moves. A part written inside `KIT.rig(bone, …)` follows that bone: a rigid transform about the
      bone's pivot, set per mesh (`KIT.pose`) and applied in the vertex shader — doors, pantographs, loads take no draw
      call of their own and no geometry is rewritten. ≤ 16 bones a model (bone 0 stands still).
-   - per mesh (`userData`): `kitA` = (metres run — the wheels turn by it, the cab's light 0–1, how clean of the line's dust it stays
+   - per mesh (`userData`): `kitA` = (metres run — the wheels turn by it, the cab's light 0–1 (over 1: floodlit; under 0: a parked car, its lamps out), how clean of the line's dust it stays
      0–1 (what does not run on the rails: a bridge's pier is not dusted like a bogie), a seed for its
      windows), `kitL` = (front white, front red, rear white, rear red lamps, 0–1), `kitB` = the bones' matrices.
 
@@ -867,6 +867,8 @@ const KIT = (() => {
       Break,
       smoothstep: ss,
       min,
+      normalWorld,
+      diffuseColor,
     } = THREE.TSL;
     NOISE ||= noise();
     LEAF ||= leaves();
@@ -975,8 +977,10 @@ const KIT = (() => {
     const lampLevel = () => {
       const ch = floor(K.y.add(0.5)),
         on = n => one(step(0.5, abs(ch.sub(n))));
+      // (`kitA.y` under 0: a car that stands, its lamps out)
       return on(LAMP.night)
         .mul(U.night)
+        .mul(step(-0.5, A.y))
         .add(on(LAMP.fw).mul(L.x))
         .add(on(LAMP.fr).mul(L.y))
         .add(on(LAMP.rw).mul(L.z))
@@ -1237,9 +1241,21 @@ const KIT = (() => {
       // an open door: the lamp is in the ceiling, the floor stays dark
       const dv = ss(0.1, 1.9, vv);
       e.addAssign(vec3(1.0, 0.74, 0.44).mul(dv.mul(dv).mul(0.13).add(0.012)).mul(doorway).mul(U.night));
-      e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(A.y));
+      e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(max(A.y, 0)));
       // lamps
       e.addAssign(C.mul(lampLevel()).mul(K.w).mul(5).mul(isLamp));
+      // the light of the lamps about it (js/lamps.js); on wet ground they are seen again
+      const near = LAMPS.shine(positionWorld, normalWorld, V);
+      e.addAssign(diffuseColor.rgb.mul(near.d).mul(one(isLamp)));
+      e.addAssign(
+        near.s.mul(
+          U.wet
+            .mul(0.8)
+            .mul(ss(0.5, 0.9, G.y))
+            .add(isGlass.mul(0.5))
+            .add(isMetal.mul(0.25))
+        )
+      );
       return e;
     })();
     if (o.cut) {

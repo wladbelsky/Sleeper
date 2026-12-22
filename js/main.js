@@ -200,7 +200,7 @@ function initRenderer() {
 /* the scene pass (multisampled), then a guard against a pixel that is not a number (bloom, later, would spread it) */
 const PIPE = { rp: null, scene: null };
 function initPipeline() {
-  const { Fn, vec4, uint, floatBitsToUint, select, min, max } = THREE.TSL;
+  const { Fn, vec3, vec4, uint, floatBitsToUint, select, min, max, dot, mix, smoothstep: smooth } = THREE.TSL;
   PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: 4 });
   PIPE.rp = new THREE.RenderPipeline(renderer);
   // the lens (js/lens.js): the distance out of focus
@@ -210,7 +210,11 @@ function initPipeline() {
   PIPE.rp.outputNode = Fn(() => {
     const c = pass.rgb.toVar(),
       bad = floatBitsToUint(c.r.add(c.g).add(c.b)).bitAnd(uint(INF)).equal(uint(INF));
-    return vec4(select(bad, SKY.U.hor, min(max(c, 0), 1000)), 1);
+    // (by night an eye sees few colours in the dark: what no lamp lights is paler and bluer)
+    const p = select(bad, SKY.U.hor, min(max(c, 0), 1000)).toVar(),
+      l = dot(p, vec3(0.2, 0.7, 0.1)),
+      dim = smooth(0.02, 0.22, l).oneMinus().mul(KIT.U.night).mul(0.62);
+    return vec4(mix(p, vec3(1.05, 1.35, 1.85).mul(l), dim), 1);
   })();
 }
 
@@ -225,6 +229,7 @@ function renderFrame() {
     Math.max(LINE.markNear(CAM.view.position.x), 0.9 * smoothstep(400, 1300, CLIME.here.far))
   );
   SKY.place(CAM.view, CAM.target);
+  LAMPS.update(CAM.view);
   PIPE.rp.render();
 }
 
@@ -319,9 +324,35 @@ function clockText() {
     return String(Math.floor(h)).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ' local time';
   }
 }
+/* The sun never jumps (the user, 2026-12-22): when the hour the sky is drawn for changes at once — the property, a
+   zone —, what is shown goes over to it in EASE.LONG s. `EASE.off`: how far off it still is, in hours */
+const EASE = {
+  LONG: 60,
+  s: null,
+  off: 0,
+  from: 0,
+  at: 0,
+  hour(ms, lon) {
+    const s = ms / 3600e3 + lon / 15;
+    if (this.s === null) this.from = 0;
+    else {
+      const d = s - this.s,
+        jump = d - 24 * Math.round(d / 24);
+      if (Math.abs(jump) > 0.15) Object.assign(this, { from: this.off - jump, at: T });
+    }
+    this.s = s;
+    this.off = this.from * (1 - smoothstep(0, this.LONG, T - this.at));
+    if (!this.off) this.from = 0;
+    return ms + this.off * 3600e3;
+  },
+  /* the journey itself jumped: the sky with it */
+  reset() {
+    Object.assign(this, { s: null, off: 0, from: 0 });
+  },
+};
 /* the hour where the train is → the sky, and the models' lamps and windows by it */
 function setSky(p) {
-  SKY.update(skyMs(p.lon), p.lat, p.lon, p.heading);
+  SKY.update(EASE.hour(skyMs(p.lon), p.lon), p.lat, p.lon, p.heading);
   KIT.light(1 - smoothstep(-5, 3, SKY.state.el), SKY.P.zen, SKY.P.hor, SKY.sun);
 }
 /* the scene laid anew where the train is; `towns`: its places too (the town it was in is far behind) */
@@ -339,6 +370,7 @@ function skip(sec) {
   const km = JOURNEY.st.km,
     r = JOURNEY.route;
   JOURNEY.advance(sec);
+  EASE.reset();
   // (nor when it went aboard a ship meanwhile, or ashore)
   const ports = r && r.events.some(e => e.port && e.km > km - 1e-6 && e.km < JOURNEY.st.km + 1e-6);
   if (JOURNEY.route === r && !ports && LINE.metres(JOURNEY.st.km - km) < 3000) return;
@@ -368,7 +400,7 @@ function step(dt) {
   ONCOMING.update(dt, CAM.view);
   LAND.update(CAM.view, 1);
   LAND.regauge();
-  if (T - sunAt >= SUN_EVERY || sunAt < 0) {
+  if (T - sunAt >= SUN_EVERY || sunAt < 0 || EASE.off) {
     sunAt = T;
     const p = JOURNEY.where();
     if (p) setSky(p);
@@ -421,6 +453,7 @@ function init() {
   const away = JOURNEY.load(startCity());
   initRenderer();
   SKY.init(scene);
+  LAMPS.init(scene);
   LAND.init(scene);
   WATER.init(scene);
   WEATHER.init(scene);

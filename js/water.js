@@ -420,10 +420,17 @@ const WATER = (() => {
           .mul(2.6)
           .add(pow(s, float(40)).mul(0.22))
           .mul(SKY.U.glow),
-        open = mix(U.body, sky, f.mul(wind.mul(0.25).add(0.8))).add(SKY.U.sun.mul(glint)),
+        // (lamps over it: streaks of their light on the ripples)
+        lamps = LAMPS.shine(positionWorld, n, v, 60),
+        open = mix(U.body, sky, f.mul(wind.mul(0.25).add(0.8)))
+          .add(SKY.U.sun.mul(glint))
+          .add(lamps.s.mul(1.3))
+          .add(lamps.d.mul(U.body).mul(1.5)),
         // ice: snow on it, blown off in streaks — wide ones where the winter is dry (Baikal's blue ice)
         bare = soft(mix(0.72, 0.3, U.swept), mix(0.95, 0.75, U.swept), gusts(float(0))).mul(U.swept.mul(0.4).add(0.6)),
-        ice = U.light.mul(mix(vec3(0.8, 0.85, 0.9), mix(vec3(0.5, 0.62, 0.7), vec3(0.3, 0.5, 0.6), U.swept), bare));
+        ice = U.light
+          .mul(mix(vec3(0.8, 0.85, 0.9), mix(vec3(0.5, 0.62, 0.7), vec3(0.3, 0.5, 0.6), U.swept), bare))
+          .add(lamps.d.mul(0.6));
       return mix(open, ice, U.ice);
     })();
     return mat;

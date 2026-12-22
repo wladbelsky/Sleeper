@@ -1,0 +1,132 @@
+// The light of lamps (js/lamps.js): what is read off the models, the field and its grid, the halos, the hour eased
+const { test, expect } = require('./support/harness');
+
+test('lamps are read off the models: each its sort, its way, its colour', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const of = (n, v) => LAMPS.of(INFRA.template(n, v)),
+      kinds = l => [...new Set(l.map(q => q.k))].sort(),
+      car = of('car-sedan', ''),
+      mast = of('yard-mast', 'pole'),
+      sig = of('sig-three', ''),
+      bad = [];
+    let templates = 0;
+    for (const n in INFRA.DEFS) {
+      const d = INFRA.DEFS[n];
+      if (d.group.startsWith('landmark')) continue;
+      const l = of(n, d.variants ? d.variants[0] : '');
+      if (l.length) templates++;
+      for (const q of l)
+        if (
+          ![q.p.x, q.p.y, q.p.z, q.d.x, q.d.y, q.d.z, q.I, q.R].every(Number.isFinite) ||
+          Math.abs(q.d.length() - 1) > 1e-3 ||
+          q.col.some(c => c < 0 || c > 1)
+        )
+          bad.push(n + ' ' + q.k);
+    }
+    const eng = TRAIN.vehicles().find(v => v.eng),
+      heads = LAMPS.of(eng.mesh.userData.tpl).filter(q => q.k === 'head');
+    return {
+      bad,
+      templates,
+      car: car.map(q => [q.k, Math.sign(q.d.x), q.p.y < 1.5]),
+      mast: [kinds(mast), mast.every(q => q.d.y < -0.5 && q.R > 40)],
+      sig: [kinds(sig), sig.length],
+      heads: heads.map(q => [q.ch, Math.sign(q.d.x)]),
+    };
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.templates).toBeGreaterThan(40);
+  // a car: one beam ahead, one red glow behind
+  expect(r.car.filter(q => q[0] === 'car')).toEqual([['car', 1, true]]);
+  expect(r.car.filter(q => q[0] === 'low')).toEqual([['low', -1, true]]);
+  expect(r.mast).toEqual([['mast'], true]);
+  expect(r.sig).toEqual([['signal'], 3]);
+  // a locomotive: white ahead at its front end, behind at its rear
+  expect(r.heads.length).toBeGreaterThan(0);
+  for (const [ch, d] of r.heads) expect(d).toBe(ch === 1 ? 1 : -1);
+});
+
+test('by night lamps light what is about them, by day nothing: a town, the way before the train', async ({ wp }) => {
+  test.setTimeout(240000);
+  const at = async hour => {
+    await wp.boot({ query: `hour=${hour}&from=Tver,RU&ts=1` });
+    return wp.eval(() => {
+      __t.sim(4);
+      const s = __t.stats(),
+        f = LAMPS.picked,
+        t0 = performance.now();
+      for (let i = 0; i < 200; i++) LAMPS.update(CAM.view);
+      return {
+        lamps: LAMPS.stats.lamps,
+        halos: LAMPS.stats.halos,
+        on: LAMPS.U.on.value,
+        kinds: [...new Set(f.map(q => q.L.k))],
+        head: f.filter(q => q.L.k === 'head').map(q => [q.p.x - (TRAIN.st.x - ORIGIN.x), q.d.x]),
+        ms: (performance.now() - t0) / 200,
+        bot: s.bot,
+      };
+    });
+  };
+  const night = await at(23),
+    day = await at(12);
+  console.log(JSON.stringify([night, day]));
+  expect(night.on).toBe(1);
+  expect(night.lamps).toBeGreaterThan(20);
+  expect(night.lamps).toBeLessThanOrEqual(255);
+  expect(night.kinds).toContain('street');
+  expect(night.head.some(([x, d]) => Math.abs(x) < 2 && d > 0.9)).toBe(true);
+  expect(day.on).toBe(0);
+  expect(day.lamps).toBe(0);
+});
+
+test('a parked car is dark, one that drives has its lamps on', async ({ wp }) => {
+  await wp.boot({ query: 'hour=23&from=Tver,RU&ts=1' });
+  const r = await wp.eval(() => {
+    __t.sim(4);
+    const n = { dark: 0, lit: 0 },
+      bad = [];
+    scene.traverse(o => {
+      if (!o.isMesh || !o.userData.tpl || !LAMPS.of(o.userData.tpl).some(l => l.k === 'car')) return;
+      const dark = o.userData.kitA.y < -0.5,
+        drives = o.layers.isEnabled(SKY.SHADOW.MOVE);
+      n[dark ? 'dark' : 'lit']++;
+      if (dark === drives) bad.push(o.name || o.uuid);
+    });
+    return { n, bad: bad.length };
+  });
+  expect(r.n.dark).toBeGreaterThan(0);
+  expect(r.n.lit).toBeGreaterThan(0);
+  expect(r.bad).toBe(0);
+});
+
+test('the sun does not jump: another hour is gone over to in a minute', async ({ wp }) => {
+  await wp.boot({ query: 'hour=12&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    __t.sim(2);
+    const lon = JOURNEY.where().lon,
+      ms = Date.now(),
+      h = (dh = 0) => (EASE.hour(ms + dh * 3600e3, lon) - ms) / 3600e3,
+      out = [];
+    EASE.reset();
+    T = 1000;
+    out.push(h());
+    out.push(h(5));
+    T += 30;
+    out.push(h(5));
+    T += 31;
+    out.push(h(5));
+    // (over midnight: the shorter way)
+    out.push(h(5 + 22));
+    EASE.reset();
+    out.push(h(1));
+    return out;
+  });
+  const near = (a, b) => expect(Math.abs(a - b)).toBeLessThan(0.02);
+  near(r[0], 0);
+  near(r[1], 0);
+  near(r[2], 2.5);
+  near(r[3], 5);
+  near(r[4] - 24, 5);
+  near(r[5], 1);
+});

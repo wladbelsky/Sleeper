@@ -502,6 +502,7 @@ const SHOW = (() => {
     scene = new THREE.Scene();
     S.cam = new THREE.PerspectiveCamera(22, 1, 2, 90000);
     SKY.init(scene);
+    LAMPS.init(scene);
     LAND.init(scene);
     BORDER.init(scene);
     S.doorsTo = st.doors;
@@ -592,6 +593,7 @@ const SHOW = (() => {
         if (s.track)
           s.track.visible = s.group.position.x + 100 <= S.cut[0] + 0.01 || s.group.position.x >= S.cut[1] - 0.01;
     SKY.place(S.cam, target);
+    LAMPS.update(S.cam);
     pass.camera = S.cam;
     pipe.render();
   }

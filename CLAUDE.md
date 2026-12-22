@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -42,6 +42,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/weather.js` | `WEATHER`: the weather there and then — pure: `climate`, `wander`, `sky` — and how it is shown: the palette (`paint`), the sheet of cloud on the dome (`dome`), heaps of cloud, rain and snow, wet ground, wind, lightning; `cur`, `text()` (the HUD's word) |
 | `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry, the telegraph poles beside it as a mesh of their own (`slot.poles`: a bridge, a tunnel, a wired line has none) |
 | `js/kit.js` | `KIT`: the one writer of model geometry and the one material — templates (welded, without paint), liveries as colour slots, bones (rigid parts moved in the vertex shader), kinds (`KIND`, `GLASS`, `LAMP`, `RIB`) — see "The models" |
+| `js/lamps.js` | `LAMPS`: the light of lamps — read off the models' lenses and panes, a field of them in a texture with a grid over the ground (`shine` in every lit material), halos — see "Lamps" |
 | `js/stock.js` | `PARTS` — what every theme builds from: wheelsets, bogies (freight three-piece, Y25, passenger, coach, locomotive 2 / 3 axles), a single axle, couplers (SA-3, buffers + screw, the knuckle), pantographs (diamond, single-arm), `body` (a body with a cab: nose turned in `nk` facets, rake, windscreen; `bulge` / `chin`: a round face, `lean`), `hood`, `handrail`, `headlight`, `twin` (a pair of headlights), tanks, ladders — and `STOCK`: `def` / `make` / `consist` (a definition's `unit`: several vehicles for one name; `cab`: a driving trailer leads like a locomotive) |
 | `js/cargo.js` | `CARGO`: loads and what any wagon may want — `loader` (a load in pieces, each a bone), containers (any height / width: high cubes, the wide American ones), tank containers, swap bodies, logs, coils, tractors, cars, heaps, the brake gear; the colour lists |
 | `js/stock-soviet.js` | the Soviet theme: `SOV` (what its locomotives share: `body` with a cab, `headlight`, `frontGear`, `gangway`) and its locomotives — passenger electric, freight electric and freight diesel (two sections each), shunter |
@@ -114,7 +115,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=64`.
+  (WE's CEF caches aggressively). Current: `v=65`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -333,14 +334,20 @@ Reply to the user in Russian; code, docs and commits stay English.
     `freight-container` (track 0). `INFRA.deadEnds(row)` gives where a track meets nothing over a joint; whoever
     lays the row (the showroom now — `?stop=` picks the kind —, the generator in stage 4, which also picks how
     long a yard is and what ends it) sets a `track-buffer` there (frame, prism, post; mound / striped: a bank of earth behind a beam with two sprung buffers, its wall of sleepers at the back) — `INFRA.stopKind`: a mound where wagons roll free (a yard's own tracks), a frame elsewhere (a depot, a fuelling point, a terminal's siding).
-  - **Night needs real light** (the user, 2026-12-22: "lamps that light nothing leave the night unreadable; Forward
-    Air Base and Code 3 had dynamic lights at no cost worth naming"). Stage 7: real point / spot lights through
-    three's clustered lighting on WebGPU, as CarrierWallpaper does (`ClusteredLighting`, a pool of pooled lights
-    fed by requests each step — its `GLOW`; ~100 on screen): floodlight masts, platform and street lamps, the
-    train's headlights (spot lights that reach along the track) and the signals' glow. On the WebGL 2 fallback a
-    small fixed set (the headlights and the nearest few). The kit's lamps stay emissive faces; a def's `lamps(st)`
-    is where a thing will say where its lights are.
-  - **The sun must not jump at a time zone** (the user, 2026-12-22, watching an old build: the sun moved at once
+  - **Lamps** ✅ (`js/lamps.js`; the user, 2026-12-22: "lamps that light nothing leave the night unreadable"). Not
+    three's clustered lights, as first planned: a field of our own, the same on WebGPU and WebGL 2, no light ever added
+    to the scene. `LAMPS.of(template)` finds every lens (`K.lampInk`) and every pane of a saloon / a room up to 4.4 m,
+    joins what burns close together, and `sort` says what it is by its height, its way and its colour: street, mast,
+    head (a vehicle's white `fw` toward +x, `rw` toward −x), car, signal, low, sign, beacon (halo alone), window, room.
+    **A new model's lamps shine without a word more**; a wrong sort is mended in `sort`, strengths in `SORT`. Each frame
+    (`renderFrame`) the 255 strongest near the camera go into a texture, a grid of 7 m squares (96 × 50) keeps the 8
+    strongest of each; `shine(P, N, V)` in the kit's, the land's and the water's material adds them × `diffuseColor`
+    (nothing by day: a uniform's branch), wet ground and water send them back. Halos: one instanced mesh; signals have
+    theirs by day too. By night what no lamp lights is paler and bluer (js/main.js, the last pass), the moon and the
+    night sky are lighter than they were. Intel gen 12, WebGPU, 1024 × 768: +0.5 ms at sea, +1.8 ms in a big city with
+    all 255; 0.25 ms of it the processor's. Lamps cast no shadows.
+    A car that is parked has its lamps out: `kitA.y = -1` on its mesh (a town's stand in meshes of their own).
+  - **The sun must not jump at a time zone** ✅ (`EASE`, js/main.js; the user, 2026-12-22, watching an old build: the sun moved at once
     when the train crossed into the next zone). Whatever changes the hour the sky is drawn for (a zone crossed, the
     clock's mode changed) is eased over about 60 s — nothing detailed, one smooth blend of the hour. To do with
     the sky's other work (stage 7 at the latest).
@@ -572,14 +579,15 @@ what was done, and what comes next — and wait for their word before the next s
      train that stops at a city from 300k on may stand **beside the yard** instead of at a terminal (`lay.shunt`,
      `LINE` `SHUNT`): the yard's diesel takes its last third away and brings others (`TERMINAL.swap`, `TRAIN.exchange`);
      the list is the train's from then on. One kind of wagon stays one kind; a train put together by hand
-     (`CFG.train.made`) gets the same kinds back. Not at time scales over 60. The yard is dark at night till stage 7.
+     (`CFG.train.made`) gets the same kinds back. Not at time scales over 60.
      **Junctions** ✅ (`js/junction.js`): at the end of about three towns in five another line of the graph is seen to leave
      ours on the far side, or to join it: a double line through a fan of points (`junction-throat`, js/place.js; its shape
      is `PLACE.ways.fork`), wired where that line is, with signals. Lines to the right of the way would cross the houses
      before the camera: not shown. The camera rises for it (from 4° the fan is one flat strip), the display names the line.
-7. **Life & sound** — opposing / overtaking trains, level crossings, animals, aircraft, rare wonders; music mood (WE
-   audio); browser-only sound.
-   **Clear nights lighter** (moonlight; the user, 2026-12-22: a clear night is nearly black — together with the lights
+7. **Light and life** (sound and music: stage 11), in parts, a stop after each: **1** ✅ the light of lamps, moonlight,
+   the hour eased; **2** smoke, wet ground; **3** traffic: oncoming and overtaking trains, level crossings that close;
+   **4** animals, aircraft, rare wonders; **5** traction.
+   **Clear nights lighter** ✅ (moonlight; the user, 2026-12-22: a clear night is nearly black — together with the lights
    of cars, streets and the train's headlamp, here).
    **Smoke from the diesels' exhausts** (the user, 2026-12-22) — ours and the oncoming trains': the models already say
    where (`meta.smoke`, a point on the roof), nothing is drawn yet; a wisp under way, a darker puff on starting and
@@ -608,7 +616,9 @@ what was done, and what comes next — and wait for their word before the next s
       the choice made plain — what it means for the train one has, in words or a picture, not an on / off;
     - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js).
-11. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
+11. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface) — the mood by the music (WE audio);
+    browser-only sound.
+12. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
     - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
       auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.

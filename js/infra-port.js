@@ -362,6 +362,28 @@
     },
   });
 
+  /* ---------- lamps ---------- */
+  port('port-lamp', {
+    title: 'Lamp on the quay',
+    variants: ['low', 'high'],
+    budget: 160,
+    len: 3,
+    build(K, o) {
+      // (a stout post with two arms: `low` by the road, `high` further off — neither hides the train)
+      const h = o.variant === 'low' ? 4.6 : 8;
+      K.ink(COPE).slab(-0.3, 0.3, 0, 0.35, -0.3, 0.3, { skip: '-y' });
+      K.ink(STEEL).cyl([0, 0.35, 0], [0, h, 0], 0.09, 0.06, 6, false);
+      bar(K, [-1.1, h, 0], [1.1, h, 0], 0.07, 0.07);
+      for (const s of [-1, 1]) {
+        K.ink(DARK).slab(s * 1.1 - 0.35, s * 1.1 + 0.35, h - 0.02, h + 0.12, -0.16, 0.16);
+        K.lampInk(0xffe9c0, LAMP.night, 1.8).slab(s * 1.1 - 0.28, s * 1.1 + 0.28, h - 0.08, h - 0.02, -0.12, 0.12, {
+          skip: '+y',
+        });
+      }
+      return { len: 3 };
+    },
+  });
+
   /* ---------- a border on the quay ---------- */
   /* the cars' control: a roof over the road's two lanes (z ±3.7, the road along x), a booth to each, a barrier; the
      zone's fence goes on from its ends. `out` / `in`: which lane is let through */
