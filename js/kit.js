@@ -725,7 +725,7 @@ const KIT = (() => {
     U.skyLow = uniform(new THREE.Color('#c4dcef'));
     U.dust = uniform(new THREE.Color('#8c7b66')); // the colour of the line's dust on whatever runs low
     U.wear = uniform(1); // how worn and dirty (0: out of the paint shop)
-    U.snow = uniform(0); // 0 … 1: snow lies on what looks up, on whatever keeps still
+    U.snow = uniform(0); // 0 … 1: snow lies on what looks up
   }
   uniforms();
   /* o.dust: [y0, y1] — below y0 a model is as dusty as it gets, above y1 clean (vehicles: the running gear) */
@@ -908,15 +908,15 @@ const KIT = (() => {
             .mul(one(A.z))
         )
       );
-      // snow: on roofs, on the ground, on a tree's boughs — on a mesh that keeps still (its `clean` is 1: a building,
-      // a street, a tree; not a train, not a car)
+      // snow: on roofs, on the ground, on a tree's boughs, on a train's and a car's roof (a little less of it on
+      // what moves)
       c.assign(
         mix(
           c,
           vec3(0.86, 0.89, 0.92),
           U.snow
             .mul(ss(0.45, 0.85, G.y))
-            .mul(step(0.99, A.z))
+            .mul(A.z.mul(0.3).add(0.7))
             .mul(isPaint)
             .mul(n1.g.mul(0.25).add(0.72))
         )
