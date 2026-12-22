@@ -33,12 +33,14 @@ const CFG = {
   seed: 1,
   timeMode: 'local', // the sky's hour: 'local' where the train is, 'pc' the PC's clock
   zoom: 100, // % (the camera's distance)
+  dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
   train: { theme: 'soviet', preset: 'express', cars: 9, custom: null }, // js/consist.js
 };
 if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';
 if (URLQ.has('ts')) CFG.timeScale = Math.max(0.1, +URLQ.get('ts') || 1);
 if (URLQ.has('seed')) CFG.seed = +URLQ.get('seed') || 1;
+if (URLQ.get('dof') === '0') CFG.dof = false;
 // ?train=theme:preset:cars (review sheets, tests)
 if (URLQ.has('train')) {
   const [theme, preset, cars] = URLQ.get('train').split(':');

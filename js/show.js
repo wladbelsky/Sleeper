@@ -30,7 +30,7 @@ const SHOW = (() => {
     num = (k, d) => (URLQ.has(k) ? +URLQ.get(k) : d);
   const VIEWS = {
     // az (0: from ahead, 90: from the camera's side of the line), el, distance, the height looked at
-    cruise: [90, 4.8, 150, 12],
+    cruise: [90, 4.0, 132, 10.5],
     high: [90, 34, 230, 4],
     close: [58, 11, 46, 2.4],
     side: [90, 3, 40, 2.6],
@@ -589,6 +589,7 @@ function renderFrame() {
 }
 function step(dt) {
   T += dt;
+  KIT.U.time.value = T;
   SHOW.tick(dt);
 }
 /* a mesh that is gone for good: three keeps a record of every object it drew until its material is disposed */

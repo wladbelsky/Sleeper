@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → train → depot → line → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → data/thumbs → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → flora → road → works → fauna → city → consist → train → depot → line → camera → lens → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -69,6 +69,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/station-big.js` | the great stations: `station-big` (1–5M: eight tracks, 100 m) and `station-hub` (> 5M: twelve, 125 m) — the platforms, their roof by `STYLE[k].shed` (`arch`: a vault of iron and glass, two over a hub; `slab`: one flat roof on tall columns; `canopies`), subways, and the building (`GRAND`: the style's blocks grown, a tower in stages, a campanile, a great dome, minarets) — and `station-big-hall` / `station-hub-hall` (25 m of platforms under the roof); `st.end` 'w' / 'e' closes a vault's end with a screen |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/line.js` | `LINE`: the towns of the route laid along the visible track — a city of the route becomes a **place** (its metres `x`, its size by its people, its style by its country: `styleOf`) when the journey says it is near; its town in stretches of 400 m (`CITY.make`, built ahead of the camera, let go behind), its station (a row of the style's units by the size), the land level under it (`LAND.zone`); `stopX()`: where the nose is to stand — the train brakes to it |
+| `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `LENS.sharp(mesh)` keeps a mesh in focus however far (a city's landmark: a layer of its own, drawn once more and laid back over the blur); `CFG.dof`, `?dof=0` |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf` |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
@@ -93,7 +94,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=44`.
+  (WE's CEF caches aggressively). Current: `v=47`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -191,6 +192,9 @@ Reply to the user in Russian; code, docs and commits stay English.
   pier or a road is not dusted like a bogie; seed of its windows), `kitL` (front white, front red, rear white, rear red lamps),
   `kitB` (16 bone matrices, written by `KIT.pose` from `userData.bones`). **Never** a material, a colour or a geometry
   changed at run time; a new moving part is a bone, a new look is a kind / mode in the shader.
+- **What grows**: a mesh whose `clean` is 2 sways (`KIT.U.time`, `KIT.U.wind`; Pit Wall's plants: the higher a point
+  the further it leans, each tree in its own time); foliage written with `K.leaf(col)` is covered with leaves'
+  clumps by the material (Danger Close's crowns: a texture of domes of two sizes, laid on from three sides).
 - `KIT.U.snow` (0 … 1): snow on whatever looks up — roofs, the ground, trees, a train's and a car's roof (a little
   less on what moves; the user, 2026-12-22: "them too"). The season sets it (stage 5); `models.html?season=winter` / `?snow=1`.
 - `KIT.light(night, skyUp, skyLow)` after every `SKY.update` (`setSky` in main.js): windows and lamps by `U.night`,

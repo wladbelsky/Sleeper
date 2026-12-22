@@ -131,6 +131,10 @@ const KIT = (() => {
   function road(col, hw = 3.4) {
     return ink(col, KIND.paint, 0, 0, hw / 16);
   }
+  /* foliage: paint that the material covers with leaves' clumps (kit.c = 0.9, with no ribs) */
+  function leaf(col) {
+    return ink(col, KIND.paint, 0, 0, 0.9);
+  }
   /* sleepers drawn on a flat face (a track far from the camera: one quad a length of it, not a box a sleeper): the
      colour is the sleepers', ballast between them; `angle` the way the track runs in the model's frame (from +x
      toward +z), `pitch` m from sleeper to sleeper */
@@ -708,7 +712,54 @@ const KIT = (() => {
 
   /* ---------- the material ---------- */
   const U = {};
-  let NOISE = null;
+  let NOISE = null,
+    LEAF = null;
+  /* the leaves (Danger Close's crowns; the user, 2026-12-22: "spotty and less flat"): overlapping domes of two sizes —
+     r the great clumps' height, g the small ones', b a number a great clump — wrapped */
+  function leaves() {
+    const S = 256,
+      rng = seeded(91),
+      data = new Uint8Array(S * S * 4);
+    const cells = n => Float32Array.from({ length: n * n * 3 }, () => rng());
+    const domes = (P, n, u, v) => {
+      const x = u * n,
+        y = v * n,
+        i0 = Math.floor(x),
+        j0 = Math.floor(y);
+      let best = 0,
+        id = 0;
+      for (let j = j0 - 2; j <= j0 + 2; j++)
+        for (let i = i0 - 2; i <= i0 + 2; i++) {
+          const k = ((((j % n) + n) % n) * n + (((i % n) + n) % n)) * 3,
+            R = 0.6 + 0.55 * P[k + 2],
+            d = Math.hypot(i + P[k] - x, j + P[k + 1] - y) / R,
+            h = d < 1 ? Math.sqrt(1 - d * d) * (0.75 + 0.25 * P[k + 2]) : 0;
+          if (h > best) {
+            best = h;
+            id = P[k + 2];
+          }
+        }
+      return [best, id];
+    };
+    const A = cells(10),
+      B = cells(28);
+    for (let y = 0, k = 0; y < S; y++)
+      for (let x = 0; x < S; x++, k += 4) {
+        const [ha, ia] = domes(A, 10, x / S, y / S),
+          [hb] = domes(B, 28, x / S, y / S);
+        data[k] = 255 * ha;
+        data[k + 1] = 255 * hb;
+        data[k + 2] = 255 * ia;
+        data[k + 3] = 255;
+      }
+    const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }
   function noise() {
     const n = 64,
       d = new Uint8Array(n * n * 4),
@@ -731,6 +782,8 @@ const KIT = (() => {
     U.dust = uniform(new THREE.Color('#8c7b66')); // the colour of the line's dust on whatever runs low
     U.wear = uniform(1); // how worn and dirty (0: out of the paint shop)
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
+    U.time = uniform(0); // s: what sways, sways by it
+    U.wind = uniform(1); // how hard it blows (0: nothing sways)
   }
   uniforms();
   /* o.dust: [y0, y1] — below y0 a model is as dusty as it gets, above y1 clean (vehicles: the running gear) */
@@ -772,8 +825,10 @@ const KIT = (() => {
       pow,
       fwidth,
       smoothstep: ss,
+      min,
     } = THREE.TSL;
     NOISE ||= noise();
+    LEAF ||= leaves();
     const [dy0, dy1] = o.dust || [0.7, 1.7];
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.FrontSide });
     m.userData.shared = true;
@@ -787,7 +842,12 @@ const KIT = (() => {
     m.positionNode = Fn(() => {
       const M = B.element(int(boneF));
       normalLocal.assign(normalize(M.mul(vec4(normalLocal, 0)).xyz.add(vec3(0, 1e-7, 0))));
-      return M.mul(vec4(positionLocal, 1)).xyz;
+      /* what grows sways in the wind (Pit Wall's plants; the user, 2026-12-22): a mesh whose `clean` is 2 — a tree —
+         leans the more the higher a point is over its foot, each tree in its own time by where it stands */
+      const p = M.mul(vec4(positionLocal, 1)).xyz,
+        a = U.time.mul(1.3).add(p.x.mul(0.11)).add(p.z.mul(0.07)),
+        k = max(positionGeometry.y, 0).mul(U.wind.mul(0.022)).mul(step(1.5, A.z));
+      return p.add(vec3(sin(a).mul(k), 0, sin(a.mul(0.83).add(1)).mul(k)));
     })();
     // sRGB bytes → linear, once a vertex
     const raw = attribute('kitc', 'vec4').rgb,
@@ -910,7 +970,27 @@ const KIT = (() => {
           one(ss(dy0, dy1, P.y))
             .mul(n1.g.mul(0.35).add(0.3))
             .mul(wear)
-            .mul(one(A.z))
+            .mul(one(min(A.z, 1)))
+        )
+      );
+      // foliage (kit.c = 0.9, no ribs): the leaves' clumps, laid on from three sides in the model's own frame, each
+      // tree its own patch of them — light on a clump's crown, dark between clumps, a tint a clump
+      const leafOn = isPaint.mul(step(0.8, K.w)).mul(one(step(0.001, K.y))),
+        lw = abs(G).mul(abs(G)),
+        lp = P.mul(0.17).add(A.w.add(iSeed).mul(7.3)),
+        lt = texture(LEAF, lp.zy)
+          .mul(lw.x)
+          .add(texture(LEAF, lp.xz).mul(lw.y))
+          .add(texture(LEAF, lp.xy).mul(lw.z))
+          .div(max(lw.x.add(lw.y).add(lw.z), 0.001)),
+        lv = lt.r.mul(0.6).add(lt.g.mul(0.4));
+      c.assign(
+        mix(
+          c,
+          c
+            .mul(pow(mix(float(0.42), float(1.14), lv), float(2.2)))
+            .mul(mix(vec3(1.07, 0.96, 0.9), vec3(0.92, 1.04, 1.07), lt.b)),
+          leafOn
         )
       );
       // snow: on roofs, on the ground, on a tree's boughs, on a train's and a car's roof (a little less of it on
@@ -929,7 +1009,9 @@ const KIT = (() => {
               mix(
                 float(1),
                 max(ss(K.w.mul(16).sub(1.0), K.w.mul(16).sub(0.25), abs(P.z)), ss(0.8, 0.95, n1.r)),
-                step(0.05, K.w).mul(one(step(0.001, K.y)))
+                step(0.05, K.w)
+                  .mul(one(step(0.8, K.w)))
+                  .mul(one(step(0.001, K.y)))
               )
             )
         )
@@ -1011,6 +1093,7 @@ const KIT = (() => {
     ribs,
     ties,
     road,
+    leaf,
     glass,
     lampInk,
     wheelInk,

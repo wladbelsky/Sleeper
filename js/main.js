@@ -126,11 +126,12 @@ const HUD = (() => {
       .addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     mapView(CFG.mapView);
     DEPOT.init();
-    // a click on a vehicle of one's own train: the camera goes to it; on it again, on the locomotive or beside
-    // the train: back to its usual place
+    // a click on a vehicle of one's own train: the camera goes to it; on it again or on the locomotive: back to
+    // its usual place
     document.getElementById('c').addEventListener('click', e => {
       const i = CAM.pick(e.clientX, e.clientY);
-      CAM.focus(i <= 0 || i === CAM.focused ? null : i);
+      // (a click beside the train does nothing — the user, 2026-12-22)
+      if (i >= 0) CAM.focus(i === 0 || i === CAM.focused ? null : i);
     });
   }
   return { init, update, mapView };
@@ -155,12 +156,23 @@ function initRenderer() {
 }
 
 /* the scene pass (multisampled), then a guard against a pixel that is not a number (bloom, later, would spread it) */
-const PIPE = { rp: null, scene: null };
+const PIPE = { rp: null, scene: null, marks: null };
 function initPipeline() {
   const { Fn, vec4, uint, floatBitsToUint, select, min, max } = THREE.TSL;
   PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: 4 });
   PIPE.rp = new THREE.RenderPipeline(renderer);
-  const pass = PIPE.scene,
+  /* the lens (js/lens.js): the distance out of focus — and a pass of the layer of what is never blurred (a city's
+     landmark; the lights are on that layer too, or it would be drawn unlit) */
+  let pic = PIPE.scene;
+  if (CFG.dof) {
+    const L = new THREE.Layers();
+    L.set(LENS.LAYER);
+    scene.traverse(o => o.isLight && o.layers.enable(LENS.LAYER));
+    PIPE.marks = THREE.TSL.pass(scene, CAM.view, { samples: 4 });
+    PIPE.marks.setLayers(L);
+    pic = LENS.build(PIPE.scene, PIPE.marks);
+  }
+  const pass = pic,
     INF = 0x7f800000;
   PIPE.rp.outputNode = Fn(() => {
     const c = pass.rgb.toVar(),
@@ -172,6 +184,9 @@ function initPipeline() {
 /* the only place a frame is drawn (the tests' harness uses it too) */
 function renderFrame() {
   PIPE.scene.camera = CAM.view;
+  if (PIPE.marks) PIPE.marks.camera = CAM.view;
+  // (in focus: the train and the first streets behind it; the blur grows beyond)
+  LENS.set(CAM.cur.dist * 1.3 + 60, 0.8);
   SKY.place(CAM.view, CAM.target);
   PIPE.rp.render();
 }
@@ -275,6 +290,7 @@ const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;
 function step(dt) {
   T += dt;
+  KIT.U.time.value = T;
   JOURNEY.step(dt);
   TRAIN.update(dt);
   rebase();

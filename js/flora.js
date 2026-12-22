@@ -17,8 +17,11 @@ const FLORA = (() => {
     GREENS = { green: 0x4f8a34, dark: 0x356b2a, light: 0x79a83e },
     SPECIES = [];
   /* a crown: a round body about the upright through (x, z) from y, `pts` [[radius, dy], …] */
-  const crown = (K, x, z, y, pts, n = 7, col = 'leaf', turn = 0) =>
-    B.turned(K, x, z, y, pts, n, col, { caps: 'both', turn });
+  const crown = (K, x, z, y, pts, n = 7, col = 'leaf', turn = 0) => {
+    // (foliage: the kit's material lays the leaves' clumps on it)
+    K.leaf(col);
+    return B.turned(K, x, z, y, pts, n, null, { caps: 'both', turn });
+  };
   const blob = (K, x, y, z, r, h, col = 'leaf', n = 6) =>
     crown(
       K,
@@ -65,7 +68,7 @@ const FLORA = (() => {
       liveries: Object.fromEntries(Object.entries(liveries).map(([k, c]) => [k, { leaf: c }])),
       budget: 420,
       len,
-      clean: 1,
+      clean: 2, // (2: it sways — the kit's material)
       build: (K, v) => {
         if (v.variant === 'bare') o.bare(K);
         else build(K, v.variant === 'b');
@@ -231,7 +234,7 @@ const FLORA = (() => {
       const a = (i / 8) * TAU + (b ? 0.3 : 0),
         droop = i % 2 ? 0.42 : 0.2;
       K.at(K.frame(lean, h, 0, a, -droop), () => {
-        K.ink(i % 2 ? 'leaf*0.9' : 'leaf').slab(0.1, 2.2, -0.04, 0.04, -0.42, 0.42, { t: [0, 0.12] });
+        K.leaf(i % 2 ? 'leaf*0.9' : 'leaf').slab(0.1, 2.2, -0.04, 0.04, -0.42, 0.42, { t: [0, 0.12] });
         K.at(K.frame(2.2, 0, 0, 0, -0.55), () => K.slab(0, 1.9, -0.04, 0.04, -0.4, 0.4, { t: [0, 0.3] }));
       });
     }

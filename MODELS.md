@@ -393,6 +393,10 @@ so that thousands of unique buildings need not be modelled. What was found:
      style's tree along the streets, trees, fences and beds in the gardens, a side street every other segment; a fence of concrete panels between the railway and the town (the user: it is what one sees, and it hides what is rough close by).
      Left: seasons (autumn and blossom are liveries already; bare and snow are not), crops and vineyards as
      fields, the land's own woods still drawn with js/land.js's two shapes (stage 4 swaps them);
+   - **a town's edges** ✅ (the user, 2026-12-22, on the pushed build: "it wants depth, and its border is very
+     hard") — the back is 280–560 m deep; over its last 300 m along the line a town thins out (fewer streets,
+     fewer houses, no paving); the paved ground ends with the rows, the far houses stand in the land's fields; the
+     cruise camera a little lower and nearer; the lens blurs the distance (js/lens.js).
    - **the back of a town** ✅ (the user, 2026-12-22: "a village ends after one block") — behind the rows built
      in full, 170–320 m of `town-far`: houses and blocks in a dozen faces each with a pane that lights, among
      trees, thinning out with the distance (js/city.js `BACK`).

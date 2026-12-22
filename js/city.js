@@ -172,6 +172,11 @@ const CITY = (() => {
       rnd = seeded(hash(o.seed >>> 0, i + 0x8000, r)),
       layer = layerOf(size, (i + 0.5) * SEG, (rnd() - 0.5) * 0.05, o.half);
     if (!layer) return null;
+    /* a town does not end at a line (the user, 2026-12-22: "a very hard border"): over its last 300 m — or its last
+       fifth — it thins out: fewer streets, fewer houses along them, fewer behind; its paved ground ends before
+       that, and the land's own fields come in between the houses */
+    const hh = size === 'village' ? HALF.village : o.half || HALF[size],
+      fade = smoothstep(0, Math.max(0.2 * hh, Math.min(300, 0.5 * hh)), hh - Math.abs((i + 0.5) * SEG));
     const R = recipe(r, layer),
       st = o.station || STATION[size],
       atStation = Math.abs((i + 0.5) * SEG) < st.half + SEG / 2,
@@ -214,7 +219,7 @@ const CITY = (() => {
             f = foot(o.style, kind);
             w = f.x1 - f.x0;
           }
-          if (rnd() < row.fill) put(kind, x, front);
+          if (rnd() < row.fill * (0.3 + 0.7 * fade)) put(kind, x, front);
           x += w + 2 + rnd() * 4 + (kind === 'tower' ? 10 : 0);
         }
       };
@@ -235,7 +240,8 @@ const CITY = (() => {
       const deep = deepOf(row),
         front = zs + ROAD,
         // (the station's building and its further tracks stand where the centre's first rows would)
-        taken = atStation && zs - ROAD < st.depth + 4;
+        taken =
+          (atStation && zs - ROAD < st.depth + 4) || k >= Math.max(1, Math.ceil(R.rows.length * (0.2 + 0.8 * fade)));
       if (!taken) {
         streets.push(zs);
         // the landmark: once a city, in the first segment east of the station
@@ -348,16 +354,17 @@ const CITY = (() => {
       }
     });
     // the railway is fenced off from the town: concrete panels (boards along a village), not before the station
-    if (!atStation)
+    if (!atStation && fade > 0.35)
       for (let x = 2; x < SEG; x += 4) thing('town-fence', layer === 'village' ? 'board' : 'panel', '', x, LINE);
     /* behind the rows: the rest of the town, as far as one sees — buildings in a few faces (`town-far`) among
        trees, each in a cell of its own, fewer the further back; none where a tower of the skyline stands */
     const BACK = {
-        village: { deep: 150, homes: 9, blocks: 0, tall: 0, trees: 30 },
-        edge: { deep: 130, homes: 7, blocks: 0, tall: 0, trees: 22 },
-        suburb: { deep: 200, homes: 14, blocks: r >= 2 ? 4 : 0, tall: 0, trees: 26 },
-        inner: { deep: 320, homes: r < 2 ? 14 : 4, blocks: r < 2 ? 5 : 12, tall: r >= 3 ? 3 : 0, trees: 14 },
-        centre: { deep: 320, homes: r < 1 ? 10 : 0, blocks: 12, tall: r >= 2 ? 3 : 0, trees: 10 },
+        // (deep: a town is seen a long way in — the user, 2026-12-22: "it wants depth")
+        village: { deep: 280, homes: 14, blocks: 0, tall: 0, trees: 40 },
+        edge: { deep: 330, homes: 16, blocks: 0, tall: 0, trees: 34 },
+        suburb: { deep: 440, homes: 28, blocks: r >= 2 ? 6 : 1, tall: 0, trees: 40 },
+        inner: { deep: 520, homes: r < 2 ? 22 : 6, blocks: r < 2 ? 8 : 18, tall: r >= 3 ? 4 : 0, trees: 22 },
+        centre: { deep: 560, homes: r < 1 ? 14 : 0, blocks: 18, tall: r >= 2 ? 5 : 0, trees: 16 },
       }[layer],
       z0 = zs - ROAD + 6,
       towers = items.filter(it => it.front >= z0 - 1),
@@ -390,10 +397,10 @@ const CITY = (() => {
     for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++)
       thing('town-far', lane, o.style + '-a', SEG / 2, z0 + cz * 26 - 7);
     if (X0) thing('town-far', lane, o.style + '-a', CROSS / 2, z0 + BACK.deep / 2 - 8, Math.PI / 2, BACK.deep / 100);
-    far('tall', BACK.tall);
-    far('block', BACK.blocks);
-    far('house', Math.ceil(BACK.homes * 0.6));
-    far('house-b', Math.floor(BACK.homes * 0.4));
+    far('tall', Math.round(BACK.tall * fade));
+    far('block', Math.round(BACK.blocks * fade));
+    far('house', Math.ceil(BACK.homes * 0.6 * (0.25 + 0.75 * fade)));
+    far('house-b', Math.floor(BACK.homes * 0.4 * (0.25 + 0.75 * fade)));
     const stood = dress.filter(
       d => (d.name === 'town-far' && d.variant !== 'lane' && d.variant !== 'track') || d.name.startsWith('works-')
     );
@@ -417,6 +424,8 @@ const CITY = (() => {
         continue;
       tree(any(), x, z);
     }
+    // (paved as far as the rows go, where the town is whole; the far houses stand in the land's own fields)
+    out.paved = fade > 0.8 && layer !== 'edge' && layer !== 'village' ? z0 + 6 : 0;
     out.depth = Math.max(out.depth, z0 + BACK.deep + 10);
     return out;
   }
@@ -516,6 +525,8 @@ const CITY = (() => {
         m.setMatrixAt(k, M.compose(V.set(x, 0, -z), Q.setFromAxisAngle(UP, ry), SC.set(s * sx, s, s)));
       }
       m.instanceMatrix.needsUpdate = true;
+      // (its `clean`: a tree's 2 sets it swaying)
+      m.userData.kitA.z = d.clean ?? 1;
       // (culled as one: a stretch that is out of the camera's sight, or of the sun's shadow box, is not drawn)
       m.computeBoundingSphere();
       // (a mesh of cars that move: they drive hundreds of metres from where they were set — its sphere is the whole
@@ -538,13 +549,22 @@ const CITY = (() => {
     if (plans.length) {
       const K = KIT.open(hash(o.seed >>> 0, i0, i1));
       for (const p of plans)
-        K.ink(p.ground).quadO(
-          [p.i * SEG, 0.04, -16],
-          [(p.i + 1) * SEG, 0.04, -16],
-          [(p.i + 1) * SEG, 0.04, -p.depth - 10],
-          [p.i * SEG, 0.04, -p.depth - 10],
-          [0, 1, 0]
-        );
+        if (p.paved || o.season === 'winter')
+          K.ink(p.ground).quadO(
+            [p.i * SEG, 0.04, -16],
+            [(p.i + 1) * SEG, 0.04, -16],
+            [(p.i + 1) * SEG, 0.04, -(p.paved || p.depth)],
+            [p.i * SEG, 0.04, -(p.paved || p.depth)],
+            [0, 1, 0]
+          );
+        else
+          K.ink(0x7a8450).quadO(
+            [p.i * SEG, 0.02, -16],
+            [p.i * SEG + 1, 0.02, -16],
+            [p.i * SEG + 1, 0.02, -17],
+            [p.i * SEG, 0.02, -17],
+            [0, 1, 0]
+          );
       const gm = KIT.mesh(KIT.close(), {}, 0);
       gm.castShadow = false;
       gm.userData.kitA.z = 1;

@@ -47,6 +47,8 @@ const SHOTS = [
   { name: 'line-arrive', query: 'hour=17&ts=240', to: ['Saint Petersburg', 'RU'], run: 1, arrive: 6 },
   { name: 'line-arrive-town', query: 'hour=11&ts=60', to: ['Tver', 'RU'], run: 1, arrive: 6 },
   { name: 'line-night', query: 'hour=22.5&ts=5', to: ['Saint Petersburg', 'RU'], run: 90 },
+  { name: 'line-town', query: 'hour=15&ts=1&from=Tver,RU', to: ['Saint Petersburg', 'RU'], run: 75 },
+  { name: 'line-town-edge', query: 'hour=15&ts=1&from=Tver,RU', to: ['Saint Petersburg', 'RU'], run: 150 },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
 ];
 for (const s of SHOTS)

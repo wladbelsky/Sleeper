@@ -150,7 +150,7 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   expect(f.train[0]).toBe('ind-diesel');
   await click('#depot button[data-act="close"]');
   expect((await state()).hidden).toBe(true);
-  // a click on a vehicle in the scene: the camera goes to it; a click beside the train: back
+  // a click on a vehicle in the scene: the camera goes to it
   const at = await wp.eval(() => {
     __t.sim(6);
     const v = TRAIN.vehicles()[1],
@@ -160,7 +160,10 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   expect(at.low).toBeLessThan(0.5);
   await page.mouse.click(at.x, at.y);
   expect(await wp.eval(() => CAM.focused)).toBe(1);
+  // (a click beside the train changes nothing; on the vehicle again: back)
   await page.mouse.click(at.x, at.y - 200);
+  expect(await wp.eval(() => CAM.focused)).toBe(1);
+  await page.mouse.click(at.x, at.y);
   expect(await wp.eval(() => CAM.focused)).toBe(null);
   // kept: the page loaded again starts with the same train
   await wp.boot({});

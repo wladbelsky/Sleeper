@@ -83,6 +83,7 @@ const LINE = (() => {
       d = Math.max(650, Math.min(4500, t.max[1] * 7)) + Math.max(0, t.max[2]);
     u.mesh.position.set(0, LAND.height(p.x, -d), -d);
     u.mesh.frustumCulled = false;
+    LENS.sharp(u.mesh);
     p.group.add(u.mesh);
     p.mark = u;
     if (typeof SKY.fresh === 'function') SKY.fresh();

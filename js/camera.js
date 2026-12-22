@@ -12,7 +12,8 @@ const CAM = (() => {
   const FOV = 22;
   const POSE = {
     // y: the height the camera looks at; above the train, so the train sits low in the frame under the land and sky
-    cruise: { pitch: 4.8, dist: 150, y: 12 },
+    // (a little lower and nearer than at first — the user, 2026-12-22: a town's far edge is seen the less)
+    cruise: { pitch: 4.0, dist: 132, y: 10.5 },
     high: { pitch: 10, dist: 190, y: 9 },
   };
   const SPRING = 0.9; // s: the time the rise takes, about
