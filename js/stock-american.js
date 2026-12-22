@@ -63,7 +63,7 @@ const AMER = { G: 1.435, CPL: 0.45 };
   };
 
   /* ---------- the road diesel: six axles, a wide cab behind a short nose, a long hood that flares over the
-     radiators at its rear; the cab's roof a low gable; made to run two or three together, one turned round ---------- */
+     radiators at its rear; the cab's front a shallow V; made to run two or three together, one turned round ---------- */
   STOCK.def('am-road', {
     theme: 'american',
     kind: 'loco',
@@ -84,13 +84,39 @@ const AMER = { G: 1.435, CPL: 0.45 };
         XH = 10.0,
         ink = hoodInk(K),
         hood = K.section({ hw: HW, y0: D, y1: 4.3, y2: 4.55, ys: [2.55, 2.8], n: 3, pow: 2.8 }),
-        // (the cab's roof: two flat slopes up to a ridge)
-        cab = K.section({ hw: CW, y0: D, y1: 4.2, y2: 4.74, ys: [2.55, 2.8], n: 2, pow: 1 }),
+        cab = K.section({ hw: CW, y0: D, y1: 4.3, y2: 4.68, ys: [2.55, 2.8], n: 4, pow: 2.2 }),
         nose = K.section({ hw: 1.12, y0: D, y1: 2.98, y2: 3.18, ys: [2.55, 2.8], n: 3, pow: 2.6 });
       // the frame: a deck from end to end, the hood, the cab and the nose standing on it
       K.ink('frame').slab(-XD, XD, 1.3, D, -hw, hw);
       PARTS.hood(K, hood, -XH, XC0, ink);
-      PARTS.hood(K, cab, XC0, XC1, ink);
+      /* the cab: a roof that is only just round, and a front that is a shallow V — each windscreen stands at a small
+         angle to the track; the headlights and the number boards in a box at its top */
+      const V = 0.3,
+        back = cab.map(([y, z]) => [XC0, y, z]),
+        vee = cab.map(([y, z]) => [XC1 + V * (1 - Math.abs(z) / CW), y, z]),
+        NC = cab.length;
+      K.loft([{ pts: back }, { pts: vee }], { crease: 30, cell: (i, j) => (ink(cab.zone(j), false), true) });
+      K.capSym(back, [-1, 0, 0], [0, 1], { cell: k => (ink(k < cab.sides ? cab.zone(k) : 'roof', true), true) });
+      for (let k = 0; k + 1 <= NC - 2 - k; k++) {
+        const l0 = vee[k],
+          r0 = vee[NC - 1 - k],
+          l1 = vee[k + 1],
+          r1 = vee[NC - 2 - k],
+          c0 = [XC1 + V, l0[1], 0],
+          c1 = [XC1 + V, l1[1], 0];
+        if (k < cab.sides) ink(cab.zone(k), true);
+        else K.ink('body*0.95');
+        K.quadO(l0, c0, c1, l1, [1, 0, -1]).quadO(c0, r0, r1, c1, [1, 0, 1]);
+      }
+      for (const zs of [-1, 1])
+        K.at(K.frame(XC1 + V / 2, 0, (zs * CW) / 2, Math.atan2(CW, zs * V)), () =>
+          K.pane(-0.58, 3.34, 0.58, 4.06, { mode: GLASS.cab, r: 0.07, frame: 0x1c1d1f, fw: 0.03 })
+        );
+      K.ink('body*0.95').slab(XC1 + V - 0.2, XC1 + V + 0.1, 4.14, 4.44, -0.64, 0.64);
+      K.end(1, XC1 + V + 0.1, () => {
+        AMER.twin(K, 0, 4.29, LAMP.fw, 0.075);
+        for (const z of [-1, 1]) AMER.board(K, z * 0.42 - 0.16, 4.22, z * 0.42 + 0.16, 4.36);
+      });
       PARTS.hood(K, nose, XC1, XN, ink);
       // the radiators: the hood's top spread out over the walkways, air drawn in under the wings and at their sides
       K.ink('body').prism(
@@ -136,19 +162,12 @@ const AMER = { G: 1.435, CPL: 0.45 };
       K.ink(0x0c0c0c, KIND.dark).slab(0.3, 0.8, 4.76, 4.77, -0.18, 0.18);
       K.ink('roof*0.9');
       for (const x of [-5.4, -3.2, -1.2]) K.slab(x - 0.8, x + 0.8, 4.48, 4.6, -0.5, 0.5);
-      K.ink('roof*0.85').slab(6.5, 7.5, 4.5, 4.84, -0.5, 0.5, { t: [0.08, 0.08] });
+      K.ink('roof*0.85').slab(6.5, 7.5, 4.58, 4.84, -0.5, 0.5, { t: [0.08, 0.08] });
       K.ink(0xc9cccd, KIND.metal);
       for (const z of [-0.26, 0, 0.26]) K.cyl([7.72, 4.86, z], [8.07, 4.9, z], 0.03, 0.07, 6, true);
-      K.slab(7.8, 7.88, 4.58, 4.88, -0.32, 0.32);
-      K.ink(0xe6e6e0).cyl([6.4, 4.42, -0.8], [6.4, 4.6, -0.8], 0.14, 0.06, 8, true);
-      /* the cab's front over the nose: two panes, the headlights between the number boards; its back: a window and
-         a door each side of the hood */
-      K.end(1, XC1, () => {
-        for (const z of [-1, 1])
-          K.pane(z * 0.74 - 0.6, 3.34, z * 0.74 + 0.6, 4.08, { mode: GLASS.cab, r: 0.07, frame: 0x1c1d1f, fw: 0.03 });
-        AMER.twin(K, 0, 4.4, LAMP.fw);
-        for (const z of [-1, 1]) AMER.board(K, z * 0.64 - 0.28, 4.2, z * 0.64 + 0.28, 4.36);
-      });
+      K.slab(7.8, 7.88, 4.62, 4.88, -0.32, 0.32);
+      K.ink(0xe6e6e0).cyl([6.4, 4.58, -0.8], [6.4, 4.76, -0.8], 0.14, 0.06, 8, true);
+      // the cab's back: a window and a door each side of the hood
       K.at(K.frame(XC0, 0, 0, -Math.PI / 2), () => {
         for (const z of [-1, 1]) {
           K.ink('body*0.93').rect(z * 1.2 - 0.26, D + 0.02, z * 1.2 + 0.26, 4.1, 0.012);

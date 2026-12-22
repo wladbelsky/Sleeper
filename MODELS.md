@@ -218,7 +218,7 @@ camera's distance, not copied blind.
      curve; the faces of the electric, the diesel and the driving trailer turn in over almost the whole half-width,
      lean back and curve on into the roof, tuck under at the chin (`PARTS.body` `nk` / `bulge` / `chin`, lamps set on
      the curve: `EUR.cornerLamps`).
-   - **North American** ✅ — `js/stock-american*.js`: the six-axle road diesel (wide cab under a low gable roof, long hood flared
+   - **North American** ✅ — `js/stock-american*.js`: the six-axle road diesel (wide cab with a shallow-V front, long hood flared
      over the radiators), the streamlined passenger diesel (a short round nose lofted ring by ring, a low windscreen), the end-cab switcher; the
      two-deck coach, sleeper, dining car and sightseeing lounge (glazed roof shoulders), the single-deck baggage car;
      the boxcar, the covered hopper, the coal gondola, the tank car, the double-stack well car (40 / 53 ft containers,
