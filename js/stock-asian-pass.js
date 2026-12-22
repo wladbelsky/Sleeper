@@ -178,16 +178,17 @@
         NR = ring.length - 1 - 2 * NS,
         ink = hsInk(K),
         doors = [],
-        /* the nose, ring by ring (u: 0 where it leaves the body … 1 its tip): the roof falls to the nose's own line
-           down a steep windscreen, and that line comes on down to the tip in one long curve; the width holds and then
-           closes round; the underside drops to an apron once it is past the bogie, which stands well forward */
-        low = u => Y.f - 0.5 * smoothstep(0.64, 0.76, u) + 0.06 * u * u * u,
-        line = u => 1.3 + 1.42 * Math.pow(Math.cos((clamp((u - 0.2) / 0.8, 0, 1) * Math.PI) / 2), 1.1),
-        top = u => line(u) + (Y.top - line(u)) * (1 - smoothstep(0.12, 0.3, u)),
+        /* the nose, ring by ring (u: 0 where it leaves the body … 1 its tip): its top comes down in one long curve
+           and its width holds and then closes round; everything from the sole up follows `base`, a line that sinks
+           gently to the tip, so the band runs out along the nose without a kink; only the skirt's lower edge steps —
+           level over the bogie, which stands well forward, then down to an apron ahead of it */
+        top = u => 1.3 + (Y.top - 1.3) * Math.pow(Math.cos((u * Math.PI) / 2), 1.3),
+        base = u => Y.f - 0.42 * smoothstep(0.1, 0.95, u),
+        up = (u, y) => base(u) + ((y - Y.f) / (Y.top - Y.f)) * (top(u) - base(u)),
+        low = u => lerp(Math.min(Y.f, up(u, Y.sole) - 0.06), 0.5 + 0.06 * u * u * u, smoothstep(0.64, 0.72, u)),
         wide = u => Math.pow(Math.cos((u * Math.PI) / 2), 0.5),
-        at = u =>
-          ring.map(([y, z]) => [X0 + LN * u, low(u) + ((y - Y.f) / (Y.top - Y.f)) * (top(u) - low(u)), z * wide(u)]),
-        US = [0, 0.05, 0.12, 0.21, 0.3, 0.42, 0.54, 0.66, 0.76, 0.83, 0.875, 0.905, 0.95, 0.985],
+        at = u => ring.map(([y, z]) => [X0 + LN * u, y <= Y.f ? low(u) : up(u, y), z * wide(u)]),
+        US = [0, 0.1, 0.22, 0.34, 0.46, 0.56, 0.64, 0.72, 0.83, 0.875, 0.905, 0.95, 0.985],
         st = [{ pts: ring.map(([y, z]) => [-XR, y, z]) }, ...US.map(u => ({ pts: at(u) }))];
       K.loft(st, {
         crease: 36,
@@ -198,8 +199,8 @@
           // side of the second, the lamps the side by the tip: white, and red ahead of it)
           if ((i === 3 || i === 4) && e >= 1) K.glass(GLASS.cab, Y.cant);
           else if (i === 2 && z === 3) K.glass(GLASS.cab, Y.b1);
-          else if (i === 10 && z === 3) K.lampInk(0xfff1cf, LAMP.fw, 1.3);
-          else if (i === 11 && z === 3) K.lampInk(0xff2a1a, LAMP.fr, 1);
+          else if (i === 9 && z === 3) K.lampInk(0xfff1cf, LAMP.fw, 1.3);
+          else if (i === 10 && z === 3) K.lampInk(0xff2a1a, LAMP.fr, 1);
           else ink(z);
         },
       });
@@ -208,9 +209,9 @@
       // the windscreen's centre post
       K.ink('body').tube(
         [
-          [X0 + LN * 0.12, top(0.12) + 0.005, 0],
-          [X0 + LN * 0.21, top(0.21) + 0.005, 0],
-          [X0 + LN * 0.3, top(0.3) + 0.005, 0],
+          [X0 + LN * 0.22, top(0.22) + 0.005, 0],
+          [X0 + LN * 0.34, top(0.34) + 0.005, 0],
+          [X0 + LN * 0.46, top(0.46) + 0.005, 0],
         ],
         0.035,
         4
