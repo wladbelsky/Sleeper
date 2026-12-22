@@ -232,6 +232,10 @@ Reply to the user in Russian; code, docs and commits stay English.
     train's headlights (spot lights that reach along the track) and the signals' glow. On the WebGL 2 fallback a
     small fixed set (the headlights and the nearest few). The kit's lamps stay emissive faces; a def's `lamps(st)`
     is where a thing will say where its lights are.
+  - **The sun must not jump at a time zone** (the user, 2026-12-22, watching an old build: the sun moved at once
+    when the train crossed into the next zone). Whatever changes the hour the sky is drawn for (a zone crossed, the
+    clock's mode changed) is eased over about 60 s — nothing detailed, one smooth blend of the hour. To do with
+    the sky's other work (stage 7 at the latest).
   - **The land gives way to a station** (the user, 2026-12: trees stood in a station in a review sheet): where a
     station, its further tracks and its building stand, the wallpaper's land has no trees, poles or anything else
     of its own, and is level (stage 4 places stations: clear the footprint — a city's station reaches 40 m behind
