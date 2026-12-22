@@ -72,8 +72,8 @@ Every theme has its gauge (car widths follow it), 2–4 locomotives, a passenger
 | Theme | Gauge | Width / height envelope | Feel |
 |---|---|---|---|
 | Soviet / 1520 | 1520 | 3.4 × 5.3 m | heavy, long, green / red / grey, roof vents, ribbed sides |
-| European | 1435 | 2.9 × 4.3 m | short, clean, white / blue / red bands, pantographs everywhere |
-| North American | 1435 | 3.2 × 6.1 m (double stack) | very long freights, big hoods, yellow / grey / black |
+| European | 1435 | 2.9 × 4.3 m | short, clean, **round** (roofs, fronts), white / blue / red bands, pantographs everywhere |
+| North American | 1435 | 3.3 × 6.2 m (double stack) | very long freights, big hoods, yellow / grey / black |
 | East Asian | 1435 (China, high-speed) / 1067 (Japan) | 3.4 × 4.5 m / 2.95 × 4.1 m | sleek, white with a colour band, precise |
 | Indian | 1676 | 3.25 × 4.5 m | bright (blue / red / maroon / cream), barred windows, people at the doors |
 
@@ -214,7 +214,17 @@ camera's distance, not copied blind.
      hopper, the tank wagon, the container wagon (containers, tank containers, swap bodies), the coil wagon under its
      sliding hood, the timber wagon, the open two-deck car carrier. New in `PARTS`: buffers and the screw coupling,
      the Y25 bogie, the coach bogie, a single axle, the single-arm pantograph, `body` / `hood` / `handrail`.
-   - **North American**, **East Asian**, **Indian** — next (knuckle couplers, their bogies, the high-speed nose).
+     Round is the theme's feature (the user, 2026-12-22): roofs start right over the windows and come over in one
+     curve; the faces of the electric, the diesel and the driving trailer turn in over almost the whole half-width,
+     lean back and curve on into the roof, tuck under at the chin (`PARTS.body` `nk` / `bulge` / `chin`, lamps set on
+     the curve: `EUR.cornerLamps`).
+   - **North American** ✅ — `js/stock-american*.js`: the six-axle road diesel (wide cab, a wedge nose, long hood flared over
+     the radiators), the streamlined passenger diesel (a short round nose lofted ring by ring, a low windscreen), the end-cab switcher; the
+     two-deck coach, sleeper, dining car and sightseeing lounge (glazed roof shoulders), the single-deck baggage car;
+     the boxcar, the covered hopper, the coal gondola, the tank car, the double-stack well car (40 / 53 ft containers,
+     high cubes), the enclosed car rack, the centre-beam lumber car, the log car, the caboose. New in `PARTS`: the
+     knuckle coupler, `headlight`; `CARGO.loader`, containers of any height and width. Envelope 3.3 × 6.2 m.
+   - **East Asian**, **Indian** — next (the high-speed nose, their bogies).
 4. **Railway infrastructure** (§4).
 5. **Stations and railway places** (§5).
 6. **The land kit** (§6).

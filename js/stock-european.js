@@ -1,6 +1,7 @@
 'use strict';
-/* Rolling stock of the European / 1435 mm theme: short, clean, bands of colour along smooth sides, buffers and a screw
-   coupling at every end, single-arm pantographs. Original designs after the families that run there — no class, works
+/* Rolling stock of the European / 1435 mm theme: short, clean and **round** — a roof that starts right over the
+   windows and comes over in one curve, fronts that turn in over a wide radius; bands of colour along smooth sides,
+   buffers and a screw coupling at every end, single-arm pantographs. Original designs after the families that run there — no class, works
    or operator is copied. Gauge 1435 mm, envelope 3.15 × 4.7 m. This file: what the theme shares, and its locomotives. */
 const EUR = { G: 1.435, BUF: 0.62 };
 (() => {
@@ -20,6 +21,28 @@ const EUR = { G: 1.435, BUF: 0.62 };
       K.lamp(s * (z - 0.22), y, 0.065, 0xff2a1a, red, 1, 0.014);
     }
     if (top) K.lamp(0, top, 0.08, 0xfff1cf, white, 0.9, 0.014);
+  };
+  /* the lamps of a rounded front: white and red low at each corner, each on a facet of the nose that PARTS.body
+     turned (N: { XF, R, hw, nk }; kw, kr: which facets, counted from the side) */
+  EUR.cornerLamps = (K, s, N, white, red, y, kw, kr) => {
+    const d = Math.PI / 2 / N.nk,
+      rr = N.R * Math.cos(d / 2);
+    for (const zs of [-1, 1])
+      for (const [k, r, col, ch, gain] of [
+        [kw, 0.085, 0xfff1cf, white, 0.9],
+        [kr, 0.065, 0xff2a1a, red, 1],
+      ]) {
+        const th = (k + 0.5) * d;
+        K.at(
+          K.frame(
+            s * (N.XF + rr * Math.sin(th)),
+            y,
+            zs * (N.hw - N.R + rr * Math.cos(th)),
+            Math.atan2(s * Math.sin(th), zs * Math.cos(th))
+          ),
+          () => K.lamp(0, 0, r, col, ch, gain, 0.014)
+        );
+      }
   };
   /* a cab's door and side window on a side wall (the door behind the window; x0 the door's rear edge) */
   EUR.cabSide = (K, x0, yd, y0, y1) => {
@@ -59,7 +82,7 @@ const EUR = { G: 1.435, BUF: 0.62 };
     else K.ink('body');
   };
 
-  /* ---------- the universal electric: four axles, a sloping cab at each end, two pantographs ---------- */
+  /* ---------- the universal electric: four axles, a round sloping cab at each end, two pantographs ---------- */
   STOCK.def('eur-electric', {
     theme: 'european',
     kind: 'loco',
@@ -69,29 +92,27 @@ const EUR = { G: 1.435, BUF: 0.62 };
     liveries: LOCO,
     build(K) {
       const hw = 1.5,
-        XF = 8.25,
-        Y = { f: 1.15, sole: 1.45, b0: 2.0, b1: 2.15, w1: 3.3, cant: 3.72, top: 4.02 },
-        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 4, pow: 2.6 }),
+        Y = { f: 1.15, sole: 1.45, b0: 2.0, b1: 2.15, w1: 3.2, cant: 3.36, top: 4.06 },
+        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 6, pow: 2 }),
+        // (a round face: the front turns in over almost the whole half-width, leans back and curves on into the roof)
+        NOSE = { ring, hw, XF: 7.35, R: 1.25, nk: 8, wy: Y.b1, rake: 16, bulge: 0.5, chin: 0.2, chinY: Y.sole },
         XN = PARTS.body(K, {
-          ring,
-          hw,
-          XF,
-          R: 0.35,
-          wy: Y.b1,
-          rake: 20,
+          ...NOSE,
           screen: 3,
           both: true,
           wrap: 4,
-          cols: [0, 0.07, 0.93, 1],
+          cols: [0, 0.06, 0.94, 1],
           paint: paint(K),
         }),
         XB = XN + 0.1;
       for (const s of [-1, 1]) {
         const white = s > 0 ? LAMP.fw : LAMP.rw,
           red = s > 0 ? LAMP.fr : LAMP.rr;
-        K.end(s, XN, () => EUR.lamps(K, white, red, 1.72, 0));
+        EUR.cornerLamps(K, s, NOSE, white, red, 1.72, 4, 6);
         // the third lamp over the windscreen, where the front leans back
-        K.at(K.frame(s * (XN - 0.5), 3.52, 0, (s * Math.PI) / 2), () => K.lamp(0, 0, 0.08, 0xfff1cf, white, 0.9, 0.03));
+        K.at(K.frame(s * (XN + 0.01 - PARTS.lean(NOSE)(3.44)), 3.44, 0, (s * Math.PI) / 2), () =>
+          K.lamp(0, 0, 0.08, 0xfff1cf, white, 0.9, 0.03)
+        );
         EUR.end(K, s, XB);
         // a small plough under the beam
         K.at(K.frame(0, 0, 0, s > 0 ? 0 : Math.PI), () =>
@@ -111,36 +132,35 @@ const EUR = { G: 1.435, BUF: 0.62 };
         K.side(s, hw, () => {
           // grilles under the eaves, the number, a cab's door and window at each end
           K.ribs('body*0.72', 0.06, RIB.y, 1);
-          for (const x of [-4.7, -1.55, 1.55, 4.7]) K.rect(x - 1.1, 3.06, x + 1.1, 3.56, 0.012);
-          K.ink('band').greek(-0.9, 2.5, 1.8, 0.34, 2, 0.012);
-          EUR.cabSide(K, 6.45, Y.sole + 0.02, 2.36, 3.2);
+          for (const x of [-4.55, -1.5, 1.5, 4.55]) K.rect(x - 1.0, 2.86, x + 1.0, 3.3, 0.012);
+          K.ink('band').greek(-0.9, 2.4, 1.8, 0.34, 2, 0.012);
+          EUR.cabSide(K, 5.7, Y.sole + 0.02, 2.36, 3.14);
         });
       // (the rear cab's door and window: the same, turned round — on each side)
       K.at(K.frame(0, 0, 0, Math.PI), () => {
-        for (const s of [-1, 1]) K.side(s, hw, () => EUR.cabSide(K, 6.45, Y.sole + 0.02, 2.36, 3.2));
+        for (const s of [-1, 1]) K.side(s, hw, () => EUR.cabSide(K, 5.7, Y.sole + 0.02, 2.36, 3.14));
       });
       /* the roof: a pantograph toward each end, the knees to the middle; three hoods, the breaker on its insulator,
          a cooler over each cab */
-      const pA = PARTS.pantoArm(K, -5.5, Y.top - 0.02, -1),
-        pB = PARTS.pantoArm(K, 5.5, Y.top - 0.02, 1);
+      const pA = PARTS.pantoArm(K, -5.2, Y.top - 0.04, -1),
+        pB = PARTS.pantoArm(K, 5.2, Y.top - 0.04, 1);
       K.ribs('roof*0.88', 0.09, RIB.x, 1);
       for (const x of [-2.5, 0, 2.5])
-        K.slab(x - 1.1, x + 1.1, Y.top - 0.1, Y.top + 0.24, -0.8, 0.8, { t: [0.05, 0.1] });
+        K.slab(x - 1.1, x + 1.1, Y.top - 0.2, Y.top + 0.22, -0.8, 0.8, { t: [0.05, 0.14] });
       K.ribs(0xb9b4a6, 0.06, RIB.y, 1);
-      for (const x of [-3.95, 3.95]) K.cyl([x, Y.top - 0.02, 0.4], [x, Y.top + 0.3, 0.4], 0.07, 0.05, 7, true);
+      for (const x of [-3.95, 3.95]) K.cyl([x, Y.top - 0.05, 0.4], [x, Y.top + 0.3, 0.4], 0.07, 0.05, 7, true);
       K.ink(0x9a6a48, KIND.metal).tube(
         [
-          [-5.1, Y.top + 0.3, 0.4],
+          [-4.8, Y.top + 0.3, 0.4],
           [-3.95, Y.top + 0.32, 0.4],
           [3.95, Y.top + 0.32, 0.4],
-          [5.1, Y.top + 0.3, 0.4],
+          [4.8, Y.top + 0.3, 0.4],
         ],
         0.022,
         4
       );
       K.ink('roof*0.8');
-      for (const x of [-7.3, 7.3])
-        K.slab(x - 0.55, x + 0.55, Y.top - 0.12, Y.top + 0.1, -0.7, 0.7, { t: [0.06, 0.08] });
+      for (const x of [-6.5, 6.5]) K.slab(x - 0.5, x + 0.5, Y.top - 0.2, Y.top + 0.08, -0.66, 0.66, { t: [0.06, 0.1] });
       // the transformer between the bogies
       K.ink('frame').slab(-2.3, 2.3, 0.32, Y.f, -1.2, 1.2);
       K.ribs(0x33363a, 0.16, RIB.x, 1);
@@ -159,7 +179,7 @@ const EUR = { G: 1.435, BUF: 0.62 };
     },
   });
 
-  /* ---------- the freight diesel: a long narrow box on two three-axle bogies, a flat-fronted cab at each end ---------- */
+  /* ---------- the freight diesel: a long narrow body on two three-axle bogies, a round cab at each end ---------- */
   STOCK.def('eur-diesel', {
     theme: 'european',
     kind: 'loco',
@@ -169,31 +189,29 @@ const EUR = { G: 1.435, BUF: 0.62 };
     liveries: LOCO,
     build(K) {
       const hw = 1.38,
-        XF = 9.85,
-        Y = { f: 1.25, sole: 1.5, b0: 2.2, b1: 2.34, w1: 3.14, cant: 3.62, top: 3.92 },
-        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 4, pow: 2.8 }),
+        Y = { f: 1.25, sole: 1.5, b0: 2.2, b1: 2.34, w1: 3.14, cant: 3.4, top: 3.96 },
+        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 6, pow: 2 }),
+        NOSE = { ring, hw, XF: 9.07, R: 1.0, nk: 7, wy: Y.b1, rake: 8, bulge: 0.36, chin: 0.16, chinY: Y.sole },
         XN = PARTS.body(K, {
-          ring,
-          hw,
-          XF,
-          R: 0.22,
-          wy: Y.b1,
-          rake: 7,
+          ...NOSE,
           screen: 3,
           both: true,
-          wrap: 9,
+          wrap: 4,
+          cols: [0, 0.04, 0.46, 0.54, 0.96, 1],
           paint: paint(K, true),
         }),
         XB = XN + 0.12;
       for (const s of [-1, 1]) {
         const white = s > 0 ? LAMP.fw : LAMP.rw,
           red = s > 0 ? LAMP.fr : LAMP.rr;
+        EUR.cornerLamps(K, s, NOSE, white, red, 1.75, 4, 6);
         K.end(s, XN, () => {
-          EUR.lamps(K, white, red, 1.75, 0, 0.95);
           K.ink('band').rect(-0.32, 1.66, 0.32, 1.84, 0.014);
           K.ink(0x2a2a2a).greek(-0.26, 1.7, 0.52, 0.1, 1, 0.022);
         });
-        K.at(K.frame(s * (XN - 0.16), 3.42, 0, (s * Math.PI) / 2), () => K.lamp(0, 0, 0.1, 0xfff1cf, white, 1.2, 0.03));
+        K.at(K.frame(s * (XN + 0.01 - PARTS.lean(NOSE)(3.36)), 3.36, 0, (s * Math.PI) / 2), () =>
+          K.lamp(0, 0, 0.1, 0xfff1cf, white, 1.2, 0.03)
+        );
         EUR.end(K, s, XB);
         K.at(K.frame(0, 0, 0, s > 0 ? 0 : Math.PI), () => {
           K.ink('frame').plate(
@@ -207,7 +225,7 @@ const EUR = { G: 1.435, BUF: 0.62 };
             1.25
           );
           // the cab's door and window, on each side
-          for (const z of [-1, 1]) K.side(z, hw, () => EUR.cabSide(K, 8.05, Y.sole + 0.02, 2.44, 3.08));
+          for (const z of [-1, 1]) K.side(z, hw, () => EUR.cabSide(K, 7.45, Y.sole + 0.02, 2.44, 3.08));
         });
       }
       for (const s of [-1, 1])
@@ -215,20 +233,20 @@ const EUR = { G: 1.435, BUF: 0.62 };
           // the engine room's doors; the radiators' grilles at the rear; a row of small grilles along the top
           K.ink('body*0.95');
           for (const x of [-1.6, 0.4, 2.4, 4.4, 6.2]) K.rect(x - 0.42, Y.b1 + 0.04, x + 0.42, 3.1, 0.012);
-          K.ribs(0x1d1f21, 0.1, RIB.y, 1).rect(-7.3, 2.42, -2.9, 3.52, 0.012);
+          K.ribs(0x1d1f21, 0.1, RIB.y, 1).rect(-7.3, 2.42, -2.9, 3.3, 0.012);
           K.ink('body*0.85');
-          for (const x of [-7.34, -5.86, -4.38, -2.9]) K.slab(x - 0.035, x + 0.035, 2.38, 3.56, 0.012, 0.045);
+          for (const x of [-7.34, -5.86, -4.38, -2.9]) K.slab(x - 0.035, x + 0.035, 2.38, 3.34, 0.012, 0.045);
           K.ink('band').greek(2.2, 1.72, 1.7, 0.3, 2, 0.012);
         });
       /* the roof: two fans over the radiators, the silencer, hatches */
       for (const x of [-6.2, -4.1]) {
         K.ink(0x1a1b1c, KIND.dark).cyl([x, Y.top - 0.02, 0], [x, Y.top + 0.04, 0], 0.74, 0.74, 14, true);
-        K.ink('roof*0.8').cyl([x, Y.top - 0.04, 0], [x, Y.top + 0.09, 0], 0.82, 0.8, 14, false);
+        K.ink('roof*0.8').cyl([x, Y.top - 0.22, 0], [x, Y.top + 0.09, 0], 0.82, 0.8, 14, false);
       }
-      K.ink(0x3a3c3e).slab(-0.9, 1.9, Y.top - 0.08, Y.top + 0.3, -0.5, 0.5, { t: [0.12, 0.1] });
+      K.ink(0x3a3c3e).slab(-0.9, 1.9, Y.top - 0.1, Y.top + 0.3, -0.5, 0.5, { t: [0.12, 0.1] });
       K.ink(0x0c0c0c, KIND.dark).slab(1.2, 1.6, Y.top + 0.3, Y.top + 0.31, -0.2, 0.2);
       K.ink('roof*0.9');
-      for (const x of [3.6, 5.6]) K.slab(x - 0.7, x + 0.7, Y.top - 0.04, Y.top + 0.06, -0.55, 0.55);
+      for (const x of [3.6, 5.6]) K.slab(x - 0.7, x + 0.7, Y.top - 0.08, Y.top + 0.06, -0.55, 0.55);
       // the fuel tank between the bogies, the battery boxes beside it
       K.ink('frame');
       PARTS.tank(K, -2.9, 2.9, 0.78, 0, 0.56, 12);
@@ -264,9 +282,9 @@ const EUR = { G: 1.435, BUF: 0.62 };
           else if (z === 1) K.ink('band');
           else K.ink(end ? 'body*0.95' : 'body');
         },
-        long = K.section({ hw: HW, y0: D, y1: 2.85, y2: 3.05, ys: [2.2, 2.3], n: 3, pow: 2.6 }),
-        short = K.section({ hw: HW, y0: D, y1: 2.7, y2: 2.88, ys: [2.2, 2.3], n: 3, pow: 2.6 }),
-        cab = K.section({ hw, y0: D, y1: 3.82, y2: 4.08, ys: [2.2, 2.3], n: 4, pow: 2.4 });
+        long = K.section({ hw: HW, y0: D, y1: 2.68, y2: 3.05, ys: [2.2, 2.3], n: 5, pow: 2 }),
+        short = K.section({ hw: HW, y0: D, y1: 2.52, y2: 2.88, ys: [2.2, 2.3], n: 5, pow: 2 }),
+        cab = K.section({ hw, y0: D, y1: 3.6, y2: 4.1, ys: [2.2, 2.3], n: 6, pow: 2 });
       K.ink('frame').slab(-XD, XD, 1.2, D, -hw, hw);
       PARTS.hood(K, long, -0.3, 5.6, ink);
       PARTS.hood(K, short, -5.6, -2.5, ink);
@@ -276,17 +294,17 @@ const EUR = { G: 1.435, BUF: 0.62 };
           // the hoods' doors and grilles
           K.ink('body*0.94');
           for (let k = 0; k < 4; k++)
-            K.rect(0.0 + k * 1.05, 2.34, 0.95 + k * 1.05, 2.78, 0.012).rect(
+            K.rect(0.0 + k * 1.05, 2.34, 0.95 + k * 1.05, 2.64, 0.012).rect(
               0.0 + k * 1.05,
               D + 0.08,
               0.95 + k * 1.05,
               2.16,
               0.012
             );
-          K.ribs(0x1d1f21, 0.08, RIB.y, 1).rect(4.3, 2.34, 5.5, 2.8, 0.012);
+          K.ribs(0x1d1f21, 0.08, RIB.y, 1).rect(4.3, 2.34, 5.5, 2.64, 0.012);
           K.ink('body*0.94');
           for (let k = 0; k < 2; k++) K.rect(-5.4 + k * 1.4, D + 0.08, -4.1 + k * 1.4, 2.16, 0.012);
-          K.ribs(0x1d1f21, 0.08, RIB.y, 1).rect(-5.5, 2.34, -4.5, 2.64, 0.012);
+          K.ribs(0x1d1f21, 0.08, RIB.y, 1).rect(-5.5, 2.34, -4.5, 2.5, 0.012);
         });
         K.at([0, 0, hw], () => {
           // the cab: its door, a window, the number
@@ -318,7 +336,7 @@ const EUR = { G: 1.435, BUF: 0.62 };
       for (const s of [-1, 1]) {
         const white = s > 0 ? LAMP.fw : LAMP.rw,
           red = s > 0 ? LAMP.fr : LAMP.rr,
-          top = s > 0 ? 2.85 : 2.7;
+          top = s > 0 ? 2.78 : 2.62;
         K.end(s, 5.6, () => {
           for (const z of [-1, 1]) {
             K.lamp(z * 0.68, top - 0.25, 0.085, 0xfff1cf, white, 0.9, 0.014);

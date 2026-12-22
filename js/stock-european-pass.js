@@ -1,6 +1,7 @@
 'use strict';
 /* Passenger cars of the European / 1435 mm theme (see js/stock-european.js for the theme): the long-distance coach in
-   its three kinds — 26.4 m, big windows in a belt of their own colour, plug doors at the ends — and the double-deck
+   its three kinds — 26.4 m, big windows in a belt of their own colour under a roof that comes over in one round
+   curve from just above them, plug doors at the ends — and the double-deck
    coach of a push-pull train, with and without a driver's cab. */
 (() => {
   const G = EUR.G;
@@ -62,7 +63,7 @@
   /* ---------- the long-distance coach ---------- */
   const X = 12.58,
     hw = 1.41,
-    Y = { f: 0.98, sole: 1.25, s0: 2.0, s1: 2.12, w1: 3.25, cant: 3.55, top: 4.05 };
+    Y = { f: 0.98, sole: 1.25, s0: 2.0, s1: 2.12, w1: 3.24, cant: 3.3, top: 4.08 };
   /* o: win(s) → [{ x, w, y0, y1, mode }]; ends: which ends have doors ([-1, 1]); accent: [x0, x1] a stretch of the
      belt in the band's colour (a bistro says so); roof(K, ring); under(K) */
   function coach(K, o) {
@@ -72,9 +73,9 @@
         y1: Y.cant,
         y2: Y.top,
         ys: [Y.sole, Y.s0, Y.s1, Y.w1],
-        n: 6,
-        pow: 2.2,
-        tumble: 0.08,
+        n: 7,
+        pow: 2,
+        tumble: 0.1,
         tumbleY: 1.9,
       }),
       ink = zoneInk(K),
@@ -117,7 +118,7 @@
   }
   /* a low housing on the roof (air conditioning) */
   function cooler(K, x, l = 1.3) {
-    K.ribs('roof*0.84', 0.09, RIB.x, 1).slab(x - l, x + l, Y.top - 0.1, Y.top + 0.14, -0.7, 0.7, { t: [0.1, 0.12] });
+    K.ribs('roof*0.84', 0.09, RIB.x, 1).slab(x - l, x + l, Y.top - 0.2, Y.top + 0.1, -0.66, 0.66, { t: [0.1, 0.14] });
   }
   /* what hangs under the floor between the bogies: long boxes behind a skirt, a tank */
   function under(K, more) {
@@ -189,7 +190,7 @@
           cooler(K, 5.5, 1.8);
           cooler(K, -5.0, 1.0);
           K.ink('roof*0.8');
-          for (const x of [-7.6, -2.6]) K.cyl([x, Y.top - 0.06, 0.3], [x, Y.top + 0.16, 0.3], 0.2, 0.2, 8, true);
+          for (const x of [-7.6, -2.6]) K.cyl([x, Y.top - 0.1, 0.3], [x, Y.top + 0.16, 0.3], 0.2, 0.2, 8, true);
         },
         under: K => under(K, () => K.sym(() => K.ink('frame').slab(-9.0, -7.0, 0.46, Y.f, 0.6, 1.34))),
       }),
@@ -199,28 +200,37 @@
   function double(K, cab) {
     const XD = 12.78,
       hwd = 1.39,
-      D = { f: 1.05, sole: 1.3, s0: 2.2, s1: 2.32, w1: 3.45, cant: 3.92, top: 4.6 },
-      ring = K.section({ hw: hwd, y0: D.f, y1: D.cant, y2: D.top, ys: [D.sole, D.s0, D.s1, D.w1], n: 5, pow: 3 }),
+      D = { f: 1.05, sole: 1.3, s0: 2.2, s1: 2.32, w1: 3.45, cant: 3.8, top: 4.64 },
+      ring = K.section({ hw: hwd, y0: D.f, y1: D.cant, y2: D.top, ys: [D.sole, D.s0, D.s1, D.w1], n: 7, pow: 2 }),
+      NOSE = {
+        ring,
+        hw: hwd,
+        XF: XD - 1.25,
+        R: 1.15,
+        nk: 8,
+        wy: D.s1,
+        rake: 13,
+        bulge: 0.5,
+        chin: 0.16,
+        chinY: D.sole,
+      },
       ink = zoneInk(K),
       plain = z => (z === 'roof' ? K.ink('roof') : ink(z)),
       doors = [];
     if (cab) {
       PARTS.body(K, {
-        ring,
-        hw: hwd,
-        XF: XD - 0.5,
+        ...NOSE,
         XR: XD,
-        R: 0.4,
-        wy: D.s1,
-        rake: 15,
         screen: 3,
         wrap: 4,
-        cols: [0, 0.07, 0.93, 1],
+        cols: [0, 0.06, 0.94, 1],
         paint: (z, where) => (where === 'end' && z !== 'roof' && z !== 0 ? K.ink('body*0.93') : plain(z)),
       });
-      K.end(1, XD - 0.1, () => EUR.lamps(K, LAMP.fw, LAMP.fr, 1.75, 0, 0.98));
-      K.at(K.frame(XD - 0.48, 3.62, 0, Math.PI / 2), () => K.lamp(0, 0, 0.08, 0xfff1cf, LAMP.fw, 0.9, 0.03));
-      for (const s of [-1, 1]) K.side(s, hwd, () => EUR.cabSide(K, 10.55, D.sole + 0.02, 2.44, 3.3));
+      EUR.cornerLamps(K, 1, NOSE, LAMP.fw, LAMP.fr, 1.75, 4, 6);
+      K.at(K.frame(XD - 0.09 - PARTS.lean(NOSE)(3.62), 3.62, 0, Math.PI / 2), () =>
+        K.lamp(0, 0, 0.08, 0xfff1cf, LAMP.fw, 0.9, 0.03)
+      );
+      for (const s of [-1, 1]) K.side(s, hwd, () => EUR.cabSide(K, 9.92, D.sole + 0.02, 2.44, 3.3));
     } else PARTS.hood(K, ring, -XD, XD, (z, end) => (end && z !== 'roof' && z !== 0 ? K.ink('body*0.93') : plain(z)));
     // the well between the bogies: the lower deck rides low
     K.ink('body').plate(
@@ -252,7 +262,7 @@
     EUR.end(K, 1, XD);
     K.ribs('roof*0.84', 0.09, RIB.x, 1);
     for (const x of [-10.6, cab ? 8.6 : 10.6])
-      K.slab(x - 1.1, x + 1.1, D.top - 0.12, D.top + 0.06, -0.62, 0.62, { t: [0.1, 0.1] });
+      K.slab(x - 1.1, x + 1.1, D.top - 0.2, D.top + 0.05, -0.62, 0.62, { t: [0.1, 0.12] });
     K.ink('frame');
     K.sym(() => K.slab(-12.2, -11.0, 0.5, D.f, 0.6, 1.3));
     PARTS.bogieCoach(K, -10.0, G);

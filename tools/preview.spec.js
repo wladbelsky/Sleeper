@@ -82,6 +82,8 @@ const MODELS = [
   { name: 'eur-locos', q: 'm=eur-electric,eur-diesel,eur-shunter&az=60&el=10&d=100&look=0,2.8,2&hour=10' },
   { name: 'eur-cab', q: 'm=eur-electric@blue&az=34&el=8&d=24&look=3,2.6,2&hour=10' },
   { name: 'eur-train', q: 'm=eur-electric,eur-coach,eur-bistro,eur-couchette&az=72&el=8&d=150&look=6,3,2&hour=11' },
+  { name: 'eur-control', q: 'm=eur-control@red,eur-double@red&az=36&el=8&d=32&look=22,2.8,2&hour=10' },
+  { name: 'eur-round', q: 'm=eur-diesel@blue,eur-shunter@green&az=48&el=10&d=46&look=6,2.6,2&hour=10' },
   { name: 'eur-coach', q: 'm=eur-coach,eur-bistro&az=62&el=8&d=58&look=6,2.6,2&hour=14&doors=1' },
   { name: 'eur-pushpull', q: 'm=eur-control,eur-double,eur-electric~&az=52&el=9&d=84&look=6,2.8,2&hour=10' },
   {
@@ -99,6 +101,36 @@ const MODELS = [
   {
     name: 'eur-wagons-c',
     q: 'm=eur-coil@blue,eur-timber,eur-carrier@red&az=66&el=12&d=96&look=0,2.6,2&hour=14&doors=1',
+  },
+  // the North American theme: -g "am-"
+  { name: 'am-locos', q: 'm=am-road,am-streamliner,am-switcher&az=60&el=10&d=110&look=0,2.8,2&hour=10' },
+  { name: 'am-road', q: 'm=am-road@yellow,am-road@blue~&az=40&el=9&d=40&look=14,2.8,2&hour=10' },
+  { name: 'am-streamliner', q: 'm=am-streamliner@silver&az=36&el=8&d=30&look=3,2.6,2&hour=10' },
+  {
+    name: 'am-train',
+    q: 'm=am-streamliner,am-streamliner~,am-baggage,am-sleeper,am-diner,am-lounge,am-coach&az=74&el=8&d=250&look=40,3,2&hour=11',
+  },
+  { name: 'am-cars', q: 'm=am-baggage,am-lounge,am-coach&az=62&el=8&d=90&look=6,2.8,2&hour=14&doors=1' },
+  {
+    name: 'am-night',
+    q: 'm=am-streamliner,am-baggage,am-sleeper,am-diner,am-lounge&az=80&el=6&d=190&look=0,3,2&hour=22.6&doors=1',
+  },
+  {
+    name: 'am-freight-a',
+    q: 'm=am-boxcar,am-hopper,am-gondola,am-tank&az=64&el=11&d=110&look=0,2.8,2&hour=14&doors=1',
+  },
+  {
+    name: 'am-freight-b',
+    q: 'm=am-well:c40c53,am-well:c53x2@blue,am-well:c20x2c40@yellow,am-well:none@grey&az=70&el=12&d=150&look=0,3,2&hour=14',
+  },
+  {
+    name: 'am-freight-c',
+    q: 'm=am-autorack,am-centerbeam,am-logs,am-caboose&az=66&el=12&d=140&look=0,3,2&hour=14',
+  },
+  { name: 'am-caboose', q: 'm=am-centerbeam:none@red,am-caboose&az=118&el=9&d=40&look=-20,2.6,2&hour=15' },
+  {
+    name: 'am-liveries',
+    q: 'm=am-streamliner@blue,am-coach@blue,am-streamliner@green,am-coach@green,am-streamliner@tuscan,am-coach@tuscan,am-streamliner@orange,am-coach@orange&az=78&el=9&d=330&look=0,3,2&hour=13',
   },
   {
     name: 'eur-liveries',

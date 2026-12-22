@@ -244,24 +244,7 @@ const SOV = { G: 1.52 };
   });
 
   /* ---------- what the theme's locomotives share ---------- */
-  /* a headlight in its housing, looking along +x from (x, y) in the frame on top */
-  SOV.headlight = (K, x, y, channel, col = 'body', r = 0.2) =>
-    K.at([x, y, 0], () => {
-      K.ink(col).lathe(
-        [
-          [-0.3, 0],
-          [-0.3, r],
-          [0.0, r * 1.35],
-          [0.3, r * 1.35],
-          [0.32, r * 1.1],
-        ],
-        12
-      );
-      K.at(K.frame(0.3, 0, 0, Math.PI / 2), () => {
-        K.ink(0x1b1d20, KIND.dark).circ(0, 0, r * 1.25, 0, 12);
-        K.lampInk(0xfff1cf, channel, 1.6).circ(0, 0, r, 0.012, 12);
-      });
-    });
+  SOV.headlight = PARTS.headlight;
   /* what a freight locomotive carries below its nose at +XN (in the frame on top): the beam with its lamps, the
      plough, a step each side */
   SOV.frontGear = (K, XN, white, red) => {

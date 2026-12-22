@@ -9,24 +9,7 @@
     blue: { body: 0x2a5a94, wall: 0x2f64a4, frame: 0x2a2c2e, stencil: 0xe6e6de, roof: 0xa9acab },
     green: { body: 0x2f5d43, wall: 0x3a6b50, frame: 0x2a2c2e, stencil: 0xe6e2d6, roof: 0xa9acab },
   };
-  /* each piece of a load a bone, put on as the wagon fills */
-  const loader = (K, y) => {
-    const pieces = [],
-      first = Math.floor(K.rnd() * 60);
-    let turn = 0;
-    return {
-      pieces,
-      pick: list => list[(first + turn++ * 2) % list.length],
-      piece(thr, fn) {
-        const b = K.bone('cargo', [0, y, 0]);
-        pieces.push({ b, thr });
-        K.rig(b, () => K.at([0, y, 0], fn));
-      },
-      pose: (bones, st) => {
-        for (const p of pieces) bones[p.b].sx = bones[p.b].sy = bones[p.b].sz = st.load > p.thr ? 1 : 0;
-      },
-    };
-  };
+  const loader = CARGO.loader;
   const meta = (X, bogies, pose) => ({ couplers: [-X - EUR.BUF, X + EUR.BUF], bogies, pose });
 
   /* ---------- the sliding-wall van: two axles, each side two walls that slide one over the other ---------- */

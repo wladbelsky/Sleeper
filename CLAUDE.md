@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → train → camera → map → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/outlines → world → sun → core → journey → sky → land → kit → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → train → camera → map → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -38,13 +38,16 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
 | `js/land.js` | `ORIGIN` (floating origin) and `LAND`: the corridor — three bands (near / mid / far) of pooled segments, the ground height and colour functions, trees (instanced per slot), the shared track geometry |
 | `js/kit.js` | `KIT`: the one writer of model geometry and the one material — templates (welded, without paint), liveries as colour slots, bones (rigid parts moved in the vertex shader), kinds (`KIND`, `GLASS`, `LAMP`, `RIB`) — see "The models" |
-| `js/stock.js` | `PARTS` — what every theme builds from: wheelsets, bogies (freight three-piece, Y25, passenger, coach, locomotive 2 / 3 axles), a single axle, couplers (SA-3, buffers + screw), pantographs (diamond, single-arm), `body` (a body with a cab: nose, rake, windscreen), `hood`, `handrail`, tanks, ladders — and `STOCK`: `def` / `make` / `consist` (a definition's `unit`: several vehicles for one name; `cab`: a driving trailer leads like a locomotive) |
-| `js/cargo.js` | `CARGO`: loads and what any wagon may want — containers, tank containers, swap bodies, logs, coils, tractors, cars, heaps, the brake gear; the colour lists |
+| `js/stock.js` | `PARTS` — what every theme builds from: wheelsets, bogies (freight three-piece, Y25, passenger, coach, locomotive 2 / 3 axles), a single axle, couplers (SA-3, buffers + screw, the American knuckle), pantographs (diamond, single-arm), `body` (a body with a cab: nose turned in `nk` facets, rake, windscreen; `bulge` / `chin`: a round face, `lean`), `hood`, `handrail`, `headlight`, tanks, ladders — and `STOCK`: `def` / `make` / `consist` (a definition's `unit`: several vehicles for one name; `cab`: a driving trailer leads like a locomotive) |
+| `js/cargo.js` | `CARGO`: loads and what any wagon may want — `loader` (a load in pieces, each a bone), containers (any height / width: high cubes, the wide American ones), tank containers, swap bodies, logs, coils, tractors, cars, heaps, the brake gear; the colour lists |
 | `js/stock-soviet.js` | the Soviet theme: `SOV` (what its locomotives share: `body` with a cab, `headlight`, `frontGear`, `gangway`) and its locomotives — passenger electric, freight electric and freight diesel (two sections each), shunter |
 | `js/stock-soviet-pass.js` | its passenger cars, one `coach` builder: open sleeper, compartment sleeper, first-class sleeper, dining car, baggage and mail car |
 | `js/stock-soviet-freight.js` | its freight wagons: gondola (heaps), flat wagon (eight loads), boxcar, covered hopper, tank wagon, timber wagon, car carrier |
-| `js/stock-european.js` | the European theme: `EUR` (an end: beam, buffers, screw coupling; lamps; a cab's side) and its locomotives — universal electric, freight diesel, shunter |
+| `js/stock-european.js` | the European theme — **round**: roofs that start right over the windows and come over in one curve, faces turned in over almost the whole half-width, leaning back and curving on into the roof, tucked under at the chin (the user, 2026-12-22: "make it their feature"). `EUR` (an end: beam, buffers, screw coupling; lamps, `cornerLamps` on a round nose; a cab's side) and its locomotives — universal electric, freight diesel, shunter |
 | `js/stock-european-pass.js` | its passenger cars: long-distance coach, couchette, bistro (one `coach` builder); double-deck coach and double-deck driving trailer |
+| `js/stock-american.js` | the North American theme — big and square: `AMER` (an end: sill + knuckle coupler; twin headlights, number boards, steps, a plough, roof fans) and its locomotives — six-axle road diesel (wide cab, a wedge nose, long hood; run two or three together, one `flip`ped), streamlined passenger diesel (a short round nose lofted ring by ring, a low windscreen, an apron under it), end-cab switcher |
+| `js/stock-american-pass.js` | its passenger cars: the two-deck car, one `bilevel` builder — coach, sleeper, dining car, sightseeing lounge (the roof's shoulders glazed); the single-deck baggage car |
+| `js/stock-american-freight.js` | its freight cars: boxcar (plug door), covered hopper (three bays), coal gondola (heaps), tank car, double-stack well car (five stacks of containers), enclosed car rack, centre-beam lumber car, log car, caboose |
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop), `ONCOMING` (a freight the other way now and then) |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
@@ -59,7 +62,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=7`.
+  (WE's CEF caches aggressively). Current: `v=8`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -206,7 +209,8 @@ what was done, and what comes next — and wait for their word before the next s
    runs this stage on a stronger model for quality; it has sub-stages of its own (`MODELS.md` §8), each stopped for
    review: **2.1 kit & showroom ✅**, **2.2 the Soviet theme ✅** (4 locomotives, 5 passenger cars, 7 freight wagons,
    running in the wallpaper), 2.3 the other four themes — **European ✅** (3 locomotives, 5 passenger cars, 8 freight
-   wagons), North American, East Asian, Indian —, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
+   wagons; rounded), **North American ✅** (3 locomotives, 5 passenger cars, 9 freight cars and the caboose), East Asian,
+   Indian —, 2.4 infrastructure, 2.5 stations, 2.6 the land kit.
 3. **Train & consist editor** — the real consist on the track (bogies on the rails, couplers, slack, speed profile),
    the depot panel: add / remove / reorder cars, mix passenger and freight, presets, car count, theme `auto` or fixed.
 4. **Stations & the two clocks** — stations by population and by consist (passenger / freight terminal by cargo /

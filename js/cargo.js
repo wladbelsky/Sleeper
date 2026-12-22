@@ -6,10 +6,30 @@ const CARGO = {
   HEAP: { coal: 0x151517, ore: 0x6d3f2c, gravel: 0x8e8c85, sand: 0xb89d68, scrap: 0x5d4a40 },
   BOXES: [0x9c3b2e, 0x2c5d8a, 0x2f6b4f, 0xb9b6ad, 0xc8742c, 0x7a2d3a, 0xd8d4c6, 0x1f3f66, 0x3a7f8a],
   TRACTORS: [0xb23b2a, 0x2d5f9e, 0xc9772a, 0x3d7a48, 0xc7a52a],
-  /* a shipping container standing on y = 0, from x0 to x1 */
-  container(K, x0, x1, col) {
-    const h = 2.59,
-      w = 1.22;
+  /* each piece of a load a bone, put on as the wagon fills (`thr`: the share of the load it comes with); pieces are
+     written standing on y. pick(list): colours in turn from a start of the wagon's own */
+  loader(K, y) {
+    const pieces = [],
+      first = Math.floor(K.rnd() * 60);
+    let turn = 0;
+    return {
+      pieces,
+      pick: list => list[(first + turn++ * 2) % list.length],
+      piece(thr, fn) {
+        const b = K.bone('cargo', [0, y, 0]);
+        pieces.push({ b, thr });
+        K.rig(b, () => K.at([0, y, 0], fn));
+      },
+      pose: (bones, st) => {
+        for (const p of pieces) bones[p.b].sx = bones[p.b].sy = bones[p.b].sz = st.load > p.thr ? 1 : 0;
+      },
+    };
+  },
+  /* a shipping container standing on y = 0, from x0 to x1 (o.h: its height — 2.9 a high cube; o.w: its half-width —
+     1.3 the wide American ones) */
+  container(K, x0, x1, col, o = {}) {
+    const h = o.h ?? 2.59,
+      w = o.w ?? 1.22;
     K.ribs(col, 0.27, RIB.x, 1).slab(x0 + 0.02, x1 - 0.02, 0.02, h - 0.02, -w + 0.02, w - 0.02);
     // its frame: posts at the corners, rails along the edges
     K.ink(KIT.shade(col, 0.82));
@@ -19,8 +39,8 @@ const CARGO = {
     // the doors at one end, their four bars
     K.at(K.frame(x1, 0, 0, Math.PI / 2), () => {
       K.ink(KIT.shade(col, 0.92))
-        .rect(-1.08, 0.16, -0.01, h - 0.16, 0.012)
-        .rect(0.01, 0.16, 1.08, h - 0.16, 0.012);
+        .rect(-w + 0.14, 0.16, -0.01, h - 0.16, 0.012)
+        .rect(0.01, 0.16, w - 0.14, h - 0.16, 0.012);
       K.ink(0xb9bdbd, KIND.metal);
       for (const x of [-0.82, -0.3, 0.3, 0.82])
         K.tube(

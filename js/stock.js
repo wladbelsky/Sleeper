@@ -207,25 +207,37 @@ const PARTS = {
     });
     return K;
   },
+  /* how far back a nose's front stands at height y (o: `body`'s): above `wy` it leans by o.rake degrees and, with
+     o.bulge (m), curves on back into the roof; below o.chinY it tucks under by o.chin (m) at the bottom */
+  lean(o) {
+    const ys = o.ring.map(p => p[0]),
+      y0 = Math.min(...ys),
+      y1 = Math.max(...ys),
+      rake = Math.tan(((o.rake ?? 12) * Math.PI) / 180),
+      cy = o.chinY ?? y0;
+    return y =>
+      y > o.wy
+        ? (y - o.wy) * rake + (o.bulge || 0) * ((y - o.wy) / (y1 - o.wy)) ** 2
+        : y < cy
+          ? (o.chin || 0) * ((cy - y) / (cy - y0)) ** 2
+          : 0;
+  },
   /* A body with a cab at its front (and at its rear, o.both): the nose turns in over a quarter circle of radius R in
      plan from x = XF, and above `wy` leans back as it turns (o.rake degrees). `ring` from K.section; `screen` the
      ring's band that is the windscreen; paint(zone, where) sets the ink of a band ('side' | 'nose' | 'end'). The rear
      without a cab is a flat wall at −XR. o.cols: where the front is cut across (the windscreen's panes are the odd
-     strips). Returns the nose's reach. */
+     strips); o.nk: how many facets the corner is turned in (5); o.bulge, o.chin: a round face (see `lean`). Returns
+     the nose's reach. */
   body(K, o) {
     const { ring, hw, XF, R, wy, screen, paint } = o,
-      NK = 5,
+      NK = o.nk ?? 5,
       XR = o.XR ?? XF,
-      RAKE = Math.tan(((o.rake ?? 12) * Math.PI) / 180),
+      lean = PARTS.lean(o),
       cols = o.cols || [0, 0.05, 0.47, 0.53, 0.95, 1],
       nose = (s, k) => {
         const th = ((k / NK) * Math.PI) / 2,
           zs = (hw - R * (1 - Math.cos(th))) / hw;
-        return ring.map(([y, z]) => [
-          s * (XF + R * Math.sin(th) - Math.max(0, y - wy) * RAKE * Math.sin(th)),
-          y,
-          z * zs,
-        ]);
+        return ring.map(([y, z]) => [s * (XF + (R - lean(y)) * Math.sin(th)), y, z * zs]);
       },
       flat = ring.map(([y, z]) => [-XR, y, z]),
       st = [],
@@ -576,6 +588,60 @@ const PARTS = {
         4
       );
       K.ink(0x9c2a22).slab(-0.56, -0.46, -0.06, 0.06, 0.32, 0.4);
+    });
+    return K;
+  },
+  /* a headlight in its housing, looking along +x from (x, y) in the frame on top */
+  headlight(K, x, y, channel, col = 'body', r = 0.2) {
+    return K.at([x, y, 0], () => {
+      K.ink(col).lathe(
+        [
+          [-0.3, 0],
+          [-0.3, r],
+          [0.0, r * 1.35],
+          [0.3, r * 1.35],
+          [0.32, r * 1.1],
+        ],
+        12
+      );
+      K.at(K.frame(0.3, 0, 0, Math.PI / 2), () => {
+        K.ink(0x1b1d20, KIND.dark).circ(0, 0, r * 1.25, 0, 12);
+        K.lampInk(0xfff1cf, channel, 1.6).circ(0, 0, r, 0.012, 12);
+      });
+    });
+  },
+  /* the American knuckle coupler at an end (s = 1 the front): its pulling face at x = s · X, the knuckle hooked round
+     from one side, the guard arm at the other; the air hose beside it, the cut lever out to the corner (`lever`: how
+     far out; 0: none) */
+  couplerKnuckle(K, s, X, y = 0.88, lever = 1.3) {
+    K.at(K.frame(s * X, y, 0, s > 0 ? 0 : Math.PI), () => {
+      K.ink(0x3e3b3a);
+      K.slab(-0.95, -0.36, -0.1, 0.1, -0.09, 0.09);
+      K.slab(-0.42, -0.02, -0.16, 0.16, -0.2, 0.2);
+      K.ink(0x4c4845);
+      K.slab(-0.02, 0.04, -0.15, 0.15, -0.21, -0.1);
+      K.slab(-0.02, 0.12, -0.13, 0.13, 0.02, 0.19);
+      K.ink(0x161616, KIND.dark).tube(
+        [
+          [-0.5, -0.05, 0.36],
+          [-0.3, -0.42, 0.38],
+          [-0.02, -0.34, 0.4],
+        ],
+        0.028,
+        4
+      );
+      K.ink(0x9c2a22).slab(-0.56, -0.46, -0.08, 0.04, 0.32, 0.4);
+      if (lever)
+        K.ink(0x2a2a2a, KIND.metal).tube(
+          [
+            [-0.2, 0.2, 0.1],
+            [-0.32, 0.2, lever - 0.2],
+            [-0.32, 0.2, lever],
+            [-0.32, -0.06, lever],
+          ],
+          0.016,
+          4
+        );
     });
     return K;
   },
