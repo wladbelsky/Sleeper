@@ -355,7 +355,7 @@ const FLORA = (() => {
     budget: 120,
     clean: 1,
     build(K) {
-      K.ink(0x4a4b4d).slab(-5, 5, 0, 0.07, -3.4, 3.4, { skip: '-y-x+x' });
+      K.road(0x4a4b4d).slab(-5, 5, 0, 0.07, -3.4, 3.4, { skip: '-y-x+x' });
       for (const s of [-1, 1]) {
         const z0 = s < 0 ? -5.5 : 3.4;
         K.ink(0x9a988f).slab(-5, 5, 0, 0.2, z0, z0 + 2.1, { skip: '-y-x+x' });

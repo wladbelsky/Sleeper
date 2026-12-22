@@ -126,6 +126,11 @@ const KIT = (() => {
   function ribs(col, pitch, axis = RIB.y, depth = 0.6) {
     return ink(col, KIND.paint, pitch, axis, depth);
   }
+  /* a roadway along the model's x, `hw` its half-width about z = 0: paint that traffic keeps clear — snow stays on
+     it only along its edges and in patches (kit.c = hw / 16, with no ribs) */
+  function road(col, hw = 3.4) {
+    return ink(col, KIND.paint, 0, 0, hw / 16);
+  }
   /* sleepers drawn on a flat face (a track far from the camera: one quad a length of it, not a box a sleeper): the
      colour is the sleepers', ballast between them; `angle` the way the track runs in the model's frame (from +x
      toward +z), `pitch` m from sleeper to sleeper */
@@ -919,6 +924,14 @@ const KIT = (() => {
             .mul(A.z.mul(0.3).add(0.7))
             .mul(isPaint)
             .mul(n1.g.mul(0.25).add(0.72))
+            // (a roadway: its edges and a patch here and there)
+            .mul(
+              mix(
+                float(1),
+                max(ss(K.w.mul(16).sub(1.0), K.w.mul(16).sub(0.25), abs(P.z)), ss(0.8, 0.95, n1.r)),
+                step(0.05, K.w).mul(one(step(0.001, K.y)))
+              )
+            )
         )
       );
       // glass by day: the dark inside, curtains drawn here and there, a frosted pane milky
@@ -997,6 +1010,7 @@ const KIT = (() => {
     kind,
     ribs,
     ties,
+    road,
     glass,
     lampInk,
     wheelInk,

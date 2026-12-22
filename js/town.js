@@ -1375,7 +1375,7 @@ const TOWN = (() => {
       const v = o.variant;
       // (100 m of a road in two triangles — asphalt, or a village's earth: what runs between the far houses)
       if (v === 'lane' || v === 'track') {
-        K.ink(v === 'lane' ? 0x55575a : 0x8f7f62).slab(-50, 50, 0, 0.07, -2.6, 2.6, { skip: '-y' });
+        K.road(v === 'lane' ? 0x55575a : 0x8f7f62, 2.6).slab(-50, 50, 0, 0.07, -2.6, 2.6, { skip: '-y' });
         return { len: 100 };
       }
       // (z = 0 its front, toward the line)
@@ -1426,7 +1426,7 @@ const TOWN = (() => {
     budget: 1200,
     clean: 1,
     build(K, o) {
-      K.ink(0x4a4b4d).slab(-50, 50, 0, 0.07, -3.4, 3.4, { skip: '-y-x+x' });
+      K.road(0x4a4b4d).slab(-50, 50, 0, 0.07, -3.4, 3.4, { skip: '-y-x+x' });
       K.ink(0xd9d6c8);
       for (let x = -49; x < 46; x += 8)
         K.quadO([x, 0.075, -0.07], [x + 3, 0.075, -0.07], [x + 3, 0.075, 0.07], [x, 0.075, 0.07], [0, 1, 0]);

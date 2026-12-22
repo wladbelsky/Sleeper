@@ -662,6 +662,10 @@ const MODELS = [
     name: 'cam-suburb-spring',
     q: 'm=none&city=japanese:city&s=1300,1900&season=spring&az=68&el=18&d=520&look=1600,5,-80&hour=11',
   },
+  {
+    name: 'city-winter',
+    q: 'm=none&city=russian:city&s=600,1000&season=winter&az=66&el=22&d=300&look=800,3,-80&hour=13',
+  },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },
   {

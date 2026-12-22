@@ -166,7 +166,7 @@ const ROADS = (() => {
         };
       // (its verge: a bank of earth each side, the roadway on top)
       K.ink(v === 'earth' ? 0x7f7055 : 0x8a8672).slab(-50, 50, 0, 0.06, -hw - 1.2, hw + 1.2, { skip: '-y-x+x' });
-      K.ink(v === 'earth' ? 0x9a8866 : 0x4a4b4d).slab(-50, 50, 0.06, 0.1, -hw, hw, { skip: '-y-x+x' });
+      K.road(v === 'earth' ? 0x9a8866 : 0x4a4b4d, hw).slab(-50, 50, 0.06, 0.1, -hw, hw, { skip: '-y-x+x' });
       if (v === 'asphalt') {
         dash(0);
         for (const s of [-1, 1]) dash(s * (hw - 0.25), true);
