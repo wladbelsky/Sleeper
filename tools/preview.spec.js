@@ -553,6 +553,7 @@ const MODELS = [
     name: 'place-yard-ends',
     q: 'm=none&i=yard-tracks:8,depot-shed:timber,depot-fuel&az=58&el=20&d=170&look=20,2,-22&hour=15',
   },
+  { name: 'place-yard-stops', q: 'm=none&i=yard-tracks:4&az=75&el=16&d=75&look=0,1,-18&hour=13' },
   { name: 'place-track-close', q: 'm=none&i=yard-tracks:8,yard-tracks:8&az=80&el=9&d=60&look=0,1,-8&hour=16' },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=84&el=6&d=230&look=-10,6,-10&hour=16' },
   { name: 'place-hump-night', q: 'm=none&i=yard-hump:8,yard-tracks:8&az=70&el=16&d=260&look=10,6,-20&hour=22.6' },

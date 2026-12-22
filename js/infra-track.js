@@ -184,14 +184,15 @@
         red = 0xb9261f,
         white = 0xe6e6e0;
       if (v === 'frame') {
-        // a frame of old rail bolted to the track, a beam across at buffer height, striped
+        // a frame of old rail bolted to the track: a beam across at buffer height, striped, toward the train; its
+        // struts behind it
         K.ink(0x3a3c3e);
         K.sym(() => {
           K.tube(
             [
-              [-2.2, RT, G / 2],
-              [-0.3, RT + 1.05, G / 2],
               [-0.3, RT, G / 2],
+              [-0.3, RT + 1.05, G / 2],
+              [1.6, RT, G / 2],
             ],
             0.07,
             4
@@ -211,13 +212,13 @@
         K.ink(0x3a3c3e).cyl([-0.6, RT + 1.5, 0], [-0.6, RT + 2.1, 0], 0.035, 0.035, 5, true);
         K.at(K.frame(-0.65, RT + 2.2, 0, -Math.PI / 2), () => K.lamp(0, 0, 0.1, 0xff2a1a, LAMP.night, 1.2));
       } else if (v === 'post') {
-        // a bumping post: two braced legs of steel on the rails, a striker with a pad
+        // a bumping post: two legs of steel on the rails, braced from behind, a striker with a pad
         K.ink(0xd3a21f);
         K.sym(() =>
           K.plate(
             [
-              [-2.6, RT],
-              [-0.2, RT],
+              [-0.5, RT],
+              [1.9, RT],
               [-0.2, RT + 1.0],
               [-0.5, RT + 1.0],
             ],

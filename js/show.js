@@ -213,7 +213,7 @@ const SHOW = (() => {
     ).forEach((e, i) => {
       const b = INFRA.make('track-buffer', { variant: S.stop || (i % 3 === 2 ? 'mound' : 'frame') });
       Object.assign(b, { st: {}, overs: [], auto: true });
-      b.mesh.position.set(e.x - e.d, 0, e.z);
+      b.mesh.position.set(e.x - e.d * 2.2, 0, e.z);
       b.mesh.rotation.y = e.d > 0 ? 0 : Math.PI;
       scene.add(b.mesh);
       S.things.push(b);
