@@ -357,7 +357,11 @@ so that thousands of unique buildings need not be modelled. What was found:
      loads moves with `st.work`. Left for later stages: stage 4 places the terminals by the train's cargo and
      runs the loading with the wagons' loads (the crane sets its container where a wagon is), puts wagons on the
      yard's and the depot's tracks; stage 6 lifts the cars on the jacks and rolls the bogies, draws the flags.
-6. **Cities** (§6, "Cities"): the houses, blocks, shop fronts, landmarks and towers of every style, and the
-   generator that lays a village, a town, a city, a big city, a metropolis round its station.
+6. **Cities** (§6, "Cities"), in parts:
+   - **part 1** ✅ — `js/town.js`: the kinds a town is laid out from, in every style — three houses, three blocks
+     of flats (low, mid, high), a row of shop fronts, the landmark (a church, a pagoda, a shrine, a temple, a
+     mosque: generic forms), a tower of glass for the centre; four colours a style;
+   - part 2 — the generator that lays a village, a town, a city, a big city, a metropolis round its station from
+     these kinds: layers along the line, three depths, densities and heights by size; instanced.
 7. **The land kit** (the rest of §6): vegetation, industry, roads and road vehicles, water and boats, animals, things
    in the sky.

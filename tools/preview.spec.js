@@ -432,6 +432,91 @@ const MODELS = [
     name: 'station-big-high',
     q: 'm=eur-electric,eur-coach,eur-coach,eur-coach&mx=-50&i=station-big-hall:northern,station-big:northern,station-big-hall:northern&az=86&el=40&d=330&look=0,2,-24&hour=14',
   },
+  // what towns are built of: -g "town-"
+  {
+    name: 'town-russian-low',
+    q: 'm=none&i=town-russian:house-a@a,town-russian:house-a@b,town-russian:house-b@c,town-russian:house-b@d,town-russian:house-c@a,town-russian:house-c@b,town-russian:shop@c,town-russian:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-russian-high',
+    q: 'm=none&i=town-russian:block-low@a,town-russian:block-mid@b,town-russian:block-high@c,town-russian:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-northern-low',
+    q: 'm=none&i=town-northern:house-a@a,town-northern:house-a@b,town-northern:house-b@c,town-northern:house-b@d,town-northern:house-c@a,town-northern:house-c@b,town-northern:shop@c,town-northern:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-northern-high',
+    q: 'm=none&i=town-northern:block-low@a,town-northern:block-mid@b,town-northern:block-high@c,town-northern:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-mediterranean-low',
+    q: 'm=none&i=town-mediterranean:house-a@a,town-mediterranean:house-a@b,town-mediterranean:house-b@c,town-mediterranean:house-b@d,town-mediterranean:house-c@a,town-mediterranean:house-c@b,town-mediterranean:shop@c,town-mediterranean:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-mediterranean-high',
+    q: 'm=none&i=town-mediterranean:block-low@a,town-mediterranean:block-mid@b,town-mediterranean:block-high@c,town-mediterranean:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-american-low',
+    q: 'm=none&i=town-american:house-a@a,town-american:house-a@b,town-american:house-b@c,town-american:house-b@d,town-american:house-c@a,town-american:house-c@b,town-american:shop@c,town-american:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-american-high',
+    q: 'm=none&i=town-american:block-low@a,town-american:block-mid@b,town-american:block-high@c,town-american:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-latin-low',
+    q: 'm=none&i=town-latin:house-a@a,town-latin:house-a@b,town-latin:house-b@c,town-latin:house-b@d,town-latin:house-c@a,town-latin:house-c@b,town-latin:shop@c,town-latin:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-latin-high',
+    q: 'm=none&i=town-latin:block-low@a,town-latin:block-mid@b,town-latin:block-high@c,town-latin:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-chinese-low',
+    q: 'm=none&i=town-chinese:house-a@a,town-chinese:house-a@b,town-chinese:house-b@c,town-chinese:house-b@d,town-chinese:house-c@a,town-chinese:house-c@b,town-chinese:shop@c,town-chinese:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-chinese-high',
+    q: 'm=none&i=town-chinese:block-low@a,town-chinese:block-mid@b,town-chinese:block-high@c,town-chinese:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-japanese-low',
+    q: 'm=none&i=town-japanese:house-a@a,town-japanese:house-a@b,town-japanese:house-b@c,town-japanese:house-b@d,town-japanese:house-c@a,town-japanese:house-c@b,town-japanese:shop@c,town-japanese:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-japanese-high',
+    q: 'm=none&i=town-japanese:block-low@a,town-japanese:block-mid@b,town-japanese:block-high@c,town-japanese:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-indian-low',
+    q: 'm=none&i=town-indian:house-a@a,town-indian:house-a@b,town-indian:house-b@c,town-indian:house-b@d,town-indian:house-c@a,town-indian:house-c@b,town-indian:shop@c,town-indian:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-indian-high',
+    q: 'm=none&i=town-indian:block-low@a,town-indian:block-mid@b,town-indian:block-high@c,town-indian:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-arabian-low',
+    q: 'm=none&i=town-arabian:house-a@a,town-arabian:house-a@b,town-arabian:house-b@c,town-arabian:house-b@d,town-arabian:house-c@a,town-arabian:house-c@b,town-arabian:shop@c,town-arabian:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-arabian-high',
+    q: 'm=none&i=town-arabian:block-low@a,town-arabian:block-mid@b,town-arabian:block-high@c,town-arabian:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-african-low',
+    q: 'm=none&i=town-african:house-a@a,town-african:house-a@b,town-african:house-b@c,town-african:house-b@d,town-african:house-c@a,town-african:house-c@b,town-african:shop@c,town-african:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-african-high',
+    q: 'm=none&i=town-african:block-low@a,town-african:block-mid@b,town-african:block-high@c,town-african:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-night',
+    q: 'm=none&i=town-russian:block-mid,town-chinese:block-high,town-american:tower,town-northern:house-c,town-latin:shop&az=66&el=10&d=300&look=0,20,-16&hour=22.6&gap=6',
+  },
   // the railway places: -g "place-"
   { name: 'place-hump', q: 'm=none&i=yard-hump,yard-tracks,yard-tracks&az=66&el=20&d=300&look=10,2,-22&hour=11' },
   { name: 'place-hump-low', q: 'm=none&i=yard-hump,yard-tracks&az=84&el=6&d=230&look=-10,6,-10&hour=16' },

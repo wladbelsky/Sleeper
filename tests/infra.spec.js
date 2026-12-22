@@ -532,3 +532,55 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.rest.table).toBeCloseTo(0.35, 5);
   expect(r.over.table).toBe(0);
 });
+
+test('what a town is built of: nine kinds in each of the ten styles, each within its kind’s budget, lit windows', async ({
+  wp,
+}) => {
+  await wp.boot({ page: 'models.html', query: 'm=none&i=town-russian:house-a' });
+  const r = await wp.eval(() =>
+    STYLES.map(k => {
+      const d = INFRA.DEFS['town-' + k];
+      return {
+        k,
+        variants: d.variants,
+        liveries: Object.keys(d.liveries).length,
+        kinds: d.variants.map(v => {
+          const t = INFRA.template('town-' + k, v),
+            kit = t.attr.kit.array;
+          let rooms = 0;
+          for (let i = 0; i < kit.length; i += 4)
+            if (kit[i] % 16 === KIND.glass && Math.round(kit[i + 2]) === GLASS.room) rooms++;
+          return { v, tris: t.tris, budget: TOWN.BUDGET[v.split('-')[0]], rooms, top: t.max[1], slots: t.slots };
+        }),
+      };
+    })
+  );
+  expect(r.length).toBe(10);
+  for (const s of r) {
+    expect(s.variants).toEqual([
+      'house-a',
+      'house-b',
+      'house-c',
+      'block-low',
+      'block-mid',
+      'block-high',
+      'shop',
+      'landmark',
+      'tower',
+    ]);
+    expect(s.liveries).toBe(4);
+    const top = {};
+    for (const m of s.kinds) {
+      expect(m.tris, s.k + ' ' + m.v).toBeLessThanOrEqual(m.budget);
+      top[m.v] = m.top;
+      // a home has windows that light; a tower hundreds
+      if (m.v !== 'landmark' && !(s.k === 'african' && m.v === 'house-b'))
+        expect(m.rooms, s.k + ' ' + m.v).toBeGreaterThanOrEqual(12);
+    }
+    // the kinds rise in order: a house under a low block under a mid one under a high one under the tower
+    expect(top['house-a']).toBeLessThan(top['block-mid']);
+    expect(top['block-low']).toBeLessThan(top['block-mid']);
+    expect(top['block-mid']).toBeLessThan(top['block-high']);
+    expect(top['block-high']).toBeLessThan(top.tower);
+  }
+});
