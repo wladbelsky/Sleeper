@@ -1700,3 +1700,51 @@ for (const [name, q, a, b, stage, run] of [
     console.log(name, JSON.stringify(at));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });
+/* the junctions (js/junction.js): on from a to b, to the branch at the city c, the train's nose `at` metres past where
+   it leaves ours: -g junction- */
+for (const [name, q, a, b, c, way, at] of [
+  ['junction-out', 'hour=13&ts=1', 'Dijon,FR', 'Lyon,FR', 'Dijon,FR', 'out', 40],
+  ['junction-out-on', 'hour=13&ts=1', 'Dijon,FR', 'Lyon,FR', 'Dijon,FR', 'out', 150],
+  ['junction-out-end', 'hour=13&ts=1', 'Dijon,FR', 'Lyon,FR', 'Dijon,FR', 'out', 420],
+  ['junction-in', 'hour=15&ts=1', 'Lyon,FR', 'Grenoble,FR', 'Grenoble,FR', 'in', -120],
+  ['junction-in-on', 'hour=15&ts=1', 'Lyon,FR', 'Grenoble,FR', 'Grenoble,FR', 'in', 20],
+  ['junction-russia', 'hour=10&ts=1&train=soviet:mixed:14', 'Tver,RU', 'Velikiy Novgorod,RU', 'Tver,RU', 'out', 60],
+  ['junction-india', 'hour=16&ts=1&train=indian:express:12', 'Jaipur,IN', 'Tonk,IN', 'Jaipur,IN', 'out', 70],
+  ['junction-night', 'hour=22&ts=1', 'Dijon,FR', 'Lyon,FR', 'Dijon,FR', 'out', 60],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(300000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q + '&from=' + a });
+    const o = await wp.eval(
+      ([b, c, way, at]) => {
+        const id = s => WORLD.byName(...s.split(',')).id;
+        JOURNEY.go(id(b));
+        const r = JOURNEY.route,
+          to = way === 'in' ? r.length - 9 : 0;
+        for (let i = 0; i < 9000 && JOURNEY.st.km < to; i++)
+          skip(Math.max(1, Math.min(600, ((to + 0.01 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+        const P = () => LINE.places.find(q => q.city === id(c)),
+          Q = () => P() && P().forks && P().forks[way];
+        let n = 0;
+        while (n++ < 9000 && !(Q() && TRAIN.st.x - P().x - Q().x >= at)) __t.sim(0.25);
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        const p = P();
+        return {
+          n,
+          half: p && p.half,
+          rows: p && p.lay.rows.map(q => [q.kind, Math.round(q.x0), Math.round(q.x1)].join(' ')),
+          fork: Q() && { ...Q(), e: 0, units: Q().units && Q().units.length },
+          text: JUNCTION.text(),
+          calls: renderer.info.render.drawCalls,
+          tris: renderer.info.render.triangles,
+        };
+      },
+      [b, c, way, at]
+    );
+    console.log(name, JSON.stringify(o));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });

@@ -78,7 +78,8 @@ const CAM = (() => {
       ph === 'idle'
     )
       return LINE.sight() || CLIME.here.far > PEAKS ? 'view' : 'high';
-    return 'cruise';
+    // (and where another line leaves ours, or joins it)
+    return JUNCTION.shown() ? 'high' : 'cruise';
   }
 
   /* a vehicle to look at (its number in the train; null: the locomotive at its usual place) — by a click on it in

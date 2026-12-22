@@ -113,7 +113,7 @@ const HUD = (() => {
       phase = {
         run: GAUGE.now()
           ? bogies(GAUGE.now())
-          : STRAIT.text() || (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way'),
+          : STRAIT.text() || JUNCTION.text() || (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way'),
         dwell: TRAIN.exchanging
           ? wagons
           : JOURNEY.gauge

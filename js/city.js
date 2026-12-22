@@ -584,6 +584,41 @@ const CITY = (() => {
       tree(any(), x, z);
     }
     if (o.sight) park();
+    /* another line leaves ours here (js/junction.js: `o.cuts`): nothing stands on its way */
+    if (o.cuts && o.cuts.length) {
+      const on = (xa, xb, za, zb, m = 8) => {
+          for (let x = xa; ; x = Math.min(xb, x + 7)) {
+            for (let z = za; ; z = Math.min(zb, z + 7)) {
+              if (JUNCTION.near(o.cuts, x, z, m)) return true;
+              if (z >= zb) break;
+            }
+            if (x >= xb) return false;
+          }
+        },
+        free = d => {
+          const far = d.name === 'town-far',
+            road = far && (d.variant === 'lane' || d.variant === 'track');
+          if (road || d.name === 'town-cross') {
+            // (a road as long as it is, or across it)
+            const l = (road ? 50 : 5) * d.sx,
+              up = Math.abs(d.ry) > 1;
+            return !on(d.x - (up ? 3 : l), d.x + (up ? 3 : l), d.z - (up ? l : 3), d.z + (up ? l : 3));
+          }
+          const r = d.name.startsWith('works-') ? 42 : far ? (d.variant === 'house' ? 8 : 15) : 2.5;
+          return !on(d.x - r, d.x + r, d.z - 2, d.z + (r > 40 ? 46 : far ? 16 : 2));
+        },
+        keep = l => l.filter(free);
+      const D = keep(dress);
+      dress.length = 0;
+      dress.push(...D);
+      for (let k = items.length - 1; k >= 0; k--) {
+        const it = items[k],
+          f = it.kind === 'landmark' ? lmFoot(o) : foot(o.style, it.kind);
+        if (on(i * SEG + it.x0, i * SEG + it.x1, it.front, it.front + f.zf - f.zb)) items.splice(k, 1);
+      }
+      for (let k = streets.length - 1; k >= 0; k--)
+        if (on(i * SEG, (i + 1) * SEG, streets[k] - 4, streets[k] + 4)) streets.splice(k, 1);
+    }
     // (paved as far as the rows go, where the town is whole; the far houses stand in the land's own fields)
     out.paved = fade > 0.8 && layer !== 'edge' && layer !== 'village' ? z0 + 6 : 0;
     out.depth = Math.max(out.depth, z0 + BACK.deep + 10);

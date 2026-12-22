@@ -434,6 +434,109 @@ const PLACE = (() => {
     },
   });
 
+  /* ---------- a junction ---------- */
+  /* A double line that leaves ours on the far side (js/junction.js): both its tracks in a curve of R metres till it
+     has turned A, then straight on to END metres off. x from where it leaves; `near`: is a point z behind the line
+     within m metres of its middle */
+  const FORK = (() => {
+    const R = 430,
+      A = (43 * Math.PI) / 180,
+      END = 340,
+      AHEAD = 20, // m of the unit before the branch begins
+      XA = R * Math.sin(A),
+      ZA = R * (1 - Math.cos(A)),
+      LEN = Math.round(XA + (END - ZA) / Math.tan(A)),
+      z = x => (x <= 0 ? 0 : x < XA ? R - Math.sqrt(R * R - x * x) : ZA + (x - XA) * Math.tan(A)),
+      turn = x => (x <= 0 ? 0 : x < XA ? Math.asin(x / R) : A);
+    return {
+      LEN,
+      AHEAD,
+      z,
+      turn,
+      near: (x, zz, m) => x > -m && x < LEN + m && Math.abs(zz - z(x)) * Math.cos(turn(x)) < m,
+    };
+  })();
+  INFRA.def('junction-throat', {
+    group: 'track',
+    title: 'Junction: another double line leaves ours',
+    place: 'line',
+    variants: ['out', 'in', 'out-wire', 'in-wire'],
+    len: FORK.LEN + FORK.AHEAD,
+    over: 14,
+    budget: 14000,
+    clean: 0.8,
+    build(K, o) {
+      const { LEN, AHEAD, z, turn } = FORK,
+        X0 = AHEAD - (LEN + AHEAD) / 2, // where it leaves, in the unit's own frame
+        d = o.variant.startsWith('in') ? -1 : 1, // (`in`: the same the other way round)
+        // a point of it: x along the line, w off its middle (+: toward ours), y
+        at = (x, w, y) => [d * (X0 + x + Math.sin(turn(x)) * w), y, -z(x) + Math.cos(turn(x)) * w],
+        N = 48,
+        xs = Array.from({ length: N + 1 }, (_, i) => (LEN * i) / N);
+      {
+        // its bed, a finger lower than ours, which it comes out of; its shoulders
+        for (let i = 0; i < N; i++) {
+          const [a, b] = [xs[i], xs[i + 1]];
+          K.ink(BALLAST).quadO(
+            at(a, -4, BT - 0.02),
+            at(b, -4, BT - 0.02),
+            at(b, 4, BT - 0.02),
+            at(a, 4, BT - 0.02),
+            [0, 1, 0]
+          );
+          for (const s of [-1, 1])
+            K.ink(SHOULDER).quadO(
+              at(a, s * 5.6, 0),
+              at(b, s * 5.6, 0),
+              at(b, s * 4, BT - 0.02),
+              at(a, s * 4, BT - 0.02),
+              [0, 1, s]
+            );
+        }
+        for (const s of [-1, 1])
+          path(
+            K,
+            xs.map(x => at(x, s * TZ, RT - 0.012))
+          );
+        // (over the edge of our bed: the ground between the two till they are apart)
+        K.ink(BALLAST);
+        for (let x = 0; x < 84; x += 12) {
+          const [p, q] = [at(x, 4, BT - 0.024), at(x + 12, 4, BT - 0.024)];
+          if (p[2] < -3.4) K.quadO(p, q, [q[0], BT - 0.024, -3.6], [p[0], BT - 0.024, -3.6], [0, 1, 0]);
+        }
+        // point machines by the blades, a hut for its relays with a lamp over the door, a kilometre post of its own
+        K.ink(DARK);
+        for (const [x, zz] of [
+          [X0 + 3, -TZ - 2.1],
+          [X0 + 34, -TZ - 2.6],
+        ])
+          K.slab(d * x - 0.45, d * x + 0.45, BT, BT + 0.3, zz, zz + 0.5, { skip: '-y' });
+        const hx = d * (X0 + 40);
+        K.ink(0xb9b4a6).slab(hx - 3, hx + 3, 0, 2.9, -13.4, -10.2, { skip: '-y' });
+        K.ink(0x55585a).slab(hx - 3.3, hx + 3.3, 2.9, 3.1, -13.7, -9.9);
+        K.at(K.frame(hx, 0, -10.2), () => door(K, 0, 0, 1, 2.1, { col: 0x55595c, leaves: 1, off: 0.02 }));
+        // its own wires: a mast every 50 m on its outer side, an arm over both tracks
+        if (o.variant.endsWith('-wire')) {
+          const M = [];
+          for (let x = 70; x < LEN; x += 48) M.push(x);
+          for (const x of M) {
+            const [a, b, c] = [at(x, -5.2, 0), at(x, -5.2, 8.4), at(x, 3.4, 7.7)];
+            K.ink(0x9aa0a4, KIND.metal).cyl(a, b, 0.16, 0.11, 6, true);
+            bar(K, [b[0], 7.7, b[2]], c, 0.12, 0.16);
+            for (const s of [-1, 1]) bar(K, at(x, s * TZ, 7.65), at(x, s * TZ, RT + 5.75), 0.05);
+          }
+          for (const s of [-1, 1])
+            for (const y of [RT + 5.7, RT + 6.75])
+              INFRA.wire(
+                K,
+                M.map(x => at(x, s * TZ, y))
+              );
+        }
+      }
+      return { len: LEN + AHEAD };
+    },
+  });
+
   yard('yard-tracks', {
     title: 'Marshalling yard: 50 m of its tracks',
     variants: NS.map(String),
@@ -1271,7 +1374,7 @@ const PLACE = (() => {
     fence,
     sh,
     /* js/yard.js: the yard's ways */
-    ways: { ZH, humpOf, fanZ, fanLen, ladderZ, ladderX, rungs: n => rungs(all(n), 0.25) },
+    ways: { ZH, humpOf, fanZ, fanLen, ladderZ, ladderX, rungs: n => rungs(all(n), 0.25), fork: FORK },
     YZ,
     FAR,
     PAVE,

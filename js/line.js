@@ -24,6 +24,7 @@ const LINE = (() => {
   const SHUNT = { town: 0, city: 0.35, big: 0.5, metropolis: 0.5 };
   const places = [];
   let scene,
+    route = null, // the one it was last planned for
     stop = null;
 
   const WARM = ['landmark-eiffel', 'landmark-isaac']; // kept, hidden, for the warm-up
@@ -560,6 +561,7 @@ const LINE = (() => {
     p.o.trees = land.t < 0.5 ? land.A.town : land.B.town;
     // the land under it: level and bare as deep as the town reaches
     sight(p);
+    JUNCTION.plan(p, JOURNEY.route);
     p.zone = LAND.zone({ x0: x - p.half - 100, x1: x + p.half + 100, depth: Math.max(900, CITY.depthOf(p.o) + 80) });
     p.group.position.x = x - ORIGIN.x;
     scene.add(p.group);
@@ -588,6 +590,7 @@ const LINE = (() => {
     if (p.border) kindOf(p.border).leave(p);
     for (const c of [...p.chunks.values(), ...p.fars.values()]) dropChunk(p, c);
     dropStation(p);
+    JUNCTION.drop(p);
     dropLandmark(p);
     scene.remove(p.group);
     LAND.unzone(p.zone);
@@ -701,6 +704,7 @@ const LINE = (() => {
   }
   function shrink(q, room) {
     q.half = q.o.half = room;
+    JUNCTION.trim(q);
     Object.assign(q.zone, { x0: q.x - room - 100, x1: q.x + room + 100 });
   }
   /* the cities of the route that are near enough are given their metres */
@@ -708,6 +712,12 @@ const LINE = (() => {
     const r = JOURNEY.route,
       js = JOURNEY.st;
     if (!r) return;
+    // (a trip begins: another line leaves on the way out of the town it stands in)
+    if (r !== route) {
+      route = r;
+      const p = places.find(q => q.city === r.from && Math.abs(q.x - TRAIN.st.x) < q.half);
+      if (p) fork(p, r);
+    }
     const kmh = JOURNEY.speed(),
       w = Math.min(TRAIN.cap(), kmh / 3.6),
       target = JOURNEY.nextStop ? idOf(JOURNEY.nextStop) : js.to,
@@ -808,6 +818,18 @@ const LINE = (() => {
     if (stop && js.phase === 'run' && stop.id !== target) stop = null;
   }
 
+  /* a branch where the town stands already, out of sight: its stretches there are laid anew */
+  function fork(p, r) {
+    const was = p.o.cuts || [];
+    JUNCTION.plan(p, r, p.units ? CAM.target.x + ORIGIN.x : undefined);
+    for (const q of p.o.cuts || [])
+      if (!was.includes(q))
+        for (const [k, c] of p.chunks)
+          if ((k + 1) * SEG * CHUNK > q.x0 - 10 && k * SEG * CHUNK < q.x1 + 10) {
+            dropChunk(p, c);
+            p.chunks.delete(k);
+          }
+  }
   /* the wires end or begin at a place (js/wires.js): settled when it is laid */
   function wire(p, r, chg, nose) {
     if (p.wire && p.wire.of === r) return;
@@ -846,6 +868,7 @@ const LINE = (() => {
           else if (u.row === 'terminal') u.st.work = p.job ? p.job.t / 8 : undefined;
           u.tick(dt, { ...u.st, t: T });
         }
+      JUNCTION.update(p, dt, cx);
       // its landmark: seen from far off, built as soon as the place is in reach
       if (p.landmark && !p.mark && Math.abs(cx - p.x) < 6000) buildLandmark(p);
       // the town, in stretches
@@ -950,6 +973,8 @@ const LINE = (() => {
     p.lay = l;
     p.o = { ...p.o, clear: l.clear };
     sight(p);
+    JUNCTION.trim(p);
+    JUNCTION.plan(p, JOURNEY.route, p.units ? CAM.target.x + ORIGIN.x : undefined);
     dropStation(p);
     for (const c of p.chunks.values()) dropChunk(p, c);
     p.chunks.clear();
