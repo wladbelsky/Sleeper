@@ -85,7 +85,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=21`.
+  (WE's CEF caches aggressively). Current: `v=22`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -224,7 +224,7 @@ Reply to the user in Russian; code, docs and commits stay English.
     also `depot-shed` (needs a yard of 8 or more; passes two tracks on), `depot-fuel` (on tracks 0 and 1),
     `freight-container` (track 0). `INFRA.deadEnds(row)` gives where a track meets nothing over a joint; whoever
     lays the row (the showroom now — `?stop=` picks the kind —, the generator in stage 4, which also picks how
-    long a yard is and what ends it) sets a `track-buffer` there (frame, prism, post, mound).
+    long a yard is and what ends it) sets a `track-buffer` there (frame, prism, post; mound / striped: a bank of earth behind a beam with two sprung buffers, its wall of sleepers at the back) — `INFRA.stopKind`: a mound where wagons roll free (a yard's own tracks), a frame elsewhere (a depot, a fuelling point, a terminal's siding).
   - **Night needs real light** (the user, 2026-12-22: "lamps that light nothing leave the night unreadable; Forward
     Air Base and Code 3 had dynamic lights at no cost worth naming"). Stage 7: real point / spot lights through
     three's clustered lighting on WebGPU, as CarrierWallpaper does (`ClusteredLighting`, a pool of pooled lights

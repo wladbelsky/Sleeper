@@ -11,7 +11,7 @@
           Bridges and tunnels join end to end; with a bridge the land gives way to a valley ?depth= m deep (the
           deepest shown is drawn for, if not given; ?floor=grass: a dry one), embankments up to the abutments.
           A ferry's units join too: the sea under them, the land's track cut from the slip on (the scene is moved
-          so that a segment of it ends there). ?gap= m between things that do not join (3). ?stop= the buffer stop set where a track ends (frame / prism / post / mound). ?mx= m the train's row
+          so that a segment of it ends there). ?gap= m between things that do not join (3). ?stop= the buffer stop set where a track ends (frame / prism / post / mound / striped; else a mound ends a yard's track, a frame any other). ?mx= m the train's row
           is moved along the line by. `.name` lays a thing over the one before it (people on a platform:
           `i=station-wide:russian,.station-people:russian`); ?crowd=0…1 how many of them, ?canopy=0 no roof over
           the island platform. ?work= where a loading cycle is (its fraction; not given: it runs), ?lift=0…1 the
@@ -200,7 +200,7 @@ const SHOW = (() => {
       const joined = o => !!o && o.def.ends && joins(t, o);
       t.st.end = (joined(list[i - 1]) ? '' : 'w') + (joined(list[i + 1]) ? '' : 'e');
     });
-    // a track that has nothing to run on into ends in a buffer stop (?stop= which; else frames, a mound now and then)
+    // a track that has nothing to run on into ends in a buffer stop (?stop= which; else as INFRA.stopKind says)
     INFRA.deadEnds(
       list.map((t, i) => ({
         def: t.def,
@@ -210,10 +210,11 @@ const SHOW = (() => {
         joinPrev: i > 0 && joins(list[i - 1], t),
         joinNext: i < list.length - 1 && joins(t, list[i + 1]),
       }))
-    ).forEach((e, i) => {
-      const b = INFRA.make('track-buffer', { variant: S.stop || (i % 3 === 2 ? 'mound' : 'frame') });
+    ).forEach(e => {
+      const kind = S.stop || INFRA.stopKind(e),
+        b = INFRA.make('track-buffer', { variant: kind });
       Object.assign(b, { st: {}, overs: [], auto: true });
-      b.mesh.position.set(e.x - e.d * 2.2, 0, e.z);
+      b.mesh.position.set(INFRA.stopAt(e, kind), 0, e.z);
       b.mesh.rotation.y = e.d > 0 ? 0 : Math.PI;
       scene.add(b.mesh);
       S.things.push(b);

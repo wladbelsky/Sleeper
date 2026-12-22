@@ -65,7 +65,12 @@ const INFRA = (() => {
   /* where tracks end in a row of things laid along the line: row = [{ def, variant, x0, x1, joinPrev, joinNext }]
      (join…: it stands end to end with its neighbour). A def with `tracks(variant)` → { w, e } says which tracks
      (their z) reach its west and its east edge; a track that meets none at the same z over the joint ends there →
-     [{ x, z, d }], d = 1: the track comes from −x. Whoever lays the row sets a `track-buffer` at each */
+     [{ x, z, d, def }], d = 1: the track comes from −x, def: whose track it is. Whoever lays the row sets a
+     `track-buffer` at each: `stopKind(end)` says which — a bank of earth with buffers where wagons roll free or
+     stand in long rows (a yard's own tracks), a frame where an engine creeps up to the end (a depot, a fuelling
+     point, a terminal's siding); `stopAt(end, kind)` where its origin goes */
+  const stopKind = e => (e.def.group === 'yard' ? 'mound' : 'frame'),
+    stopAt = (e, kind) => e.x - e.d * (kind === 'mound' || kind === 'striped' ? 3.5 : 2);
   function deadEnds(row) {
     const out = [],
       tr = t => (t && t.def.tracks ? t.def.tracks(t.variant) : null),
@@ -75,8 +80,8 @@ const INFRA = (() => {
       if (!a) return;
       const p = t.joinPrev ? tr(row[i - 1]) : null,
         n = t.joinNext ? tr(row[i + 1]) : null;
-      for (const z of a.w) if (!has(p && p.e, z)) out.push({ x: t.x0, z, d: -1 });
-      for (const z of a.e) if (!has(n && n.w, z)) out.push({ x: t.x1, z, d: 1 });
+      for (const z of a.w) if (!has(p && p.e, z)) out.push({ x: t.x0, z, d: -1, def: t.def });
+      for (const z of a.e) if (!has(n && n.w, z)) out.push({ x: t.x1, z, d: 1, def: t.def });
     });
     return out;
   }
@@ -203,6 +208,8 @@ const INFRA = (() => {
     def,
     make,
     deadEnds,
+    stopKind,
+    stopAt,
     template,
     DEFS,
     TPL,

@@ -175,7 +175,7 @@
     group: 'track',
     title: 'Buffer stop',
     place: 'track',
-    variants: ['frame', 'prism', 'post', 'mound'],
+    variants: ['frame', 'prism', 'post', 'mound', 'striped'],
     len: 4,
     budget: 900,
     build(K, o) {
@@ -229,11 +229,24 @@
         K.slab(-0.5, -0.2, RT + 0.7, RT + 1.05, -G / 2, G / 2);
         K.ink(0x17181a, KIND.dark).slab(-0.62, -0.5, RT + 0.72, RT + 1.03, -0.25, 0.25);
       } else {
-        // a bank of earth and sand held by a wall of old sleepers
-        K.ink(0x8c7a58).slab(-2.6, 0.8, 0, RT + 0.9, -1.8, 1.8, { t: [1.3, 0.7], skip: '-y' });
+        // a bank of earth and sand behind the track's end, a wall of old sleepers holding its back; before it a
+        // beam on two posts with a pair of sprung buffers toward the train (`striped`: the beam in red and white)
+        K.ink(0x8c7a58).slab(-0.1, 3.3, 0, RT + 0.9, -1.8, 1.8, { t: [1.3, 0.7], skip: '-y' });
         K.ink(WOOD);
-        for (let k = 0; k < 7; k++) K.slab(-2.72, -2.58, 0, RT + 1.1, -1.4 + k * 0.42, -1.4 + k * 0.42 + 0.34);
-        K.slab(-2.8, -2.72, RT + 0.6, RT + 0.82, -1.5, 1.5);
+        for (let k = 0; k < 7; k++) K.slab(3.28, 3.42, 0, RT + 1.1, -1.4 + k * 0.42, -1.4 + k * 0.42 + 0.34);
+        K.slab(3.42, 3.5, RT + 0.6, RT + 0.82, -1.5, 1.5);
+        K.ink(0x3a3c3e);
+        K.sym(() => K.slab(-0.3, -0.1, BT, RT + 1.3, 0.78, 0.98, { skip: '-y' }));
+        if (v === 'striped')
+          for (let k = 0; k < 6; k++)
+            K.ink(k % 2 ? white : red).slab(-0.44, -0.3, RT + 0.85, RT + 1.25, -1.2 + k * 0.4, -0.8 + k * 0.4);
+        else K.ink(0x4a4d50).slab(-0.44, -0.3, RT + 0.85, RT + 1.25, -1.2, 1.2);
+        K.sym(() => {
+          K.ink(0x2a2c2e).cyl([-0.44, RT + 1.05, 0.875], [-0.72, RT + 1.05, 0.875], 0.13, 0.13, 8, false);
+          K.ink(0xb8bec4, KIND.metal).cyl([-0.72, RT + 1.05, 0.875], [-1.0, RT + 1.05, 0.875], 0.07, 0.07, 6, false);
+          K.ink(0x2a2c2e).cyl([-1.0, RT + 1.05, 0.875], [-1.07, RT + 1.05, 0.875], 0.22, 0.22, 10, true);
+        });
+        return { len: 7.2 };
       }
       return { len: 4 };
     },
