@@ -2,7 +2,7 @@
 /* Awards, and what they open (stage 8, part 2; the list is the user's, 2026-12-23). PURE: no THREE, no DOM; it reads the
    log (js/log.js) and says what of the list is earned and how far the rest has come.
    - `LIST`: a row an award: its name, what for (`how`), how much (`of`) of what in the log (`get`), its medal (`pic`,
-     `tier`: 1 bronze, 2 silver, 3 gold), what it opens: a paint or an ornament. `hidden`: not told until it is earned.
+     `tier`: 1 bronze, 2 silver, 3 gold), what it opens: a paint, an ornament or a special car. `hidden`: not told until it is earned.
    - `PAINTS`: colours for the whole train (js/flair.js gives them to every vehicle); `EXTRAS`: what it can carry.
    Kilometres are those the train has really run before one's eyes (`S.road`; the user: "so that the speed-up has no
    effect"), but for a trip's length, which is the route's.
@@ -10,12 +10,13 @@
    else.** A new award is a row. Whatever could be had before there were awards is free as ever. */
 const AWARDS = (() => {
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0),
-    top = q => (q ? q[0] : 0);
+    top = q => (q ? q[0] : 0),
+    fest = (S, k) => (S.fest[k] || 0) / 60;
   // prettier-ignore
   const LIST = [
-    { id: 'trip1', name: 'All aboard', how: 'Bring a trip to its end', of: 1, get: S => S.trips, pic: 'flag', tier: 1, extra: 'pennant' },
-    { id: 'road1', name: 'Run in', how: 'Run 1,000 km', of: 1000, get: S => S.road, pic: 'rail', tier: 1, extra: 'stripe', unit: 'km' },
-    { id: 'road10', name: 'Known by name', how: 'Run 10,000 km', of: 10000, get: S => S.road, pic: 'rail', tier: 2, extra: 'plate', unit: 'km' },
+    { id: 'trip1', name: 'All aboard', how: 'Bring a trip to its end', of: 1, get: S => S.trips, pic: 'flag', tier: 1, extra: 'plate' },
+    { id: 'road1', name: 'Run in', how: 'Run 1,000 km', of: 1000, get: S => S.road, pic: 'rail', tier: 1, paint: 'primer', unit: 'km' },
+    { id: 'road10', name: 'Known by name', how: 'Run 10,000 km', of: 10000, get: S => S.road, pic: 'rail', tier: 2, extra: 'names', unit: 'km' },
     { id: 'road40', name: 'Round the world', how: 'Run 40,000 km', of: 40000, get: S => S.road, pic: 'globe', tier: 3, paint: 'meridian', unit: 'km' },
     { id: 'road384', name: 'To the Moon', how: 'Run 384,000 km', of: 384000, get: S => S.road, pic: 'moon', tier: 3, paint: 'moon', unit: 'km' },
     { id: 'far3', name: 'Long-distance', how: 'A single trip of 3,000 km', of: 3000, get: S => top(S.trip), pic: 'arrow', tier: 1, paint: 'express', unit: 'km' },
@@ -23,15 +24,15 @@ const AWARDS = (() => {
     { id: 'city10', name: 'On the timetable', how: 'Stop in 10 cities', of: 10, get: () => LOG.cities.size, pic: 'city', tier: 1, extra: 'boards' },
     { id: 'city50', name: 'Night mail', how: 'Stop in 50 cities', of: 50, get: () => LOG.cities.size, pic: 'city', tier: 2, paint: 'mail' },
     { id: 'city200', name: 'Welcomed everywhere', how: 'Stop in 200 cities', of: 200, get: () => LOG.cities.size, pic: 'city', tier: 2, extra: 'wreath' },
-    { id: 'city500', name: 'The golden train', how: 'Stop in 500 cities', of: 500, get: () => LOG.cities.size, pic: 'city', tier: 3, extra: 'gold' },
-    { id: 'land5', name: 'Abroad', how: 'See 5 countries', of: 5, get: S => Object.keys(S.countries).length, pic: 'globe', tier: 1, extra: 'flags' },
+    { id: 'city500', name: 'The golden train', how: 'Stop in 500 cities', of: 500, get: () => LOG.cities.size, pic: 'city', tier: 3, paint: 'gold' },
+    { id: 'land5', name: 'Abroad', how: 'See 5 countries', of: 5, get: S => Object.keys(S.countries).length, pic: 'globe', tier: 1, extra: 'bunting' },
     { id: 'land25', name: 'Diplomat', how: 'See 25 countries', of: 25, get: S => Object.keys(S.countries).length, pic: 'globe', tier: 2, paint: 'diplomat' },
     { id: 'land75', name: 'Atlas', how: 'See 75 countries', of: 75, get: S => Object.keys(S.countries).length, pic: 'globe', tier: 3, paint: 'atlas' },
-    { id: 'whole1', name: 'From end to end', how: 'Stop in every city of a country that has ten or more', of: 1, get: () => whole().length, pic: 'flag', tier: 3, extra: 'flag' },
+    { id: 'whole1', name: 'From end to end', how: 'Stop in every city of a country', of: 1, get: () => whole().length, pic: 'flag', tier: 3, extra: 'flag' },
     { id: 'border10', name: 'Papers, please', how: 'Cross 10 borders', of: 10, get: S => S.borders, pic: 'gate', tier: 2, paint: 'international' },
-    { id: 'gauge5', name: 'Broad and narrow', how: 'Change the gauge 5 times', of: 5, get: S => S.gauges, pic: 'rail', tier: 2, extra: 'buffer' },
+    { id: 'gauge5', name: 'Broad and narrow', how: 'Change the gauge 5 times', of: 5, get: S => S.gauges, pic: 'rail', tier: 2, car: 'spec-work' },
     { id: 'equator1', name: 'Crossing the line', how: 'Cross the equator', of: 1, get: S => S.equator, pic: 'sun', tier: 2, paint: 'tropics' },
-    { id: 'polar1', name: 'Beyond the Arctic circle', how: 'Go north of 66.5° N', of: 1, get: S => (top(S.north) >= 66.5 ? 1 : 0), pic: 'snow', tier: 2, extra: 'plough' },
+    { id: 'polar1', name: 'Beyond the Arctic circle', how: 'Go north of 66.5° N', of: 1, get: S => (top(S.north) >= 66.5 ? 1 : 0), pic: 'snow', tier: 2, extra: 'rotary' },
     { id: 'high3', name: 'Thin air', how: 'Climb to 3,000 m', of: 3000, get: S => top(S.high), pic: 'peak', tier: 2, paint: 'alps', unit: 'm' },
     { id: 'ferry3', name: 'Sea legs', how: 'Take 3 ferries', of: 3, get: S => S.ferry, pic: 'wave', tier: 1, extra: 'buoy' },
     { id: 'strait1', name: 'Over and under', how: 'Cross the sea by a bridge or a tunnel', of: 1, get: S => S.bridge + S.tunnel, pic: 'wave', tier: 2, paint: 'breeze' },
@@ -39,13 +40,15 @@ const AWARDS = (() => {
     { id: 'night5', name: 'Sleeper', how: 'Run 5,000 km by night', of: 5000, get: S => S.roadNight, pic: 'moon', tier: 2, paint: 'midnight', unit: 'km' },
     { id: 'people10', name: 'Full coaches', how: 'Carry 10,000 passengers', of: 10000, get: S => S.people, pic: 'seat', tier: 2, paint: 'retro' },
     { id: 'tonnes50', name: 'Heavy haul', how: 'Deliver 50,000 tonnes', of: 50000, get: S => S.tonnes, pic: 'weight', tier: 2, paint: 'industrial', unit: 't' },
-    { id: 'sight10', name: 'Out of the window', how: 'See 10 landmarks', of: 10, get: S => S.sights.size, pic: 'eye', tier: 1, paint: 'postcard' },
-    { id: 'sight50', name: 'Sightseer', how: 'See 50 landmarks', of: 50, get: S => S.sights.size, pic: 'eye', tier: 2, extra: 'camera' },
-    { id: 'sight150', name: 'Museum piece', how: 'See 150 landmarks', of: 150, get: S => S.sights.size, pic: 'eye', tier: 3, paint: 'museum' },
+    { id: 'sight10', name: 'Out of the window', how: 'See 10 landmarks', of: 10, get: S => S.sights.size, pic: 'camera', tier: 1, paint: 'postcard' },
+    { id: 'sight50', name: 'Sightseer', how: 'See 50 landmarks', of: 50, get: S => S.sights.size, pic: 'camera', tier: 2, car: 'spec-view' },
+    { id: 'sight150', name: 'Museum piece', how: 'See 150 landmarks', of: 150, get: S => S.sights.size, pic: 'camera', tier: 3, paint: 'museum' },
     { id: 'aurora1', name: 'Curtains of light', how: 'See the polar lights', of: 1, get: S => S.met.aurora || 0, pic: 'star', tier: 3, paint: 'aurora', hidden: true },
-    { id: 'rocket1', name: 'Lift-off', how: 'See a rocket launched', of: 1, get: S => S.met.rocket || 0, pic: 'star', tier: 3, paint: 'space', hidden: true },
-    { id: 'meteor1', name: 'Make a wish', how: 'See a meteor', of: 1, get: S => S.met.meteor || 0, pic: 'star', tier: 1, extra: 'star', hidden: true },
-    { id: 'newyear1', name: 'Happy New Year', how: 'Be under way as the year turns', of: 1, get: S => S.met.newyear || 0, pic: 'snow', tier: 2, extra: 'garland', hidden: true },
+    { id: 'rocket1', name: 'Lift-off', how: 'See a rocket launched', of: 1, get: S => S.met.rocket || 0, pic: 'rocket', tier: 3, paint: 'space', hidden: true },
+    { id: 'meteor1', name: 'Make a wish', how: 'See a meteor', of: 1, get: S => S.met.meteor || 0, pic: 'star', tier: 2, paint: 'stars', hidden: true },
+    { id: 'newyear1', name: 'Happy New Year', how: 'Ten minutes under way between 25 December and 7 January', of: 10, get: S => fest(S, 'newyear'), pic: 'snow', tier: 2, extra: 'garland', hidden: true, unit: 'min' },
+    { id: 'halloween1', name: 'Trick or treat', how: 'Ten minutes under way between 25 October and 2 November', of: 10, get: S => fest(S, 'halloween'), pic: 'pumpkin', tier: 2, extra: 'spooky', hidden: true, unit: 'min' },
+    { id: 'valentine1', name: 'With love', how: 'Ten minutes under way between 10 and 16 February', of: 10, get: S => fest(S, 'valentine'), pic: 'heart', tier: 2, extra: 'rosy', hidden: true, unit: 'min' },
   ];
   /* body; belt: the band of the windows (else the body's colour); band: the stripe under them; `all`: the wagons too */
   // prettier-ignore
@@ -68,27 +71,47 @@ const AWARDS = (() => {
     postcard: { name: 'Postcard', body: 0xf1e3c2, belt: 0x2f8f8a, band: 0xd9482b, roof: 0x9b9384, trim: 0xd9482b },
     museum: { name: 'Museum', body: 0x5b1626, band: 0xc79a3c, roof: 0x34302f, trim: 0xc79a3c },
     aurora: { name: 'Aurora', body: 0x123c46, belt: 0x2fc489, band: 0x9b5de5, roof: 0x1d2b3a, trim: 0x9be8c4 },
+    // (`chalk`: the works' marks on it, js/flair.js)
+    primer: { name: 'Run-in primer', body: 0x8a9094, band: 0x7d8387, roof: 0x6f7477, trim: 0x9ba1a5, chalk: true },
+    gold: { name: 'Gold', body: 0xd09a20, belt: 0xf3dc8a, band: 0x7a4a12, roof: 0x8a6418, trim: 0xfff0b8 },
+    // (`stars`: strewn over it by js/flair.js)
+    stars: { name: 'Starry night', body: 0x161f4a, belt: 0x101738, band: 0x33479c, roof: 0x0f1530, trim: 0xe8d58a, stars: true },
     space: { name: 'Lift-off', body: 0xe6e9ec, belt: 0x1a1e27, band: 0xf0561d, roof: 0x3a3f47, trim: 0xf0561d },
   };
   const EXTRAS = {
-    pennant: 'Pennant',
-    stripe: 'White stripe',
-    plate: 'Name plate',
+    plate: 'Plate with a motto',
+    names: 'Names for the plate',
     boards: 'Route boards',
     wreath: 'Wreath',
-    gold: 'Gold trim',
-    flags: 'Flags of the country',
+    bunting: 'Flags of the countries seen',
     flag: 'Flag on the side',
-    buffer: 'Striped buffer beam',
-    plough: 'Snow plough',
     buoy: 'Lifebuoy',
-    camera: 'Camera on the cab',
-    star: 'Star',
+    rotary: 'Rotary snow plough',
     garland: 'String of lights',
+    spooky: 'Orange lights',
+    rosy: 'Pink lights',
   };
+  /* special cars (js/stock-special.js), put into the train in the depot */
+  const CARS = { 'spec-view': 'Sightseeing car', 'spec-work': 'Workshop car' };
+  /* the feasts (as in fishy): from … to, month and day, the PC's own calendar */
+  const FESTS = [
+    { id: 'newyear', from: [12, 25], to: [1, 7] },
+    { id: 'halloween', from: [10, 25], to: [11, 2] },
+    { id: 'valentine', from: [2, 10], to: [2, 16] },
+  ];
+  /* the feast a day (month 1 … 12) belongs to, or '' */
+  function feast(m, d) {
+    const n = m * 100 + d;
+    for (const f of FESTS) {
+      const a = f.from[0] * 100 + f.from[1],
+        b = f.to[0] * 100 + f.to[1];
+      if (a <= b ? n >= a && n <= b : n >= a || n <= b) return f.id;
+    }
+    return '';
+  }
   const BY = Object.fromEntries(LIST.map(a => [a.id, a]));
 
-  /* the countries of ten cities and more in every one of which the train has stopped */
+  /* the countries in every city of which the train has stopped (a small one counts as well: the user, 2026-12-23) */
   const OF = new Map();
   for (const c of WORLD.cities) {
     if (!OF.has(c.country)) OF.set(c.country, []);
@@ -99,9 +122,7 @@ const AWARDS = (() => {
   function whole() {
     if (seen !== LOG.cities.size) {
       seen = LOG.cities.size;
-      all = [...OF]
-        .filter(([, l]) => l.length >= 10 && l.every(id => LOG.cities.has(id)))
-        .map(([c]) => WORLD.countries[c].iso);
+      all = [...OF].filter(([, l]) => l.every(id => LOG.cities.has(id))).map(([c]) => WORLD.countries[c].iso);
     }
     return all;
   }
@@ -128,6 +149,9 @@ const AWARDS = (() => {
     LIST,
     PAINTS,
     EXTRAS,
+    CARS,
+    FESTS,
+    feast,
     BY,
     whole,
     has,
@@ -135,9 +159,11 @@ const AWARDS = (() => {
     check,
     paint: k => open('paint', k),
     extra: k => open('extra', k),
+    car: k => open('car', k),
+    cars: () => Object.keys(CARS).filter(k => open('car', k)),
     paints: () => Object.keys(PAINTS).filter(k => open('paint', k)),
     extras: () => Object.keys(EXTRAS).filter(k => open('extra', k)),
     /* what an award opens, in words */
-    gift: a => (a.paint ? `Paint “${PAINTS[a.paint].name}”` : EXTRAS[a.extra]),
+    gift: a => (a.paint ? `Paint “${PAINTS[a.paint].name}”` : a.car ? CARS[a.car] : EXTRAS[a.extra]),
   };
 })();

@@ -57,6 +57,8 @@
                 K.greek((a + c) / 2 + 0.6, 1.62, 1.0, 0.3, 2, 0.066);
               };
             if (moves) {
+              // (what is behind it)
+              CARGO.stacks(K, a + 0.3, c - 0.3, Y.sill + 0.05, 3.6);
               walls.push({ b, dx: s * 6.6, dz: s * 0.09 });
               K.rig(b, write);
             } else write();
@@ -72,7 +74,7 @@
       return meta(X, [-4.5, 4.5], (b, st) => {
         for (const w of walls) {
           b[w.b].z = w.dz * Math.min(1, st.doors * 5);
-          b[w.b].x = w.dx * Math.max(0, (st.doors - 0.2) / 0.8) * 0.85;
+          b[w.b].x = w.dx * Math.max(0, (st.doors - 0.2) / 0.8) * 0.52;
         }
       });
     },

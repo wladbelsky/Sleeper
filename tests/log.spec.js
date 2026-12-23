@@ -144,7 +144,8 @@ test('a postcard slides in when the train stands, goes by itself; a click on it 
     return early;
   });
   expect(r).toBe(false);
-  await expect.poll(shown).toBe(true);
+  // (its cut-outs are fetched now: 5 MB, on a busy machine)
+  await expect.poll(shown, { timeout: 60000 }).toBe(true);
   // (it is drawn: more than one colour)
   expect(
     await wp.eval(() => {

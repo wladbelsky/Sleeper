@@ -4,7 +4,7 @@
 const { test, expect } = require('./support/harness');
 
 /* triangles after the merge: MODELS.md §2 */
-const BUDGET = { loco: 8000, pass: 5000, freight: 4500 };
+const BUDGET = { loco: 8000, pass: 5000, freight: 4500, special: 6000 };
 /* the gauge's envelope, m: half-width, height (what is bound to a bone — a pantograph up — is not counted) */
 const ENVELOPE = {
   soviet: [1.7, 5.3],
@@ -12,6 +12,7 @@ const ENVELOPE = {
   american: [1.65, 6.2],
   asian: [1.7, 4.8],
   indian: [1.72, 4.7],
+  special: [1.72, 5.5],
 };
 
 test('every vehicle: budget, clean geometry, faces wound outward, inside its envelope, the same twice', async ({

@@ -74,11 +74,11 @@ const LOG = (() => {
       'tonnes',
     ],
     // [how much, where]: the longest of a kind, the outermost places
-    MET = ['aurora', 'rocket', 'meteor', 'newyear'], // what was seen on the way, how often
+    MET = ['aurora', 'rocket', 'meteor'], // what was seen on the way, how often
     MOST = ['trip', 'ferryKm', 'bridgeKm', 'tunnelKm', 'north', 'south', 'high'];
   let S, cities, lines, seen;
   function blank() {
-    S = { since: 0, countries: {}, rivers: {}, sights: new Set(), met: {}, awards: {} };
+    S = { since: 0, countries: {}, rivers: {}, sights: new Set(), met: {}, fest: {}, awards: {} };
     for (const k of COUNT) S[k] = 0;
     for (const k of MOST) S[k] = null;
     cities = new Map();
@@ -102,6 +102,7 @@ const LOG = (() => {
     for (const k of Array.isArray(o.sights) ? o.sights.slice(0, 2000) : [])
       if (/^[\w-]{1,60}$/.test(k)) S.sights.add(k);
     for (const k of MET) if (o.met && num(o.met[k])) S.met[k] = num(o.met[k]);
+    for (const f of AWARDS.FESTS) if (o.fest && num(o.fest[f.id])) S.fest[f.id] = num(o.fest[f.id]);
     for (const [k, q] of Object.entries(o.awards || {})) if (/^\w{1,30}$/.test(k) && num(q)) S.awards[k] = num(q);
     if (o.stamp === STAMP) {
       lines = unpack(o.lines, WORLD.edges.length);
@@ -132,6 +133,7 @@ const LOG = (() => {
       rivers: S.rivers,
       sights: [...S.sights],
       met: S.met,
+      fest: S.fest,
       awards: S.awards,
       stamp: STAMP,
       lines: pack(lines),
@@ -289,13 +291,8 @@ const LOG = (() => {
   /* a landmark was in the picture; something rare was seen */
   const sight = name => void S.sights.add(name.replace(/^landmark-/, ''));
   const met = k => void (MET.includes(k) && (S.met[k] = (S.met[k] || 0) + 1));
-  /* the year by the sun where the train is: does it turn while it is under way? */
-  let year = 0;
-  function clock(ms, lon, runs) {
-    const y = new Date(ms + lon * 240e3).getUTCFullYear();
-    if (year && y === year + 1 && runs) met('newyear');
-    year = y;
-  }
+  /* s under way on a feast's days (js/awards.js `FESTS`) */
+  const fest = (id, sec) => void (S.fest[id] = (S.fest[id] || 0) + sec);
 
   function save() {
     flush();
@@ -326,7 +323,7 @@ const LOG = (() => {
     road,
     sight,
     met,
-    clock,
+    fest,
     flush,
     save,
     load: load_,

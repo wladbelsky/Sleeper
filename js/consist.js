@@ -190,7 +190,7 @@ const CONSIST = (() => {
   /* a list made by hand: only what exists, something that drives at its head, no longer than a train may be →
      { list, ok, why } */
   function custom(items) {
-    const out = (items || []).filter(v => v && has(v.name)).slice(0, MAX + 3),
+    const out = (items || []).filter(v => v && has(v.name) && !D()[v.name].front).slice(0, MAX + 3),
       first = out[0] && D()[out[0].name];
     if (!out.length) return { list: [], ok: false, why: 'empty' };
     if (first.kind !== 'loco' && !first.cab) return { list: out, ok: false, why: 'nothing pulls it' };

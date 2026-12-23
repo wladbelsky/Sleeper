@@ -118,6 +118,7 @@
               b = K.bone('door', [0, 0, 0]);
             doors.push({ b, dx: d * 1.7 });
             K.ink(0x0c0c0d, KIND.dark).rect(x - 0.8, Y.sill, x + 0.8, 3.3, 0.008);
+            CARGO.stacks(K, x - 0.75, x + 0.75, Y.sill, 3.2);
             K.ink('frame').slab(x - 0.9 + (d > 0 ? 0 : -1.7), x + 0.9 + (d > 0 ? 1.7 : 0), 3.32, 3.4, 0.02, 0.11);
             K.rig(b, () => {
               K.ribs('body*0.95', 0.4, RIB.y, 0.5).slab(x - 0.85, x + 0.85, Y.sill, 3.32, 0.03, 0.08);

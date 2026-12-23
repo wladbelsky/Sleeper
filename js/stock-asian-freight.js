@@ -365,6 +365,7 @@
             .slab(-X, X, Y.sill, Y.sill + 0.1, 0, 0.05);
           // the door: the dark behind it, two leaves on their rails, each on a bone
           K.ink(0x0c0c0d, KIND.dark).rect(-1.45, Y.sill, 1.45, 3.7, 0.008);
+          CARGO.stacks(K, -1.35, 1.35, Y.sill, 3.6);
           K.ink('frame')
             .slab(-3.1, 3.1, 3.72, 3.8, 0.02, 0.11)
             .slab(-3.1, 3.1, Y.sill - 0.08, Y.sill, 0.02, 0.11);

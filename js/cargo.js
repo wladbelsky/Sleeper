@@ -195,6 +195,32 @@ const CARGO = {
     K.sym(s => K.ink(0xe8e6dc).at([0, 0, w], () => K.greek(s > 0 ? x1 - 2.4 : x0 + 0.6, 1.5, 1.8, 0.7, 3, 0.012)));
   },
   /* the brake's reservoir and cylinder under a wagon, about x */
+  /* goods on pallets as they are seen through a van's open door: flat, on the dark of its wall (in a wall's frame),
+     from x0 to x1 on y0, no higher than y1 — the user, 2026-12-23: an open van was a black hole */
+  stacks(K, x0, x1, y0, y1, off = 0.011) {
+    const COL = [0x6e5638, 0x7d6544, 0x5c4a34, 0x4e5a60, 0x6a6a62],
+      n = Math.max(1, Math.round((x1 - x0) / 1.05)),
+      w = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) {
+      const a = x0 + i * w + 0.06,
+        b = x0 + (i + 1) * w - 0.06;
+      let y = y0 + 0.02;
+      for (let k = 0; k < 2; k++) {
+        const h = (y1 - y0) * (k ? 0.24 + 0.14 * K.rnd() : 0.34 + 0.1 * K.rnd()),
+          c = COL[Math.floor(K.rnd() * COL.length)];
+        if (k && K.rnd() < 0.25) break;
+        K.ink(0x4a3a26).rect(a, y, b, y + 0.05, off);
+        for (const u of [0, 0.44, 0.88]) K.rect(a + u * (b - a), y + 0.05, a + (u + 0.12) * (b - a), y + 0.12, off);
+        K.ink(c).rect(a + 0.02, y + 0.13, b - 0.02, y + h, off);
+        // (cartons: their joints, a strap; the light falls in from above the door)
+        K.ink(KIT.shade(c, 0.7));
+        K.rect(a + 0.02, y + 0.13 + (h - 0.13) * 0.48, b - 0.02, y + 0.13 + (h - 0.13) * 0.5 + 0.012, off + 0.002);
+        K.rect((a + b) / 2 - 0.012, y + 0.13, (a + b) / 2 + 0.012, y + h, off + 0.002);
+        y += h + 0.03;
+      }
+    }
+    return K;
+  },
   brakes(K, x = 0) {
     K.ink(0x2a2a2a);
     PARTS.tank(K, x - 1.3, x - 0.2, 0.84, 0.55, 0.19);

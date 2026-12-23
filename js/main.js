@@ -474,15 +474,18 @@ function skip(sec) {
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;
 /* what is seen on the way goes into the log (js/log.js), and what that earns (js/awards.js); twice a second */
-const NOTE = { at: -1, km: 0, seen: {} };
+const NOTE = { at: -1, km: 0, sec: 0, seen: {} };
 function notice(dt) {
   NOTE.km += (TRAIN.st.v * dt) / 1000;
+  NOTE.sec += dt;
   if (T - NOTE.at < 0.5 && T >= NOTE.at) return;
   NOTE.at = T;
   LOG.road(NOTE.km, SKY.state.el < -4);
   NOTE.km = 0;
-  const p = JOURNEY.where();
-  if (p) LOG.clock(Date.now(), p.lon, JOURNEY.st.phase === 'run');
+  const day = new Date(),
+    feast = AWARDS.feast(day.getMonth() + 1, day.getDate());
+  if (feast && JOURNEY.st.phase === 'run') LOG.fest(feast, NOTE.sec);
+  NOTE.sec = 0;
   for (const n of LINE.sights(CAM.view.position.x + ORIGIN.x)) LOG.sight(n);
   // (each once as it appears)
   const now = WONDER.seen();

@@ -170,7 +170,6 @@ const JOURNEY = (() => {
       // (made up: as far as the train would have run in that time; what it runs before one's eyes: js/main.js)
       const p = WORLD.along(route, st.km);
       LOG.road(LINE.metres(st.km - km0) / 1000, SUN.at(now(), p.lat, p.lon).el < -4);
-      LOG.clock(now(), p.lon, true);
     }
     if (st.km >= target - 1e-9 && nextStop && nextStop.kind !== 'city') {
       st.phase = 'dwell';

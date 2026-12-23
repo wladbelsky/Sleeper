@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → flair → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → flair → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -62,6 +62,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/stock-indian.js` | the Indian theme — broad gauge (1676), bright: `IND` (a passenger end: buffers + screw coupling; a goods end: the centre coupler; locomotives carry both; the cattle guard) and its locomotives — passenger Co-Co electric, long-hood Co-Co diesel |
 | `js/stock-indian-pass.js` | its passenger cars, one `coach` builder: general coach and sleeper (doors stand open — nobody is modelled in them: the user found figures in the doors read as mockery, 2026-12-22; bars across the windows, a rain visor over each, a louvred shutter half down on some, two rows of roof vents), air-conditioned coach (sealed, tinted), pantry car, guard's and luggage van (the cross of the last vehicle on its end). Its liveries carry a drawing — two ribbons waving along the foot of the side, slashes through the window belt (slots `art1`–`art3`; a plain livery gives them the colours they lie on) — so the cars do not read as the Soviet ones (the user, 2026-12-22) |
 | `js/stock-indian-freight.js` | its freight wagons: open wagon (heaps), covered van, tank wagon, container flat, four-wheel brake van |
+| `js/stock-special.js` | special cars (`kind: 'special'`, of no railway; opened by awards): the rotary snow plough, the sightseeing car, the workshop car; `meta.live(bones, st, dt, v)` moves what moves by itself |
 | `js/infra.js` | `INFRA`: the register of what stands on and beside the line — `def` / `make` / `template`, like `STOCK` but with `variants` in place of cargo and `place` (`line`: z = 0 the middle of the double track; `track`: one track's centre; `side`: its own foot, the line toward +Z) — and what its builders share: `wire`, `insulator`, `lattice`, a signal's `head` and `post`, the lamp channels of a signal (`CH`: green, yellow, red, one more), `ASPECT` |
 | `js/infra-track.js` | the track kit: `track-panel` (wood / concrete / slab, 50 m), `track-crossover` and `track-turnout` (one `join` builder: blades on bones, crossings, check rails, long timbers, point machines), `track-buffer` (four kinds) |
 | `js/infra-catenary.js` | the overhead line in 100 m units over the double track (two supports, both tracks' wires, joining end to end): `cat-arm`, `cat-portal`, `cat-fast`, `cat-lattice`, `cat-tube`, `cat-headspan` — each also in parts (`a` / `b` a support, `w` the wires), `cat-end` where the wires stop |
@@ -130,7 +131,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=81`.
+  (WE's CEF caches aggressively). Current: `v=82`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -708,14 +709,21 @@ what was done, and what comes next — and wait for their word before the next s
    **Doors** are open at every station the train stands at, the end of its journey too (`TRAIN.update`); it does not
    leave before they are shut; a goods train's vans open theirs at the goods terminal while it works (`LINE.job`).
    A goods train is not on the departure board (the user, 2026-12-23).
-   **Awards** (`js/awards.js`; the list is the user's, 2026-12-23): 33, four of them secret; each opens a paint for the
-   whole train or an ornament. What could be had before is free as ever. **Kilometres are those really run before one's
-   eyes** (`LOG.road`, `S.road`: "so that the speed-up has no effect"), but a trip's length is its route's. An id is in
-   people's logs: never changed or used again; a new award is a row (an ornament also a builder in `FLAIR.PIECES`).
-   `notice` (js/main.js) writes what is seen — landmarks, wonders, the turn of the year — into the log twice a second.
-   **Paint and ornaments** belong to the train, not to a vehicle (`CFG.train.paint`, `deco`): the next locomotive wears
-   them too. An ornament's place is found by rays on the model, so a new locomotive needs nothing; `tests/awards.spec.js`
-   tries all on every head, both ways round, and `review/sheet-flair.png` shows them.
+   **Awards** (`js/awards.js`; the list is the user's, 2026-12-23, gone over once more the same day): 35, six of them
+   secret; each opens a paint for the whole train, an ornament or a special car. What could be had before is free as
+   ever. **Kilometres are those really run before one's eyes** (`LOG.road`, `S.road`: "so that the speed-up has no
+   effect"), but a trip's length is its route's. An id is in people's logs: never changed or used again; a new award is
+   a row. `notice` (js/main.js) writes what is seen — landmarks, wonders, the feasts' days (`FESTS`, as in fishy: ten
+   minutes under way in them) — into the log twice a second.
+   **Paint and ornaments** (`js/flair.js`) belong to the train, not to a vehicle (`CFG.train.paint`, `deco`): the next
+   locomotive wears them too. **A thing's place is looked for** (`place`): a vehicle's side is drawn into a map of 10 cm
+   — how far out, what of —, and the flattest whole wall near where the thing would be is taken: no door, no window, no
+   grille; a new locomotive needs nothing. `review/sheet-flair.png` shows all heads (`tools/preview.spec.js`, "flair",
+   then "award sheets"). Taken out again, as they looked odd: a pennant, stripes, staffs with flags, a striped beam, a
+   fixed plough, a camera and a star on the roof.
+   **Special cars** (`js/stock-special.js`; the user: "without any purpose, simply fun"): in the depot's tab; terminals
+   and yards leave them alone. The plough is no part of the list: `FLAIR.painted` puts it before whatever pulls.
+   A van's open door shows its goods (`CARGO.stacks`); the trains one meets keep their doors shut (the user, 2026-12-23).
    **The save code** (`js/save.js`): log, cities, train, both journeys. It comes from outside: whatever is read from it
    is checked, it is never taken from the URL, and what it replaces is kept (STORE 'before').
    **The scene is not laid anew under way** (the user, 2026-12-23: the picture jerked, the cars on the road were gone).
@@ -752,7 +760,10 @@ what was done, and what comes next — and wait for their word before the next s
     - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js) —, and **one strip with the line of the route** (the user, 2026-12-23): the
       trip, the clock, the weather and the metro line (js/strip.js) in one row, the line no longer as wide as the
-      screen.
+      screen;
+    - **the weather with degrees** where the train is (the user, 2026-12-23): not a real report but what is likely there
+      on that day of the year and at that hour — by latitude, height, how far from the sea, the season, the weather the
+      scene shows —, the same for the same place and day; °C or °F.
     After it, before stage 11: **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all
     on the way to a stop). 240× goes from the settings before the release; at 60×, 20× and 5× it is to be measured and
     looked at that the land goes over gradually on the screen, whatever the kilometres run (`CLIME`, js/clime.js).
@@ -767,7 +778,9 @@ what was done, and what comes next — and wait for their word before the next s
       apart by country and by architectural style, by how strict the border is and by the land it lies in — so that two
       borders in a row do not look the same;
     - a few more **kinds of road vehicle** (the user, 2026-12-23), and **the bus's windows**: its glass cannot be told
-      from its roof, it seems to have none — a band of glass clearly darker than the body and the roof, with pillars.
+      from its roof, it seems to have none — a band of glass clearly darker than the body and the roof, with pillars;
+    - **roads and road crossings that end in nothing** (the user, 2026-12-23): every road beside the line, in a town and
+      behind it leads somewhere — into another, round a bend out of sight, to a yard, a turning place.
 12. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
     built yet).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how

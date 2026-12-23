@@ -17,11 +17,19 @@ test('who lives wild where: by the land and the continent', async ({ wp }) => {
       sahara: at('desert', 24, 5),
       nevada: at('desert', 38, -117),
       tver: at('mixed', 57, 36),
+      // (a gallop is some two turns of the legs a second, not six; a walk goes by its steps)
+      gaits: kinds.filter(k => {
+        const G = HERD.GAIT[k],
+          w = HERD.cadence(G, G.walk),
+          g = HERD.cadence(G, G.run || G.walk);
+        return !(w > 0.35 && w < 1.6 && g < 2.9 && g >= w);
+      }),
       // (every one of them can be made, and has a gait)
       odd: [...new Set(all)].filter(k => !kinds.includes(k) || !INFRA.DEFS['animal-' + k]),
     };
   });
   expect(r).toEqual({
+    gaits: [],
     perth: ['kangaroo'],
     kenya: ['elephant', 'deer'],
     lapland: ['reindeer'],

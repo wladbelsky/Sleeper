@@ -3,7 +3,7 @@
    bogies, couplers, pantographs, what hangs under a floor), and what the train is made of (`STOCK.make` a vehicle,
    `STOCK.consist` a row of them coupled).
 
-   A definition: { theme, kind: 'loco' | 'pass' | 'freight', title, gauge, liveries: { key: { slot: colour } },
+   A definition: { theme, kind: 'loco' | 'pass' | 'freight' | 'special' (js/stock-special.js), title, gauge, liveries: { key: { slot: colour } },
    cargo?: [keys], build(K, o) → meta }. `build` writes the vehicle into the kit's writer (+X the front, the origin at
    its centre on the rail top) and returns { couplers: [rear x, front x], bogies: [x…], pose?(bones, st) }. A vehicle
    is built once per (name, cargo) — a template — and every one made after shares it; a livery is a colour buffer.
@@ -944,7 +944,11 @@ const STOCK = (() => {
       tick(dt, st) {
         const u = mesh.userData;
         u.kitA.x = (u.kitA.x + (st.v || 0) * dt * (v.flip ? -1 : 1) + ROLL) % ROLL;
+        // (what moves by itself on it: js/stock-special.js)
+        const own = meta.live && meta.live(u.bones, st, dt, v);
+        if (meta.live) turned = true;
         v.set(st);
+        if (own) u.kitL.x = Math.max(u.kitL.x, own.fw || 0);
       },
     };
     // (what is asked of a mesh in the scene: js/smoke.js)

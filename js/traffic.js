@@ -6,7 +6,7 @@
    is): coaches and wagons by the country's share, sleepers by night, what pulls it by the wires. What it does there
    (`KINDS`) is drawn from what fits the moment:
    - meet: it comes the other way and is gone;
-   - call: a passenger train that stops at the platform of a town — its doors open, it stands, it goes on —, met there
+   - call: a passenger train that stops at the platform of a town — it stands a while, it goes on —, met there
      or run past;
    - held: a freight that waits at a red signal, the other way; the signal clears, it sets off;
    - over: it runs our way and is faster: ours goes into a passing loop (js/loop.js) and it passes on our track;
@@ -370,7 +370,8 @@ const TRAFFIC = (() => {
         const up = WIRES.at(st.x + st.dir * v.mesh.position.x) ? 1 : 0;
         v.panto = clamp(v.panto + (up ? dt : -dt) * 0.5, 0, 1);
       }
-    train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors });
+    // (its doors stay shut: they would open on our side, away from its platform — the user, 2026-12-23)
+    train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: 0 });
     // gone: out of the frame, and going further from it
     const [a, b, v] = span(),
       rel = v - ours,

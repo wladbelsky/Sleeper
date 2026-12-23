@@ -24,6 +24,8 @@ const SMOKE = (() => {
     stack: { rate: 1.7, life: 17, grow: 6, jet: 2.6, shade: 0.55, dense: 0.42, wind: 0.95, far: 1200 },
     steam: { rate: 1.1, life: 24, grow: 2.3, jet: 4.5, shade: 1.15, dense: 0.5, wind: 0.9, far: 1600 },
     coach: { rate: 1.6, life: 5, grow: 5, jet: 0.6, shade: 0.6, dense: 0.4, wind: 0.5, far: 60 }, // a coach's stove
+    // (what the snow plough throws: js/stock-special.js; only while its wheel turns, `unit.blow`)
+    snow: { rate: 5, life: 1.5, grow: 5, jet: 0.4, shade: 1.25, dense: 0.62, wind: 0.5, far: 60 },
     funnel: { rate: 6, life: 6, grow: 6, jet: 2.4, shade: 0.3, dense: 0.26, wind: 0.8, far: 1600 },
   };
   const WRAP = 4096; // s: the puffs' clock starts again (a float has no room for days)
@@ -255,6 +257,7 @@ const SMOKE = (() => {
       const half = (cam.position.z - s.z) * tan + AHEAD + (diesel ? 40 : 0);
       if (half < 0 || Math.abs(s.x - cx) > half) continue;
       if (D && s.z < -D.far) continue;
+      if (q.kind === 'snow' && !(s.unit && s.unit.blow)) continue;
       if (q.kind === 'hearth' && ++hearths > HEARTHS) continue;
       active++;
       let S = states.get(s.key);

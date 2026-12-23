@@ -27,6 +27,13 @@ const HERD = (() => {
     sheep: { walk: 0.9, run: 4.6, step: 0.45, hop: 0.08, n: [7, 12], gap: 1.7 },
     goat: { walk: 1.0, run: 5, step: 0.45, hop: 0.12, n: [5, 9], gap: 1.9 },
   };
+  /* turns of its legs a second at v: at a walk by the way a step takes; the faster it goes the longer its strides, so
+     that a gallop is two and a bit a second, a small beast's three (the user, 2026-12-23: they shook and jerked — at a
+     run they went in walking steps, six turns a second, and hopped at each half of one) */
+  function cadence(G, v) {
+    const most = clamp(3.1 - G.step, 1.9, 2.8);
+    return most * (1 - Math.exp(-v / (2 * G.step) / most));
+  }
   const inBox = (P, la0, la1, lo0, lo1) => P.lat > la0 && P.lat < la1 && P.lon > lo0 && P.lon < lo1;
   /* who lives wild in a land (js/biome.js knows no continents) */
   function wild(P) {
@@ -227,7 +234,7 @@ const HERD = (() => {
       if (b.v > 0.3) b.ry += clamp(d, -3.2 * dt, 3.2 * dt);
       b.x += Math.cos(b.ry) * b.v * dt;
       b.z -= Math.sin(b.ry) * b.v * dt;
-      b.t += (b.v * dt) / G.step + dt * 0.02;
+      b.t += (cadence(G, b.v) + 0.01) * dt;
       // their heads: down to graze when they stand, up now and then; up at once when the train is there
       const stands = b.v < 0.25;
       if ((b.look -= dt) < 0) {
@@ -238,12 +245,12 @@ const HERD = (() => {
         down = stands && !b.up && !near ? 1 : 0;
       b.graze += clamp(down - b.graze, -2.4 * dt, 1.1 * dt);
       const run = smoothstep(G.walk * 1.5, Math.max(G.walk * 2, G.run * 0.8), b.v),
-        a = b.t * Math.PI + b.phase,
-        hop = G.hop * run * Math.abs(Math.sin(a)),
+        a = b.t * TAU + b.phase,
+        // (one leap a turn of its legs, a little up and down of its back)
+        hop = G.hop * run * (0.5 - 0.5 * Math.cos(a)),
         m = b.u.mesh;
       m.position.set(b.x - ORIGIN.x, LAND.height(b.x, b.z) + hop - 0.03, b.z);
-      m.rotation.set(0, b.ry, run * 0.09 * Math.cos(a), 'YXZ');
-      // (the pose turns by its own `t`: two steps a leap)
+      m.rotation.set(0, b.ry, run * 0.06 * Math.sin(a), 'YXZ');
       b.u.set({
         way: a,
         walk: clamp(b.v / (G.walk * 1.2), 0, 1) * (1 + 0.5 * run),
@@ -278,6 +285,7 @@ const HERD = (() => {
 
   return {
     GAIT,
+    cadence,
     init,
     update,
     reset,

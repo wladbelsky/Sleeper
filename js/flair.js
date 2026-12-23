@@ -4,13 +4,28 @@
    the locomotive is changed the next one wears them too.
    - A **paint** is a livery like any other: the colours of `AWARDS.PAINTS` put in the place of a vehicle's own
      (`livery`); its locomotives and coaches wear it, the wagons only one that is for them (`all`).
-   - The **ornaments** hang on the first vehicle, one model (a template of the kit's for each locomotive and choice, a
-     draw call); lights and route boards on the coaches as well. Nobody knows here what a locomotive looks like: the
-     places are felt for with rays on its model — how far its nose reaches, where its side and its roof are.
-   - What is written or changes — the route, the name, the flags — is on one canvas: a mesh of planes a vehicle.
+   - The **ornaments** hang on the locomotive (the first vehicle that is one), lights, flags and route boards on the
+     coaches as well: a model of the kit's for each vehicle and choice, a draw call. Nobody knows here what a vehicle
+     looks like: its side is drawn into a small map — how far out it is, what it is made of — (`shape`), and a thing is
+     put where the wall is flat and whole, clear of doors, windows and grilles, as near as can be to where it would be
+     (`place`; the user, 2026-12-23: a wreath hung over a door, a flag beside a cab).
+   - What is written or changes — the route, the plate, the flags — is on one canvas: a mesh of planes a vehicle.
+   - The **snow plough** is a vehicle, pushed ahead of the locomotive (`painted` puts it there): of no list, it goes with
+     whatever pulls the train.
    All in the train's own frame: +X ahead, whichever way the vehicle is turned. */
 const FLAIR = (() => {
-  const NAMES = [
+  const MOTTOS = [
+      'Keep on Keeping On',
+      'Are We There Yet?',
+      'The Scenic Route',
+      'Next Stop: Anywhere',
+      'Slow and Steady',
+      'One More Station',
+      'No Rush',
+      'Mind the View',
+    ],
+    // (with the award for 10,000 km)
+    NAMES = [
       'Sleeper',
       'Meridian',
       'Polar Star',
@@ -27,14 +42,16 @@ const FLAIR = (() => {
       'Quiet Hours',
     ],
     W = 1024,
-    H = 512,
-    // on the canvas: the route board, the name plate, the country's flag, the chosen one
-    AREA = { board: [0, 0, 1024, 96], plate: [0, 100, 768, 100], land: [0, 208, 432, 288], flag: [440, 208, 432, 288] };
+    H = 1024,
+    // on the canvas: the route board, the plate, the chosen country's flag; below them the flags of the countries seen
+    AREA = { board: [0, 0, 1024, 96], plate: [0, 100, 768, 100], flag: [0, 208, 432, 288] },
+    FLAGGED = [8, 6], // … so many across and down
+    texts = () => (AWARDS.extra('names') ? [...MOTTOS, ...NAMES] : MOTTOS);
   const deco = () => (CFG.train.deco && typeof CFG.train.deco === 'object' ? CFG.train.deco : (CFG.train.deco = {})),
     /* worn: chosen, and earned */
     on = k => Array.isArray(deco().on) && deco().on.includes(k) && AWARDS.extra(k),
     paint = () => (AWARDS.PAINTS[CFG.train.paint] && AWARDS.paint(CFG.train.paint) ? CFG.train.paint : ''),
-    nameOf = () => (NAMES.includes(deco().name) ? deco().name : NAMES[0]),
+    nameOf = () => (texts().includes(deco().name) ? deco().name : MOTTOS[0]),
     flagOf = () => {
       const l = AWARDS.whole();
       return l.includes(deco().flag) ? deco().flag : l[0] || '';
@@ -47,315 +64,436 @@ const FLAIR = (() => {
     const d = STOCK.DEFS[name],
       k = paint(),
       P = k && AWARDS.PAINTS[k],
-      worn = P && (d.kind !== 'freight' || P.all),
-      gold = d.kind !== 'freight' && on('gold'),
-      stripe = d.kind !== 'freight' && !worn && on('stripe');
-    if (!worn && !gold && !stripe) return own;
+      worn = P && d.kind !== 'special' && (d.kind !== 'freight' || P.all);
+    if (!worn) return own;
     const base = typeof own === 'string' && d.liveries[own] ? own : Object.keys(d.liveries)[0],
-      key = [name, base, worn ? k : '', gold, stripe].join('|');
+      key = [name, base, k].join('|');
     let l = PAINTED.get(key);
     if (l) return l;
     l = { ...d.liveries[base] };
     const put = (s, c) => s in l && (l[s] = c);
-    if (worn) {
-      put('body', P.body);
-      put('wall', P.body);
-      put('belt', P.belt ?? P.body);
-      put('band', P.band);
-      put('roof', P.roof);
-      put('trim', P.trim);
-      put('art1', P.body);
-      put('art2', P.body);
-      put('art3', P.belt ?? P.body);
-    }
-    if (stripe) put('band', 0xf4f4ee);
-    if (gold) {
-      put('trim', 0xd8a62a);
-      put('band', 0xd8a62a);
-    }
+    put('body', P.body);
+    put('wall', P.body);
+    put('belt', P.belt ?? P.body);
+    put('band', P.band);
+    put('roof', P.roof);
+    put('trim', P.trim);
+    put('art1', P.body);
+    put('art2', P.body);
+    put('art3', P.belt ?? P.body);
     PAINTED.set(key, l);
     return l;
   }
-  const painted = list => list.map(q => ({ ...q, livery: livery(q.name, q.livery) }));
+  const painted = list => [
+    ...(on('rotary') ? [{ name: 'spec-rotary', eng: true, n: 0 }] : []),
+    ...list.map(q => ({ ...q, livery: livery(q.name, q.livery) })),
+  ];
 
-  /* ---------- where things go: rays on the model ---------- */
-  const RAY = new THREE.Raycaster(),
-    BARE = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
-    SHAPE = new Map(),
-    _o = new THREE.Vector3(),
-    _d = new THREE.Vector3();
-  function shape(v) {
-    // (f: which way ahead is in the vehicle's own frame)
-    const f = v.flip ? -1 : 1,
+  /* ---------- where things go ---------- */
+  const CELL = 0.1, // m
+    LOW = 1.2, // m over the rails: no thing hangs lower
+    SHAPE = new Map();
+  /* a vehicle's two sides as maps of CELL m: `o` how far out from its middle the wall is there (−1: none), `ink`
+     what is there: 0 none, −1 glass, a lamp, a grille, what is dark; else a number for its colour.
+     f: which way ahead is in the vehicle's own frame */
+  function shape(v, flip = v.flip) {
+    const f = flip ? -1 : 1,
       key = v.name + '|' + v.cargo + '|' + f;
     if (SHAPE.has(key)) return SHAPE.get(key);
-    const m = new THREE.Mesh(v.mesh.geometry, BARE),
-      t = v.mesh.userData.tpl;
-    m.updateMatrixWorld();
-    const cast = (x, y, z, dx, dy, dz) => {
-        RAY.set(_o.set(f * x, y, f * z), _d.set(f * dx, dy, f * dz));
-        const h = RAY.intersectObject(m, false)[0];
-        return h ? [f * h.point.x, h.point.y, f * h.point.z] : null;
+    const t = v.mesh.userData.tpl,
+      P = t.attr.position.array,
+      kit = t.attr.kit.array,
+      I = t.index.array,
+      half = Math.max(t.max[0], -t.min[0]),
+      nx = Math.ceil((2 * half) / CELL),
+      ny = Math.ceil((t.max[1] - LOW) / CELL),
+      inks = new Map(),
+      side = s => {
+        const o = new Float32Array(nx * ny).fill(-1),
+          ink = new Int16Array(nx * ny);
+        for (let i = 0; i < I.length; i += 3) {
+          const p = [0, 1, 2].map(k => {
+            const j = I[i + k] * 3;
+            return [(f * P[j] + half) / CELL - 0.5, (P[j + 1] - LOW) / CELL - 0.5, s * f * P[j + 2]];
+          });
+          const [a, b, c] = p,
+            det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+          if (Math.abs(det) < 1e-6) continue;
+          const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]))),
+            x1 = Math.min(nx - 1, Math.floor(Math.max(a[0], b[0], c[0]))),
+            y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]))),
+            y1 = Math.min(ny - 1, Math.floor(Math.max(a[1], b[1], c[1])));
+          if (x0 > x1 || y0 > y1) continue;
+          const q = I[i],
+            kind = Math.round(kit[q * 4] % 16),
+            ribs = kind === KIND.paint && kit[q * 4 + 1] > 0 && kit[q * 4 + 1] < 0.12,
+            name = t.slot[q] + '|' + Math.round(t.shade[q] * 50) + '|' + t.lit.slice(q * 3, q * 3 + 3).join();
+          if (!inks.has(name)) inks.set(name, inks.size + 1);
+          const what = (kind !== KIND.paint && kind !== KIND.metal) || ribs ? -1 : inks.get(name);
+          for (let y = y0; y <= y1; y++)
+            for (let x = x0; x <= x1; x++) {
+              const u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / det,
+                w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / det;
+              if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue;
+              const d = a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]),
+                j = y * nx + x;
+              if (d > o[j] + 1e-5) ((o[j] = d), (ink[j] = what));
+            }
+        }
+        return { o, ink };
       },
-      memo = new Map(),
-      once = (k, fn) => (memo.has(k) || memo.set(k, fn()), memo.get(k));
+      sides = { 1: side(1), [-1]: side(-1) };
+    const cell = (x, y) => {
+      const i = Math.floor((x + half) / CELL),
+        j = Math.floor((y - LOW) / CELL);
+      return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i;
+    };
     const q = {
       top: t.max[1],
-      half: Math.max(t.max[0], -t.min[0]),
-      /* the nose at a height; a side (s: ±1, + the camera's); the roof: → metres, or null where there is nothing */
-      front: (y, z = 0) => once(`f${y}|${z}`, () => (cast(60, y, z, -1, 0, 0) || [null])[0]),
-      side: (x, y, s) => once(`s${x}|${y}|${s}`, () => (cast(x, y, s * 9, 0, 0, -s) || [0, 0, null])[2]),
-      roof: (x, z = 0) => once(`r${x}|${z}`, () => (cast(x, 14, z, 0, -1, 0) || [0, null])[1]),
+      half,
+      /* the wall at (x, y) of side s (+1: the camera's): { o, ink }, or null */
+      at(x, y, s) {
+        const k = cell(x, y);
+        return k < 0 || sides[s].o[k] < 0 ? null : { o: sides[s].o[k], ink: sides[s].ink[k] };
+      },
+      /* where a roof's edge is at x: the highest the wall is still at least 0.75 m out → [y, o], or null */
+      edge(x, s) {
+        for (let y = t.max[1] - 0.05; y > 1.7; y -= CELL) {
+          const w = this.at(x, y, s);
+          if (w && w.o > 0.75) return [y, w.o];
+        }
+        return null;
+      },
+    };
+    /* where the wall ends and the roof begins at x: the highest the wall is as far out as it comes, all but → [y, o] */
+    q.eave = (x, s) => {
+      // (as most of it is: a handrail stands further out than the wall)
+      const o = [];
+      for (let y = LOW + 0.3; y < t.max[1]; y += CELL) {
+        const w = q.at(x, y, s);
+        if (w && w.o > 0.6) o.push(w.o);
+      }
+      if (!o.length) return null;
+      o.sort((a, b) => a - b);
+      const far = o[Math.floor(o.length * 0.6)];
+      if (far < 0.75) return null;
+      for (let y = t.max[1] - 0.05; y > 1.7; y -= CELL) if ((q.at(x, y, s) || { o: 0 }).o > far - 0.07) return [y, far];
+      return null;
     };
     SHAPE.set(key, q);
     return q;
   }
-  /* the wall behind a thing w × h about (x, y): the farthest out of it */
-  function wall(q, x, y, w, h, s) {
-    let z = null;
-    for (const i of [-0.5, 0, 0.5])
-      for (const j of [-0.5, 0, 0.5]) {
-        const k = q.side(x + i * w, y + j * h, s);
-        if (k !== null && (z === null || s * k > s * z)) z = k;
+  /* how badly a thing w × h goes at (x, y) of one side: 0 a whole flat wall of one colour; → { bad, o } */
+  function fits(q, x, y, w, h, s) {
+    const O = [],
+      inks = new Map();
+    let n = 0,
+      none = 0,
+      bad = 0;
+    // (`hard`: the share of it over nothing, over glass or a grille, on a step of the wall)
+    for (let dx = -w / 2; dx <= w / 2 + 1e-6; dx += CELL)
+      for (let dy = -h / 2; dy <= h / 2 + 1e-6; dy += CELL) {
+        const c = q.at(x + dx, y + dy, s);
+        n++;
+        if (!c) {
+          none++;
+          continue;
+        }
+        O.push(c.o);
+        if (c.ink < 0) bad++;
+        else inks.set(c.ink, (inks.get(c.ink) || 0) + 1);
       }
-    return z;
+    if (O.length < n / 2) return { bad: 99, hard: 1, o: 0 };
+    O.sort((a, b) => a - b);
+    const mid = O[O.length >> 1],
+      near = O.filter(o => Math.abs(o - mid) < 0.07),
+      most = Math.max(0, ...inks.values());
+    return {
+      bad: (8 * none + 6 * bad + 5 * (O.length - near.length) + 1.6 * (O.length - bad - most)) / n,
+      hard: (none + bad + O.length - near.length) / n,
+      o: near[near.length - 1],
+    };
   }
-
-  /* where on the roof near x a thing may stand: not on a pantograph, a horn or a fan → [x, y], or null */
-  function stand(q, x, z = 0) {
-    const flank = [-0.6, -0.2, 0.2, 0.6].map(d => q.roof(x + d, 0.85)).filter(y => y !== null);
-    if (!flank.length) return null;
-    flank.sort((a, b) => a - b);
-    const most = flank[flank.length >> 1] + 0.75;
-    for (const d of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
-      const y = q.roof(x + d, z);
-      if (y !== null && y < most) return [x + d, y];
+  /* the best place for things of [{ k, w, h, x, y }] (x, y: where each would be), one after another, none over
+     another → { k: { x, y, o: { 1, −1 }, bad } } */
+  function place(q, list) {
+    const out = {};
+    for (const g of list) {
+      let best = null;
+      const m = q.half - g.w / 2 - 0.4;
+      for (let x = -m; x <= m; x += 0.2)
+        for (let y = 1.5 + g.h / 2; y <= 2.5; y += 0.1) {
+          if (Object.values(out).some(p => Math.abs(p.x - x) < (p.w + g.w) / 2 + 0.35)) continue;
+          const away = 0.12 * Math.abs(x - g.x) + 0.6 * Math.abs(y - g.y);
+          if (best && away >= best.cost) continue;
+          const a = fits(q, x, y, g.w, g.h, 1),
+            b = fits(q, x, y, g.w, g.h, -1),
+            cost = a.bad + b.bad + away;
+          if (!best || cost < best.cost)
+            best = {
+              x,
+              y,
+              w: g.w,
+              h: g.h,
+              cost,
+              bad: a.bad + b.bad,
+              hard: Math.max(a.hard, b.hard),
+              o: { 1: a.o, [-1]: b.o },
+            };
+        }
+      if (best) out[g.k] = best;
     }
-    return null;
+    return out;
   }
 
   /* ---------- the ornaments ---------- */
   const RED = 0xc62a22,
     GOLD = 0xd8a62a,
-    YELLOW = 0xf2c012,
-    DARK = 0x22262a;
-  const TAU = Math.PI * 2;
-  let lost = []; // those there was no place for on a model (tests)
+    DARK = 0x22262a,
+    TAU = Math.PI * 2;
+  /* what hangs on a locomotive's sides, the first the first to choose its place */
+  const THINGS = q => [
+    { k: 'plate', w: 3, h: 0.39, x: 0, y: 2.0 },
+    { k: 'flag', w: 1.2, h: 0.8, x: q.half * 0.5, y: 2.0 },
+    { k: 'wreath', w: 0.7, h: 0.85, x: q.half * 0.22, y: 1.95 },
+    { k: 'buoy', w: 0.8, h: 0.8, x: -q.half * 0.45, y: 1.95 },
+  ];
   const PIECES = {
-    /* a ring of leaves with a bow, on the nose and on both sides behind it */
-    wreath(K, q, F) {
-      const ring = r => {
-        for (let i = 0; i < 18; i++) {
-          const a = (i / 18) * TAU,
-            b = ((i + 1.25) / 18) * TAU;
-          K.ink(i % 3 ? 0x2c6b34 : 0x3f8a44).cyl(
-            [r * Math.cos(a), r * Math.sin(a), 0.05],
-            [r * Math.cos(b), r * Math.sin(b), 0.09],
-            0.12,
-            0.05,
-            5,
-            true
-          );
-        }
-        K.ink(RED);
-        for (const s of [-1, 1]) {
-          K.box(s * 0.14, -r, 0.16, 0.24, 0.17, 0.07);
-          K.box(s * 0.1, -r - 0.24, 0.13, 0.1, 0.36, 0.03);
-        }
-        K.ink(GOLD).box(0, -r, 0.19, 0.1, 0.12, 0.08);
-      };
-      const x = Math.max(...[-0.3, 0, 0.3].map(d => q.front(1.6 + d) ?? -99));
-      if (x > 0) K.at(K.frame(x + 0.02, 1.6, 0, Math.PI / 2), () => ring(0.36));
-      for (const s of [-1, 1]) {
-        const z = wall(q, F * 0.7, 1.9, 0.8, 0.8, s);
-        if (z !== null) K.at(K.frame(F * 0.7, 1.9, z, s > 0 ? 0 : Math.PI), () => ring(0.44));
+    /* a ring of leaves with a bow */
+    wreath(K) {
+      const r = 0.24;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU,
+          b = ((i + 1.25) / 16) * TAU;
+        K.ink(i % 3 ? 0x2c6b34 : 0x3f8a44).cyl(
+          [r * Math.cos(a), r * Math.sin(a) + 0.06, 0.04],
+          [r * Math.cos(b), r * Math.sin(b) + 0.06, 0.07],
+          0.085,
+          0.035,
+          5,
+          true
+        );
       }
-    },
-    /* a beam striped yellow and black: the nose's, and round its corners */
-    buffer(K, q, F) {
-      const w = 0.24;
-      for (const s of [-1, 1])
-        for (let i = 0; i < 9; i++) {
-          const x = F - 0.25 - i * w,
-            z = wall(q, x, 1.12, w * 0.8, 0.2, s);
-          if (z === null || Math.abs(z) < 0.9) continue;
-          K.ink(i % 2 ? YELLOW : DARK).box(x, 1.12, z + s * 0.012, w, 0.26, 0.03);
-        }
-      for (let i = -5; i <= 5; i++) {
-        const x = q.front(1.12, i * w);
-        if (x !== null && x > F - 1.2) K.ink(i % 2 ? YELLOW : DARK).box(x + 0.012, 1.12, i * w, 0.03, 0.26, w);
-      }
-    },
-    /* a wedge before the wheels */
-    plough(K, q, F) {
-      const b = F - 0.35,
-        n = F + 0.75;
+      K.ink(RED);
       for (const s of [-1, 1]) {
-        const p = [
-          [n, 0.16, 0],
-          [b, 0.16, s * 1.45],
-          [b, 0.98, s * 1.45],
-          [n - 0.3, 0.84, 0],
-        ];
-        K.ink(0xb5281f).quadO(...p, [0.6, 0.1, s]);
-        K.ink(0x5a1a16).quadO(...p, [-0.6, -0.1, -s]);
-        K.ink(YELLOW).tube([p[0], p[1]], 0.035, 4);
-        K.ink(DARK).tube(
-          [
-            [b, 0.6, s * 1.3],
-            [b - 0.8, 0.75, s * 1.1],
-          ],
-          0.05,
-          5
+        K.box(s * 0.09, -r + 0.06, 0.12, 0.16, 0.11, 0.05);
+        K.box(s * 0.06, -r - 0.1, 0.1, 0.07, 0.24, 0.02);
+      }
+      K.ink(GOLD).box(0, -r + 0.06, 0.14, 0.07, 0.08, 0.05);
+    },
+    /* a ring white and red by turns */
+    buoy(K) {
+      const r = 0.31;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU,
+          b = ((i + 1) / 16) * TAU;
+        K.ink(i % 4 < 2 ? 0xf4f4ee : 0xe2492a).cyl(
+          [r * Math.cos(a), r * Math.sin(a), 0.08],
+          [r * Math.cos(b), r * Math.sin(b), 0.08],
+          0.085,
+          0.085,
+          6,
+          false
         );
       }
     },
-    /* a ring on each side, white and red by turns */
-    buoy(K, q, F) {
-      const x = -F * 0.55,
-        r = 0.36;
-      for (const s of [-1, 1]) {
-        const z = wall(q, x, 1.95, 0.8, 0.8, s);
-        if (z === null) continue;
-        K.at(K.frame(x, 1.95, z + s * 0.09, s > 0 ? 0 : Math.PI), () => {
-          for (let i = 0; i < 16; i++) {
-            const a = (i / 16) * TAU,
-              b = ((i + 1) / 16) * TAU;
-            K.ink(i % 4 < 2 ? 0xf4f4ee : 0xe2492a).cyl(
-              [r * Math.cos(a), r * Math.sin(a), 0],
-              [r * Math.cos(b), r * Math.sin(b), 0],
-              0.095,
-              0.095,
-              6,
-              false
-            );
-          }
-        });
-      }
-    },
-    /* a five-pointed star on its stand over the nose, broadside to the camera */
-    star(K, q, F) {
-      const at = stand(q, F * 0.86);
-      if (!at) return void lost.push('star');
-      const [x, y] = at;
-      const c = Math.min(y + 0.62, 5.1),
-        pts = Array.from({ length: 10 }, (_, i) => {
-          const a = Math.PI / 2 + (i / 10) * TAU,
-            r = i % 2 ? 0.19 : 0.48;
-          return [x + r * Math.cos(a), c + r * Math.sin(a)];
-        });
-      K.ink(DARK, KIND.metal).cyl([x, y - 0.1, 0], [x, c, 0], 0.03, 0.03, 5, false);
-      for (const s of [-1, 1])
-        pts.forEach((p, i) => {
-          const n = pts[(i + 1) % 10],
-            m = [x, c, s * 0.13],
-            a = [p[0], p[1], 0],
-            b = [n[0], n[1], 0];
-          K.ink(i % 2 ? GOLD : 0xf0c64a);
-          if (s > 0) K.tri(m, a, b);
-          else K.tri(m, b, a);
-        });
-    },
-    /* an old camera on three legs, looking out at the land */
-    camera(K, q, F) {
-      const at = stand(q, F * 0.7, 0.5);
-      if (!at) return void lost.push('camera');
-      const [x, y] = at;
-      K.ink(0x6b4a2c);
-      for (const [dx, dz] of [
-        [-0.28, 0.2],
-        [0.28, 0.2],
-        [0, 0.95],
-      ])
-        K.cyl([x, y + 0.62, 0.5], [x + dx, y - 0.05, dz], 0.025, 0.025, 4, false);
-      K.ink(DARK).box(x, y + 0.78, 0.45, 0.42, 0.34, 0.22);
-      K.ink(0x7a3322).box(x, y + 0.78, 0.62, 0.32, 0.26, 0.14);
-      K.ink(0xb9bcc0, KIND.metal).cyl([x, y + 0.78, 0.68], [x, y + 0.78, 0.84], 0.1, 0.1, 10, true);
-      K.ink(0x0e1012, KIND.dark).cyl([x, y + 0.78, 0.84], [x, y + 0.78, 0.85], 0.075, 0.075, 10, true);
-      K.ink(GOLD).box(x - 0.12, y + 0.99, 0.45, 0.12, 0.08, 0.12);
-    },
-    /* a long three-cornered flag that streams back from its staff */
-    pennant(K, q, F) {
-      const foot = stand(q, F * 0.52);
-      if (!foot) return void lost.push('pennant');
-      const [x, y] = foot,
-        // (under the wire)
-        t = Math.min(y + 1, 5.5),
-        n = 6,
-        L = 1.5,
-        at = i => {
-          const u = i / n;
-          return [x - L * u, t - 0.25, 0.1 * Math.sin(u * 7) * u, 0.25 * (1 - u)];
-        };
-      K.ink(0xb9bcc0, KIND.metal).cyl([x, y - 0.1, 0], [x, t + 0.05, 0], 0.028, 0.02, 5, true);
-      K.ink(GOLD).box(x, t + 0.09, 0, 0.09, 0.09, 0.09);
-      for (let i = 0; i < n; i++) {
-        const [xa, ya, za, ha] = at(i),
-          [xb, yb, zb, hb] = at(i + 1);
-        for (const s of [-1, 1]) {
-          K.ink(RED).quadO([xa, ya, za], [xb, yb, zb], [xb, yb + hb, zb], [xa, ya + ha, za], [0, 0, s]);
-          K.ink(0xf4f0e4).quadO([xa, ya - ha, za], [xb, yb - hb, zb], [xb, yb, zb], [xa, ya, za], [0, 0, s]);
-        }
-      }
-    },
-    /* the staffs of the two flags at its front corners (their cloth: `cloth`) */
-    flags(K, q, F) {
-      for (const s of [-1, 1]) {
-        const [a, b] = staff(F, s);
-        K.ink(0xc9ced4, KIND.metal).cyl(a, b, 0.028, 0.02, 5, true);
-        K.ink(GOLD).box(b[0], b[1], b[2], 0.08, 0.08, 0.08);
-      }
-    },
-    garland: (K, q) => lights(K, q),
   };
-  const staff = (F, s) => [
-    [F - 0.25, 1.25, s * 1.3],
-    [F + 0.45, 2.95, s * 1.5],
-  ];
-  /* coloured lamps on a sagging wire along both edges of a roof, whatever the roof is like */
-  const BULBS = [0xff4a3a, 0xffd24a, 0x54e07a, 0x5aa8ff, 0xff8ad0];
-  function lights(K, q) {
-    const n = Math.max(4, Math.round((q.half * 2 - 1) / 0.95));
-    for (const s of [-1, 1]) {
-      let was = null;
+  /* small lamps on a sagging wire along both edges of a roof, whatever the roof is like: one string at a time */
+  const BULBS = {
+    garland: [0xff4a3a, 0xffd24a, 0x54e07a, 0x5aa8ff, 0xff8ad0],
+    spooky: [0xff7a1a, 0xff9a2a, 0xff6a10],
+    rosy: [0xff5a9a, 0xff9ac4, 0xff3a6a],
+  };
+  const string = () => Object.keys(BULBS).find(on) || '';
+  /* fn(x, y, o, i, side) along the edges, every `step` m */
+  function along(q, step, fn, gap, where = 'edge') {
+    const n = Math.max(3, Math.round((q.half * 2 - 1.2) / step));
+    for (const s of [-1, 1])
       for (let i = 0; i <= n; i++) {
-        const x = -q.half + 0.5 + (i / n) * (q.half * 2 - 1);
-        let y = q.top - 0.3,
-          z = null;
-        for (; y > 1.6; y -= 0.2) {
-          z = q.side(x, y, s);
-          if (z !== null && s * z > 0.75) break;
-        }
-        if (!(y > 1.6)) {
-          was = null;
-          continue;
-        }
-        const p = [x, y - (i % 2 ? 0.13 : 0), z + s * 0.09];
-        if (was && Math.abs(was[1] - p[1]) < 0.7) K.ink(DARK).cyl(was, p, 0.014, 0.014, 3, false);
-        K.lampInk(BULBS[(i + (s > 0 ? 0 : 2)) % BULBS.length], LAMP.night, 1.5);
+        const x = -q.half + 0.6 + (i / n) * (q.half * 2 - 1.2),
+          e = q[where](x, s);
+        if (e) fn(x, e[0], e[1], i, s);
+        else if (gap) gap();
+      }
+  }
+  function lights(K, q, which) {
+    const C = BULBS[which];
+    let was = null;
+    along(
+      q,
+      0.95,
+      (x, y, o, i, s) => {
+        const p = [x, y - (i % 2 ? 0.13 : 0), s * (o + 0.09)];
+        if (was && i && Math.abs(was[1] - p[1]) < 0.7) K.ink(DARK).cyl(was, p, 0.014, 0.014, 3, false);
+        K.lampInk(C[(i + (s > 0 ? 0 : 2)) % C.length], LAMP.night, 1.5);
         K.box(p[0], p[1] - 0.09, p[2], 0.13, 0.17, 0.13);
         was = p;
-      }
-    }
+      },
+      () => (was = null)
+    );
   }
+  /* the flags of the countries seen, on a cord under a roof's edge; `n`: which of them comes first */
+  function bunting(q, n) {
+    const at = { 1: [], [-1]: [] },
+      out = [];
+    along(q, 0.5, (x, y, o, i, s) => at[s].push([x, y, o, i]), null, 'eave');
+    for (const s of [1, -1])
+      at[s].forEach(([x, y, o, i], j) => {
+        // (not one that hangs by itself lower than those beside it: a handrail, a nose that falls away)
+        const by = at[s].slice(Math.max(0, j - 2), j + 3).map(e => e[1]);
+        by.sort((a, b) => a - b);
+        if (Math.abs(y - by[by.length >> 1]) > 0.16) return;
+        const of = (n + i * 5 + (s > 0 ? 0 : 3)) % (FLAGGED[0] * FLAGGED[1]),
+          t = y + 0.06 - 0.05 * Math.abs(Math.sin(i * 1.1)),
+          z = s * (o + 0.04);
+        out.push({ a: [x - s * 0.2, t, z], b: [x + s * 0.2, t, z], c: [x, t - 0.56, z], d: [x, t, z], of, hung: true });
+      });
+    return out;
+  }
+  /* stars strewn over a vehicle, or the works' chalk marks */
+  function marks(K, q, name, what) {
+    let h = 7;
+    for (const c of name) h = (h * 31 + c.charCodeAt(0)) | 0;
+    const r = seeded(h >>> 0),
+      on = (x, y, s, fn) => {
+        const a = q.at(x, y, s),
+          b = q.at(x, y + CELL, s),
+          c = q.at(x, y - CELL, s);
+        if (!a || !b || !c || a.ink < 0 || Math.abs(b.o - c.o) > 0.35) return false;
+        K.at(K.frame(x, y, s * (a.o + 0.015), s > 0 ? 0 : Math.PI, 0, Math.atan((b.o - c.o) / (2 * CELL))), fn);
+        return true;
+      };
+    for (const s of [-1, 1])
+      if (what === 'stars')
+        for (let i = 0, n = 0; i < 170 && n < 52; i++) {
+          const x = (r() * 2 - 1) * (q.half - 0.7),
+            y = 1.45 + r() * (q.top - 1.5),
+            big = r() < 0.16,
+            R = big ? 0.16 + 0.08 * r() : 0.06 + 0.05 * r(),
+            turn = r() * TAU,
+            c = r() < 0.75 ? 0xfff2c4 : 0xbfd4ff;
+          // (whole on the wall, not over a window's edge)
+          if (
+            [R, -R].some(d => (q.at(x + d, y, s) || { ink: -1 }).ink < 0 || (q.at(x, y + d, s) || { ink: -1 }).ink < 0)
+          )
+            continue;
+          if (
+            on(x, y, s, () => {
+              K.lampInk(c, LAMP.night, big ? 1 : 0.7);
+              const k = big ? 5 : 4,
+                p = Array.from({ length: 2 * k }, (_, j) => {
+                  const a = turn + (j / (2 * k)) * TAU,
+                    l = j % 2 ? R * 0.4 : R;
+                  return [l * Math.cos(a), l * Math.sin(a), 0];
+                });
+              p.forEach((a, j) => K.tri([0, 0, 0], a, p[(j + 1) % p.length]));
+            })
+          )
+            n++;
+        }
+      else {
+        const taken = [];
+        for (let i = 0; i < 6; i++) {
+          const g = CHALK[Math.floor(r() * CHALK.length)],
+            x0 = (r() * 2 - 1) * (q.half - 1.4);
+          let best = null;
+          for (let d = -1.6; d <= 1.6; d += 0.4)
+            for (const y of [1.75, 2.05, 2.6, 2.95]) {
+              if (taken.some(t => Math.abs(t[0] - x0 - d) < 1.1 && Math.abs(t[1] - y) < 0.7)) continue;
+              const f = fits(q, x0 + d, y, 0.8, 0.5, s);
+              if (!best || f.bad < best.bad) best = { x: x0 + d, y, bad: f.bad };
+            }
+          if (!best || best.bad > 1.2) continue;
+          taken.push([best.x, best.y]);
+          on(best.x, best.y, s, () => {
+            K.ink(0xf3f1ea);
+            const k = 0.85 + 0.35 * r(),
+              tilt = (r() - 0.5) * 0.3;
+            for (const l of g)
+              for (let j = 0; j + 3 < l.length; j += 2) {
+                const p = m => {
+                    const [a, b] = [l[m] * k, l[m + 1] * k];
+                    return [a * Math.cos(tilt) - b * Math.sin(tilt), a * Math.sin(tilt) + b * Math.cos(tilt)];
+                  },
+                  [ax, ay] = p(j),
+                  [bx, by] = p(j + 2),
+                  L = Math.hypot(bx - ax, by - ay) || 1,
+                  [nx, ny] = [(-(by - ay) / L) * 0.02, ((bx - ax) / L) * 0.02];
+                K.quad([ax - nx, ay - ny, 0], [bx - nx, by - ny, 0], [bx + nx, by + ny, 0], [ax + nx, ay + ny, 0]);
+              }
+          });
+        }
+      }
+  }
+  /* what they chalk on at the works, as strokes [x, y, x, y, …] on a field 0.8 × 0.5 m about its middle */
+  const ring = (x, y, r) =>
+    Array.from({ length: 22 }, (_, i) => (i % 2 ? y : x) + r * (i % 2 ? Math.sin : Math.cos)(((i >> 1) / 10) * TAU));
+  const CHALK = [
+    // a tick, OK
+    [[-0.3, 0, -0.18, -0.18, 0.12, 0.24]],
+    [ring(-0.2, 0, 0.15), [0.08, -0.17, 0.08, 0.17], [0.27, 0.17, 0.08, 0, 0.27, -0.17]],
+    // an arrow, a cross in a ring
+    [
+      [-0.36, 0, 0.34, 0],
+      [0.2, 0.13, 0.36, 0, 0.2, -0.13],
+    ],
+    [ring(0, 0, 0.21), [-0.13, -0.13, 0.13, 0.13], [-0.13, 0.13, 0.13, -0.13]],
+    // 17, 42, T3
+    [
+      [-0.22, 0.1, -0.12, 0.19, -0.12, -0.18],
+      [0.02, 0.18, 0.24, 0.18, 0.1, -0.18],
+    ],
+    [
+      [-0.12, -0.18, -0.12, 0.18, -0.3, -0.04, -0.06, -0.04],
+      [0.04, 0.12, 0.14, 0.19, 0.24, 0.1, 0.04, -0.18, 0.26, -0.18],
+    ],
+    [
+      [-0.3, 0.18, -0.04, 0.18],
+      [-0.17, 0.18, -0.17, -0.18],
+      [0.06, 0.18, 0.26, 0.18, 0.14, 0.03, 0.26, -0.07, 0.17, -0.18, 0.05, -0.14],
+    ],
+    // a line measured off
+    [
+      [-0.38, 0, 0.38, 0],
+      [-0.38, -0.1, -0.38, 0.1],
+      [0.38, -0.1, 0.38, 0.1],
+      [0, -0.06, 0, 0.06],
+    ],
+  ];
 
   /* ---------- what is written ---------- */
   let cv, g, tex, mat, scene;
+  /* the place of a small flag on the canvas */
+  const cellOf = i => {
+    const w = W / FLAGGED[0],
+      h = 512 / FLAGGED[1];
+    return [(i % FLAGGED[0]) * w + 2, 512 + Math.floor(i / FLAGGED[0]) * h + 2, w - 4, h - 4];
+  };
   /* planes as one geometry: [{ a, b, c, d: corners as one looks at it, lower left, lower right, upper right, upper
-     left; of: the area of the canvas }] */
+     left; of: the area of the canvas, or a small flag's number }] */
   function planes(list) {
     const P = [],
       N = [],
       U = [],
       I = [];
-    for (const { a, b, c, d, of } of list) {
-      const [x, y, w, h] = AREA[of],
+    for (const { a, b, c, d, of, hung } of list) {
+      const [x, y, w, h] = typeof of === 'number' ? cellOf(of) : AREA[of],
         i = P.length / 3,
         e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
         f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]],
         n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]],
         l = Math.hypot(...n) || 1,
         [u0, u1, v0, v1] = [x / W, (x + w) / W, 1 - (y + h) / H, 1 - y / H];
+      // (hung up by its hoist, a quarter turned, cut to a point: a, b its upper corners, c the point)
+      if (hung) {
+        for (const p of [a, b, c]) {
+          P.push(...p);
+          N.push(0, 0, Math.sign(a[2]));
+        }
+        U.push(u0, v0, u0, v1, u1, (v0 + v1) / 2);
+        I.push(i, i + 2, i + 1);
+        continue;
+      }
       for (const p of [a, b, c, d]) {
         P.push(...p);
         N.push(n[0] / l, n[1] / l, n[2] / l);
@@ -378,18 +516,6 @@ const FLAIR = (() => {
     d: [x - (s * w) / 2, y + h / 2, z],
     of,
   });
-  /* a flag that streams back from its staff, seen from both sides */
-  function cloth(F, s) {
-    const [a, b] = staff(F, s),
-      at = u => a.map((v, i) => v + (b[i] - v) * u),
-      top = at(0.97),
-      low = at(0.55),
-      far = p => [p[0] - 1.05, p[1] - 0.12, p[2] + s * 0.12];
-    return [
-      { a: far(low), b: low, c: top, d: far(top), of: 'land' },
-      { a: low, b: far(low), c: far(top), d: top, of: 'land' },
-    ];
-  }
   let said = '';
   /* the canvas painted anew, if what it says is another */
   function write(force) {
@@ -397,8 +523,12 @@ const FLAIR = (() => {
       C = WORLD.cities,
       from = r ? C[r.from].name : '',
       to = r ? C[r.to].name : '',
-      iso = r ? (WORLD.countries[WORLD.countryAt(r, JOURNEY.st.km)] || {}).iso || '' : '',
-      sig = [from, to, iso, nameOf(), flagOf()].join('|');
+      // (the countries seen, the latest first: as many as there is room for)
+      seen = Object.entries(LOG.S.countries)
+        .sort((a, b) => b[1][0] - a[1][0])
+        .slice(0, FLAGGED[0] * FLAGGED[1])
+        .map(e => e[0]),
+      sig = [from, to, nameOf(), flagOf(), on('bunting') ? seen.join() : ''].join('|');
     if (sig === said && !force) return;
     said = sig;
     const text = (t, [x, y, w, h], px, col) => {
@@ -425,14 +555,15 @@ const FLAIR = (() => {
     text((from === to ? from : `${from} – ${to}`).toUpperCase(), AREA.board, 62, '#1d3a6b');
     card(AREA.plate, '#7a1a18', '#e2b64a');
     text(nameOf().toUpperCase(), AREA.plate, 62, '#f0cf78');
-    if (iso) FLAGS.paint(g, iso, ...AREA.land);
+    if (on('bunting') && seen.length)
+      for (let i = 0; i < FLAGGED[0] * FLAGGED[1]; i++) FLAGS.paint(g, seen[i % seen.length], ...cellOf(i));
     if (flagOf()) FLAGS.paint(g, flagOf(), ...AREA.flag);
     tex.needsUpdate = true;
   }
 
   /* ---------- on the train ---------- */
   const TPL = new Map(), // the models made: the last few are kept
-    KEEP = 12;
+    KEEP = 24;
   let worn = []; // the meshes on the train now
   /* a model, or a mesh of planes, by what it is on and what of; an old one is let go, never one that is worn */
   function kept(key, make) {
@@ -450,11 +581,11 @@ const FLAIR = (() => {
     TPL.set(key, t);
     return t;
   }
-  function model(key, build) {
+  /* `dim`: a glow round its lamps, [m, how bright], but no light of theirs (js/lamps.js) */
+  function model(key, build, dim = [0.55, 0.42]) {
     const t = kept(key, () => {
-      lost = [];
       build(KIT.open(11));
-      return Object.assign(KIT.close(), { dim: true, lost: lost.join() });
+      return Object.assign(KIT.close(), { dim });
     });
     if (!t.tris) return null;
     const m = SKY.moving(KIT.mesh(t, {}, 0.3));
@@ -477,7 +608,7 @@ const FLAIR = (() => {
     v.mesh.add(m);
     worn.push(m);
   }
-  const noseOf = q => Math.max(...[0.7, 1.1, 1.6].map(y => q.front(y) ?? -99), q.half - 1.5);
+  const LOTS = 5; // so many orders of the small flags
   function dress(train) {
     for (const m of worn) {
       m.removeFromParent();
@@ -485,52 +616,62 @@ const FLAIR = (() => {
     }
     worn = [];
     if (!scene || !train) return;
-    const v = train.vehicles[0],
+    const head = train.vehicles.find(v => v.def.kind === 'loco') || train.vehicles[0],
       set = Object.keys(PIECES).filter(on),
-      ink = ['plate', 'flag', 'flags'].filter(on);
+      ink = ['plate', 'flag'].filter(k => on(k) && (k !== 'flag' || flagOf())),
+      row = string(),
+      P = AWARDS.PAINTS[paint()],
+      mark = P && (P.stars ? 'stars' : P.chalk ? 'chalk' : '');
     if (set.length || ink.length) {
-      const q = shape(v),
-        F = noseOf(q),
-        id = `${v.name}|${v.cargo}|${v.flip}|`;
+      const q = shape(head),
+        // (all of them have their places, worn or not: none moves when another is put on)
+        at = (q.places ||= place(q, THINGS(q))),
+        id = `${head.name}|${head.cargo}|${head.flip}|`;
       if (set.length)
         hang(
-          v,
-          model(id + set.join(), K => set.forEach(k => PIECES[k](K, q, F))),
+          head,
+          model(id + set.join(), K => {
+            for (const k of set)
+              if (at[k])
+                for (const s of [-1, 1])
+                  K.at(K.frame(at[k].x, at[k].y, s * at[k].o[s], s > 0 ? 0 : Math.PI), () => PIECES[k](K));
+          }),
           true
         );
-      const list = () => {
-        const l = [];
-        for (const s of [-1, 1]) {
-          const put = (x, y, w, h, of) => {
-            const z = wall(q, x, y, w, h, s);
-            if (z !== null) l.push(flat(x, y, w, h, z + s * 0.03, s, of));
-          };
-          if (on('plate')) put(0, 2.02, 3.0, 0.39, 'plate');
-          if (on('flag') && flagOf()) put(F * 0.42, 2.02, 1.35, 0.9, 'flag');
-          if (on('flags')) l.push(...cloth(F, s));
-        }
-        return l;
-      };
-      if (ink.length) hang(v, paper(id + 'ink' + ink.join(), list), true);
+      const list = () =>
+        ink
+          .filter(k => at[k])
+          .flatMap(k => [-1, 1].map(s => flat(at[k].x, at[k].y, at[k].w, at[k].h, s * (at[k].o[s] + 0.03), s, k)));
+      if (ink.length) hang(head, paper(id + 'ink' + ink.join(), list), true);
     }
-    for (const c of train.vehicles.slice(1)) {
-      if (c.def.kind === 'freight') continue;
-      const q = () => shape({ name: c.name, cargo: c.cargo, mesh: c.mesh, flip: false });
-      if (on('garland'))
+    train.vehicles.forEach((c, i) => {
+      if (c.def.kind === 'freight' || c.def.kind === 'special') return;
+      const id = `${c.name}|${c.cargo}|`,
+        q = () => shape(c, false);
+      if (mark)
         hang(
           c,
-          model(`${c.name}|${c.cargo}|lights`, K => lights(K, q()))
+          model(id + mark, K => marks(K, q(), c.name, mark), [0.3, 0.22])
         );
-      if (on('boards') && c.def.kind === 'pass') {
-        const y = 1.62,
-          list = () =>
-            [-1, 1].flatMap(s => {
-              const z = wall(q(), 0, y, 3.4, 0.32, s);
-              return z === null ? [] : [flat(0, y, 3.4, 0.32, z + s * 0.03, s, 'board')];
-            });
-        hang(c, paper(c.name + '|board', list));
-      }
-    }
+      if (row)
+        hang(
+          c,
+          model(id + row, K => lights(K, q(), row))
+        );
+      if (on('bunting'))
+        hang(
+          c,
+          paper(`${id}flags${i % LOTS}`, () => bunting(q(), (i % LOTS) * 11))
+        );
+      if (on('boards') && c.def.kind === 'pass')
+        hang(
+          c,
+          paper(id + 'board', () => {
+            const f = place(q(), [{ k: 'b', w: 3.4, h: 0.32, x: 0, y: 1.66 }]).b;
+            return f ? [-1, 1].map(s => flat(f.x, f.y, 3.4, 0.32, s * (f.o[s] + 0.03), s, 'board')) : [];
+          })
+        );
+    });
     write();
   }
   let at = -1;
@@ -559,9 +700,10 @@ const FLAIR = (() => {
   /* ---------- chosen by a click (js/depot.js) ---------- */
   function wear(k) {
     const l = Array.isArray(deco().on) ? deco().on : [];
-    deco().on = l.includes(k) ? l.filter(q => q !== k) : [...l, k];
-    // (what changes the colours needs the train made anew)
-    if (k === 'gold' || k === 'stripe') TRAIN.set();
+    // (one string of lamps at a time)
+    deco().on = l.includes(k) ? l.filter(q => q !== k) : [...l.filter(q => !(k in BULBS && q in BULBS)), k];
+    // (the plough is a vehicle: the train is made anew)
+    if (k === 'rotary') TRAIN.set();
     else dress({ vehicles: TRAIN.vehicles() });
     TRAIN.keep();
   }
@@ -572,7 +714,7 @@ const FLAIR = (() => {
   }
   const next = (l, x) => l[(l.indexOf(x) + 1) % l.length];
   function rename() {
-    deco().name = next(NAMES, nameOf());
+    deco().name = next(texts(), nameOf());
     write();
     TRAIN.keep();
   }

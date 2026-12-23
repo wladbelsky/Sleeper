@@ -132,11 +132,12 @@ const DEPOT = (() => {
   }
 
   /* what the awards gave: a paint for the train as a whole, what hangs on it */
-  function flair(btn) {
+  function flair(btn, pic) {
     const hex = c => '#' + c.toString(16).padStart(6, '0'),
       P = AWARDS.PAINTS,
       paints = AWARDS.paints(),
-      extras = AWARDS.extras(),
+      extras = AWARDS.extras().filter(k => k !== 'names'),
+      cars = AWARDS.cars(),
       more = AWARDS.LIST.filter(a => !AWARDS.has(a.id)).length,
       land = WORLD.countries.find(c => c.iso === FLAIR.flag()),
       chip = k =>
@@ -151,13 +152,23 @@ const DEPOT = (() => {
       worn = [
         btn('colour', '', 'Its own colours', false, FLAIR.paint() ? '' : 'on') + paints.map(chip).join(''),
         extras.map(k => btn('wear', k, AWARDS.EXTRAS[k], false, FLAIR.on(k) ? 'on' : '')).join('') +
-          (FLAIR.on('plate') ? btn('rename', '', `Name: ${FLAIR.name()} ›`) : '') +
+          (FLAIR.on('plate') ? btn('rename', '', `${FLAIR.name()} ›`) : '') +
           (FLAIR.on('flag') && land ? btn('reflag', '', `Flag: ${land.name} ›`) : ''),
       ];
     return `<div class="cat flair"><div><div class="t">Paint for the whole train</div>${
       worn[0]
-    }</div><div><div class="t">Ornaments</div>${worn[1]}</div><div><div class="t">${
-      paints.length + extras.length ? '' : 'Nothing yet: they come with the awards. '
+    }</div><div><div class="t">Ornaments</div>${worn[1]}</div><div>${
+      cars.length
+        ? '<div class="t">Special cars (behind the one chosen)</div>' +
+          cars
+            .map(
+              k =>
+                `<button class="item" data-act="add" data-arg="${k}"${list.length >= CONSIST.MAX + 3 ? ' disabled' : ''}>${pic(k)}<span>${esc(AWARDS.CARS[k])}</span></button>`
+            )
+            .join('')
+        : ''
+    }<div class="t">${
+      paints.length + extras.length + cars.length ? '' : 'Nothing yet: they come with the awards. '
     }${more} to be earned</div>${btn('awards', '', 'See the awards')}</div></div>`;
   }
 
@@ -224,7 +235,7 @@ const DEPOT = (() => {
         btn('preset', k, CONSIST.TITLES[k], tab === 'flair')
       ).join('')}</div>` +
       (tab === 'flair'
-        ? flair(btn)
+        ? flair(btn, pic)
         : `<div class="cat">${section('Locomotives and sets', S.locos)}${section('Coaches', S.pass)}${section('Wagons', S.freight)}</div>`);
   }
 

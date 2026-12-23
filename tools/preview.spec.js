@@ -2315,8 +2315,9 @@ test('flair', async ({ wp }) => {
     for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
     for (const c of WORLD.cities)
       if (WORLD.countries[c.country].iso === 'JP') LOG.stop(c.id, false, 1, Date.now() - 1e9, []);
-    CFG.train.deco = { on: Object.keys(AWARDS.EXTRAS).filter(k => k !== 'gold' && k !== 'stripe'), name: 'Polar Star' };
-    __t.props({ postcards: false });
+    CFG.train.deco = { on: ['plate', 'names', 'boards', 'wreath', 'bunting', 'flag', 'buoy'], name: 'Polar Star' };
+    __t.props({ postcards: false, zoom: 200 });
+    for (const c of WORLD.countries.slice(0, 60)) LOG.S.countries[c.iso] ||= [1, 1];
     return STOCK.names().filter(n => STOCK.DEFS[n].kind === 'loco' && !STOCK.DEFS[n].part);
   });
   const COACH = { sov: 'sov-sleeper', eur: 'eur-coach', am: 'am-coach', asia: 'asia-coach', ind: 'ind-sleeper' };
@@ -2326,11 +2327,14 @@ test('flair', async ({ wp }) => {
         TRAIN.set({ custom: list.map(name => ({ name })), made: true, auto: false });
         CAM.focus(0);
         __t.sim(6);
+        // (from right before it)
+        CAM.view.position.x = TRAIN.head() - TRAIN.vehicles()[0].length / 2;
+        CAM.view.updateMatrixWorld();
         __t.render();
       },
-      [[n, COACH[n.split('-')[0]], COACH[n.split('-')[0]]]]
+      [[n, COACH[n.split('-')[0]]]]
     );
-    await wp.page.screenshot({ path: `review/flair-${n}.png`, clip: { x: 200, y: 340, width: 880, height: 220 } });
+    await wp.page.screenshot({ path: `review/flair-${n}.png`, clip: { x: 160, y: 380, width: 960, height: 300 } });
   }
 });
 test('paints', async ({ wp }) => {
@@ -2338,7 +2342,7 @@ test('paints', async ({ wp }) => {
   await wp.boot({ query: 'hour=14&from=Vienna,AT&train=european:express:5&dof=0' });
   const all = await wp.eval(() => {
     for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
-    __t.props({ postcards: false });
+    __t.props({ postcards: false, zoom: 170 });
     return Object.keys(AWARDS.PAINTS);
   });
   const L = ['eur-electric', 'sov-electric', 'am-streamliner', 'asia-express', 'ind-electric'],
@@ -2350,11 +2354,13 @@ test('paints', async ({ wp }) => {
         TRAIN.set({ custom: [l, c, c].map(name => ({ name })), made: true, auto: false });
         CAM.focus(0);
         __t.sim(5);
+        CAM.view.position.x = TRAIN.head() - TRAIN.vehicles()[0].length;
+        CAM.view.updateMatrixWorld();
         __t.render();
       },
       [p, L[i % 5], C[i % 5]]
     );
-    await wp.page.screenshot({ path: `review/paint-${p}.png`, clip: { x: 0, y: 400, width: 1280, height: 150 } });
+    await wp.page.screenshot({ path: `review/paint-${p}.png`, clip: { x: 0, y: 400, width: 1280, height: 230 } });
   }
 });
 /* pictures put one under another: SHEET of review/<prefix>-*.png */
@@ -2378,29 +2384,36 @@ async function sheet(page, prefix, w, cols = 1) {
   await page.screenshot({ path: `review/sheet-${prefix}.png`, fullPage: true });
 }
 test('award sheets', async ({ page }) => {
-  await sheet(page, 'flair', 880, 2);
+  await sheet(page, 'flair', 960, 2);
   await sheet(page, 'paint', 900, 2);
   await sheet(page, 'nose', 640, 3);
 });
 /* … from near: by day and by night; the page of medals, the one that slides in, the depot's tab */
 test('awards ui', async ({ wp }) => {
   test.setTimeout(900000);
-  for (const [n, hour, train, paint] of [
-    ['day', 14, ['eur-electric', 'eur-coach', 'eur-coach'], ''],
-    ['sov', 10, ['sov-electric', 'sov-sleeper', 'sov-sleeper'], 'midnight'],
-    ['am', 16, ['am-road', 'am-coach', 'am-coach'], 'continental'],
-    ['night', 23, ['ind-electric', 'ind-sleeper', 'ind-sleeper'], 'retro'],
+  for (const [n, hour, train, paint, on] of [
+    [
+      'day',
+      14,
+      ['eur-electric', 'spec-view', 'eur-coach', 'spec-work'],
+      '',
+      ['plate', 'boards', 'wreath', 'bunting', 'flag', 'buoy'],
+    ],
+    ['primer', 10, ['sov-electric', 'sov-sleeper', 'sov-sleeper'], 'primer', ['plate']],
+    ['snow', 13, ['sov-freight-diesel', 'sov-tank', 'sov-tank'], '', ['rotary']],
+    ['stars', 22, ['ind-electric', 'ind-sleeper', 'spec-work'], 'stars', ['spooky']],
+    ['rosy', 23, ['asia-diesel', 'asia-coach', 'asia-coach'], 'gold', ['rosy']],
   ]) {
-    await wp.boot({ query: `hour=${hour}&from=Tver,RU&train=european:express:5&dof=0&ts=20&weather=clear` });
+    await wp.boot({
+      query: `hour=${hour}&from=Tver,RU&train=european:express:5&dof=0&ts=20&weather=clear${n === 'snow' ? '&month=1' : ''}`,
+    });
     await wp.eval(
-      ([list, paint, n]) => {
-        for (const a of AWARDS.LIST) if (n !== 'night' || !/road384|city500|sight/.test(a.id)) LOG.S.awards[a.id] = 1;
+      ([list, paint, n, on]) => {
+        for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
         for (const c of WORLD.cities)
           if (WORLD.countries[c.country].iso === 'JP') LOG.stop(c.id, false, 1, Date.now() - 1e9, []);
-        CFG.train.deco = {
-          on: Object.keys(AWARDS.EXTRAS).filter(k => k !== 'gold' && k !== 'stripe'),
-          name: 'Polar Star',
-        };
+        CFG.train.deco = { on };
+        for (const c of WORLD.countries.slice(0, 60)) LOG.S.countries[c.iso] ||= [1, 1];
         CFG.train.paint = paint;
         __t.props({ postcards: false, zoom: 200 });
         TRAIN.set({ custom: list.map(name => ({ name })), made: true, auto: false });
@@ -2410,7 +2423,7 @@ test('awards ui', async ({ wp }) => {
         __t.sim(6);
         __t.render();
       },
-      [train, paint, n]
+      [train, paint, n, on]
     );
     await wp.page.screenshot({ path: `review/near-${n}.png` });
     await wp.eval(() => (CAM.focus(1), __t.sim(6), __t.render()));
@@ -2435,4 +2448,24 @@ test('awards ui', async ({ wp }) => {
   await wp.page.screenshot({ path: 'review/award-page3.png' });
   await wp.page.click('#book button[data-arg="journey"]');
   await wp.page.screenshot({ path: 'review/award-journey.png' });
+});
+
+/* the special cars in the showroom: SHEET of review/spec-*.png */
+test('specials', async ({ wp }) => {
+  test.setTimeout(300000);
+  await wp.page.setViewportSize({ width: 1400, height: 520 });
+  for (const n of ['spec-rotary', 'spec-view', 'spec-work'])
+    for (const [k, q] of [
+      ['side', 'az=90&el=8&hour=14'],
+      ['front', 'az=40&el=12&hour=10'],
+      ['night', 'az=80&el=8&hour=23'],
+    ]) {
+      await wp.boot({ page: 'models.html', query: `m=${n}&d=46&look=0,2.4,0&${q}` });
+      // (the crane is up after five seconds at a stand; from the front: as it goes)
+      await wp.eval(([k]) => (__t.sim(k === 'front' ? 0.1 : 8), __t.render()), [k]);
+      await wp.page.screenshot({ path: `review/spec-${n.slice(5)}-${k}.png` });
+    }
+});
+test('special sheet', async ({ page }) => {
+  await sheet(page, 'spec', 700, 3);
 });

@@ -62,6 +62,7 @@ const TRACTION = (() => {
     if (l) return l[0];
     const s = STOCKS[v.name.split('-')[0]] || STOCKS.eur,
       d = defOf(v.name);
+    if (d.kind === 'special') return d.t;
     if (d.kind === 'pass') return /double/.test(v.name) ? s[0] + 6 : s[0];
     if (/caboose|brake/.test(v.name)) return s[1];
     const cars = /carrier|rack/.test(v.name),
