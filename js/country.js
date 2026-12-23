@@ -451,6 +451,8 @@ const COUNTRY = (() => {
       }
     }
 
+    if (s.kind === 'wild' && !s.river) HERD.graze(s, P, NEAR, LEN, put);
+
     // termites' mounds in the grass of Africa and Australia; reeds along the water
     if ((s.kind === 'wild' || s.kind === 'meadow') && DRESS.mounds(P))
       for (let i = 0; i < 7; i++)

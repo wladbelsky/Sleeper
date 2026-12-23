@@ -475,6 +475,7 @@ const TRAFFIC = (() => {
     update,
     rebase,
     reset,
+    make,
     span,
     st,
     count,

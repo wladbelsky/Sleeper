@@ -414,8 +414,7 @@ so that thousands of unique buildings need not be modelled. What was found:
      boats do not move yet;
    - **part 4** ✅ — `js/fauna.js`: nine animals (two stances, coats, legs and head on bones: a herd that
      stands is instanced, one that walks is a mesh an animal), a skein of birds whose wings beat; an airliner, a
-     helicopter, a hot-air balloon. Left: where they are — herds by the biome, flocks, an aeroplane on approach
-     to a metropolis — is stage 5 / 6; the forms are boxes (they are seen from 150 m and further).
+     helicopter, a hot-air balloon. Where they are: `js/herd.js`, `js/aloft.js`; the forms are boxes (they are seen from 150 m and further).
    - **part 5** ✅ — the seasons: `autumn` and `snow` liveries, a `bare` variant of the trees that shed (birch,
      oak, poplar); a town takes a `season` and plants by it, the same trees in the same places. `field`: 50 m
      by 50 of wheat (ripe, green), maize, rape, stubble, ploughed earth, a vineyard, a paddy, hay in bales —

@@ -22,7 +22,8 @@ const SKY = (() => {
     sky: new THREE.Color(),
     gnd: new THREE.Color(),
   };
-  const NAMES = ['zen', 'hor', 'sun', 'sky', 'gnd'];
+  const NAMES = ['zen', 'hor', 'sun', 'sky', 'gnd'],
+    AURORA = new THREE.Color(0.12, 0.85, 0.5);
   const LIGHT = { SUN: 3.0, SKY: 1.4, FILL: 0.35, NIGHT_SKY: 2.1, MOON: 1.5 };
   /* the sun's shadows lie in two maps, the darker of the two taken (PitWall's way: what stands is not drawn again and
      again). `still`: the land, trees, houses, fences — its box is MARGIN wider than what is needed and laid ahead of
@@ -225,6 +226,7 @@ const SKY = (() => {
       sunLight.position.set(-dir.x, Math.max(-dir.y, 0.3), -dir.z).normalize().multiplyScalar(SHADOW.far).add(target);
     shadows(target);
     hemi.color.copy(P.sky);
+    if (typeof WONDER !== 'undefined' && WONDER.glow > 0.02) hemi.color.lerp(AURORA, 0.1 * WONDER.glow);
     hemi.groundColor.copy(P.gnd);
     // (under cloud the light comes from all of the sky; lightning is all over it too)
     hemi.intensity =

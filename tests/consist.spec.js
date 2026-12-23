@@ -39,6 +39,9 @@ test('a consist: every theme and preset at every length, something that pulls at
         return n;
       },
       first = TRAIN.vehicles().length;
+    // (what is counted is ours: nothing flies over, no herd comes by)
+    HERD.rest();
+    ALOFT.rest();
     // (till the camera has settled and the town in its view is built)
     __t.sim(10);
     const geo0 = renderer.info.memory.geometries,

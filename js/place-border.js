@@ -142,13 +142,17 @@
       return {
         pose(b, st) {
           const w = st.walk ?? 0,
-            a = Math.sin((st.t || 0) * 5.6) * 0.55 * w,
-            d = Math.sin((st.t || 0) * 9.5) * 0.5 * w;
+            // (its legs go by the ground it has covered, `gone` m: a turn of them is two steps, each as long as the
+            // swing of a leg 0.9 m long — the dog's 0.4 m; without it, in the showroom, at its own pace)
+            m = st.gone ?? (st.t || 0) * 1.25,
+            turn = (leg, swing) => Math.sin((m * Math.PI) / (2 * leg * Math.sin(swing))) * swing * w,
+            a = turn(0.9, 0.36),
+            d = turn(0.4, 0.42);
           b[bones.legL].rx = a;
           b[bones.legR].rx = -a;
-          b[bones.armL].rx = o.variant === 'dog' ? -0.25 : -a * 0.7;
+          b[bones.armL].rx = o.variant === 'dog' ? -0.25 : -a * 0.8;
           // (standing before a wagon: the torch held up to it)
-          b[bones.armR].rx = -1.15 * (1 - w) + a * 0.5 * w;
+          b[bones.armR].rx = -1.15 * (1 - w) + a * 0.6;
           if (bones.dogF !== undefined) {
             b[bones.dogF].rx = d;
             b[bones.dogH].rx = -d;

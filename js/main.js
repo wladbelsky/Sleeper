@@ -89,6 +89,9 @@ function setHemi(h) {
     TRAFFIC.reset();
     LOOP.reset();
     SMOKE.reset();
+    HERD.reset();
+    ALOFT.reset();
+    WONDER.reset();
     MAP.rebuild();
   }
 }
@@ -119,7 +122,7 @@ const HUD = (() => {
           : STRAIT.text() ||
             LOOP.text() ||
             JUNCTION.text() ||
-            (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way'),
+            (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : WONDER.text() || 'Under way'),
         dwell: TRAIN.exchanging
           ? wagons
           : JOURNEY.gauge
@@ -232,7 +235,8 @@ function renderFrame() {
   LENS.set(
     CAM.cur.dist * 1.3 + 60,
     0.8,
-    Math.max(LINE.markNear(CAM.view.position.x), 0.9 * smoothstep(400, 1300, CLIME.here.far))
+    Math.max(LINE.markNear(CAM.view.position.x), 0.9 * smoothstep(400, 1300, CLIME.here.far)),
+    WONDER.clear
   );
   SKY.place(CAM.view, CAM.target);
   LAMPS.update(CAM.view);
@@ -359,7 +363,9 @@ const EASE = {
 };
 /* the hour where the train is → the sky, and the models' lamps and windows by it */
 function setSky(p) {
-  SKY.update(EASE.hour(skyMs(p.lon), p.lon), p.lat, p.lon, p.heading);
+  const ms = EASE.hour(skyMs(p.lon), p.lon);
+  SKY.update(ms, p.lat, p.lon, p.heading);
+  WONDER.sky(ms, p.lat, p.lon, p.heading);
   KIT.light(1 - smoothstep(-5, 3, SKY.state.el), SKY.P.zen, SKY.P.hor, SKY.sun);
 }
 /* the scene laid anew where the train is; `towns`: its places too (the town it was in is far behind) */
@@ -373,6 +379,9 @@ function anew(towns) {
   TRAFFIC.reset();
   LOOP.reset();
   SMOKE.reset();
+  HERD.reset();
+  ALOFT.reset();
+  WONDER.reset();
 }
 /* a gap made up at once: `sec` seconds of the journey. When it has gone further than the scene is laid, nothing of
    the scene is true any more */
@@ -408,6 +417,9 @@ function step(dt) {
   WIRES.update(dt, CAM.view);
   BOARD.update(dt);
   TRAFFIC.update(dt, CAM.view);
+  HERD.update(dt, CAM.view);
+  ALOFT.update(dt, CAM.view);
+  WONDER.update(dt, CAM.view);
   SMOKE.step(dt, CAM.view);
   LAND.update(CAM.view, 1);
   LAND.regauge();
@@ -479,6 +491,9 @@ function init() {
   DRESS.init(scene);
   BOARD.init(scene);
   SMOKE.init(scene);
+  HERD.init(scene);
+  ALOFT.init(scene);
+  WONDER.init(scene);
   CAM.init();
   MAP.init();
   HUD.init();

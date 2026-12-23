@@ -122,6 +122,31 @@ test('at a border post: a stand before the barrier, the guards along the train, 
     const x0 = p.guards.map(g => g.at.x);
     __t.sim(20);
     out.walked = p.guards.map((g, i) => Math.abs(g.at.x - x0[i]));
+    // a guard's legs carry it as far as it goes: a step (from one swing's end to the other) is what it covers in it
+    out.steps = p.guards.map(g => {
+      const leg = () => g.mesh.userData.bones[1].rx;
+      let turns = 0,
+        most = 0,
+        was = leg(),
+        m0 = null,
+        m1 = 0;
+      for (let i = 0; i < 400; i++) {
+        __t.sim(0.05);
+        const a = leg();
+        if (g.at.walk < 0.99) ((turns = 0), (m0 = null), (most = 0));
+        else {
+          most = Math.max(most, Math.abs(a));
+          if (a > 0 !== was > 0) {
+            if (m0 == null) m0 = g.at.gone;
+            else turns++;
+            m1 = g.at.gone;
+          }
+          if (turns === 6) break;
+        }
+        was = a;
+      }
+      return { step: (m1 - m0) / turns, swing: 2 * 0.9 * Math.sin(most), most };
+    });
     // another destination while it is held here: first on to the next city
     const next = JOURNEY.origin();
     out.origin = WORLD.cities[next].cc;
@@ -151,6 +176,10 @@ test('at a border post: a stand before the barrier, the guards along the train, 
   expect(o.doors).toBe(0);
   expect(['high', 'view']).toContain(o.mode);
   for (const d of o.walked) expect(d).toBeGreaterThan(5);
+  for (const s of o.steps) {
+    expect(Math.abs(s.step - s.swing)).toBeLessThan(0.06);
+    expect(s.most).toBeLessThan(0.45);
+  }
   expect(o.origin).toBe('BY');
   expect(o.held).toBe('dwell');
   expect(o.up).toEqual([1, 1]);
@@ -197,3 +226,44 @@ test('a great journey at 240×: the places stand in the order of the route, ever
   expect(r.bad).toEqual([]);
   expect(r.used).toBeLessThanOrEqual(4);
 });
+
+for (const [name, query, to, kind] of [
+  ['a border post', 'ts=20&from=Warsaw,PL&train=european:night:9', ['Minsk', 'BY'], 'border'],
+  ['a border post, a goods train', 'ts=20&from=Warsaw,PL&train=european:box:14', ['Minsk', 'BY'], 'border'],
+  ['the hall where the gauge changes', 'ts=20&from=Warsaw,PL&train=european:night:9', ['Minsk', 'BY'], 'gauge'],
+  ['a terminal', 'ts=20&from=Lyon,FR&train=european:box:14', ['Paris', 'FR'], 'city'],
+])
+  test(`coming to ${name} the train stays in the frame: the camera never flies ahead of it`, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.boot({ query });
+    const r = await wp.eval(
+      ([to, kind]) => {
+        JOURNEY.go(WORLD.byName(...to).id);
+        const ev = JOURNEY.route.events.find(e => e.kind === kind && e.km > 50),
+          v = new THREE.Vector3(),
+          out = { left: 1, right: -1, far: 0, n: 0 };
+        JOURNEY.advance(Math.max(0, ((ev.km - 60 - JOURNEY.st.km) / JOURNEY.speed()) * 3600));
+        for (let i = 0; i < 9000; i++) {
+          __t.sim(0.1);
+          const sx = LINE.stopX(),
+            b = LINE.border();
+          if (kind !== (b ? (b.gauge ? 'gauge' : 'border') : 'city')) continue;
+          // (the stop it sets out from is not the one it comes to)
+          if (sx == null || sx < TRAIN.st.x - 5 || (out.far < 100 && sx - TRAIN.st.x < 100)) continue;
+          out.far = Math.max(out.far, sx - TRAIN.st.x);
+          CAM.view.updateMatrixWorld();
+          const x = v.set(TRAIN.head(), 2, LAND.TRACKS.ours).project(CAM.view).x;
+          out.left = Math.min(out.left, x);
+          out.right = Math.max(out.right, x);
+          out.n++;
+          if (sx - TRAIN.st.x < 1 && TRAIN.st.v < 0.01) break;
+        }
+        return out;
+      },
+      [to, kind]
+    );
+    expect(r.far).toBeGreaterThan(450);
+    expect(r.left).toBeGreaterThan(-0.75);
+    // (at its terminal a goods train stands with the crane in the middle, its head may be out of the picture)
+    if (kind !== 'city') expect(r.right).toBeLessThan(1);
+  });

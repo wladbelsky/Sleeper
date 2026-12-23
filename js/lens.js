@@ -14,7 +14,7 @@ const LENS = {
   f: null,
   /* pass: the scene's pass → the picture's node */
   build(pass) {
-    const { uniform, rtt, Fn, uv, vec2, vec4, float, smoothstep: ss, mix, max, min, screenSize } = THREE.TSL,
+    const { uniform, rtt, Fn, uv, vec2, vec4, float, smoothstep: ss, step, mix, max, min, screenSize } = THREE.TSL,
       { perspectiveDepthToViewZ } = THREE.TSL,
       f = (this.f = uniform(new THREE.Vector3(1e5, 0, 0))),
       S = pass.getTextureNode(),
@@ -66,13 +66,24 @@ const LENS = {
       B = rtt(disc(A, this.TAPS, this.R), null, null, O),
       C = rtt(disc(B, 8, this.R * 0.3), null, null, O);
     return Fn(() => {
-      const c = C.sample(uv());
-      return vec4(mix(S.rgb, c.rgb.div(max(c.a, 0.004)), ss(0.03, 0.3, softAt(uv())).mul(ss(0.004, 0.03, c.a))), 1);
+      const c = C.sample(uv()),
+        // (a clear night's sky is not blurred: the stars would be gone)
+        sharp = float(1).sub(step(0.9999999, D.sample(uv()).r).mul(f.y));
+      return vec4(
+        mix(
+          S.rgb,
+          c.rgb.div(max(c.a, 0.004)),
+          ss(0.03, 0.3, softAt(uv()))
+            .mul(ss(0.004, 0.03, c.a))
+            .mul(sharp)
+        ),
+        1
+      );
     })();
   },
   /* in focus: up to d metres from the camera; k: how strong the blur is beyond, 0 everything is sharp; near: 0 … 1,
-     how close the camera is to a landmark (`LINE.markNear`) */
-  set(d, k, near = 0) {
-    if (this.f) this.f.value.set(d, 0, CFG.dof ? k * (1 - 0.65 * near) : 0);
+     how close the camera is to a landmark (`LINE.markNear`); stars: 0 … 1, how much of them is seen (js/wonder.js) */
+  set(d, k, near = 0, stars = 0) {
+    if (this.f) this.f.value.set(d, stars, CFG.dof ? k * (1 - 0.65 * near) : 0);
   },
 };

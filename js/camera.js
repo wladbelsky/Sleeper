@@ -28,6 +28,7 @@ const CAM = (() => {
   const SPRING = 0.9; // s: the time the rise takes, about
   const ABOARD = 42; // m behind the nose the frame's middle is, aboard a ferry
   const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge
+  const AHEAD = 0.27; // of half the frame: how much further the frame runs ahead to a stop while the train comes to it
   let view;
   const cur = {
     pitch: POSE.cruise.pitch,
@@ -121,7 +122,14 @@ const CAM = (() => {
     // (a vehicle looked at stands in the frame's middle: the frame is moved back along the train to it)
     // (at a goods train's stop the frame's middle is its terminal's: that is where the work is — js/line.js)
     // (while its locomotive is changed: where that is coupled)
-    const fx = mode === 'sea' ? TRAIN.st.x - ABOARD : mode !== 'cruise' ? LINE.frameX() : null,
+    // (till it stands there the train stays in the picture: a frame centred on a border post from 450 m off left the
+    // train behind for as long as it braked — the user, 2026-12-23)
+    const stopX = LINE.stopX(),
+      off = stopX == null ? 0 : stopX - TRAIN.st.x,
+      half0 = POSE[mode].dist * z * tanH,
+      place = off < 450 ? LINE.frameX() : null,
+      most = off > 3 ? TRAIN.st.x + half0 * (1 - 2 * NOSE + AHEAD) : Infinity,
+      fx = mode === 'sea' ? TRAIN.st.x - ABOARD : mode !== 'cruise' && place != null ? Math.min(place, most) : null,
       cx = TRAIN.couplingX(),
       // (what is looked at runs off, another comes: the frame stays by the train, it does not go along)
       gone = TRAIN.shunting && focused < TRAIN.shunting.n,

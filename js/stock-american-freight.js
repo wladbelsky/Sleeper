@@ -483,8 +483,10 @@
         HI = { h: 2.9 },
         WIDE = { h: 2.9, w: 1.3 };
       if (o.cargo === 'c40c53') {
-        L.piece(0, () => box(0, -6.1, 6.1, HI));
-        L.piece(0.5, () => box(2.9, -8.07, 8.07, WIDE));
+        // (the long one in the well, the short one on it — the user, 2026-12-23; the other way about is common too, but
+        // looks like a mistake)
+        L.piece(0, () => box(0, -8.07, 8.07, WIDE));
+        L.piece(0.5, () => box(2.9, -6.1, 6.1, HI));
       } else if (o.cargo === 'c53x2') {
         L.piece(0, () => box(0, -8.07, 8.07, WIDE));
         L.piece(0.5, () => box(2.9, -8.07, 8.07, WIDE));

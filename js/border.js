@@ -465,7 +465,7 @@ const BORDER = (() => {
         [PE + 1.2, 'dog'],
       ]) {
         const g = INFRA.make('border-guard', { variant });
-        g.at = { x: NOSE + 4 - p.guards.length * 3, z, dir: -1, t: 0, walk: 0, ry: 0, i: -1 };
+        g.at = { x: NOSE + 4 - p.guards.length * 3, z, dir: -1, t: 0, walk: 0, gone: 0, ry: 0, i: -1 };
         p.guards.push(g);
         p.units.push(g);
         p.group.add(g.mesh);
@@ -514,7 +514,11 @@ const BORDER = (() => {
     } else a.i = -1;
     const d = to - a.x,
       go = Math.abs(d) > 0.05 && !stop;
-    if (go) a.x += Math.sign(d) * Math.min(Math.abs(d), PACE * dt);
+    if (go) {
+      const m = Math.min(Math.abs(d), PACE * dt);
+      a.x += Math.sign(d) * m;
+      a.gone += m;
+    }
     a.walk += ((go ? 1 : 0) - a.walk) * Math.min(1, dt * 6);
     // (looking the way it walks; at a wagon: at the wagon; else down the line)
     const ry = go ? (d > 0 ? Math.PI / 2 : -Math.PI / 2) : here ? (a.z < 0 ? 0 : Math.PI) : -Math.PI / 2;
@@ -524,7 +528,7 @@ const BORDER = (() => {
     a.ry += turn * Math.min(1, dt * 5);
     g.mesh.position.set(a.x, p.variant === 'halt' ? 0.1 : YP, a.z);
     g.mesh.rotation.y = a.ry;
-    g.tick(dt, { t: T, walk: a.walk });
+    g.tick(dt, { t: T, walk: a.walk, gone: a.gone });
   }
   /* o = { standing: the train stands here at its stop, coming: it is to stop here and has not left yet } */
   function update(p, dt, o) {

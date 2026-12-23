@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -108,6 +108,9 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/fauna.js` | `FAUNA`: animals — `animal-<kind>` (cow, horse, sheep, goat, camel, deer, reindeer, elephant: `beast` from a table; kangaroo), stances `stand` / `graze`, coats as liveries, legs and head as bones (`st.walk` sets them walking; a standing herd is instanced), `bird-flock` (seven birds, every wing a bone) — and group `sky`: `sky-airliner`, `sky-helicopter` (rotors turn), `sky-balloon` |
 | `js/city.js` | `CITY`: the generator of the town round a station — `plan(o, i)` lays one 100 m segment from its own seed (its layer by the distance from the station: centre / inner / suburb / edge, or a village; rows of buildings along streets by the layer's `recipe` for the city's size; the skyline behind; the landmark once), `plan().dress` what the rows are dressed with and what stands behind them (trees, fences, beds, side streets, the railway's fence; `town-far`: the rest of the town in a few faces a building, thinning out with the distance: a stream of its own, so the buildings stay put), `make(o, i0, i1)` a group of instanced meshes (`KIT.instances`: one draw a kind and colour), `far(o, k)` 800 m of the town further on (`town-quarter`, from the rows' end to 1.5–3.5 km), `SIGHT` (what may stand before the city's landmark), the streets (`town-street`) and the ground |
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
+| `js/herd.js` | `HERD`: animals that live — `wild(P)` (who lives wild where), `graze` (groups that stand in wild stretches, for js/country.js), one herd at a time beside the line: `run` / `walk` / `start` (grazes, then flees the train), `GAIT`, `room(a, b)` (free ground), `ask(kind, how)` |
+| `js/aloft.js` | `ALOFT`: what flies over, one kind at a time — birds, an airliner by a city with an airport, a helicopter, balloons on a still morning or evening; `chances()`, `ask(kind)` |
+| `js/wonder.js` | `WONDER`: the night sky and the rare things — `stars` (turned as the sky is at the place and hour), the northern lights (`lights(ms, lat, lon, heading)`), meteors, a launch near a launch site (`SITES`), the ghost train; `text()` for the HUD, `clear`, `glow`, `ask(kind)`, `?wonder=aurora\|meteor\|rocket\|ghost` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
@@ -119,7 +122,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=72`.
+  (WE's CEF caches aggressively). Current: `v=73`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -593,7 +596,7 @@ what was done, and what comes next — and wait for their word before the next s
      before the camera: not shown. The camera rises for it (from 4° the fan is one flat strip), the display names the line.
 7. **Light and life** (sound and music: stage 11), in parts, a stop after each: **1** ✅ the light of lamps, moonlight,
    the hour eased; **2** ✅ smoke, wet ground; **3** traffic: oncoming and overtaking trains, level crossings that close;
-   **4** animals, aircraft, rare wonders; **5** traction.
+   **4** animals, aircraft, rare wonders ✅; **5** traction.
    **Clear nights lighter** ✅ (moonlight; the user, 2026-12-22: a clear night is nearly black — together with the lights
    of cars, streets and the train's headlamp, here).
    **Smoke** ✅ (`js/smoke.js`; the user, 2026-12-22: the diesels' exhausts) — a pool of 1600 puffs, one draw call, made at
@@ -633,6 +636,18 @@ what was done, and what comes next — and wait for their word before the next s
    telegraph poles make room, rivers keep off (`LINE.towns`).
    **Headlights** (the user, 2026-12-23: the light hung a metre under the lens): the white lamps of a front are one
    light, but it shines from the strongest of them and each has a halo of its own (`lenses`, js/lamps.js).
+   **Animals, aircraft, wonders** ✅ (`js/herd.js`, `js/aloft.js`, `js/wonder.js`). A herd keeps to the strip between the
+   poles and the first fences (z −10.6 … −16.2), its legs go by the ground it covers; deer graze till the train comes,
+   then make for the fields. None in a town, on a road, in a river, by a loop. Everything that flies crosses the frame once
+   at a height the camera sees (seven degrees of sky). By night the lens leaves a clear sky sharp (`LENS.set(…, stars)`):
+   blurred, stars are gone. The northern lights by magnetic latitude and by a dice of three hours; seen to the pole's side
+   only, unless one is under them; they light the snow a little (js/sky.js: a tenth — at a third the land was teal).
+   A launch only in open country with a clear sky, within reach of a real site; the ghost train by night far from any town,
+   over the fields where there is no track, no lamp of it lit. All of it is made hidden at the start: nothing compiles later.
+   **What walks** steps as far as it goes: a leg's swing and its turn come from the ground covered (`st.gone`, `st.way`), never
+   from the clock (the user, 2026-12-23: the border guard marched on the spot).
+   **The camera stays with the train** on the way to a stop (`AHEAD`, js/camera.js): a frame centred on a post, a hall or a
+   terminal from 450 m off left the train behind while it braked (the user, 2026-12-23).
    **Traction** (the user, 2026-12-22: after the lights, or when it suits — not in the middle of a stage): how fast the
    train gathers way by what it is made of — vehicles have a mass (with their load), locomotives a tractive force and a
    power (less pull the faster it runs); an electric without wires is dead weight; the brake by the mass too, less so.

@@ -53,7 +53,8 @@ const FAUNA = (() => {
         K.ink(o.headCol ?? 'coat*0.92').slab(-hl * 0.25, hl * 0.75, -hh / 2, hh / 2, -hw / 2, hw / 2, {
           t: [0, hw * 0.12],
         });
-        if (o.extra) o.extra(K, hl, hh, hw);
+        // (and which way the neck goes from it, how far)
+        if (o.extra) o.extra(K, hl, hh, hw, a - ha, nl);
       });
     });
     if (o.tail) {
@@ -81,11 +82,15 @@ const FAUNA = (() => {
           len,
           pose(b, st) {
             const w = st.walk ?? 0,
-              a = (st.t || 0) * (o.pace ?? 5) + (st.phase || 0),
+              // (`way`: the angle its legs are at, by the way it has gone; `graze` 0 … 1: its head down)
+              a = st.way ?? (st.t || 0) * (o.pace ?? 5) + (st.phase || 0),
               s = Math.sin(a) * 0.5 * w;
             b[bones.fl].rz = b[bones.hr].rz = s;
             b[bones.fr].rz = b[bones.hl].rz = -s;
-            b[bones.head].rz = Math.sin(a * 2) * 0.05 * w + Math.sin((st.t || 0) * 0.6 + (st.phase || 0)) * 0.04;
+            b[bones.head].rz =
+              Math.sin(a * 2) * 0.05 * w +
+              Math.sin((st.t || 0) * 0.6 + (st.phase || 0)) * 0.04 -
+              (st.graze || 0) * (o.neck[1] - (o.down ?? -0.95));
           },
         };
       },
@@ -159,9 +164,12 @@ const FAUNA = (() => {
       tail: 1.0,
       tailCol: DARK,
       legCol: 'coat*0.7',
-      extra: (K, hl, hh, hw) => {
+      extra: (K, hl, hh, hw, r, nl) => {
         ears(K, hl, hh, hw, 0.13);
-        K.ink(DARK).slab(-0.75, -0.2, hh / 2 - 0.02, hh / 2 + 0.1, -0.05, 0.05);
+        // (its mane: along the neck's upper edge, not out of the back of its head)
+        const at = d => [-Math.cos(r) * d - Math.sin(r) * 0.17, -Math.sin(r) * d + Math.cos(r) * 0.17, 0];
+        K.ink(DARK);
+        bar(K, at(-0.06), at(nl * 0.86), 0.09, 0.13);
       },
       pace: 6,
     }
@@ -342,6 +350,7 @@ const FAUNA = (() => {
       K.ink('coat*0.88');
       for (const s of [-1, 1]) {
         bar(K, [0, 0.72, s * 0.2], [0.35, 0.3, s * 0.24], 0.2, 0.16);
+        bar(K, [0.35, 0.32, s * 0.24], [0.02, 0.07, s * 0.24], 0.11, 0.11);
         K.slab(-0.05, 0.6, 0, 0.12, s * 0.24 - 0.07, s * 0.24 + 0.07);
         bar(K, [sh[0] - 0.05, sh[1] - 0.15, s * 0.2], [sh[0] + 0.25, sh[1] - 0.5, s * 0.2], 0.07, 0.07);
       }

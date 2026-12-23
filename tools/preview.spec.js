@@ -1931,3 +1931,162 @@ for (const [name, q, to, kind, at] of [
     console.log(name, JSON.stringify(r));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });
+
+// coming to a border post and to the hall where the gauge changes: the train stays in the frame
+test('border-coming', async ({ wp }) => {
+  test.setTimeout(400000);
+  await wp.page.setViewportSize({ width: 1920, height: 1080 });
+  for (const kind of ['border', 'gauge']) {
+    await wp.boot({ query: 'hour=13&ts=20&from=Warsaw,PL&train=european:night:9' });
+    for (const d of [300, 120, 0]) {
+      await wp.eval(
+        ([kind, d]) => {
+          if (d === 300) {
+            JOURNEY.go(WORLD.byName('Minsk', 'BY').id);
+            const ev = JOURNEY.route.events.find(e => e.kind === kind);
+            JOURNEY.advance(Math.max(0, ((ev.km - 22 - JOURNEY.st.km) / JOURNEY.speed()) * 3600));
+          }
+          const off = () => {
+            const b = LINE.border();
+            return b && !!b.gauge === (kind === 'gauge') ? LINE.stopX() - TRAIN.st.x : 1e9;
+          };
+          // (from afar: the one it was put down at, if it was, is not it)
+          for (let i = 0; d === 300 && i < 6000 && !(off() > 400 && off() < 1e8); i++) __t.sim(0.1);
+          for (let i = 0; i < 6000 && off() > d + 0.5; i++) __t.sim(0.1);
+          if (!d) __t.sim(8);
+          __t.render();
+        },
+        [kind, d]
+      );
+      await wp.page.screenshot({ path: path.join(OUT, `border-coming-${kind}-${d}.png`) });
+    }
+  }
+});
+
+// stage 7, part 4: what lives, what flies, the wonders
+// (name, query, to, what: herd:kind:how | aloft:kind | wonder:kind | '', seconds to it, seconds after it)
+for (const [name, q, to, what, before, after, month] of [
+  ['live-horses', 'hour=17&ts=1&from=Oral,KZ&train=soviet:express:8', 'Aktobe,KZ', 'herd:horse:run', 170, 9],
+  ['live-deer', 'hour=9&ts=1&from=Lyon,FR&train=european:express:7', 'Paris,FR', 'herd:deer:start', 170, 8],
+  [
+    'live-reindeer',
+    'hour=12&ts=1&month=2&from=Murmansk,RU&train=soviet:mixed:9',
+    'Petrozavodsk,RU',
+    'herd:reindeer:run',
+    700,
+    9,
+  ],
+  ['live-kangaroo', 'hour=16&ts=1&from=Perth,AU&train=american:mixed:9', 'Adelaide,AU', 'herd:kangaroo:run', 170, 8],
+  ['live-elephants', 'hour=15&ts=1&from=Nairobi,KE&train=indian:express:8', 'Mombasa,KE', 'herd:elephant:walk', 170, 7],
+  ['live-camels', 'hour=8&ts=1&from=Turkistan,KZ&train=soviet:mixed:9', 'Qyzylorda,KZ', 'herd:camel:walk', 170, 7],
+  ['live-birds', 'hour=9&ts=1&from=Tver,RU&train=soviet:express:8', 'Saint Petersburg,RU', 'aloft:birds', 150, 8],
+  ['live-airliner', 'hour=13&ts=1&from=Lyon,FR&train=european:express:7', 'Paris,FR', 'aloft:airliner', 130, 9],
+  ['live-airliner-night', 'hour=21&ts=1&from=Lyon,FR&train=european:express:7', 'Paris,FR', 'aloft:airliner', 130, 9],
+  ['live-helicopter', 'hour=11&ts=1&from=Lyon,FR&train=european:express:7', 'Paris,FR', 'aloft:helicopter', 130, 7],
+  ['live-balloons', 'hour=7&ts=1&from=Lyon,FR&train=european:express:7', 'Paris,FR', 'aloft:balloon', 150, 8],
+  [
+    'wonder-stars',
+    'hour=0&ts=1&month=1&weather=clear&from=Tver,RU&train=soviet:night:8',
+    'Saint Petersburg,RU',
+    '',
+    170,
+    0,
+  ],
+  [
+    'wonder-aurora',
+    'hour=23&ts=1&month=1&weather=clear&from=Murmansk,RU&train=soviet:night:8',
+    'Petrozavodsk,RU',
+    'wonder:aurora',
+    700,
+    70,
+  ],
+  [
+    'wonder-meteor',
+    'hour=23&ts=1&month=1&weather=clear&from=Tver,RU&train=soviet:night:8',
+    'Saint Petersburg,RU',
+    'wonder:meteor',
+    170,
+    0.45,
+  ],
+  [
+    'wonder-rocket',
+    'hour=10&ts=1&from=Qyzylorda,KZ&weather=clear&train=soviet:express:8',
+    'Aktobe,KZ',
+    'wonder:rocket',
+    700,
+    13,
+  ],
+  [
+    'wonder-rocket-after',
+    'hour=10&ts=1&from=Qyzylorda,KZ&weather=clear&train=soviet:express:8',
+    'Aktobe,KZ',
+    'wonder:rocket',
+    700,
+    60,
+  ],
+  [
+    'wonder-rocket-night',
+    'hour=22&ts=1&from=Qyzylorda,KZ&weather=clear&train=soviet:express:8',
+    'Aktobe,KZ',
+    'wonder:rocket',
+    700,
+    14,
+  ],
+  [
+    'wonder-ghost',
+    'hour=2&ts=1&weather=clear&from=Tver,RU&train=soviet:night:8',
+    'Saint Petersburg,RU',
+    'wonder:ghost',
+    170,
+    22,
+  ],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(400000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q });
+    const r = await wp.eval(
+      ([to, what, before, after]) => {
+        const [w, kind, how] = what.split(':');
+        TRAFFIC.st.wait = 1e9;
+        JOURNEY.go(WORLD.byName(...to.split(',')).id);
+        __t.sim(before);
+        let n = 0;
+        if (w === 'herd') {
+          HERD.reset();
+          HERD.ask(kind, how);
+          for (; n < 400 && !HERD.herd; n++) __t.sim(0.5);
+          // (till they are in the frame)
+          for (; n < 800 && HERD.herd && HERD.herd.beasts[0].x > CAM.view.position.x + ORIGIN.x + 14; n++) __t.sim(0.1);
+        } else if (w === 'aloft') {
+          ALOFT.ask(kind);
+          for (; n < 60 && !ALOFT.list.length; n++) __t.sim(0.5);
+          for (; n < 900 && ALOFT.list.length; n++) {
+            const b = ALOFT.list[0],
+              d = Math.abs(b.x - CAM.view.position.x - ORIGIN.x);
+            if (d < (CAM.view.position.z - b.z) * 0.1) break;
+            __t.sim(0.1);
+          }
+        } else if (w === 'wonder') {
+          WONDER.ask(kind);
+          for (; n < 600 && !(kind === 'aurora' || WONDER.count[kind]); n++) __t.sim(0.25);
+          __t.sim(after);
+        }
+        __t.render();
+        return {
+          n,
+          x: TRAIN.st.x,
+          v: TRAIN.st.v,
+          herd: HERD.count,
+          aloft: ALOFT.count,
+          wonder: WONDER.count,
+          clear: WONDER.clear,
+          a: CLIME.here.a,
+          text: WONDER.text(),
+        };
+      },
+      [to, what, before, after]
+    );
+    console.log(name, JSON.stringify(r));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });

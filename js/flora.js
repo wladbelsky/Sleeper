@@ -633,7 +633,14 @@ const FLORA = (() => {
         K.ink(0x6fae3e);
         for (let x = -23; x < 24; x += 1.6) K.slab(x - 0.12, x + 0.12, 0.31, 0.55, -48.5, -1.5, { skip: '-y' });
       } else {
-        K.crop(0x8fb150, 0, 0.12, 0.8).slab(-25, 25, 0, 0.12, -50, 0, { skip: '-y' });
+        // (no sides: no snow lies on those, green threads ran between the pieces of a white meadow)
+        K.crop(0x8fb150, 0, 0.12, 0.8).quadO(
+          [-25, 0.12, -50],
+          [25, 0.12, -50],
+          [25, 0.12, 0],
+          [-25, 0.12, 0],
+          [0, 1, 0]
+        );
         K.ink(0xc9b26a);
         for (const [x, z, a] of [
           [-16, -12, 0.3],
