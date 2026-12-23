@@ -2418,9 +2418,35 @@ test('art', async ({ wp }) => {
       }
   }
 });
+/* every locomotive from near in one paint (SHOT=moon): review/artloco-*.png, then "art sheet" */
+test('art locos', async ({ wp }) => {
+  test.setTimeout(900000);
+  await wp.page.setViewportSize({ width: 1600, height: 900 });
+  await wp.boot({ query: 'hour=13&from=Tver,RU&train=european:express:5&dof=0&ts=20&weather=clear' });
+  const all = await wp.eval(paint => {
+    for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
+    CFG.train.paint = paint;
+    __t.props({ postcards: false, zoom: 300 });
+    JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
+    __t.sim(70);
+    return STOCK.names().filter(n => STOCK.DEFS[n].kind === 'loco' && !STOCK.DEFS[n].part);
+  }, process.env.SHOT || 'moon');
+  for (const n of all) {
+    await wp.eval(n => {
+      TRAIN.set({ custom: [{ name: n }], made: true, auto: false });
+      CAM.focus(0);
+      __t.sim(2);
+      CAM.view.position.x = TRAIN.head() - TRAIN.vehicles()[0].length / 2;
+      CAM.view.updateMatrixWorld();
+      __t.render();
+    }, n);
+    await wp.page.screenshot({ path: `review/artloco-${n}.png`, clip: { x: 300, y: 560, width: 1000, height: 260 } });
+  }
+});
 test('art sheet', async ({ page }) => {
   await sheet(page, 'art', 1300, 2);
   await sheet(page, 'artnear', 1600, 1);
+  await sheet(page, 'artloco', 1000, 2);
 });
 /* pictures put one under another: SHEET of review/<prefix>-*.png */
 async function sheet(page, prefix, w, cols = 1) {

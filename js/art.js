@@ -15,6 +15,7 @@ const ART = (() => {
     PX = 144, // pixels a metre
     GAP = 8, // px between two pictures
     OFF = 0.006, // m over the wall
+    SOLE = 0.4, // m a picture's lowest row goes on down
     WALLS = ['body', 'belt', 'band', 'wall', 'art1', 'art2', 'art3'],
     TAU = Math.PI * 2;
 
@@ -884,7 +885,13 @@ const ART = (() => {
           // (it stands half risen; the horizon hides its foot)
           const e = spot(q, 2.3, 1.5, q.half * 0.25, { y: q.foot + 1.55, off: 0.1, reach: 0.5 });
           out.splice(1, 0, { k: 'earth', x: e.x - 1.25, y: Math.min(q.foot + 0.35, top(q, e.x) - 2.4) });
-          const t = spot(q, 3.4, 0.34, -q.half * 0.5, { y: q.foot + 0.3, off: 0, min: 0.6, lo: q.foot + 0.1 });
+          const t = spot(q, 3.4, 0.34, -q.half * 0.5, {
+            y: q.foot + 0.3,
+            off: 0,
+            min: 0.6,
+            lo: q.foot + 0.1,
+            flat: true,
+          });
           out.push({ k: 'far', x: t.x - 1.7 * t.s, y: t.y - 0.17 * t.s, s: t.s, text: true });
         } else if (i % 3 !== 2) {
           const k = i % 3 ? 'lander' : 'rover',
@@ -1233,7 +1240,8 @@ const ART = (() => {
     }
     return out;
   }
-  /* the walls cut to rectangles of pictures [{ k, x, y, w, h, text, x0, x1: no further than }] → a geometry in the
+  /* the walls cut to rectangles of pictures [{ k, x, y, w, h, text, x0, x1, y0: no further than; sole: only its lowest
+     row }] → a geometry in the
      vehicle's own frame */
   function cut(q, list, f) {
     const P = [],
@@ -1244,16 +1252,17 @@ const ART = (() => {
     for (const r of list) {
       const [ax, ay, aw, ah] = AREA[r.k],
         x0 = Math.max(r.x, r.x0 ?? -1e9),
-        x1 = Math.min(r.x + r.w, r.x1 ?? 1e9);
+        x1 = Math.min(r.x + r.w, r.x1 ?? 1e9),
+        y0 = Math.max(r.y, r.y0 ?? -1e9);
       if (x1 <= x0) continue;
       for (const [s, c] of q.tris) {
         if (Math.max(c[0].p[0], c[1].p[0], c[2].p[0]) <= x0 || Math.min(c[0].p[0], c[1].p[0], c[2].p[0]) >= x1)
           continue;
-        if (Math.max(c[0].p[1], c[1].p[1], c[2].p[1]) <= r.y) continue;
+        if (Math.max(c[0].p[1], c[1].p[1], c[2].p[1]) <= y0) continue;
         if (Math.min(c[0].p[1], c[1].p[1], c[2].p[1]) >= r.y + r.h) continue;
         let l = half(c, 0, x0, 1);
         l = half(l, 0, x1, -1);
-        l = half(l, 1, r.y, 1);
+        l = half(l, 1, y0, 1);
         l = half(l, 1, r.y + r.h, -1);
         if (l.length < 3) continue;
         const i = P.length / 3;
@@ -1264,7 +1273,7 @@ const ART = (() => {
           N.push(f * n[0], n[1], f * n[2]);
           let u = (e.p[0] - r.x) / r.w;
           if (r.text && s < 0) u = 1 - u;
-          U.push((ax + u * aw) / W, 1 - (ay + (1 - (e.p[1] - r.y) / r.h) * ah) / H);
+          U.push((ax + u * aw) / W, 1 - (ay + (1 - (r.sole ? 0.012 : (e.p[1] - r.y) / r.h)) * ah) / H);
           B.push(e.b);
         }
         for (let k = 2; k < l.length; k++) I.push(i, i + k - 1, i + k);
@@ -1288,11 +1297,15 @@ const ART = (() => {
     for (const p of SETS[used].lay(q, loco, i)) {
       const [w0, h0] = SETS[used].draw[p.k],
         s = p.s || 1,
-        r = { k: p.k, y: p.y, w: w0 * s, h: h0 * s, text: p.text };
+        r = { k: p.k, y: p.y, w: w0 * s, h: h0 * s, text: p.text, y0: w.foot };
       if (p.tile === undefined) list.push({ ...r, x: p.x });
       else
-        for (let x = -w.half - (p.tile % r.w); x < w.half; x += r.w)
-          list.push({ ...r, x, x0: p.from ?? -1e9, x1: p.to ?? 1e9 });
+        for (let x = -w.half - (p.tile % r.w); x < w.half; x += r.w) {
+          const t = { ...r, x, x0: p.from ?? -1e9, x1: p.to ?? 1e9 };
+          list.push(t);
+          // (what stands on the wall's foot goes on down where the wall does: its lowest row)
+          if (p.y <= w.foot) list.push({ ...t, y: w.foot - SOLE, h: SOLE, y0: -1e9, sole: true });
+        }
     }
     return cut(w, list, v.flip ? -1 : 1);
   }

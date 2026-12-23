@@ -132,7 +132,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=83`.
+  (WE's CEF caches aggressively). Current: `v=84`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -745,6 +745,7 @@ what was done, and what comes next — and wait for their word before the next s
     for fit on small and large screens (the depot covers the train under ~900 px of height), for what a click does.
     **It begins with a plan of the interface's structure** (the user, 2026-12-23): what panels, tabs and windows there
     are, what is where and how one gets there — agreed with the user before anything is built.
+    **The depot as the user sees it** (2026-12-23): the train takes 20–30 % of the screen, the panel all the rest.
     The user's list (2026-12-22):
     - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
       strip, the mini map and the panels laid out for a narrow screen, targets large enough for a finger, pan and pinch
