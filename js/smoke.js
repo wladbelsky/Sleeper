@@ -26,6 +26,8 @@ const SMOKE = (() => {
     coach: { rate: 1.6, life: 5, grow: 5, jet: 0.6, shade: 0.6, dense: 0.4, wind: 0.5, far: 60 }, // a coach's stove
     // (what the snow plough throws: js/stock-special.js; only while its wheel turns, `unit.blow`)
     snow: { rate: 5, life: 1.5, grow: 5, jet: 0.4, shade: 1.25, dense: 0.62, wind: 0.5, far: 60 },
+    // (a samovar's chimney, a yurt's crown: js/stock-award.js; always, not only in the cold)
+    stove: { rate: 1.8, life: 5, grow: 5, jet: 0.6, shade: 0.95, dense: 0.42, wind: 0.5, far: 60 },
     funnel: { rate: 6, life: 6, grow: 6, jet: 2.4, shade: 0.3, dense: 0.26, wind: 0.8, far: 1600 },
   };
   const WRAP = 4096; // s: the puffs' clock starts again (a float has no room for days)
