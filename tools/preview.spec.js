@@ -2836,3 +2836,59 @@ test('specials', async ({ wp }) => {
 test('special sheet', async ({ page }) => {
   await sheet(page, 'spec', 700, 3);
 });
+
+/* the awards' cars (js/stock-award.js); SHOT picks some of them: review/award-car-*.png */
+test('award cars', async ({ wp }) => {
+  test.setTimeout(900000);
+  await wp.page.setViewportSize({ width: 1400, height: 520 });
+  for (const n of ['samovar', 'panorama', 'maharaja', 'saloon', 'dome', 'yurt'].filter(
+    n => !process.env.SHOT || process.env.SHOT.includes(n)
+  ))
+    for (const [k, q] of [
+      ['side', 'az=90&el=9&hour=14&d=46'],
+      ['quarter', 'az=52&el=13&hour=11&d=44'],
+      ['near', 'az=78&el=8&hour=14&d=20'],
+      ['night', 'az=80&el=9&hour=23&d=46'],
+      ['second', 'az=112&el=12&hour=14&d=46&livery=1&doors=1'],
+    ]) {
+      await wp.boot({ page: 'models.html', query: `m=award-${n}&look=0,2.4,0&${q}` });
+      await wp.eval(() => (__t.sim(6), __t.render()));
+      await wp.page.screenshot({ path: `review/award-car-${n}-${k}.png` });
+    }
+});
+/* … all of them by night; each in a train on the wallpaper, where they smoke too */
+test('award cars night', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1900, height: 620 });
+  for (const [k, q] of [
+    ['a', 'm=award-samovar,award-panorama,award-maharaja&look=0,2,0'],
+    ['b', 'm=award-saloon,award-dome,award-yurt&look=0,2,0'],
+  ]) {
+    await wp.boot({ page: 'models.html', query: `${q}&az=90&el=9&d=74&hour=23` });
+    await wp.eval(() => (__t.sim(6), __t.render()));
+    await wp.page.screenshot({ path: `review/award-cars-night-${k}.png` });
+  }
+});
+test('award cars train', async ({ wp }) => {
+  test.setTimeout(600000);
+  for (const [k, from, to, hour, list] of [
+    ['ru', 'Tver,RU', ['Moscow', 'RU'], 14, ['sov-electric', 'sov-sleeper', 'award-samovar', 'sov-sleeper']],
+    ['kz', 'Tver,RU', ['Moscow', 'RU'], 22, ['sov-electric', 'award-samovar', 'award-yurt', 'sov-first']],
+    ['eu', 'Paris,FR', ['Brussels', 'BE'], 13, ['eur-electric', 'eur-coach', 'award-saloon', 'eur-coach']],
+    ['in', 'Paris,FR', ['Brussels', 'BE'], 17, ['eur-electric', 'award-maharaja', 'award-panorama', 'award-dome']],
+  ]) {
+    await wp.boot({ query: `hour=${hour}&from=${from}&ts=20&weather=clear&dof=0` });
+    await wp.eval(
+      ([list, to]) => {
+        __t.props({ postcards: false, zoom: 200 });
+        TRAIN.set({ custom: list.map(name => ({ name })), made: true, auto: false });
+        JOURNEY.go(WORLD.byName(...to).id);
+        __t.sim(60);
+        CAM.focus(2);
+        __t.sim(6);
+        __t.render();
+      },
+      [list, to]
+    );
+    await wp.page.screenshot({ path: `review/award-train-${k}.png` });
+  }
+});
