@@ -82,7 +82,8 @@ const WATER = (() => {
         const shut = smoothstep(0.35, 0.65, P.shut);
         if (shut > 0) {
           // the other shore: a lake's, a fjord's
-          const w = 1100 + 2600 * LAND.noise(x / 2600, 9.5, 83);
+          // (between walls it is narrow)
+          const w = lerp(1100, 520, P.steep) + lerp(2600, 900, P.steep) * LAND.noise(x / 2600, 9.5, 83);
           c *= 1 - shut * smoothstep(w, w + 260, t);
         } else if (far > 4000 && far < 13000)
           // a cape, an island far out, now and then; the horizon itself is free

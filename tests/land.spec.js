@@ -286,3 +286,36 @@ test('from one biome into another the land goes over gradually, at 60Ã— as at 5Ã
     });
   }
 });
+
+test('the lands a climate does not tell lie where they are on the map; what is planted there is planted there', async ({
+  wp,
+}) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const day = 200,
+      at = (la, lo, key) => {
+        const P = BIOME.mix(BIOME.plain(key, la, { lon: lo, near: 60 }), day);
+        return DRESS.plant(P, 0, 0);
+      };
+    return {
+      lands: [
+        BIOME.regional('broadleaf', 57.2, -4.5, 200), // the Highlands
+        BIOME.regional('broadleaf', 51.5, -0.1, 30), // London
+        BIOME.regional('taiga', 61, 6.5, 300), // the Sognefjord
+        BIOME.regional('mixed', 59.9, 10.7, 100), // Oslo
+        BIOME.regional('desert', -25, 133, 60), // the Red Centre
+        BIOME.regional('desert', 24, 45, 60), // Arabia
+        BIOME.regional('mixed', 52.1, 26.1, 10), // Pinsk
+        BIOME.regional('mixed', 55.7, 37.6, 30), // Moscow
+      ],
+      plants: [at(27, 95, 'humid'), at(-21, -47, 'savanna'), at(3, 101.7, 'rainforest'), at(50, 10, 'broadleaf')],
+      // (every row says all the numbers the scene is made by)
+      whole: Object.values(BIOME.ROWS).every(R =>
+        ['wood', 'farm', 'field', 'bare', 'shrub', 'hill', 'air', 'steep'].every(n => Number.isFinite(R[n]))
+      ),
+    };
+  });
+  expect(r.lands).toEqual(['moor', 'broadleaf', 'fjord', 'mixed', 'redland', 'desert', 'marsh', 'mixed']);
+  expect(r.plants).toEqual(['tea', 'coffee', 'tree:palm', '']);
+  expect(r.whole).toBe(true);
+});

@@ -135,7 +135,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=94`.
+  (WE's CEF caches aggressively). Current: `v=95`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -830,13 +830,13 @@ what was done, and what comes next — and wait for their word before the next s
        lands' suburban lines; a row in `TRACTION.LOCO`, a preset, the commuter trains one meets.
     3. ✅ (js/stock-european-hs.js: `eur-hs-end`, `-car`, `-panto`, `-bistro`; the push-pull is the theme's `local`) **A European high-speed set**: the European theme's fast train; the push-pull stays as a train one meets.
     4. **South-East Asia**: a town style of its own (Vietnam, Thailand, Indonesia, the Philippines and their
-       neighbours, ~480 cities now `chinese`): tube houses, shops under awnings, pagoda roofs. With it **rice**: paddies and
+       neighbours, ~480 cities now `chinese`): tube houses, shops under awnings, pagoda roofs. With it ✅ **rice**: paddies and
        terraces, and the **karst hills** of southern China and northern Vietnam.
     5. **Brazil and the coast of Latin America**: white towers, quarters climbing the slopes, coloured houses. With it
-       **plantations**: tea, palms, sugar cane, vineyards, olives — each where it grows, all over the world.
-    6. **Britain and Ireland**: brick terraces with their chimneys. With them **fjords and moors** (Norway, Scotland,
+       ✅ (`DRESS.plant`) **plantations**: tea, palms, sugar cane, vineyards, olives — each where it grows, all over the world.
+    6. **Britain and Ireland**: brick terraces with their chimneys. With them ✅ (`BIOME.regional`, rows `fjord`, `moor`; `steep`: walls close behind the line) **fjords and moors** (Norway, Scotland,
        Iceland).
-    7. **Central Asia**: courtyards, water channels, domes among the slab blocks. With it the **red desert** (Australia,
+    7. **Central Asia**: courtyards, water channels, domes among the slab blocks. With it ✅ (`redland`, `marsh`: the stretch `mere`) the **red desert** (Australia,
        the canyons of the American West) and **marshes and flood plains** (Polesia, West Siberia, the Pantanal).
     8. **Borders**: a post by its country's style (its houses, towers, canopies, colours); three degrees of strictness —
        a formality, the usual one, a shut one with a double fence and searchlights —; by the land: on a bridge over the

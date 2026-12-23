@@ -143,11 +143,17 @@ test('terraces, oases, camps, mesas, reeds and termites stand where they belong 
           names = {},
           seen = new Set();
         let mesas = 0,
+          karst = 0,
           wetFeet = 0,
           reeds = [1e9, -1e9];
         for (let i = 0; i < secs && !(till && kinds[till]); i++) {
           __t.sim(1);
-          for (const S of DRESS.sets.values()) for (const m of S) mesas = Math.max(mesas, m.visible ? m.count : 0);
+          for (const [col, S] of DRESS.sets)
+            for (const m of S) {
+              const n = m.visible ? m.count : 0;
+              if (col === 'karst') karst = Math.max(karst, n);
+              else mesas = Math.max(mesas, n);
+            }
           for (const s of COUNTRY.stretches.values()) {
             if (!s.made || seen.has(s.k)) continue;
             seen.add(s.k);
@@ -165,7 +171,7 @@ test('terraces, oases, camps, mesas, reeds and termites stand where they belong 
             }
           }
         }
-        return { kinds, names, mesas, wetFeet, reeds };
+        return { kinds, names, mesas, karst, wetFeet, reeds };
       };
     __t.render();
     const p0 = renderer.info.memory.programs;
@@ -192,6 +198,9 @@ test('terraces, oases, camps, mesas, reeds and termites stand where they belong 
   expect(r.russia.reeds[0]).toBeGreaterThan(-10);
   expect(r.russia.reeds[1]).toBeLessThan(-8);
   expect(r.china.mesas + r.russia.mesas + r.steppe.mesas).toBe(0);
+  // (the towers of the south of China, there alone)
+  expect(r.china.karst).toBeGreaterThan(2);
+  expect(r.arabia.karst + r.russia.karst + r.steppe.karst + r.africa.karst).toBe(0);
   for (const k of ['china', 'arabia', 'steppe', 'russia', 'africa']) expect(r[k].wetFeet, k).toBe(0);
   expect(r.compiled).toBeLessThanOrEqual(0);
 });

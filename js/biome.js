@@ -21,7 +21,7 @@ const BIOME = (() => {
 
   /* The biomes. wood: how much of the land is woods; farm: how much of the line's side is farmland (and villages);
      field: how much of the ground further off is a patchwork of fields; bare: soil and stones between the grass;
-     shrub: bushes standing about; hill: the small hills' height; air: how far one sees (m).
+     shrub: bushes standing about; hill: the small hills' height; steep: how high walls stand close behind the line (0); air: how far one sees (m).
      Colours: grass (in leaf), dry (parched, or before the snow), soil, woods, rock, fields.
      town: what is planted in towns and villages in place of the region's (its first tree along the streets).
      trees: what grows by the line (js/flora.js, by weight); far: the shapes of the trees further off (js/land.js:
@@ -132,11 +132,48 @@ const BIOME = (() => {
       trees: 'palm palm oak oak bamboo shrub', far: [['round', 0x2c6426], ['round', 0x3a7a2c], ['palm', 0x4a8a34]],
       crops: 'paddy green maize',
     },
+    /* lands a climate alone does not tell (`regional`). The moors: heather in patches (their `soil`), few trees */
+    moor: {
+      town: 'birch oak pine shrub',
+      wood: 0.08, farm: 0.2, field: 0.05, bare: 0.62, shrub: 0.7, hill: 1.7, air: 16000, steep: 0.3,
+      grass: 0x74803e, dry: 0x8e7c4c, soil: 0x7d5468, woods: 0x3c5230, rock: 0x74716a,
+      fields: [0x74803e, 0x7e8a46, 0x86784c],
+      trees: 'pine birch shrub shrub shrub', far: [['bush', 0x7d5468], ['bush', 0x66703a], ['cone', 0x36502e]],
+      crops: 'hay green', herd: ['sheep'],
+    },
+    /* the coast of Norway: walls of rock over the water, birch and spruce up to half their height */
+    fjord: {
+      town: 'birch spruce pine shrub',
+      wood: 0.6, farm: 0.2, field: 0.12, bare: 0.12, shrub: 0.4, hill: 1.6, air: 19000, steep: 1,
+      grass: 0x648040, dry: 0x857c4a, soil: 0x7a7060, woods: 0x34502c, rock: 0x6c6d6c,
+      fields: [0x6a8a42, 0x789448, 0x5e7c3a],
+      trees: 'spruce spruce pine birch birch', far: [['cone', 0x2f4c2d], ['cone', 0x395a36], ['round', 0x64853c]],
+      crops: 'hay green', herd: ['sheep', 'cow'],
+    },
+    /* red earth: the middle of Australia, the canyons of the American West */
+    redland: {
+      town: 'acacia poplar shrub',
+      wood: 0.02, farm: 0.05, field: 0, bare: 0.85, shrub: 0.85, hill: 0.9, air: 24000,
+      grass: 0xa9824c, dry: 0xb88c50, soil: 0xb2592e, woods: 0x7a7440, rock: 0x9c4e2e,
+      fields: [0xb0733c, 0xa86a38],
+      trees: 'shrub shrub acacia', far: [['bush', 0x7c8248], ['bush', 0x98904e]], crops: 'stubble ploughed',
+      herd: ['cow', 'sheep'],
+    },
+    /* marshes and flood plains: pools among sedge, thin birches (js/country.js `mere`) */
+    marsh: {
+      town: 'birch poplar shrub',
+      wood: 0.28, farm: 0.22, field: 0.12, bare: 0.06, shrub: 0.6, hill: 0.25, air: 14000,
+      grass: 0x79893e, dry: 0xa8924c, soil: 0x5c5038, woods: 0x44582e, rock: 0x77746a,
+      fields: [0x7f9040, 0x8f9444, 0x6c803a],
+      trees: 'birch birch pine shrub shrub', far: [['round', 0x64803a], ['bush', 0x7c8440], ['cone', 0x3c5630]],
+      crops: 'hay hay green', herd: ['cow'],
+    },
   };
-  const CROSS = { cactus: ['desert', 'scrub'] }; // what grows only in the Americas, and where
+  const CROSS = { cactus: ['desert', 'scrub', 'redland'] }; // what grows only in the Americas, and where
   for (const k in ROWS) {
     const R = ROWS[k];
     R.key = k;
+    R.steep ??= 0;
     for (const c of ['grass', 'dry', 'soil', 'woods', 'rock']) R[c] = hex(R[c]);
     R.fields = R.fields.map(hex);
     R.far = R.far.map(([shape, c]) => ({ shape, col: hex(c) }));
@@ -165,6 +202,26 @@ const BIOME = (() => {
     if (K[2] === 'b' && lat < 54.5 && lon > 45 && lon < 90) return lat < 52.5 && lon > 54 ? 'steppe' : 'prairie';
     if (K[2] === 'b' && lat > 43 && lon > -114 && lon < -96) return 'prairie';
     return K[2] === 'a' ? 'prairie' : K[2] === 'b' ? 'mixed' : 'taiga';
+  }
+
+  /* what a land is by where it lies, whatever its climate: boxes of latitude and longitude */
+  // prettier-ignore
+  const REGIONS = [
+    ['moor', [55.4, 60.9, -8, -2.6], [51.7, 53.4, -4.6, -3.2], [54.2, 55.4, -3.2, -1.9], [51.7, 55.3, -10.6, -8.7], [63, 67, -25, -13]],
+    ['fjord', [58.2, 62, 4.4, 8.4], [62, 66, 4.8, 14], [66, 69, 12, 18.5], [69, 71.5, 15, 26]],
+    ['redland', [-34, -16, 113.5, 147], [30.5, 41.5, -116, -106.8]],
+    ['marsh', [51.2, 52.9, 24.2, 30.6], [57.2, 63.5, 63, 84], [-21.5, -16, -58.8, -55.3], [6, 9.8, 29.5, 32], [25, 27.2, -81.8, -80.4], [44.7, 45.7, 28, 29.8]],
+  ];
+  function regional(key, lat, lon, near) {
+    for (const [k, ...boxes] of REGIONS) {
+      if (!boxes.some(b => lat > b[0] && lat < b[1] && lon > b[2] && lon < b[3])) continue;
+      // (the red earth lies in dry lands only; a marsh between no hills; the moors above the farmland of the valleys)
+      if (k === 'redland' && !['desert', 'colddesert', 'scrub', 'steppe'].includes(key)) continue;
+      if (k === 'marsh' && near > 90) continue;
+      if (k === 'moor' && near < 70 && lat < 57 && lat > 51) continue;
+      return k;
+    }
+    return key;
   }
 
   /* ---------- where ---------- */
@@ -220,8 +277,8 @@ const BIOME = (() => {
       B = sample(e, j + 1, rev),
       t = f - j,
       out = {
-        a: biomeOf(A.k, p.lat, p.lon, A.elev),
-        b: biomeOf(B.k, p.lat, p.lon, B.elev),
+        a: regional(biomeOf(A.k, p.lat, p.lon, A.elev), p.lat, p.lon, A.near),
+        b: regional(biomeOf(B.k, p.lat, p.lon, B.elev), p.lat, p.lon, B.near),
         t: step01(0.2, 0.8, t),
         k: t < 0.5 ? A.k : B.k,
         lat: p.lat,
@@ -233,6 +290,7 @@ const BIOME = (() => {
         // (no water there: as its neighbour)
         shut: A.wet && B.wet ? mixN(A.shut, B.shut, t) : Math.max(A.shut, B.shut),
       };
+    // (the walls of a fjord stand over the very line: the profile's rings of 8 km and more see their mean)
     if (span > 16) {
       const w = Math.min(4, Math.floor(span / 16));
       let a = 0,
@@ -245,13 +303,23 @@ const BIOME = (() => {
       out.near = a / (2 * w + 1);
       out.far = b / (2 * w + 1);
     }
+    if (out.a === 'fjord' || out.b === 'fjord') {
+      const q = out.a === out.b ? 1 : out.a === 'fjord' ? 1 - out.t : out.t;
+      out.near = mixN(out.near, Math.max(480, out.near * 1.5), q);
+      out.far = mixN(out.far, Math.max(1000, out.far * 1.3), q);
+      // (its arms reach in to where the line runs low: water, and another shore over it)
+      const arm = out.elev < 170 ? step01(-0.35, 0.25, Math.sin(k / 13 + p.lat)) : 0;
+      out.wet = Math.max(out.wet, 0.6 * arm * q);
+      out.shut = mixN(out.shut, 1, q);
+    }
     return out;
   }
   /* a sample made up: one biome (review sheets, the showroom, a city no line reaches) */
   // prettier-ignore
   const FIRST = {
     tundra: 29, puna: 29, taiga: 27, mixed: 26, broadleaf: 15, prairie: 25, steppe: 7, scrub: 6, desert: 4,
-    colddesert: 5, mediterranean: 8, humid: 14, highland: 12, savanna: 3, rainforest: 1,
+    colddesert: 5, mediterranean: 8, humid: 14, highland: 12, savanna: 3, rainforest: 1, moor: 15, fjord: 27,
+    redland: 4, marsh: 26,
   };
   const plain = (key, lat = 50, o = {}) => ({
     a: key,
@@ -344,7 +412,7 @@ const BIOME = (() => {
   }
 
   /* what the scene is made by at a sample on a day (a new object; colours are [r, g, b], 0 … 1) */
-  const NUM = ['wood', 'farm', 'field', 'bare', 'shrub', 'hill', 'air'],
+  const NUM = ['wood', 'farm', 'field', 'bare', 'shrub', 'hill', 'air', 'steep'],
     COLS = ['grass', 'dry', 'soil', 'woods', 'rock'];
   const mix3 = (a, b, t) => [mixN(a[0], b[0], t), mixN(a[1], b[1], t), mixN(a[2], b[2], t)];
   function mix(s, day) {
@@ -375,5 +443,5 @@ const BIOME = (() => {
   /* the row a thing is taken from, by its own chance u */
   const rowOf = (P, u) => (u < P.t ? P.B : P.A);
 
-  return { KOPPEN, ROWS, hex, at, plain, mix, between, season, biomeOf, rowOf };
+  return { KOPPEN, ROWS, hex, at, plain, mix, between, season, biomeOf, regional, rowOf };
 })();

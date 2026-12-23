@@ -621,7 +621,20 @@ const FLORA = (() => {
     title: 'Field, 50 m',
     place: 'side',
     z: 14,
-    variants: ['wheat', 'green', 'maize', 'rape', 'stubble', 'ploughed', 'vineyard', 'paddy', 'hay'],
+    variants: [
+      'wheat',
+      'green',
+      'maize',
+      'rape',
+      'stubble',
+      'ploughed',
+      'vineyard',
+      'paddy',
+      'hay',
+      'tea',
+      'coffee',
+      'cane',
+    ],
     len: 50,
     budget: 950,
     clean: 1,
@@ -636,6 +649,10 @@ const FLORA = (() => {
       else if (v === 'rape') crop(0xecd22e, 1.2, 0, 0.7, 1);
       else if (v === 'stubble') crop(0xc2a464, 0.18, 0.6, 0.16, 0.6);
       else if (v === 'ploughed') crop(0x67503c, 0.3, 1.1, 0.34, 0.5);
+      // (clipped hedges to the waist; bushes in rows, darker, taller; a wall of canes)
+      else if (v === 'tea') crop(0x4a8a34, 0.95, 1.5, 0.75, 0.35);
+      else if (v === 'coffee') crop(0x35602c, 1.7, 2.6, 1.5, 0.8);
+      else if (v === 'cane') crop(0x9db552, 2.7, 1.3, 0.8, 1);
       else if (v === 'vineyard') {
         K.ink(0x8a7a52).slab(-25, 25, 0, 0.05, -50, 0, { skip: '-y' });
         for (let x = -23.8; x < 25; x += 2.4) {

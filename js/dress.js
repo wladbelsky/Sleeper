@@ -140,6 +140,122 @@ const DRESS = (() => {
     },
   });
 
+  /* karst: towers of limestone under woods, their bare cliffs in tall streaks from the foot to near the crown. a: one,
+     b: two, c: a low group */
+  INFRA.def('dress-karst', {
+    group: 'dress',
+    title: 'Karst hills',
+    under: 12,
+    place: 'side',
+    z: 700,
+    variants: ['a', 'b', 'c'],
+    liveries: { green: { wood: 0x3f7030, rock: 0x9c9682 } },
+    budget: 2600,
+    len: 420,
+    clean: 1,
+    build(K, o) {
+      const tower = (cx, cz, r, h, sq, seed, n = 30) => {
+        const rnd = seeded(seed),
+          t0 = rnd() * TAU,
+          // (its plan: a few buttresses, each running up it)
+          plan = a => 1 + 0.12 * Math.sin(3 * a + t0) + 0.07 * Math.sin(7 * a + 2 * t0),
+          // where the rock shows, round it
+          bare = a => Math.sin(2 * a + t0) + 0.8 * Math.sin(5 * a + 3 * t0) > 0.15,
+          R = [
+            [1.55, -0.06],
+            [1.2, 0.08],
+            [1.02, 0.2],
+            [0.96, 0.36],
+            [0.9, 0.52],
+            [0.82, 0.67],
+            [0.68, 0.81],
+            [0.44, 0.93],
+          ].map(([k, y], j) =>
+            Array.from({ length: n }, (_, i) => {
+              const a = (i / n) * TAU,
+                q = r * k * (1 + (plan(a) - 1) * (j < 7 ? 1.2 : 0.6)) * (1 + 0.05 * (rnd() - 0.5));
+              return [
+                cx + Math.cos(a) * q * sq,
+                (y + (j > 1 ? 0.045 * Math.sin(2 * a + j * 0.8 + t0) : 0)) * h,
+                cz + Math.sin(a) * q,
+              ];
+            })
+          );
+        for (let j = 1; j < R.length; j++)
+          for (let i = 0; i < n; i++) {
+            const m = (i + 1) % n,
+              a = ((i + 0.5) / n) * TAU,
+              // (the streaks are longer here, shorter there)
+              rock = bare(a) && j >= 3 - (i % 3 === 0) && j <= 5 + (i % 4 === 1);
+            K.ink(
+              rock
+                ? `rock*${(0.88 + 0.06 * (i % 4)).toFixed(2)}`
+                : `wood*${(0.84 + 0.04 * j + 0.05 * (i % 2)).toFixed(2)}`
+            );
+            K.quadO(R[j - 1][i], R[j - 1][m], R[j][m], R[j][i], [Math.cos(a), 0.35, Math.sin(a)]);
+          }
+        K.ink('wood*1.16');
+        const top = R[R.length - 1];
+        for (let i = 0; i < n; i++) K.quadO([cx, h, cz], top[i], top[(i + 1) % n], [cx, h, cz], [0, 1, 0]);
+      };
+      if (o.variant === 'a') tower(0, 0, 50, 186, 1.1, 5);
+      else if (o.variant === 'b') {
+        tower(-44, 0, 40, 156, 1.05, 11, 26);
+        tower(48, -36, 36, 116, 1.2, 14, 26);
+      } else {
+        tower(-92, 0, 40, 88, 1.3, 21, 22);
+        tower(0, -20, 30, 130, 1, 22, 22);
+        tower(88, 6, 44, 74, 1.35, 23, 22);
+      }
+      return { len: 420 };
+    },
+  });
+
+  /* a pool of a marsh, flat in the sedge: black water, a rim of moss, tussocks in it */
+  INFRA.def('dress-mere', {
+    group: 'dress',
+    title: 'Pool of a marsh',
+    place: 'side',
+    z: 40,
+    variants: ['a', 'b'],
+    liveries: {
+      green: { moss: 0x7c8a3c, sedge: 0x93984a },
+      dry: { moss: 0x94823e, sedge: 0xb8a05a },
+      snow: { moss: 0xc4c4b4, sedge: 0xcfc6a6 },
+    },
+    budget: 420,
+    len: 47,
+    clean: 1,
+    build(K, o) {
+      const n = 20,
+        s = o.variant === 'b' ? 2.3 : 0.4,
+        ring = (k, y) =>
+          Array.from({ length: n }, (_, i) => {
+            const a = (i / n) * TAU,
+              q = k * (1 + 0.2 * Math.sin(2 * a + s) + 0.13 * Math.sin(3 * a + 2 * s) + 0.07 * Math.sin(5 * a));
+            return [Math.cos(a) * 17 * q, y, Math.sin(a) * 9 * q];
+          }),
+        A = ring(1.2, 0.02),
+        C = ring(1.04, 0.26),
+        D = ring(0.98, 0.12);
+      for (let i = 0; i < n; i++) {
+        const m = (i + 1) % n;
+        K.ink('moss').quadO(A[i], A[m], C[m], C[i], [0, 1, 0]);
+        K.ink('moss*0.7').quadO(C[i], C[m], D[m], D[i], [0, 1, 0]);
+        K.glass(GLASS.dark, 0, 0x27383a).tri([0, 0.12, 0], D[m], D[i]);
+      }
+      const rnd = seeded(o.variant === 'b' ? 31 : 17);
+      for (let i = 0; i < 6; i++) {
+        const a = rnd() * TAU,
+          q = 0.25 + rnd() * 0.5,
+          [x, z] = [Math.cos(a) * 17 * q, Math.sin(a) * 9 * q],
+          r = 0.5 + rnd() * 0.6;
+        K.ink('sedge').cyl([x, 0.05, z], [x, 0.6 + rnd() * 0.4, z], r, r * 0.55, 6, true);
+      }
+      return { len: 47 };
+    },
+  });
+
   /* reeds: blades and brown heads out of the shallows */
   INFRA.def('dress-reeds', {
     group: 'dress',
@@ -317,9 +433,11 @@ const DRESS = (() => {
       P.lon > 90 &&
       P.lat < 37 &&
       P.lat > -11 &&
-      (style === 'chinese' || style === 'japanese' || style === 'indian')
+      style !== 'russian'
     )
       return u < 0.34 ? 'terraces' : '';
+    // pools among the sedge
+    if (P.a === 'marsh') return u < 0.62 ? 'mere' : '';
     // palms round a pool: the Old World's hot deserts
     if (K === 'BWh' && P.lon > -20 && P.lat > 5 && P.lat < 40) return u < 0.09 ? 'oasis' : '';
     // herders' camps, from the grass of spring till autumn
@@ -329,6 +447,8 @@ const DRESS = (() => {
   }
   /* the trees of a land in place of its biome's (js/biome.js knows no continents) */
   function trees(P, list) {
+    // (a marsh of the hot lands has palms for its birches)
+    if (P.a === 'marsh' && Math.abs(P.lat) < 30) return list.map(t => (t === 'birch' || t === 'pine' ? 'palm' : t));
     if (inBox(P, -45, -10, 112, 155))
       return list.map(t => (t === 'shrub' || t === 'palm' || t === 'cypress' ? t : 'eucalyptus'));
     if (P.a === 'savanna' && inBox(P, -27, 16, -18, 51)) return [...list, 'baobab'];
@@ -338,15 +458,33 @@ const DRESS = (() => {
   }
   const mounds = P =>
     (P.a === 'savanna' || P.a === 'scrub') && (inBox(P, -30, 16, -18, 51) || inBox(P, -30, -10, 112, 155));
+  /* what is planted where it is known for it, all over the world — [crop, or a tree in rows; boxes of latitude and
+     longitude]: in place of some of the region's own fields */
+  // prettier-ignore
+  const PLANTS = [
+    ['tea', [24, 28, 88, 96], [6, 8.5, 79.5, 82], [8.5, 12.5, 76, 77.8], [21, 27.5, 98, 108], [24, 30.5, 116, 121], [31, 35.5, 129.5, 139], [-4, 1.5, 29, 36.5], [-8.5, -6, 105, 113], [40.6, 42.3, 39.5, 42.2]],
+    ['coffee', [-23.5, -17, -49, -41], [1.5, 8, -77, -72.5], [6, 10, 35, 39.5], [11, 15, 107, 109], [8, 16, -93, -82]],
+    ['cane', [-24, -5, -52, -34.5], [17, 23.3, -85, -60], [17, 23, -99, -94.5], [25, 30.5, 76, 85], [16, 20.5, 73.5, 77], [13, 18, 99, 104.5], [-28, -16, 145, 154], [25.5, 27.5, -82, -80], [-30.5, -26.5, 30.5, 33], [9.5, 11.5, 122, 124], [21.5, 24.5, 106.5, 111]],
+    ['tree:palm', [-6, 7.5, 95, 119], [4, 8, -10, 10], [-2, 5, -80.5, -76.5], [13, 16, -89, -84]],
+  ];
+  /* a block of fields: is it a plantation (u: its chance, w: which, where several grow)? → a crop, 'tree:…', or '' */
+  function plant(P, u, w) {
+    if (P.S.bare > 0.5 || P.a === 'desert' || P.a === 'redland' || u > 0.4) return '';
+    const l = PLANTS.filter(([, ...b]) => b.some(q => inBox(P, ...q)));
+    return l.length ? l[Math.floor(w * l.length)][0] : '';
+  }
   const groves = P => P.a === 'mediterranean' && P.lon > -20 && P.lon < 45;
   /* the mesas: how many of a land's places for one are taken (0 … 1), and their stone */
   function mesas(P) {
-    const dry = P.a === 'desert' || P.a === 'scrub' || P.a === 'colddesert' || P.a === 'steppe';
+    // the towers of southern China and the north of Vietnam, the bay below them, the coast of Siam
+    if (inBox(P, 22, 27, 104, 112.5) || inBox(P, 19.3, 23, 103.5, 108) || inBox(P, 7.3, 10, 98, 99.6))
+      return { many: 0.85, col: 'karst' };
+    const dry = P.a === 'redland' || P.a === 'desert' || P.a === 'scrub' || P.a === 'colddesert' || P.a === 'steppe';
     if (!dry) return null;
     // Colorado's plateau and what is round it; Arabia, Jordan, the middle of the Sahara; Australia's heart
     if (inBox(P, 30, 41.5, -116, -103.5)) return { many: 0.62, col: 'red' };
     if (inBox(P, 15, 31, 5, 50) && P.a === 'desert') return { many: 0.34, col: 'sand' };
-    if (inBox(P, -30, -15, 118, 142)) return { many: 0.16, col: 'orange' };
+    if (inBox(P, -30, -15, 118, 142)) return { many: 0.24, col: 'orange' };
     return null;
   }
 
@@ -361,8 +499,9 @@ const DRESS = (() => {
     let s = sets.get(col);
     if (!s) {
       s = ['a', 'b', 'c'].map((v, i) => {
-        const d = INFRA.DEFS['dress-mesa'],
-          m = KIT.instances(INFRA.template('dress-mesa', v), d.liveries[col], MAX, i * 0.31);
+        const name = col === 'karst' ? 'dress-karst' : 'dress-mesa',
+          d = INFRA.DEFS[name],
+          m = KIT.instances(INFRA.template(name, v), d.liveries[col === 'karst' ? 'green' : col], MAX, i * 0.31);
         m.userData.kitA.z = 1;
         m.count = 0;
         m.frustumCulled = false;
@@ -392,11 +531,14 @@ const DRESS = (() => {
     const S = setOf(here.col),
       n = [0, 0, 0],
       half = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect,
-      reach = 2700 * half + 900;
-    for (let i = Math.floor((cx - reach) / CELL); i <= Math.floor((cx + reach) / CELL); i++) {
+      reach = 2700 * half + 900,
+      // (karst stands in crowds)
+      cell = here.col === 'karst' ? CELL * 0.45 : CELL;
+    for (let i = Math.floor((cx - reach) / cell); i <= Math.floor((cx + reach) / cell); i++) {
       const r = seeded(((i * 2654435761) ^ 0x51ed27) >>> 0),
-        x = (i + r()) * CELL,
-        z = -(760 + 1800 * Math.pow(r(), 0.8)),
+        x = (i + r()) * cell,
+        // (karst stands in the fields themselves, some of it quite near)
+        z = here.col === 'karst' ? -(580 + 1800 * Math.pow(r(), 1.1)) : -(760 + 1800 * Math.pow(r(), 0.8)),
         M = mesas(CLIME.at(x)),
         g = Math.floor(r() * 3),
         k = 0.7 + 0.75 * r();
@@ -427,5 +569,5 @@ const DRESS = (() => {
   function reset() {
     laid = NaN;
   }
-  return { STEPS, RISE, TREAD, TOP, kindOf, trees, mounds, groves, mesas, init, update, reset, sets };
+  return { STEPS, RISE, TREAD, TOP, kindOf, trees, mounds, plant, groves, mesas, init, update, reset, sets };
 })();

@@ -10,7 +10,7 @@
    - village: 400 m of `CITY`'s village — at the line, a road over it from its street, or set back behind a field;
    - wind: farmland with three turbines on it;
    - wild: the land's own hills and woods, a grove of the region's trees before them;
-   - terraces, oasis, camp: what only some countries have (js/dress.js: `kindOf`, the models too).
+   - terraces, oasis, camp, mere: what only some countries have (js/dress.js: `kindOf`, the models too).
    Farmland and woods come in runs (`farmed`), not by the coin. Where a town is laid over a stretch (js/line.js) only
    its free 100 m pieces are dressed; it is made again when that changes.
 
@@ -87,7 +87,7 @@ const COUNTRY = (() => {
       kind =
         river || (P.wet > 0.2 && u01(k >> 1, salt + 4) < 0.6)
           ? 'wild'
-          : only && !(only !== 'terraces' && k & 1)
+          : only && !(only !== 'terraces' && only !== 'mere' && k & 1)
             ? only
             : farmed < 1 - P.farm
               ? r < 1 - 0.28 * few
@@ -340,6 +340,17 @@ const COUNTRY = (() => {
           let crop = any(crops);
           if (crop === last) crop = any(crops);
           last = crop;
+          // (what the region is known for: tea, coffee, sugar cane, palms in rows)
+          const known = DRESS.plant(P, rnd(), rnd());
+          if (known.startsWith('tree:')) {
+            const rows = s.kind === 'village' ? 1 : 2,
+              sp = known.slice(5);
+            field('green', xa, xb, z, rows);
+            for (let x = xa + 4; x < xb - 2; x += 8.8)
+              for (let d = 4; d < rows * 50 - 2; d += 8.8) tree(sp, x + rnd() * 0.6, -(z + d + rnd() * 0.6), 0.95);
+            continue;
+          }
+          if (known) crop = known;
           if (crop === 'vineyard' && rnd() < 0.5 && DRESS.groves(P)) {
             // (a grove of olives in place of a vineyard)
             const rows = s.kind === 'village' ? 1 : 2;
@@ -459,6 +470,45 @@ const COUNTRY = (() => {
           ry: rnd() * 6.283,
         });
       for (let i = 0; i < 26; i++) shrub(rnd() * LEN, -(NEAR + 8 + rnd() * 150));
+    } else if (s.kind === 'mere') {
+      /* a marsh: pools, reeds round them, birches thin and few, sedge */
+      const wear = P.S.snow > 0.4 ? 'snow' : P.S.bare > 0.4 || P.S.dry > 0.6 ? 'dry' : 'green',
+        pools = [];
+      for (let i = 0; i < 46; i++) {
+        const x = 24 + rnd() * (LEN - 48),
+          z = NEAR + 12 + Math.pow(rnd(), 1.5) * 190,
+          k = 0.6 + rnd() * 0.75;
+        if (pools.some(q => Math.hypot((q[0] - x) / 1.7, q[1] - z) < 16 * (q[2] + k) * 0.75)) continue;
+        pools.push([x, z, k]);
+        put('dress-mere', rnd() < 0.5 ? 'a' : 'b', wear, x, -z, {
+          ry: (rnd() - 0.5) * 0.7,
+          s: k,
+          fit: [17 * k, 9 * k],
+          w: 20 * k,
+          up: 0.02,
+        });
+        for (let j = 0; j < 16; j++) {
+          const a = rnd() * 6.283,
+            q = 1.02 + rnd() * 0.3;
+          put(
+            'dress-reeds',
+            rnd() < 0.5 ? 'a' : 'b',
+            wear,
+            x + Math.cos(a) * 17 * k * q,
+            -(z + Math.sin(a) * 9 * k * q),
+            {
+              ry: rnd() * 6.283,
+              s: 0.7 + rnd() * 0.5,
+            }
+          );
+        }
+      }
+      const dry = (x, z) => !pools.some(q => Math.hypot((q[0] - x) / 1.8, q[1] - z) < 11 * q[2]);
+      for (let i = 0; i < 70; i++) {
+        const x = rnd() * LEN,
+          z = NEAR + 8 + Math.pow(rnd(), 0.8) * 210;
+        if (dry(x, z)) rnd() < 0.42 && wilds.length ? tree(any(wilds), x, -z, 0.62) : shrub(x, -z);
+      }
     } else if (s.kind === 'camp') {
       /* a few yurts, a car beside them, the herds round about */
       const cx = 120 + rnd() * 160,
@@ -768,7 +818,7 @@ const COUNTRY = (() => {
           if (!LINE.places.some(p => p.port && Math.abs(s.x0 + x - p.x) < p.half + 3)) bush(x, z);
         }
       } else if (what[i]) built(what[i], i, low, bush);
-      else if (byTown || !['wild', 'meadow', 'oasis', 'camp'].includes(s.kind)) {
+      else if (byTown || !['wild', 'meadow', 'oasis', 'camp', 'mere'].includes(s.kind)) {
         // fields: up to 200 m of a crop, a low one before a high one; by a town a fence before them (no small
         // allotments there: the user, 2026-12-22 — the fields before a station were too small)
         if (byTown) for (let x = 2; x < SEG; x += 4) if (rnd() < 0.94) low('town-fence', G.fence, '', xa + x, zf + 0.6);

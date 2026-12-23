@@ -592,6 +592,64 @@ test('splash', async ({ wp }) => {
     }
   }
 });
+/* the lands a climate does not tell, and what is grown there: -g "lands" (review/land-<name>.png) */
+for (const [name, from, to, o = {}] of [
+  ['moor', 'Aberdeen,GB', 'Glasgow,GB', { km: 90 }],
+  ['fjord', 'Bergen,NO', 'Trondheim,NO'],
+  ['redland-au', 'Perth,AU', 'Adelaide,AU', { km: 900 }],
+  ['redland-us', 'Albuquerque,US', 'Las Vegas,US', { q: '&hemi=W', km: 200 }],
+  ['marsh', 'Pinsk,BY', 'Homyel’,BY'],
+  ['karst', 'Guilin,CN', 'Nanning,CN'],
+  ['rice', 'Hanoi,VN', 'Vinh,VN'],
+  ['cane', 'Ribeirão Preto,BR', 'Campinas,BR', { q: '&hemi=W' }],
+  ['tea', 'Guwahati,IN', 'Dibrugarh,IN'],
+  ['palms', 'Kuala Lumpur,MY', 'Ipoh,MY'],
+])
+  test('lands ' + name, async ({ wp }) => {
+    test.setTimeout(300000);
+    await wp.page.setViewportSize({ width: 1600, height: 900 });
+    await wp.boot({ query: `hour=15&weather=fair&ts=20&postcards=0&from=${from}${o.q || ''}` });
+    const said = await wp.eval(to => {
+      const [n, c] = to.split(','),
+        t =
+          WORLD.byName(n, c) ||
+          WORLD.cities.filter(q => q.cc === c && q.id !== JOURNEY.origin()).sort((a, b) => b.pop - a.pop)[0];
+      for (const k of ['hud', 'map', 'mapbtn', 'btns', 'gear']) document.getElementById(k).style.display = 'none';
+      JOURNEY.go(t.id);
+      return [WORLD.cities[JOURNEY.origin()].name, t.name];
+    }, to);
+    if (o.km)
+      await wp.eval(
+        km => (
+          JOURNEY.advance((km / JOURNEY.KMH.land / CFG.timeScale) * 3600),
+          CLIME.reset(),
+          anew(true),
+          CAM.update(0, true)
+        ),
+        o.km
+      );
+    for (let i = 0; i < 4; i++) {
+      // (between the towns)
+      const at = await wp.eval(() => {
+        __t.sim(20);
+        for (let n = 0; n < 40 && LINE.places.some(p => Math.abs(p.x - TRAIN.st.x - 60) < p.half + 150); n++)
+          __t.sim(4);
+        __t.render();
+        const P = CLIME.at(TRAIN.st.x);
+        return [
+          P.a,
+          P.b,
+          +P.t.toFixed(2),
+          Math.round(P.near),
+          Math.round(P.far),
+          +P.wet.toFixed(2),
+          COUNTRY.stretches.get(Math.floor(TRAIN.st.x / 400))?.kind,
+        ];
+      });
+      await wp.page.screenshot({ path: `review/land-${name}-${i}.png` });
+      console.log(name, said.join(' → '), i, JSON.stringify(at));
+    }
+  });
 /* the books by night, by the torch's light (review/night-*.png) */
 test('books by night', async ({ wp }) => {
   test.setTimeout(300000);

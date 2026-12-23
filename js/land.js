@@ -162,9 +162,20 @@ const LAND = (() => {
       foot =
         z < -450 && z > -9500 ? smoothstep(450, 4500, -z) * (1 - smoothstep(6000, 9500, -z)) * FOOT(P.near) * kt : 0,
       wall = z < -4500 ? smoothstep(4500, 11500, -z) * WALL(P.far) * kt : 0,
+      // walls of rock close behind the line, or over the water of a fjord
+      sheer =
+        P.steep > 0.01 && z < -260
+          ? P.steep *
+            smoothstep(260, 1500, -z) *
+            (1 - smoothstep(6000, 9500, -z)) *
+            kt *
+            (1 - 0.8 * ks) *
+            (60 + 420 * ridge(x / 1500, z / 1700, 4, 21))
+          : 0,
       far =
         (foot > 1 ? foot * (0.15 + 1.1 * fbm(x / 1500, z / 1500, 5, 7)) : 0) +
         (wall > 1 ? wall * (0.24 + 1.05 * ridge(x / 3600, z / 3600, 5, 9)) : 0) +
+        sheer +
         dunes;
     let h = hills + far;
     // the camera's side stays low: it must never stand between the camera and the train
