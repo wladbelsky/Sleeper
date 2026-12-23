@@ -390,7 +390,7 @@ test('nothing that stands on the line stands in a train’s way; every style has
     };
   });
   expect(r.foul).toEqual([]);
-  expect(r.styles.length).toBe(10);
+  expect(r.styles.length).toBe(11);
   expect(r.small).toEqual(r.styles);
   expect(r.plat).toEqual(r.styles);
   for (const v of r.city) expect(v).toEqual(r.styles);
@@ -561,7 +561,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.over.table).toBe(0);
 });
 
-test('what a town is built of: nine kinds in each of the ten styles, each within its kind’s budget, lit windows', async ({
+test('what a town is built of: nine kinds in each of the styles, each within its kind’s budget, lit windows', async ({
   wp,
 }) => {
   await wp.boot({ page: 'models.html', query: 'm=none&i=town-russian:house-a' });
@@ -583,7 +583,7 @@ test('what a town is built of: nine kinds in each of the ten styles, each within
       };
     })
   );
-  expect(r.length).toBe(10);
+  expect(r.length).toBe(11);
   for (const s of r) {
     expect(s.variants).toEqual([
       'house-a',
