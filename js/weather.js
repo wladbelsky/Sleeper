@@ -634,6 +634,16 @@ const WEATHER = (() => {
     },
     text: () => words(cur),
     degrees,
+    /* … in a city, now: { text, deg } by its climate (whatever weather the scene is set to) */
+    there(c) {
+      const e = WORLD.adj[c.id][0],
+        q = BIOME.at(WORLD.route(c.id, e ? (e.a === c.id ? e.b : e.a) : c.id), 0),
+        S = BIOME.season(q.k, c.lat, CLIME.day()),
+        ms = Date.now(),
+        h = (((skyMs(c.lon) / 3600e3 + c.lon / 15) % 24) + 24) % 24,
+        w = sky(q.k, c.lat, c.lon, ms, CLIME.day(), h, S.flakes);
+      return { text: words(w), deg: degrees(q.k, c.lat, c.lon, q.elev, ms, CLIME.day(), h, w, S.snow) };
+    },
     /* … where the train is, now */
     here() {
       const P = CLIME.here,

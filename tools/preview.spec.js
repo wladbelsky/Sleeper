@@ -559,6 +559,38 @@ test('bar', async ({ wp }) => {
     await wp.page.screenshot({ path: 'review/bar-map.png' });
   }
 });
+/* the full map: nearer, a city's card with the way there, Wallpaper Engine's arrows (review/map-*.png) */
+test('map views', async ({ wp }) => {
+  test.setTimeout(300000);
+  await wp.page.setViewportSize({ width: 1920, height: 1080 });
+  await wp.boot({ query: 'hour=12&ts=20&from=Moscow,RU' });
+  await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Berlin', 'DE').id);
+    __t.sim(20);
+    HUD.mapView('full');
+    HUD.update(true);
+    MAP.ask(WORLD.byName('Almaty', 'KZ').id);
+    MAP.draw();
+  });
+  await wp.page.screenshot({ path: 'review/map-whole.png' });
+  for (const [n, c, z] of [
+    ['europe', ['Prague', 'CZ'], 4],
+    ['near', ['Warsaw', 'PL'], 12],
+  ]) {
+    await wp.eval(
+      ([c, z]) => {
+        const q = WORLD.byName(...c);
+        MAP.ask(q.id);
+        MAP.look(q.lat, q.lon, z);
+        MAP.settle();
+        if (z > 9) document.body.classList.add('we');
+        MAP.draw();
+      },
+      [c, z]
+    );
+    await wp.page.screenshot({ path: `review/map-${n}.png` });
+  }
+});
 test('full-map-ask', async ({ wp }) => {
   await wp.page.setViewportSize({ width: 1920, height: 1080 });
   await wp.boot({ query: 'hour=12' });

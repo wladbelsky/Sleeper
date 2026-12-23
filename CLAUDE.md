@@ -133,7 +133,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=87`.
+  (WE's CEF caches aggressively). Current: `v=88`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -766,7 +766,7 @@ what was done, and what comes next — and wait for their word before the next s
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
-    (2) the map; (3) the depot, a paint a vehicle; (4) the journey: a new destination at once, the next one not by
+    (2) ✅ the map; (3) the depot, a paint a vehicle; (4) the journey: a new destination at once, the next one not by
     itself; (5) phones; (6) the ground's gaps, the zoom at 50 %, biomes at high speeds.
     The user's list (2026-12-22):
     - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
@@ -777,8 +777,8 @@ what was done, and what comes next — and wait for their word before the next s
     - **gaps in the ground** (the user, 2026-12-23: a field did not meet the one beside it, one saw through the map): to
       be looked for by a run over many biomes, reliefs and speeds — the edges of neighbouring segments and cards compared
       in height, and frames looked at for what is seen under the ground — and closed;
-    - the map: zoom and pan — in a browser by dragging and the wheel, in Wallpaper Engine by buttons;
-    - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
+    - ✅ (`MAP.zoom`, `pan`, `look`; East / West: `chooseHemi`) the map: zoom and pan — in a browser by dragging and the wheel, in Wallpaper Engine by buttons;
+    - ✅ the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
     - **the paints** (the user, 2026-12-23) have a place of their own — a tab, or something like it — and are shown as
       they are: with their pictures (js/art.js), not as four stripes of colour;
     - **a paint for each vehicle** (the user, 2026-12-23): any locomotive, coach or wagon chosen in the depot gets its

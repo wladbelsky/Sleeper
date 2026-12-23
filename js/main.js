@@ -25,7 +25,7 @@ function startCity() {
 let codeGiven = '';
 const PROP = {
   schemecolor: () => {},
-  hemisphere: v => setHemi(v === 'W' ? 'W' : 'E'),
+  hemisphere: v => setHemi(hemiOf(v)),
   timescale: v => {
     CFG.timeScale = Math.max(1, +v || 1);
   },
@@ -86,6 +86,23 @@ window.wallpaperPropertyListener = {
   },
 };
 
+/* The half of the world: the property's, or the one chosen on the map since the property was last changed (Wallpaper
+   Engine hands the property over at every start, and the page cannot change it) */
+function hemiOf(v) {
+  const h = v === 'W' ? 'W' : 'E',
+    k = STORE.get('half');
+  if (!k) return h;
+  if (k.of === h && (k.is === 'E' || k.is === 'W')) return k.is;
+  STORE.set('half', null);
+  return h;
+}
+function chooseHemi(h) {
+  if (CFG.we) {
+    const p = (STORE.get('we') || {}).hemisphere;
+    STORE.set('half', { of: p && p.value === 'W' ? 'W' : 'E', is: h });
+    setHemi(h);
+  } else SETTINGS.set('hemisphere', h);
+}
 function setHemi(h) {
   if (h === CFG.hemi) return;
   if (ready) JOURNEY.save();
@@ -474,7 +491,7 @@ function frame() {
 function init() {
   const we = STORE.get('we');
   if (we) for (const k in we) if (PROP[k] && k !== 'hemisphere') PROP[k](we[k].value);
-  if (we && we.hemisphere) CFG.hemi = we.hemisphere.value === 'W' ? 'W' : 'E';
+  if (we && !URLQ.has('hemi')) CFG.hemi = hemiOf(we.hemisphere ? we.hemisphere.value : 'E');
   SETTINGS.preload();
   // (the train put together in the depot panel is kept; ?train= wins)
   const kept = STORE.get('train');

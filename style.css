@@ -221,6 +221,70 @@ body[data-map='full'] #mapbtn {
 body[data-map='full'] #btns {
   display: none;
 }
+/* the full map: nearer, further, to the train; the halves of the world; arrows where nothing can be dragged */
+#pad,
+#halves {
+  position: fixed;
+  z-index: 3;
+  display: none;
+}
+body[data-map='full'] #pad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  right: 16px;
+  bottom: 24px;
+}
+#pad .arrows {
+  display: none;
+}
+.we #pad .arrows {
+  position: fixed;
+  left: 16px;
+  bottom: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  gap: 2px;
+}
+#pad .arrows .ic {
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+}
+#pad [data-pad='up'],
+#pad [data-pad='down'] {
+  grid-column: 2;
+}
+#pad [data-pad='left'] {
+  grid-column: 1;
+}
+#pad [data-pad='right'] {
+  grid-column: 3;
+}
+body[data-map='full'] #halves {
+  display: flex;
+  left: 16px;
+  top: 104px;
+}
+#halves button {
+  background: #12161bf2;
+  border-color: #2b343d;
+  border-radius: 9px 0 0 9px;
+  min-height: 46px;
+  color: #aebdca;
+}
+#halves button + button {
+  border-radius: 0 9px 9px 0;
+  border-left: 0;
+}
+#halves button.sel {
+  color: #12161b;
+  background: #f4ecd2;
+}
+body[data-map='full'] #map {
+  touch-action: none;
+}
 button {
   font: inherit;
   color: #e8eef3;
@@ -240,25 +304,46 @@ button:hover {
   left: 50%;
   bottom: 64px;
   transform: translateX(-50%);
-  background: #0b1724f2;
-  border: 1px solid #36536b;
+  background: #12161bf5;
+  border: 1px solid #2b343d;
   border-radius: 10px;
-  padding: 14px 18px;
-  min-width: 280px;
-  text-align: center;
+  box-shadow: 0 10px 40px #000a;
+  padding: 16px 20px;
+  width: 370px;
+  box-sizing: border-box;
+}
+body[data-map='full'] #ask {
+  left: auto;
+  right: 78px;
+  bottom: 24px;
+  transform: none;
+}
+#ask canvas {
+  float: right;
+  width: 42px;
+  height: 28px;
+  margin: 3px 0 0 12px;
+  border-radius: 2px;
 }
 #ask .t {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 600;
+  line-height: 1.25;
 }
 #ask .s {
   color: #aebdca;
-  margin: 4px 0 12px;
+  margin: 4px 0 10px;
+}
+#ask .h {
+  color: #aebdca;
+  margin-bottom: 14px;
 }
 #ask .b {
   display: flex;
   gap: 10px;
-  justify-content: center;
+}
+#ask .b button {
+  flex: 1;
 }
 #ask button[data-act='go'] {
   background: #e8452c;

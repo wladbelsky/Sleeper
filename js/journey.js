@@ -285,7 +285,17 @@ const JOURNEY = (() => {
     return h;
   };
 
+  /* a trip to a city as it would be if it were asked for now: { route, stops: how many on the way } */
+  function plan(to) {
+    const from = origin(),
+      r = WORLD.route(from, to);
+    if (!r) return null;
+    const s = WORLD.pickStops(r, seeded(CFG.seed * 7919 + from * 104729 + to * 31 + st.trip + 1));
+    return { route: r, stops: [...s].filter(c => c !== to && c !== from).length };
+  }
+
   return {
+    plan,
     /* s: how long a train is looked at at a border now */
     checkTime: () => checkFor(CFG.timeScale),
     st,

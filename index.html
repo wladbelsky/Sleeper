@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sleeper</title>
-<link rel="stylesheet" href="style.css?v=87">
+<link rel="stylesheet" href="style.css?v=88">
 </head>
 <body data-map="mini">
 <canvas id="c"></canvas>
@@ -25,9 +25,20 @@
   <button id="bookbtn" class="ic" title="The log: where the train has been, its postcards"><svg viewBox="0 0 26 22"><path d="M13 5C10 3 6 3 2 4v14c4-1 8-1 11 1 3-2 7-2 11-1V4c-4-1-8-1-11 1zM13 5v14"/></svg><svg class="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg><i class="n"></i></button>
 </div>
 
+<div id="halves">
+  <button data-pad="E" title="Eurasia, Africa, Oceania">East</button><button data-pad="W" title="The Americas: the train there has a journey of its own">West</button>
+</div>
+<div id="pad">
+  <div class="arrows"><button class="ic" data-pad="up" title="Up"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button><button class="ic" data-pad="left" title="Left"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><button class="ic" data-pad="right" title="Right"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button><button class="ic" data-pad="down" title="Down"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button></div>
+  <button class="ic" data-pad="in" title="Nearer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="ic" data-pad="out" title="Further"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="ic" data-pad="train" title="To the train"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+</div>
+
 <div id="ask" hidden>
+  <canvas width="60" height="40"></canvas>
   <div class="t"></div>
   <div class="s"></div>
+  <div class="w"></div>
+  <div class="h"></div>
   <div class="b"><button data-act="go">Go there</button><button data-act="no" class="no">Cancel</button></div>
 </div>
 
@@ -42,121 +53,121 @@
 
 <div id="splash"><div class="t">SLEEPER</div><div class="s">ALL ABOARD…</div></div>
 
-<script src="js/data/countries.js?v=87"></script>
-<script src="js/data/cities.js?v=87"></script>
-<script src="js/data/graph.js?v=87"></script>
-<script src="js/data/land.js?v=87"></script>
-<script src="js/data/water.js?v=87"></script>
-<script src="js/data/outlines.js?v=87"></script>
-<script src="js/data/thumbs.js?v=87"></script>
-<script src="js/three.min.js?v=87"></script>
-<script src="js/world.js?v=87"></script>
-<script src="js/biome.js?v=87"></script>
-<script src="js/sun.js?v=87"></script>
-<script src="js/core.js?v=87"></script>
-<script src="js/log.js?v=87"></script>
-<script src="js/awards.js?v=87"></script>
-<script src="js/save.js?v=87"></script>
-<script src="js/journey.js?v=87"></script>
-<script src="js/sky.js?v=87"></script>
-<script src="js/clime.js?v=87"></script>
-<script src="js/weather.js?v=87"></script>
-<script src="js/water.js?v=87"></script>
-<script src="js/land.js?v=87"></script>
-<script src="js/flags.js?v=87"></script>
-<script src="js/kit.js?v=87"></script>
-<script src="js/lamps.js?v=87"></script>
-<script src="js/stock.js?v=87"></script>
-<script src="js/cargo.js?v=87"></script>
-<script src="js/stock-soviet.js?v=87"></script>
-<script src="js/stock-soviet-pass.js?v=87"></script>
-<script src="js/stock-soviet-freight.js?v=87"></script>
-<script src="js/stock-european.js?v=87"></script>
-<script src="js/stock-european-pass.js?v=87"></script>
-<script src="js/stock-european-freight.js?v=87"></script>
-<script src="js/stock-american.js?v=87"></script>
-<script src="js/stock-american-pass.js?v=87"></script>
-<script src="js/stock-american-freight.js?v=87"></script>
-<script src="js/stock-asian.js?v=87"></script>
-<script src="js/stock-asian-pass.js?v=87"></script>
-<script src="js/stock-asian-freight.js?v=87"></script>
-<script src="js/stock-indian.js?v=87"></script>
-<script src="js/stock-indian-pass.js?v=87"></script>
-<script src="js/stock-indian-freight.js?v=87"></script>
-<script src="js/stock-special.js?v=87"></script>
-<script src="js/infra.js?v=87"></script>
-<script src="js/infra-track.js?v=87"></script>
-<script src="js/infra-catenary.js?v=87"></script>
-<script src="js/infra-signals.js?v=87"></script>
-<script src="js/infra-lineside.js?v=87"></script>
-<script src="js/infra-crossing.js?v=87"></script>
-<script src="js/infra-bridge.js?v=87"></script>
-<script src="js/infra-tunnel.js?v=87"></script>
-<script src="js/infra-ferry.js?v=87"></script>
-<script src="js/build.js?v=87"></script>
-<script src="js/station.js?v=87"></script>
-<script src="js/station-city.js?v=87"></script>
-<script src="js/station-big.js?v=87"></script>
-<script src="js/place.js?v=87"></script>
-<script src="js/place-freight.js?v=87"></script>
-<script src="js/place-border.js?v=87"></script>
-<script src="js/town.js?v=87"></script>
-<script src="js/landmarks.js?v=87"></script>
-<script src="js/landmark-first.js?v=87"></script>
-<script src="js/landmark-ru.js?v=87"></script>
-<script src="js/landmark-eun.js?v=87"></script>
-<script src="js/landmark-euc.js?v=87"></script>
-<script src="js/landmark-eus.js?v=87"></script>
-<script src="js/landmark-me.js?v=87"></script>
-<script src="js/landmark-sas.js?v=87"></script>
-<script src="js/landmark-cn.js?v=87"></script>
-<script src="js/landmark-ea.js?v=87"></script>
-<script src="js/landmark-oc.js?v=87"></script>
-<script src="js/landmark-af.js?v=87"></script>
-<script src="js/landmark-na.js?v=87"></script>
-<script src="js/landmark-la.js?v=87"></script>
-<script src="js/flora.js?v=87"></script>
-<script src="js/dress.js?v=87"></script>
-<script src="js/road.js?v=87"></script>
-<script src="js/works.js?v=87"></script>
-<script src="js/infra-port.js?v=87"></script>
-<script src="js/front.js?v=87"></script>
-<script src="js/fauna.js?v=87"></script>
-<script src="js/city.js?v=87"></script>
-<script src="js/consist.js?v=87"></script>
-<script src="js/traction.js?v=87"></script>
-<script src="js/rails.js?v=87"></script>
-<script src="js/terminal.js?v=87"></script>
-<script src="js/board.js?v=87"></script>
-<script src="js/border.js?v=87"></script>
-<script src="js/gauge.js?v=87"></script>
-<script src="js/tube.js?v=87"></script>
-<script src="js/strait.js?v=87"></script>
-<script src="js/yard.js?v=87"></script>
-<script src="js/art.js?v=87"></script>
-<script src="js/flair.js?v=87"></script>
-<script src="js/train.js?v=87"></script>
-<script src="js/depot.js?v=87"></script>
-<script src="js/wires.js?v=87"></script>
-<script src="js/junction.js?v=87"></script>
-<script src="js/line.js?v=87"></script>
-<script src="js/country.js?v=87"></script>
-<script src="js/crossing.js?v=87"></script>
-<script src="js/loop.js?v=87"></script>
-<script src="js/traffic.js?v=87"></script>
-<script src="js/smoke.js?v=87"></script>
-<script src="js/herd.js?v=87"></script>
-<script src="js/aloft.js?v=87"></script>
-<script src="js/wonder.js?v=87"></script>
-<script src="js/camera.js?v=87"></script>
-<script src="js/lens.js?v=87"></script>
-<script src="js/map.js?v=87"></script>
-<script src="js/strip.js?v=87"></script>
-<script src="js/hud.js?v=87"></script>
-<script src="js/card.js?v=87"></script>
-<script src="js/book.js?v=87"></script>
-<script src="js/properties.js?v=87"></script>
-<script src="js/settings.js?v=87"></script>
-<script src="js/main.js?v=87"></script>
+<script src="js/data/countries.js?v=88"></script>
+<script src="js/data/cities.js?v=88"></script>
+<script src="js/data/graph.js?v=88"></script>
+<script src="js/data/land.js?v=88"></script>
+<script src="js/data/water.js?v=88"></script>
+<script src="js/data/outlines.js?v=88"></script>
+<script src="js/data/thumbs.js?v=88"></script>
+<script src="js/three.min.js?v=88"></script>
+<script src="js/world.js?v=88"></script>
+<script src="js/biome.js?v=88"></script>
+<script src="js/sun.js?v=88"></script>
+<script src="js/core.js?v=88"></script>
+<script src="js/log.js?v=88"></script>
+<script src="js/awards.js?v=88"></script>
+<script src="js/save.js?v=88"></script>
+<script src="js/journey.js?v=88"></script>
+<script src="js/sky.js?v=88"></script>
+<script src="js/clime.js?v=88"></script>
+<script src="js/weather.js?v=88"></script>
+<script src="js/water.js?v=88"></script>
+<script src="js/land.js?v=88"></script>
+<script src="js/flags.js?v=88"></script>
+<script src="js/kit.js?v=88"></script>
+<script src="js/lamps.js?v=88"></script>
+<script src="js/stock.js?v=88"></script>
+<script src="js/cargo.js?v=88"></script>
+<script src="js/stock-soviet.js?v=88"></script>
+<script src="js/stock-soviet-pass.js?v=88"></script>
+<script src="js/stock-soviet-freight.js?v=88"></script>
+<script src="js/stock-european.js?v=88"></script>
+<script src="js/stock-european-pass.js?v=88"></script>
+<script src="js/stock-european-freight.js?v=88"></script>
+<script src="js/stock-american.js?v=88"></script>
+<script src="js/stock-american-pass.js?v=88"></script>
+<script src="js/stock-american-freight.js?v=88"></script>
+<script src="js/stock-asian.js?v=88"></script>
+<script src="js/stock-asian-pass.js?v=88"></script>
+<script src="js/stock-asian-freight.js?v=88"></script>
+<script src="js/stock-indian.js?v=88"></script>
+<script src="js/stock-indian-pass.js?v=88"></script>
+<script src="js/stock-indian-freight.js?v=88"></script>
+<script src="js/stock-special.js?v=88"></script>
+<script src="js/infra.js?v=88"></script>
+<script src="js/infra-track.js?v=88"></script>
+<script src="js/infra-catenary.js?v=88"></script>
+<script src="js/infra-signals.js?v=88"></script>
+<script src="js/infra-lineside.js?v=88"></script>
+<script src="js/infra-crossing.js?v=88"></script>
+<script src="js/infra-bridge.js?v=88"></script>
+<script src="js/infra-tunnel.js?v=88"></script>
+<script src="js/infra-ferry.js?v=88"></script>
+<script src="js/build.js?v=88"></script>
+<script src="js/station.js?v=88"></script>
+<script src="js/station-city.js?v=88"></script>
+<script src="js/station-big.js?v=88"></script>
+<script src="js/place.js?v=88"></script>
+<script src="js/place-freight.js?v=88"></script>
+<script src="js/place-border.js?v=88"></script>
+<script src="js/town.js?v=88"></script>
+<script src="js/landmarks.js?v=88"></script>
+<script src="js/landmark-first.js?v=88"></script>
+<script src="js/landmark-ru.js?v=88"></script>
+<script src="js/landmark-eun.js?v=88"></script>
+<script src="js/landmark-euc.js?v=88"></script>
+<script src="js/landmark-eus.js?v=88"></script>
+<script src="js/landmark-me.js?v=88"></script>
+<script src="js/landmark-sas.js?v=88"></script>
+<script src="js/landmark-cn.js?v=88"></script>
+<script src="js/landmark-ea.js?v=88"></script>
+<script src="js/landmark-oc.js?v=88"></script>
+<script src="js/landmark-af.js?v=88"></script>
+<script src="js/landmark-na.js?v=88"></script>
+<script src="js/landmark-la.js?v=88"></script>
+<script src="js/flora.js?v=88"></script>
+<script src="js/dress.js?v=88"></script>
+<script src="js/road.js?v=88"></script>
+<script src="js/works.js?v=88"></script>
+<script src="js/infra-port.js?v=88"></script>
+<script src="js/front.js?v=88"></script>
+<script src="js/fauna.js?v=88"></script>
+<script src="js/city.js?v=88"></script>
+<script src="js/consist.js?v=88"></script>
+<script src="js/traction.js?v=88"></script>
+<script src="js/rails.js?v=88"></script>
+<script src="js/terminal.js?v=88"></script>
+<script src="js/board.js?v=88"></script>
+<script src="js/border.js?v=88"></script>
+<script src="js/gauge.js?v=88"></script>
+<script src="js/tube.js?v=88"></script>
+<script src="js/strait.js?v=88"></script>
+<script src="js/yard.js?v=88"></script>
+<script src="js/art.js?v=88"></script>
+<script src="js/flair.js?v=88"></script>
+<script src="js/train.js?v=88"></script>
+<script src="js/depot.js?v=88"></script>
+<script src="js/wires.js?v=88"></script>
+<script src="js/junction.js?v=88"></script>
+<script src="js/line.js?v=88"></script>
+<script src="js/country.js?v=88"></script>
+<script src="js/crossing.js?v=88"></script>
+<script src="js/loop.js?v=88"></script>
+<script src="js/traffic.js?v=88"></script>
+<script src="js/smoke.js?v=88"></script>
+<script src="js/herd.js?v=88"></script>
+<script src="js/aloft.js?v=88"></script>
+<script src="js/wonder.js?v=88"></script>
+<script src="js/camera.js?v=88"></script>
+<script src="js/lens.js?v=88"></script>
+<script src="js/map.js?v=88"></script>
+<script src="js/strip.js?v=88"></script>
+<script src="js/hud.js?v=88"></script>
+<script src="js/card.js?v=88"></script>
+<script src="js/book.js?v=88"></script>
+<script src="js/properties.js?v=88"></script>
+<script src="js/settings.js?v=88"></script>
+<script src="js/main.js?v=88"></script>
 </body>
 </html>

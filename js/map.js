@@ -2,8 +2,12 @@
 /* The map (2D canvas): land and borders, the rail graph, cities by size, the route, the train. Kavrayskiy VII.
    - mini (`body[data-map=mini]`): a small map in a corner, centred on the train (`MINI_SPAN` degrees across), redrawn
      as the train moves on; a click opens the full map;
-   - full: the whole hemisphere round its own central meridian; a click picks the city nearest to it (the biggest within
-     `PICK` px) and asks before the train goes there. */
+   - full: the whole hemisphere round its own central meridian, or a part of it (stage 10): nearer and further by the
+     wheel, two fingers or buttons, moved by dragging — in Wallpaper Engine, which passes neither wheel nor keys, by
+     buttons —, back to the train by one. A click picks the city nearest to it (the biggest within `PICK` px): its card
+     (`showAsk`) says what is there and how far it is, the way there is drawn, and only then the train may be sent.
+   The land, the graph and the names are drawn once for a view (`drawBase`); while it moves that picture is moved and
+   stretched, and drawn anew when it has come to rest. */
 
 const MAP = (() => {
   const VIEW = {
@@ -43,6 +47,16 @@ const MAP = (() => {
     ask = null,
     dirty = true;
   const proj = [];
+  /* the full map's view: how many times nearer than the whole of it, the middle in the projection's own degrees; `to`:
+     where it is going, `of`: what the picture `base` was drawn for */
+  const NEAR = 14,
+    WHOLE = { z: 1, x: 0, y: 0 };
+  let view = { ...WHOLE },
+    to = { ...WHOLE },
+    of = null,
+    moved = -9, // s, when it last moved
+    held = null, // what the pointers do: dragging, or two fingers
+    fitted = { sx: 1, x: 0, y: 0 }; // the whole of it
 
   function kav(lat, lon, lon0) {
     let l = lon - lon0;
@@ -83,14 +97,89 @@ const MAP = (() => {
         x2 = Math.max(x2, x);
       }
     const pad = 0.04;
-    sx = Math.min((W * (1 - 2 * pad)) / (x2 - x1), (H * (1 - 2 * pad) - 60 * dpr) / (la2 - la1));
-    ox = W / 2 - ((x1 + x2) / 2) * sx;
-    oy = H / 2 + 20 * dpr + ((la1 + la2) / 2) * sx;
+    fitted = {
+      sx: Math.min((W * (1 - 2 * pad)) / (x2 - x1), (H * (1 - 2 * pad) - 60 * dpr) / (la2 - la1)),
+      x: (x1 + x2) / 2,
+      y: (la1 + la2) / 2,
+      w: (x2 - x1) / 2,
+      h: (la2 - la1) / 2,
+    };
+    place();
+  }
+  /* `view` → where everything is on the page */
+  function place() {
+    sx = fitted.sx * view.z;
+    ox = W / 2 - (fitted.x + view.x) * sx;
+    oy = H / 2 + (fitted.y + view.y) * sx + 20 * dpr;
+    proj.length = 0;
     for (const c of WORLD.cities) proj.push(toScreen(c.lat, c.lon));
+  }
+  const held01 = v => {
+    // (never so far that nothing of the land is left in the frame)
+    v.z = clamp(v.z, 1, NEAR);
+    const k = 1 - 1 / v.z;
+    v.x = clamp(v.x, -fitted.w * k, fitted.w * k);
+    v.y = clamp(v.y, -fitted.h * k, fitted.h * k);
+    return v;
+  };
+  /* `k` times nearer, what is at (px, py) of the canvas staying where it is */
+  function zoom(k, px = W / 2, py = H / 2, now) {
+    const z = clamp(to.z * k, 1, NEAR),
+      s0 = fitted.sx * to.z,
+      s1 = fitted.sx * z;
+    to = held01({
+      z,
+      x: to.x + (px - W / 2) * (1 / s0 - 1 / s1),
+      y: to.y - (py - H / 2 - 20 * dpr) * (1 / s0 - 1 / s1),
+    });
+    if (now) view = { ...to };
+    moved = RT();
+    dirty = true;
+  }
+  /* moved by dx, dy canvas pixels */
+  function pan(dx, dy, now) {
+    const s0 = fitted.sx * to.z;
+    to = held01({ z: to.z, x: to.x - dx / s0, y: to.y + dy / s0 });
+    if (now) view = { ...to };
+    moved = RT();
+    dirty = true;
+  }
+  /* the middle of the view at a place, that much nearer at least */
+  function look(lat, lon, z = 4) {
+    const [x, y] = kav(lat, lon, L0);
+    to = held01({ z: Math.max(to.z, z), x: x - fitted.x, y: y - fitted.y });
+    moved = RT();
+    dirty = true;
+  }
+  /* the view on its way; true while it moves */
+  function glide() {
+    const k = 0.3,
+      d = Math.abs(Math.log(to.z / view.z)) + (Math.abs(to.x - view.x) + Math.abs(to.y - view.y)) * 0.02 * to.z;
+    if (d < 0.002) view = { ...to };
+    else {
+      view.z *= Math.pow(to.z / view.z, k);
+      view.x += (to.x - view.x) * k;
+      view.y += (to.y - view.y) * k;
+      moved = RT();
+    }
+    place();
+    return d >= 0.002;
+  }
+  /* at once where it is going, and drawn (tests; a new size) */
+  function settle() {
+    if (!isFull()) return;
+    view = { ...to };
+    place();
+    drawBase();
+    dirty = true;
   }
 
   function drawBase() {
-    const b = base.getContext('2d');
+    const b = base.getContext('2d'),
+      z = isFull() ? view.z : 1,
+      off = 40 * dpr,
+      seen = (x, y) => x > -off && y > -off && x < W + off && y < H + off;
+    of = { ...view, sx, ox, oy };
     b.fillStyle = COL.sea;
     b.fillRect(0, 0, W, H);
     // land: this hemisphere's in one fill, the other's dimmer, then the borders over both
@@ -117,7 +206,7 @@ const MAP = (() => {
             la += p[i];
             lo += p[i + 1];
             const q = toScreen(la / 100, lo / 100);
-            if (xy.length && Math.abs(q[0] - xy[xy.length - 1][0]) > W * 0.5) torn = true;
+            if (xy.length && Math.abs(q[0] - xy[xy.length - 1][0]) > 170 * sx) torn = true;
             xy.push(q);
           }
           if (torn) continue;
@@ -151,8 +240,9 @@ const MAP = (() => {
     for (const c of WORLD.cities) {
       if (c.hemi !== CFG.hemi) continue;
       const [x, y] = proj[c.id];
+      if (!seen(x, y)) continue;
       b.beginPath();
-      b.arc(x, y, (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * dpr, 0, Math.PI * 2);
+      b.arc(x, y, (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(z)) * dpr, 0, Math.PI * 2);
       b.fillStyle = COL.city;
       b.globalAlpha = c.pop >= 1e6 ? 0.95 : 0.55;
       b.fill();
@@ -163,10 +253,13 @@ const MAP = (() => {
     b.fillStyle = 'rgba(220,230,240,.75)';
     b.textAlign = 'left';
     const placed = [];
-    const big = isFull() ? 3e6 : 4e5;
+    // (a stop of the trip has its name with the trip's line)
+    const trip = new Set(isFull() ? [...JOURNEY.st.stops, JOURNEY.st.from] : []);
+    const big = isFull() ? 3e6 / z ** 1.5 : 4e5;
     for (const c of [...WORLD.cities].filter(c => c.hemi === CFG.hemi && c.pop >= big).sort((p, q) => q.pop - p.pop)) {
       const [x, y] = proj[c.id],
-        w = b.measureText(c.name).width;
+        w = seen(x, y) && !trip.has(c.id) ? b.measureText(c.name).width : 0;
+      if (!w) continue;
       const box = [x + 5 * dpr, y - 12 * dpr, w, 14 * dpr];
       if (
         placed.some(
@@ -194,7 +287,7 @@ const MAP = (() => {
     dirty = true;
   }
 
-  function polyline(r, k0, k1, col, width) {
+  function polyline(r, k0, k1, col, width, dash = []) {
     g.beginPath();
     let first = true,
       px = 0;
@@ -209,7 +302,7 @@ const MAP = (() => {
       }
       const [x, y] =
         k < k0 ? toScreen(WORLD.along(r, k0).lat, WORLD.along(r, k0).lon) : toScreen(r.pts[i][0], r.pts[i][1]);
-      if (first || Math.abs(x - px) > W * 0.5) g.moveTo(x, y);
+      if (first || Math.abs(x - px) > 170 * sx) g.moveTo(x, y);
       else g.lineTo(x, y);
       first = false;
       px = x;
@@ -217,7 +310,9 @@ const MAP = (() => {
     g.strokeStyle = col;
     g.lineWidth = width * dpr;
     g.lineJoin = g.lineCap = 'round';
+    g.setLineDash(dash.map(v => v * dpr));
     g.stroke();
+    g.setLineDash([]);
   }
 
   function label(text, x, y, col, bold) {
@@ -243,7 +338,19 @@ const MAP = (() => {
         drawBase();
       }
     }
-    g.drawImage(base, 0, 0);
+    let going = false;
+    if (isFull()) {
+      going = glide() || !!held;
+      // (come to rest: the picture is drawn for this view)
+      if (!going && RT() - moved > 0.12 && (of.z !== view.z || of.x !== view.x || of.y !== view.y)) drawBase();
+    }
+    const k = sx / of.sx;
+    if (isFull() && (k !== 1 || of.ox !== ox || of.oy !== oy)) {
+      going = true;
+      g.fillStyle = COL.sea;
+      g.fillRect(0, 0, W, H);
+      g.drawImage(base, ox - of.ox * k, oy - of.oy * k, W * k, H * k);
+    } else g.drawImage(base, 0, 0);
     const r = JOURNEY.route,
       st = JOURNEY.st;
     if (r && r.legs.length) {
@@ -271,6 +378,17 @@ const MAP = (() => {
         g.fillRect(x - 2.5 * dpr, y - 2.5 * dpr, 5 * dpr, 5 * dpr);
       }
     }
+    // the way to the city asked for
+    if (ask !== null && isFull()) {
+      if (asked && asked.legs.length) polyline(asked, 0, asked.length, '#ffffff', 2.4, [7, 6]);
+      const [x, y] = proj[ask];
+      g.beginPath();
+      g.arc(x, y, 8 * dpr, 0, Math.PI * 2);
+      g.lineWidth = 3 * dpr;
+      g.strokeStyle = '#fff';
+      g.stroke();
+      label(WORLD.cities[ask].name, x + 13 * dpr, y + 4 * dpr, '#fff', true);
+    }
     const p = JOURNEY.where();
     if (p) {
       const [x, y] = toScreen(p.lat, p.lon);
@@ -282,7 +400,7 @@ const MAP = (() => {
       g.strokeStyle = '#111';
       g.stroke();
     }
-    if (hover >= 0 && !ask && isFull()) {
+    if (hover >= 0 && hover !== ask && isFull()) {
       const [x, y] = proj[hover];
       g.beginPath();
       g.arc(x, y, 6 * dpr, 0, Math.PI * 2);
@@ -292,7 +410,7 @@ const MAP = (() => {
       const c = WORLD.cities[hover];
       label(c.name + (c.nat ? ' · ' + c.nat : ''), x + 9 * dpr, y + 4 * dpr, '#fff', true);
     }
-    dirty = false;
+    dirty = going;
   }
 
   /* the city under the cursor: the biggest within PICK px, else the nearest */
@@ -318,63 +436,204 @@ const MAP = (() => {
     return big >= 0 ? big : best;
   }
 
+  /* the card of a city: what is there, how far it is, and whether to go */
+  let asked = null;
   function showAsk(id) {
-    const r = WORLD.route(JOURNEY.origin(), id),
+    const plan = JOURNEY.plan(id),
+      r = (asked = plan && plan.route),
       c = WORLD.cities[id],
-      el = document.getElementById('ask');
+      cn = WORLD.countries[c.country],
+      el = document.getElementById('ask'),
+      flag = el.querySelector('canvas'),
+      here = !r || !r.legs.length,
+      set = (k, t) => (el.querySelector('.' + k).textContent = t),
+      w = WEATHER.there(c),
+      borders = here ? 0 : r.events.filter(e => e.kind === 'border').length,
+      many = (n, w) => `${n || 'no'} ${w}${n === 1 ? '' : 's'}`;
     ask = id;
-    el.querySelector('.t').textContent = c.name + (c.nat ? ' · ' + c.nat : '');
-    const cn = WORLD.countries[c.country];
-    el.querySelector('.s').textContent =
+    set('t', c.name + (c.nat ? ' · ' + c.nat : ''));
+    set(
+      's',
       (cn ? cn.name + ' · ' : '') +
-      (c.pop / 1e6 >= 1 ? (c.pop / 1e6).toFixed(1) + 'M' : Math.round(c.pop / 1000) + 'k') +
-      ' people' +
-      (r ? ' · ' + fmtKm(r.length) + ' · about ' + fmtDur(r.hours / CFG.timeScale) : '');
+        (c.pop / 1e6 >= 1 ? (c.pop / 1e6).toFixed(1) + ' M' : Math.round(c.pop / 1000) + 'k') +
+        ` people · ${HUD.degrees(w.deg)}, ${w.text}`
+    );
+    set(
+      'w',
+      here ? 'The train is here' : `${fmtKm(r.length)} · ${many(borders, 'border')} · ${many(plan.stops, 'stop')}`
+    );
+    set(
+      'h',
+      here
+        ? ''
+        : CFG.timeScale === 1
+          ? `about ${fmtDur(r.hours)}`
+          : `about ${fmtDur(r.hours / CFG.timeScale)} at ${CFG.timeScale}× · ${fmtDur(r.hours)} in real time`
+    );
+    if (cn) FLAGS.paint(flag.getContext('2d'), cn.iso, 0, 0, flag.width, flag.height);
     el.hidden = false;
     dirty = true;
+  }
+  function closeAsk() {
+    ask = asked = null;
+    document.getElementById('ask').hidden = true;
+    dirty = true;
+  }
+
+  /* ---------- pointers: a click, dragging, two fingers ---------- */
+  const SLOP = 6; // CSS px a click may move
+  function pointers() {
+    const P = new Map();
+    let far = 0,
+      apart = 0,
+      mid = null;
+    const at2 = e => {
+      const rc = cv.getBoundingClientRect();
+      return [(e.clientX - rc.left) * dpr, (e.clientY - rc.top) * dpr];
+    };
+    const two = () => {
+      const [a, b] = [...P.values()];
+      return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+    };
+    cv.addEventListener('pointerdown', e => {
+      if (!isFull() || e.button > 0) return;
+      if (!P.size) far = 0;
+      P.set(e.pointerId, at2(e));
+      held = P;
+      if (P.size === 2) ({ d: apart, m: mid } = two());
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch (x) {
+        /* (one that is up already) */
+      }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!isFull()) return;
+      const was = P.get(e.pointerId),
+        q = at2(e);
+      if (!was) {
+        const id = cityAt(e);
+        if (id !== hover) {
+          hover = id;
+          dirty = true;
+        }
+        return;
+      }
+      P.set(e.pointerId, q);
+      far += Math.hypot(q[0] - was[0], q[1] - was[1]) / dpr;
+      if (far < SLOP) return;
+      if (P.size === 1) pan(q[0] - was[0], q[1] - was[1], true);
+      else if (P.size === 2) {
+        const n = two();
+        pan(n.m[0] - mid[0], n.m[1] - mid[1], true);
+        zoom(n.d / Math.max(1, apart), n.m[0], n.m[1], true);
+        ({ d: apart, m: mid } = n);
+      }
+    });
+    const up = e => {
+      if (!P.delete(e.pointerId)) return;
+      if (P.size) {
+        far = SLOP;
+        return;
+      }
+      held = null;
+      moved = RT();
+      dirty = true;
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    cv.addEventListener('click', e => {
+      if (!isFull()) HUD.mapView('full');
+      else if (far < SLOP) showAsk(cityAt(e));
+    });
+    cv.addEventListener('mouseleave', () => {
+      hover = -1;
+      dirty = true;
+    });
+    cv.addEventListener(
+      'wheel',
+      e => {
+        if (!isFull()) return;
+        e.preventDefault();
+        zoom(Math.exp(-clamp(e.deltaY, -240, 240) * 0.0032), ...at2(e));
+      },
+      { passive: false }
+    );
+  }
+
+  const PAD = {
+    in: () => zoom(1.8),
+    out: () => zoom(1 / 1.8),
+    train: () => {
+      const p = JOURNEY.where();
+      if (p) look(p.lat, p.lon);
+    },
+    left: () => pan(W * 0.3, 0),
+    right: () => pan(-W * 0.3, 0),
+    up: () => pan(0, H * 0.3),
+    down: () => pan(0, -H * 0.3),
+    E: () => half('E'),
+    W: () => half('W'),
+  };
+  /* the other half of the world: the train there has a journey of its own */
+  function half(h) {
+    if (h === CFG.hemi) return;
+    closeAsk();
+    chooseHemi(h);
+    sides();
+  }
+  function sides() {
+    for (const h of ['E', 'W'])
+      document.querySelector(`#halves [data-pad="${h}"]`).classList.toggle('sel', CFG.hemi === h);
   }
 
   function init() {
     cv = document.getElementById('map');
     g = cv.getContext('2d');
     base = document.createElement('canvas');
-    cv.addEventListener('mousemove', e => {
-      if (!isFull()) return;
-      const id = cityAt(e);
-      if (id !== hover) {
-        hover = id;
-        dirty = true;
-      }
-    });
-    cv.addEventListener('mouseleave', () => {
-      hover = -1;
-      dirty = true;
-    });
-    cv.addEventListener('click', e => (isFull() ? showAsk(cityAt(e)) : HUD.mapView('full')));
+    pointers();
+    document.body.classList.toggle('we', CFG.we);
+    for (const id of ['pad', 'halves'])
+      document.getElementById(id).addEventListener('click', e => {
+        const b = e.target.closest('[data-pad]');
+        if (b) PAD[b.dataset.pad]();
+      });
     document.getElementById('ask').addEventListener('click', e => {
-      const act = e.target.dataset.act;
-      if (act === 'go' && ask != null) JOURNEY.go(ask);
-      if (act) {
-        ask = null;
-        document.getElementById('ask').hidden = true;
-        JOURNEY.save();
-        dirty = true;
-        // the destination is set: back to the scene
-        if (act === 'go') {
-          HUD.mapView('back');
-          BOOK.open(false);
-        }
-      }
+      const act = e.target.dataset.act,
+        id = ask;
+      if (!act) return;
+      closeAsk();
+      if (act !== 'go' || id === null) return;
+      JOURNEY.go(id);
+      JOURNEY.save();
+      // the destination is set: back to the scene
+      HUD.mapView('back');
+      BOOK.open(false);
     });
     new ResizeObserver(resize).observe(cv);
     resize();
+    sides();
   }
 
   return {
     init,
     ask: showAsk,
     draw,
-    rebuild: () => resize(),
+    /* small or full now, another half of the world: the whole of it again */
+    rebuild() {
+      view = { ...WHOLE };
+      to = { ...WHOLE };
+      if (!isFull()) closeAsk();
+      resize();
+      sides();
+    },
+    zoom,
+    pan,
+    look,
+    settle,
+    get view() {
+      return { ...view };
+    },
     toScreen,
     get dirty() {
       return dirty;

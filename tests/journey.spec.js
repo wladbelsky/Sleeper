@@ -151,3 +151,80 @@ test('the bar: what comes next, when, how far, the hour, the degrees; its flaps 
   expect(c).toBeLessThan(35);
   expect([r.fits, r.wide]).toEqual([true, true]);
 });
+
+test('the full map: nearer about a point, moved by dragging, to the train by a button; a drag is no click; a city’s card says what is there', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&ts=20&from=Moscow,RU' });
+  const page = wp.page,
+    at = n => wp.eval(([a, c]) => MAP.cityScreen(WORLD.byName(a, c).id), n.split(',')),
+    rest = () =>
+      wp.eval(() => {
+        for (let i = 0; i < 60; i++) MAP.draw();
+        MAP.settle();
+        MAP.draw();
+        return MAP.view;
+      });
+  await page.click('#map');
+  // by the wheel: what is under the cursor stays there
+  const p0 = await at('Warsaw,PL');
+  await page.mouse.move(...p0);
+  await page.mouse.wheel(0, -200);
+  await page.mouse.wheel(0, -200);
+  const v1 = await rest();
+  const p1 = await at('Warsaw,PL');
+  expect(v1.z).toBeGreaterThan(2.5);
+  expect(Math.hypot(p1[0] - p0[0], p1[1] - p0[1])).toBeLessThan(4);
+  // dragged: it moves along, nothing is asked
+  await page.mouse.down();
+  await page.mouse.move(p1[0] + 40, p1[1] + 30, { steps: 4 });
+  await page.mouse.move(p1[0] + 120, p1[1] + 60, { steps: 4 });
+  await page.mouse.up();
+  await rest();
+  const p2 = await at('Warsaw,PL');
+  expect(Math.hypot(p2[0] - p1[0] - 120, p2[1] - p1[1] - 60)).toBeLessThan(3);
+  await expect(page.locator('#ask')).toBeHidden();
+  // to the train, and never past the edge of the world
+  await page.click('#pad [data-pad=train]');
+  await rest();
+  const m = await at('Moscow,RU'),
+    size = page.viewportSize();
+  expect(Math.abs(m[0] - size.width / 2)).toBeLessThan(6);
+  expect(Math.abs(m[1] - size.height / 2)).toBeLessThan(30);
+  for (let i = 0; i < 9; i++) await page.click('#pad [data-pad=out]');
+  expect((await rest()).z).toBe(1);
+  // the card
+  await page.mouse.click(...(await at('Warsaw,PL')));
+  await expect(page.locator('#ask .t')).toContainText('Warsaw');
+  await expect(page.locator('#ask .s')).toContainText(/^Poland · [\d.]+ M people · [+−]?\d+°, \w+/);
+  await expect(page.locator('#ask .w')).toContainText(/^[\d,]+ km · \d borders · (\d+|no) stops?$/);
+  await expect(page.locator('#ask .h')).toContainText(/at 20× · .* in real time$/);
+  await page.click('#ask [data-act=no]');
+  await expect(page.locator('#ask')).toBeHidden();
+  // the other half of the world: a journey of its own; and back to the first
+  await page.click('#halves [data-pad=W]');
+  const w = await wp.eval(() => [CFG.hemi, WORLD.cities[JOURNEY.st.from].hemi, document.body.dataset.map]);
+  expect(w).toEqual(['W', 'W', 'full']);
+  await page.click('#halves [data-pad=E]');
+  expect(await wp.eval(() => [CFG.hemi, WORLD.cities[JOURNEY.st.from].name])).toEqual(['E', 'Moscow']);
+});
+
+test('the half of the world chosen on the map outlives a restart, until the property is changed', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const out = [];
+    CFG.we = true;
+    window.wallpaperPropertyListener.applyUserProperties({ hemisphere: { value: 'E' } });
+    chooseHemi('W');
+    out.push(CFG.hemi);
+    // (handed over again, as at every start)
+    window.wallpaperPropertyListener.applyUserProperties({ hemisphere: { value: 'E' } });
+    out.push(CFG.hemi, hemiOf('E'));
+    window.wallpaperPropertyListener.applyUserProperties({ hemisphere: { value: 'W' } });
+    out.push(CFG.hemi);
+    window.wallpaperPropertyListener.applyUserProperties({ hemisphere: { value: 'E' } });
+    out.push(CFG.hemi);
+    return out;
+  });
+  expect(r).toEqual(['W', 'W', 'W', 'W', 'E']);
+});

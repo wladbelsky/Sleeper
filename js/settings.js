@@ -88,5 +88,5 @@ const SETTINGS = (() => {
     };
   }
 
-  return { preload, init };
+  return { preload, init, set };
 })();

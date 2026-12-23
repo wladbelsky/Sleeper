@@ -92,6 +92,11 @@ const HUD = (() => {
   };
   const NEXT = 15; // cells for what comes next
 
+  /* °C → as it is written */
+  function degrees(c) {
+    const t = Math.round(CFG.degrees === 'F' ? (c * 9) / 5 + 32 : c);
+    return `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)}°`;
+  }
   function update(force) {
     const st = JOURNEY.st,
       r = JOURNEY.route;
@@ -148,8 +153,7 @@ const HUD = (() => {
       deg = WEATHER.here();
     // (not to and fro between two numbers)
     if (shown === null || force || Math.abs(deg - shown) > 0.7) shown = Math.round(deg);
-    const t = CFG.degrees === 'F' ? Math.round((shown * 9) / 5 + 32) : shown,
-      temp = `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)}°`,
+    const temp = degrees(shown),
       where = phase + (cn && !JOURNEY.border && !STRAIT.checking() ? ' · ' + cn.name : '');
     const all = {
         phase: where,
@@ -222,6 +226,7 @@ const HUD = (() => {
     mapView,
     pressed,
     flaps,
+    degrees,
     said: () => said,
     rows: () => Object.fromEntries(Object.entries(F).map(([k, f]) => [k, f.text()])),
     turning: () => turning.size,
