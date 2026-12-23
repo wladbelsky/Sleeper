@@ -24,9 +24,14 @@ const CAM = (() => {
     work: { pitch: 19, dist: 120, y: 7 },
     // … aboard a ferry: the ship from the bridge aft, the sea before it and behind it
     sea: { pitch: 5.5, dist: 215, y: 11 },
+    // … under the sea: the water over the tunnel, and what sails on it
+    under: { pitch: 4.5, dist: 168, y: 14.5 },
   };
   const PEAKS = 700; // m: mountains this high behind a city are looked at from its station, as a landmark is
   const SPRING = 0.9; // s: the time the rise takes, about
+  /* m/s: the frame goes along the train no faster than this. (From the crane of a terminal to the locomotive of a long
+     goods train it flew in a second, as if it had been cut — the user, 2026-12-23) */
+  const PAN = 42;
   const ABOARD = 42; // m behind the nose the frame's middle is, aboard a ferry
   const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge
   const AHEAD = 0.27; // of half the frame: how much further the frame runs ahead to a stop while the train comes to it
@@ -36,6 +41,7 @@ const CAM = (() => {
     dist: POSE.cruise.dist,
     y: POSE.cruise.y,
     shift: 0,
+    aim: 0, // where `shift` is going, no faster than PAN
     low: 0,
     vp: 0,
     vd: 0,
@@ -71,6 +77,7 @@ const CAM = (() => {
     const ph = JOURNEY.st.phase,
       sx = LINE.stopX();
     if (STRAIT.shown()) return 'sea';
+    if (TUBE.inside(TRAIN.st.x + 20)) return 'under';
     if (LINE.border() && LINE.border().gauge && sx - TRAIN.st.x < 60) return 'work';
     // (it rises ahead of a stop: from 450 m before the nose stands, and stays up till the train is away)
     if (
@@ -142,12 +149,26 @@ const CAM = (() => {
             : cx || through(p.dist * z * tanH),
       low = lowered ? 0.047 * p.dist * z : 0;
     if (snap)
-      Object.assign(cur, { pitch: p.pitch, dist: p.dist * z, y: p.y, shift, low, vp: 0, vd: 0, vy: 0, vs: 0, vl: 0 });
+      Object.assign(cur, {
+        pitch: p.pitch,
+        dist: p.dist * z,
+        y: p.y,
+        shift,
+        aim: shift,
+        low,
+        vp: 0,
+        vd: 0,
+        vy: 0,
+        vs: 0,
+        vl: 0,
+      });
     else {
       spring('pitch', p.pitch, dt);
       spring('dist', p.dist * z, dt);
       spring('y', p.y, dt);
-      spring('shift', shift, dt);
+      // (to a vehicle that was clicked at once)
+      cur.aim = focused ? shift : cur.aim + clamp(shift - cur.aim, -PAN * dt, PAN * dt);
+      spring('shift', cur.aim, dt);
       spring('low', low, dt);
     }
     const a = (cur.pitch * Math.PI) / 180,
@@ -159,7 +180,7 @@ const CAM = (() => {
   }
 
   /* the train's nose is `d` metres further on at once (another locomotive): the frame stays where it is */
-  const moved = d => (cur.shift -= d);
+  const moved = d => ((cur.shift -= d), (cur.aim -= d));
   function rebase(dx) {
     target.x -= dx;
     view.position.x -= dx;

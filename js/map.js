@@ -19,6 +19,7 @@ const MAP = (() => {
     edge: 'rgba(150,175,195,.22)',
     ferry: 'rgba(120,200,255,.55)',
     bridge: 'rgba(240,220,160,.7)',
+    tunnel: 'rgba(240,220,160,.7)',
     city: '#c9d4de',
     route: '#e8452c',
     done: '#ffb4a6',
@@ -140,7 +141,7 @@ const MAP = (() => {
         if (i) b.lineTo(x, y);
         else b.moveTo(x, y);
       });
-      b.setLineDash(e.kind === 'ferry' ? [4 * dpr, 4 * dpr] : []);
+      b.setLineDash(e.kind === 'ferry' ? [4 * dpr, 4 * dpr] : e.kind === 'tunnel' ? [1.5 * dpr, 2 * dpr] : []);
       b.strokeStyle = COL[e.kind === 'land' ? 'edge' : e.kind];
       b.lineWidth = (e.kind === 'land' ? 1 : 1.6) * dpr;
       b.stroke();

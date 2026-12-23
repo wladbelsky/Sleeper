@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -77,6 +77,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/flags.js` | `FLAGS`: the flag of every country with a city, a line of short commands each (its head comment), `paint(g, iso, x, y, w, h)`, `trio(iso)` — `tests/border.spec.js` finds a country without one |
 | `js/border.js` | `BORDER`: a border as a place of the line — the open one (a sign, run past), the post (`NOSE`: where the train stands, the guards' walk, the barrier's lift, `countryAt(x)`), the painted mesh of flags, posts and board (`hoist` / `strike`, four `SETS` made at start) |
 | `js/gauge.js` | `GAUGE`: where the gauge changes, as a place of the line — the hall (`jacks`: as many units as the cars are long, on the hundreds, no wires in it; its `siding` and `tug`; `way(x, l)`: where a thing stands on the way into the siding) or the changer an open border has; `at(x)`: the rails' width there (js/land.js `regauge`), `limit` (how fast the train may run), `frameX`, `lit` (the hall's light on the cars by night) |
+| `js/tube.js` | `TUBE`: the tunnel under a sea (a strait of the kind `tunnel`: the Channel), the scene cut open along it — portals, lining, the rock and the water in section (`rock`, one material by the metres from the portal), ships on the surface; `dark`, `lit(x)`, `inside(x)` |
 | `js/strait.js` | `STRAIT`: the seas a line crosses, `list` of those laid — their two shores are places of the line —: `cut` (the land ends across the whole scene), the bridge (abutments, spans streamed round the camera), the slips and harbours, the ship: `ride` (how far it carries the train), `aboard`, `tilt` (the swell), `limit`, its wake |
 | `js/yard.js` | `YARD`: the marshalling yards at work — `waysOf(row)` (a yard's way as a function of x: z, y; the models' own, `PLACE.ways`), wagons standing on its tracks (the country's own on the nearest and in the cuts for the hump, `yard-wagon` outlines on the others; one instanced mesh a kind), the hump (`work`: push / back / wait / fetch / rest; `moving`: what rolls), a diesel drawing wagons up and down where there is none. A place's: `p.yard`; `prepare` (its templates, one a step), `build`, `update`, `drop` |
 | `js/junction.js` | `JUNCTION`: another line of the graph leaves ours at a town's end, or joins it — `of(route, city)` (which edges: only those to the left of the way, the one to the largest city), a place's `p.forks` { out, in } and `p.o.cuts` (what js/city.js keeps clear, through `near`), `plan` (when a place is laid or a trip begins at it), `trim` (the town gave way), `update` / `drop` (the unit `junction-throat` and two signals), `text` (the display), `shown` (the camera's pose 'high') |
@@ -123,7 +124,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=77`.
+  (WE's CEF caches aggressively). Current: `v=78`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -161,11 +162,12 @@ Reply to the user in Russian; code, docs and commits stay English.
   (cost: slope, altitude; a domestic edge pays `ABROAD` × for cells of another country), dropped if longer than
   `LAND_MAX_KM` or a detour beyond `DETOUR_MAX` × and `DETOUR_ADD` km (round Baikal); a Gabriel edge over ≤
   `SHORT_WATER_KM` of water becomes a bridge. The landmasses still apart are joined by the cheapest crossings (Kruskal
-  on water + ¼ distance): over land if A* finds a way (Perth, Darwin), else ≤ `BRIDGE_KM` of water a bridge / tunnel,
+  on water + ¼ distance): over land if A* finds a way (Perth, Darwin), else ≤ `BRIDGE_KM` of water a bridge, by
+  `TUNNELS` (France – Great Britain; the user, 2026-12-23) a **tunnel**,
   more a **ferry**.
 - Border crossings along a path: a stretch abroad shorter than `BORDER_HUG` (40 km) between two stretches of one
   country is a line hugging the border, not two border posts.
-- Edge record: `kind` land / bridge / ferry, `km`, `water` (km of water crossed), `p` (delta-coded polyline,
+- Edge record: `kind` land / bridge / tunnel / ferry, `km`, `water` (km of water crossed), `p` (delta-coded polyline,
   0.01°), `bx` (border crossings `[km, from, to]` — country indices into `DATA_COUNTRIES`), `top` (highest point, m).
 
 - **The land along the lines** (`js/data/land.js`, `DATA_LAND`): every 8 km of every edge four characters — climate
@@ -655,6 +657,11 @@ what was done, and what comes next — and wait for their word before the next s
    **Clocks** ✅ (the user, 2026-12-23): the dials on stations, churches and landmarks show the local time — `K.dial`
    (kind `dial`: hands and marks are drawn by the kit's material, no geometry moves), the time from `dials()`
    (js/main.js) through `KIT.U.clock`. A new clock is `BUILD.clock` or `K.dial`, never hands of its own.
+   **The tunnel under the Channel** ✅ (the user, 2026-12-23; `js/tube.js`): an edge of the kind `tunnel` instead of the
+   ferry Lille – Saint Peters; the train stays, the land comes up over it (`over`), the sea `SURFACE` m over the rails. The
+   border post stands where the train comes out. Wires all through it (`RAILS`: `under`). Mountains have no tunnels yet:
+   `TUBE` is written so that they can (a hillside instead of the cliff and the sea).
+   **The camera goes along the train** no faster than `CAM` `PAN` (from a terminal's crane to the locomotive it flew).
    **Snow** (the user, 2026-12-23): thin snow lies in patches (`KIT.cover`, the land's and the kit's alike; the land's vertices
    carry how much there is, `snow`), on what stands only; every track is under it the same (`KIT.trackSnow`: beds are
    written with `K.ballast`, never `K.ink`); a crop is under it with its sides.

@@ -6,7 +6,7 @@ test('the shores of a route: in pairs, the same from either end, a ferry’s are
   await wp.boot();
   const r = await wp.eval(() => {
     const bad = [],
-      kinds = { bridge: 0, ferry: 0 };
+      kinds = { bridge: 0, ferry: 0, tunnel: 0 };
     for (const e of WORLD.edges) {
       const w = DATA_WATER.sea[e.id];
       if ((e.kind !== 'land') !== !!w) bad.push('sea ' + e.id);
@@ -43,6 +43,7 @@ test('the shores of a route: in pairs, the same from either end, a ferry’s are
   expect(r.bad).toEqual([]);
   expect(r.kinds.bridge).toBeGreaterThan(12);
   expect(r.kinds.ferry).toBeGreaterThan(10);
+  expect(r.kinds.tunnel).toBe(1);
 });
 
 test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, ashore, nothing left behind', async ({
@@ -260,10 +261,95 @@ test('the bridge: a deck under the whole of the train, water on both sides, wire
   expect(o.over).toBe(true);
 });
 
+test('the tunnel under the Channel: lined under the whole of the train, wires on its roof, dark, dry; the post beyond it', async ({
+  wp,
+}) => {
+  test.setTimeout(400000);
+  await wp.boot({ query: 'ts=5&hour=12&weather=rain&from=Lille,FR' });
+  const o = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('London', 'GB').id);
+    const r = JOURNEY.route,
+      s = r.seas[0],
+      post = r.events.find(e => e.kind === 'border'),
+      out = {
+        kinds: r.seas.map(q => q.kind),
+        bare: [],
+        land: 0,
+        masts: 0,
+        wires: 0,
+        dark: 9,
+        made: new Set(),
+        modes: new Set(),
+        texts: new Set(),
+        ships: 0,
+        stood: 0,
+      };
+    out.post = [post.check, post.km > s.km1 && post.km < r.events.find(e => e.kind === 'city' && e.km > s.km1).km];
+    for (let i = 0; i < 40000 && JOURNEY.st.km < s.km0 - 1.5; i++)
+      skip(Math.max(1, Math.min(600, ((s.km0 - 1.4 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+    __t.sim(1);
+    __t.render();
+    const p0 = renderer.info.memory.programs;
+    let L = null;
+    for (let i = 0; i < 9000; i++) {
+      __t.sim(0.25);
+      L = STRAIT.list[0] || L;
+      if (!L) continue;
+      const a = L.x0 + 6,
+        b = L.x1 - 6,
+        nose = TRAIN.st.x,
+        on = x => [...L.spans.values()].some(u => Math.abs(u.x - x) <= 25.01);
+      for (const x of [nose + 30, nose, nose - TRAIN.length()])
+        if (x > a && x < b) {
+          if (!on(x)) out.bare.push(Math.round(x - a));
+          if (!WIRES.at(x)) out.wires++;
+          // (taken away before it, none of it in the tunnel)
+          if (x > a + 10 && x < b - 10 && (LAND.height(x, 12) > -20 || LAND.height(x, 0) > 0.01)) out.land++;
+        }
+      for (const w of WIRES.list()) if (w.x > a + 60 && w.x < b - 60 && !w.k.endsWith('|w')) out.masts++;
+      for (const u of L.spans.values()) out.made.add(u.mesh.id);
+      out.ships = Math.max(out.ships, L.ships ? L.ships.size : 0);
+      if (nose > a + 400 && nose < b - 400) {
+        out.dark = Math.min(out.dark, TUBE.dark);
+        out.modes.add(CAM.mode);
+        out.texts.add(STRAIT.text());
+      }
+      if (i % 400 === 0) __t.render();
+      if (nose > b && LINE.border() && LINE.standing()) {
+        out.stood++;
+        break;
+      }
+    }
+    __t.render();
+    out.prog = renderer.info.memory.programs - p0;
+    out.made = out.made.size;
+    out.modes = [...out.modes];
+    out.texts = [...out.texts];
+    for (let i = 0; i < 4000 && STRAIT.list.length; i++) __t.sim(0.25);
+    out.left = [STRAIT.list.length, TUBE.dark, TUBE.shown];
+    return out;
+  });
+  expect(o.kinds).toEqual(['tunnel']);
+  expect(o.post).toEqual([true, true]);
+  expect(o.bare).toEqual([]);
+  expect(o.land).toBe(0);
+  expect(o.masts).toBe(0);
+  expect(o.wires).toBe(0);
+  expect(o.dark).toBeGreaterThan(0.95);
+  expect(o.modes).toEqual(['under']);
+  expect(o.texts).toEqual(['In the tunnel under the sea']);
+  expect(o.ships).toBeGreaterThan(0);
+  expect(o.made).toBeLessThan(26);
+  expect(o.stood).toBe(1);
+  expect(o.prog).toBe(0);
+  expect(o.left).toEqual([0, 0, false]);
+});
+
 for (const [a, b] of [
   ['Sapporo,JP', 'Sendai,JP'],
   ['Barcelona,ES', 'Palma,ES'],
   ['Matsuyama,JP', 'Kure,JP'],
+  ['Lille,FR', 'London,GB'],
   // (over borders, with a check on both quays)
   ['Fuzhou,CN', 'Taipei,TW'],
   ['Geoje,KR', 'Fukuoka,JP'],

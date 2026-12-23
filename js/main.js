@@ -433,6 +433,8 @@ function skip(sec) {
   if (JOURNEY.route === r && !ports && LINE.metres(JOURNEY.st.km - km) < 3000) return;
   CLIME.reset();
   anew(true);
+  // (the frame is there at once, it does not go there)
+  CAM.update(0, true);
 }
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;

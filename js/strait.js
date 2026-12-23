@@ -1,7 +1,8 @@
 'use strict';
 /* The straits (stage 6, part 3): where the line comes to the sea (js/world.js: a route's `seas`, from shore to shore,
    and an event of the kind 'shore' at either), the land ends across the whole of the scene and begins again on the
-   other side. Up to 60 km of water the line crosses on a bridge; over a wider sea the train is carried by a ferry.
+   other side. Up to 60 km of water the line crosses on a bridge; over a wider sea the train is carried by a ferry —
+   but under the Channel it goes through a tunnel (js/tube.js: what is seen of it; the two shores are laid here).
    - A shore is a place of js/line.js (the interface is js/border.js's); `list`: the seas that are laid — `x0` … `x1`
      (Infinity till the far shore is near enough to be laid), `a` and `b` their two shores. `cut` is what js/water.js
      takes from every height of the land there; a coast laid nearer than the mountains are seen from bends away behind
@@ -86,6 +87,8 @@ const STRAIT = (() => {
       return middle(ev, Math.ceil(s / 100 - 1e-6) * 100, h);
     }
     if (ev.way === 'on' || !L) return Math.ceil(x / 20 - 1e-6) * 20;
+    if (L.kind === 'tunnel')
+      return L.x0 + WALK + 100 * Math.max(12, Math.ceil(Math.max(x - L.x0 - WALK, far) / 100 - 1e-6));
     let n = Math.max(FEW, Math.ceil(Math.max(x - L.x0 - WALK, far) / SPAN - 1e-6));
     while (n % BLOCK > STAYED[0] && n % BLOCK < STAYED[1]) n++;
     return L.x0 + WALK + n * SPAN;
@@ -138,7 +141,8 @@ const STRAIT = (() => {
     HARBOUR = ['ferry-slip|', 'quay-apron|yard', 'quay-apron|sea', 'port-terminal|', 'port-crane|'],
     BRIDGE = ['bridge-sea|span', 'bridge-sea|stayed', 'bridge-abutment|concrete'];
   function prepare(p) {
-    for (const k of p.port ? [...HARBOUR, ...SHIP] : BRIDGE) INFRA.template(...k.split('|'));
+    for (const k of p.port ? [...HARBOUR, ...SHIP] : p.sea.kind === 'tunnel' ? TUBE.PARTS : BRIDGE)
+      INFRA.template(...k.split('|'));
     return p;
   }
   /* it is given its ground: the sea begins there, or ends */
@@ -186,7 +190,12 @@ const STRAIT = (() => {
     if (!s || list.some(L => L.sea === s)) return;
     const gone = Math.max(2500, LINE.metres(js.km - s.km0)),
       ferry = s.kind === 'ferry';
-    list.push(open(s, Math.floor((TRAIN.st.x - gone - (ferry ? SLIP + berth() : 0)) / 100) * 100));
+    list.push(
+      open(
+        s,
+        Math.floor((TRAIN.st.x - gone - (ferry ? SLIP + berth() : 0)) / 100) * 100 - (s.kind === 'tunnel' ? WALK : 0)
+      )
+    );
     if (ferry) ship = Object.assign(build(s, 'sea'), { on: true });
   }
 
@@ -205,6 +214,10 @@ const STRAIT = (() => {
   function cut(x, z, h) {
     const f = Math.abs(z);
     for (const L of list) {
+      if (L.kind === 'tunnel') {
+        h = TUBE.cut(L, x, z, h);
+        continue;
+      }
       if (x < L.x0 - 700 || (f < 800 && (x < L.x0 - 150 || x > L.x1 + 1100))) continue;
       const in0 = L.kind === 'ferry' ? 4 : WALK,
         t = Math.min(
@@ -654,13 +667,13 @@ const STRAIT = (() => {
     }
     return v;
   }
-  /* the light of her lamps on what stands on her, by night, at world x (as GAUGE.lit) */
+  /* the light of her lamps on what stands on her, by night, at world x (as GAUGE.lit); a tunnel's */
   const lit = x =>
     ship
       ? 1.4 *
         smoothstep(ship.x + 4, ship.x + 24, x) *
         (1 - smoothstep(ship.x + ship.len - 24, ship.x + ship.len - 4, x))
-      : 0;
+      : TUBE.lit(x);
   /* is the train at it, or on it: the camera shows the ship */
   function shown() {
     if (!ship) return false;
@@ -685,6 +698,9 @@ const STRAIT = (() => {
     const js = JOURNEY.st,
       ev = JOURNEY.port,
       s = JOURNEY.route && js.phase === 'run' ? WORLD.seaAt(JOURNEY.route, js.km) : null;
+    // (the train is behind the journey now and then: as it is seen)
+    if (TUBE.inside(TRAIN.st.x)) return 'In the tunnel under the sea';
+    if (s && s.kind === 'tunnel') return '';
     if (checking()) {
       const name = c => WORLD.countries[c].name;
       return `Border control: ${name(ev.sea.cross.from)} → ${name(ev.sea.cross.to)}`;
@@ -695,7 +711,11 @@ const STRAIT = (() => {
         : aboard() && !LINE.standing()
           ? 'Coming into harbour'
           : 'Leaving the ferry';
-    return !s ? '' : s.kind === 'ferry' ? 'At sea, aboard the ferry' : 'Crossing the sea bridge';
+    return !s
+      ? ''
+      : { ferry: 'At sea, aboard the ferry', bridge: 'Crossing the sea bridge', tunnel: 'In the tunnel under the sea' }[
+          s.kind
+        ];
   }
 
   /* ---------- the step ---------- */
@@ -714,10 +734,13 @@ const STRAIT = (() => {
         continue;
       }
       if (L.kind === 'bridge') bridge(L, cx, side);
+      if (L.kind === 'tunnel') TUBE.lay(L, cx, side);
     }
+    TUBE.step(list.find(L => L.kind === 'tunnel' && cx < L.x1 + 600) || null, cx, side);
     sail(dt, cx);
   }
   function shut(L) {
+    if (L.kind === 'tunnel') TUBE.shut(L);
     for (const u of L.spans.values()) ((u.mesh.visible = false), pool[u.variant].push(u));
     for (const u of L.ends) if (u) lose(u.mesh);
     list.splice(list.indexOf(L), 1);
@@ -732,6 +755,7 @@ const STRAIT = (() => {
   function init(sc) {
     scene = sc;
     foam();
+    TUBE.init(sc);
     find();
   }
   return {
@@ -755,7 +779,7 @@ const STRAIT = (() => {
     shipLen,
     berth,
     /* the bridges' units: js/wires.js finds room for its masts between them */
-    spans: () => list.flatMap(L => [...L.spans.values()]),
+    spans: () => list.flatMap(L => (L.kind === 'tunnel' ? [] : [...L.spans.values()])),
     get ship() {
       return ship;
     },

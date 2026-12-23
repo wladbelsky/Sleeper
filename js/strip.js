@@ -185,11 +185,12 @@ const STRIP = (() => {
         }
         g.stroke();
       } else {
-        // (the line's own stretch over the water: a ferry's waves, a bridge's two rails)
+        // (the line's own stretch over the water: a ferry's waves, a bridge's two rails; a tunnel's are broken)
         const col = n.ev.kind === 'ferry' ? COL.water : COL.bridge;
         g.strokeStyle = col;
         g.lineWidth = 2;
         g.beginPath();
+        if (n.ev.kind === 'tunnel') g.setLineDash([3, 3]);
         for (const dy of [-6, 6])
           for (let i = 0; i <= 16; i++) {
             const X = x - 16 + i * 2,
@@ -198,6 +199,7 @@ const STRIP = (() => {
             else g.moveTo(X, Y);
           }
         g.stroke();
+        g.setLineDash([]);
       }
     }
     const label = (n, x, w, align = 'center') => {

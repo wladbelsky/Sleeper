@@ -235,7 +235,7 @@ const JOURNEY = (() => {
 
   /* hours of real time till the train is at km `to` of the route (its end): the way there, the straits at theirs,
      what is left of the stop it stands at, and the stops between */
-  const KMH = { land: 70, bridge: 60, ferry: 28 };
+  const KMH = { land: 70, bridge: 60, tunnel: 70, ferry: 28 };
   const eta = to => {
     if (!route) return 0;
     const end = to ?? route.length;

@@ -87,7 +87,7 @@ const WORLD = (() => {
   }
 
   /* hours an edge takes (stage 0: one speed everywhere; the themes bring their own in stage 5) */
-  const SPEED = { land: 70, bridge: 60, ferry: 28 }; // km/h
+  const SPEED = { land: 70, bridge: 60, tunnel: 70, ferry: 28 }; // km/h
   const FERRY_LOAD = 3; // h: shunting onto the ferry and off it
   const BORDER = 6; // h at a border post (customs; routes keep to one country where they reasonably can)
   const hours = e => e.km / SPEED[e.kind] + (e.kind === 'ferry' ? FERRY_LOAD : 0) + e.bx.length * BORDER;
@@ -258,7 +258,7 @@ const WORLD = (() => {
     const pts = [[cities[a].lat, cities[a].lon]],
       km = [0],
       events = [{ km: 0, kind: 'city', city: a }],
-      seas = [], // the straits: { km0, km1 (from shore to shore), kind: bridge | ferry, edge }
+      seas = [], // the straits: { km0, km1 (from shore to shore), kind: bridge | tunnel | ferry, edge }
       rivers = []; // what the line crosses: { km, river (a number in DATA_WATER) }
     let hoursTotal = 0;
     for (const l of legs) {
@@ -301,15 +301,17 @@ const WORLD = (() => {
             events.push({ km, kind: 'shore', way, sea, port: l.e.kind === 'ferry' });
       }
       for (const [bk, ca, cb] of l.e.bx) {
-        const at = fwd ? bk : l.e.km - bk;
+        const at = fwd ? bk : l.e.km - bk,
+          // (a border in a tunnel: the train is looked at where it comes out of it)
+          out = l.e.kind === 'tunnel' ? seas[seas.length - 1].km1 : 0;
         events.push({
-          km: k0 + (at / Math.max(1e-6, l.e.km)) * span,
+          km: out ? out + Math.min(4, (end - out) / 2) : k0 + (at / Math.max(1e-6, l.e.km)) * span,
           kind: 'border',
           from: fwd ? ca : cb,
           to: fwd ? cb : ca,
           // (the train stops there — at sea there is nothing to stop at)
-          check: l.e.kind === 'land' && borderKind(ca, cb) !== 'open',
-          land: l.e.kind === 'land',
+          check: (l.e.kind === 'land' || !!out) && borderKind(ca, cb) !== 'open',
+          land: l.e.kind === 'land' || !!out,
         });
       }
       // (a ferry over a border: the train is looked at on the quays, on its way out and on its way in — js/strait.js)

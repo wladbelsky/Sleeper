@@ -1627,6 +1627,13 @@ for (const [name, q, a, b, stage, run] of [
   ['strait-gone', 'hour=13&ts=20', 'Hakodate,JP', 'Aomori,JP', 'gone', 0],
   ['strait-freight', 'hour=15&ts=20&train=european:box:16', 'Barcelona,ES', 'Palma,ES', 'sail', 60],
   ['strait-port-night', 'hour=23&ts=20', 'Barcelona,ES', 'Palma,ES', 'stand', 5],
+  ['strait-tunnel-in', 'hour=13&ts=1', 'Lille,FR', 'London,GB', 'shore', 0],
+  ['strait-tunnel-cliff', 'hour=13&ts=1', 'Lille,FR', 'London,GB', 'cliff', 0],
+  ['strait-tunnel', 'hour=13&ts=1', 'Lille,FR', 'London,GB', 'mid', 60],
+  ['strait-tunnel-ship', 'hour=16.5&ts=5&train=european:express:9', 'Lille,FR', 'London,GB', 'ship', 0],
+  ['strait-tunnel-night', 'hour=22&ts=1&train=european:box:16', 'Lille,FR', 'London,GB', 'mid', 60],
+  ['strait-tunnel-out', 'hour=10&ts=1', 'Lille,FR', 'London,GB', 'out', 0],
+  ['strait-tunnel-post', 'hour=10&ts=20', 'Lille,FR', 'London,GB', 'post', 10],
   ['strait-shore', 'hour=13&ts=5', 'Novorossiysk,RU', 'Kerch,UA', 'shore', 0],
   ['strait-bridge', 'hour=16&ts=1', 'Haikou,CN', 'Zhanjiang,CN', 'mid', 30],
   ['strait-stay', 'hour=13&ts=5', 'Haikou,CN', 'Zhanjiang,CN', 'stay', 0],
@@ -1643,7 +1650,9 @@ for (const [name, q, a, b, stage, run] of [
           to =
             stage === 'mid'
               ? (s.km0 + s.km1) / 2
-              : s.km0 - (s.cross ? 5 : stage === 'come' || s.kind === 'ferry' ? 3 : 1.5);
+              : stage === 'out' || stage === 'post'
+                ? s.km1 - 1.2
+                : s.km0 - (s.cross ? 5 : stage === 'come' || s.kind === 'ferry' ? 3 : 1.5);
         for (let i = 0; i < 40000 && JOURNEY.st.km < to; i++)
           skip(Math.max(1, Math.min(600, ((to + 0.01 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
         const L = () => STRAIT.list.find(q => q.sea === s),
@@ -1663,6 +1672,10 @@ for (const [name, q, a, b, stage, run] of [
             gone: () => L() && L().b && x() > L().x1 + 330,
             shore: () => L() && x() > L().x0 + 40,
             stay: () => L() && x() > L().x0 + 735,
+            ship: () => L() && L().ships && [...L().ships.values()].some(q => q.x - x() < 60 && q.x > x() - 20),
+            cliff: () => L() && x() > L().x0 + 400,
+            out: () => L() && L().b && x() > L().x1 - 60,
+            post: () => LINE.border() && LINE.standing(),
           }[stage];
         let n = 0;
         while (n++ < 9000 && !is()) __t.sim(0.25);

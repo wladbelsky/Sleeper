@@ -47,13 +47,15 @@ test('which borders the train is stopped at', async ({ wp }) => {
     const id = c => WORLD.countries.findIndex(q => q.iso === c),
       kind = (a, b) => [WORLD.borderKind(id(a), id(b)), WORLD.borderKind(id(b), id(a))],
       route = WORLD.route(WORLD.byName('Paris', 'FR').id, WORLD.byName('Minsk', 'BY').id),
-      sea = WORLD.route(WORLD.byName('London', 'GB').id, WORLD.byName('Paris', 'FR').id);
+      sea = WORLD.route(WORLD.byName('Fuzhou', 'CN').id, WORLD.byName('Hsinchu', 'TW').id),
+      under = WORLD.route(WORLD.byName('London', 'GB').id, WORLD.byName('Paris', 'FR').id);
     return {
       kinds: [kind('FR', 'DE'), kind('BY', 'PL'), kind('KP', 'CN'), kind('KZ', 'CN'), kind('IN', 'NP')],
       route: route.events
         .filter(e => e.kind === 'border')
         .map(e => WORLD.countries[e.to].iso + (e.check ? '!' : '') + (e.land ? '' : '~')),
       sea: sea.events.filter(e => e.kind === 'border').map(e => [e.check, e.land]),
+      under: under.events.filter(e => e.kind === 'border').map(e => [e.check, e.land, e.km > under.seas[0].km1]),
     };
   });
   expect(r.kinds).toEqual([
@@ -67,6 +69,8 @@ test('which borders the train is stopped at', async ({ wp }) => {
   expect(r.route.slice(0, -1).some(c => c.endsWith('!'))).toBe(false);
   // (in the middle of a sea there is nothing to stop at)
   expect(r.sea).toEqual([[false, false]]);
+  // (… nor in a tunnel: it is looked at where it comes out)
+  expect(r.under).toEqual([[true, true, true]]);
 });
 
 test('at a border post: a stand before the barrier, the guards along the train, up it goes, and on', async ({ wp }) => {
@@ -243,7 +247,8 @@ for (const [name, query, to, kind] of [
           v = new THREE.Vector3(),
           out = { left: 1, right: -1, far: 0, n: 0 };
         JOURNEY.advance(Math.max(0, ((ev.km - 60 - JOURNEY.st.km) / JOURNEY.speed()) * 3600));
-        __t.sim(1); // (the camera comes along after the leap)
+        __t.sim(1);
+        CAM.update(0, true); // (as `skip` does: at once after the leap)
         for (let i = 0; i < 9000; i++) {
           __t.sim(0.1);
           const sx = LINE.stopX(),
@@ -268,3 +273,36 @@ for (const [name, query, to, kind] of [
     // (at its terminal a goods train stands with the crane in the middle, its head may be out of the picture)
     if (kind !== 'city') expect(r.right).toBeLessThan(1);
   });
+
+test('setting out from its terminal: the frame goes along the train to the locomotive, it does not fly there', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=1&hemi=W&from=Baltimore,US&train=american:mixed:24' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Philadelphia', 'US').id);
+    const d = JOURNEY.route.length - 3,
+      at = () => CAM.target.x + ORIGIN.x,
+      out = { most: 0, stood: 0, off: 0, end: 0 };
+    while (JOURNEY.st.km < d) skip(Math.max(1, Math.min(600, ((d - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+    let x = at(),
+      left = 0;
+    for (let i = 0; i < 9000 && left < 600; i++) {
+      __t.sim(0.05);
+      out.most = Math.max(out.most, Math.abs(at() - x) / 0.05);
+      x = at();
+      if (LINE.standing() && JOURNEY.st.phase !== 'run') {
+        out.stood++;
+        out.off = TRAIN.st.x - x;
+      } else if (out.stood) left++;
+    }
+    CAM.view.updateMatrixWorld();
+    out.end = new THREE.Vector3(TRAIN.head(), 2, LAND.TRACKS.ours).project(CAM.view).x;
+    return out;
+  });
+  expect(r.stood).toBeGreaterThan(100);
+  // (at the terminal the nose is far out of the frame)
+  expect(r.off).toBeGreaterThan(200);
+  expect(r.most).toBeLessThan(75);
+  expect(Math.abs(r.end + 1 / 3)).toBeLessThan(0.1);
+});

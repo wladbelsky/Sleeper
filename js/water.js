@@ -457,7 +457,8 @@ const WATER = (() => {
   }
   /* its own colour: a sea's blue, a lake's green, a river's brown */
   const DEEP = { sea: BIOME.hex(0x1f5068), lake: BIOME.hex(0x2a5c60), river: BIOME.hex(0x3e5648) };
-  let frozen = -1;
+  let frozen = -1,
+    flat = false; // is there any near water
   function light(P, dt) {
     const strait = STRAIT.over(TRAIN.st.x - 400, TRAIN.st.x + 700),
       sea = strait ? 1 : smoothstep(0.1, 0.4, P.wet),
@@ -489,8 +490,10 @@ const WATER = (() => {
       let wet = P.wet;
       for (let d = -4000; d <= 12000; d += 2000) wet = Math.max(wet, CLIME.at(cx + d).wet);
       wide.visible = wet > 0.1 || STRAIT.list.length > 0;
-      near.visible = wide.visible || rivers.length > 0;
+      flat = wide.visible || rivers.length > 0;
     }
+    // (before a tunnel the land is cut down deeper than the water lies)
+    near.visible = flat && !TUBE.shown;
     near.position.x = wide.position.x = cam.position.x;
     light(P, dt);
     let budget = 1;

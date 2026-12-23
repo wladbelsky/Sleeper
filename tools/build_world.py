@@ -31,6 +31,8 @@ MIN_POP = 100_000
 SPLIT_LON = -30.0  # west of it: the Americas
 LAND_MAX_KM = 1400  # longest land edge kept
 DETOUR_MAX = 1.8  # A* length / great circle: beyond it the edge is dropped (the graph goes round through cities)
+# the exceptions: under the Channel there is a tunnel (countries of the two shores)
+TUNNELS = [{'FR', 'GB'}]
 BRIDGE_KM = 60  # water crossed: up to it a bridge or tunnel, beyond a train ferry
 SHORT_WATER_KM = 25  # a Gabriel edge over this little water is kept as a bridge even inside one landmass
 DETOUR_ADD = 250  # … or up to this many km longer (round a lake: Irkutsk – Ulan-Ude)
@@ -845,7 +847,10 @@ def build_graph(cities, grid, meta):
                         pts[0], pts[-1] = (A['lat'], A['lon']), (B['lat'], B['lon'])
                         edges.append(edge_record(i, j, 'land', path_km(pts), 0, grid, path, pts))
                         continue
-                edges.append(sea_record(cities, i, j, 'bridge' if wt <= BRIDGE_KM else 'ferry', d, wt, grid))
+                kind = 'bridge' if wt <= BRIDGE_KM else 'ferry'
+                if {cities[i]['cc'], cities[j]['cc']} in TUNNELS:
+                    kind = 'tunnel'
+                edges.append(sea_record(cities, i, j, kind, d, wt, grid))
     log('  ', len(edges), 'edges,', sum(e['kind'] == 'ferry' for e in edges), 'ferries,', sum(e['kind'] == 'bridge' for e in edges), 'bridges')
     return edges
 
@@ -1012,7 +1017,7 @@ def sea_along(edges, grid):
                 else:
                     runs.append([x, y])
         size = lambda r: r[1] - r[0]
-        if e['kind'] == 'ferry':
+        if e['kind'] in ('ferry', 'tunnel'):
             m = max(runs, key=size)
             a, b = m
             for r in reversed([r for r in runs if r[1] <= m[0]]):

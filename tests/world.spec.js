@@ -120,14 +120,16 @@ test('believable routes: the Trans-Siberian, across Europe, America coast to coa
   expect(W.gcKm(end.lat, end.lon, to.lat, to.lon)).toBeLessThan(2);
 });
 
-test('the seas are crossed by bridges and train ferries, never by land', () => {
+test('the seas are crossed by bridges, train ferries and the tunnel under the Channel, never by land', () => {
   const kinds = r => new Set(r.events.map(e => e.kind));
   const jp = W.route(city('Beijing', 'CN'), city('Tokyo', 'JP'));
   expect([...kinds(jp)].some(k => k === 'ferry' || k === 'bridge')).toBe(true);
   const nz = W.route(city('Sydney', 'AU'), city('Auckland', 'NZ'));
   expect(kinds(nz).has('ferry')).toBe(true);
   const uk = W.route(city('London', 'GB'), city('Paris', 'FR'));
-  expect([...kinds(uk)].some(k => k === 'ferry' || k === 'bridge')).toBe(true);
+  // (the one tunnel there is)
+  expect(kinds(uk).has('tunnel')).toBe(true);
+  expect(W.edges.filter(e => e.kind === 'tunnel').length).toBe(1);
   const hi = W.route(city('Los Angeles', 'US'), city('Honolulu', 'US'));
   expect(kinds(hi).has('ferry')).toBe(true);
   // a ferry is a long crossing, a bridge a short one

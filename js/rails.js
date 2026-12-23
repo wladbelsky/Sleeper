@@ -131,6 +131,8 @@ const RAILS = (() => {
   }
   /* is the edge e under wires where it lies in country c */
   const wired = (e, c) => {
+    // (no smoke under the sea)
+    if (e.kind === 'tunnel') return true;
     if (!net) build();
     return net.has(e.id + '|' + c);
   };
@@ -139,14 +141,16 @@ const RAILS = (() => {
     return n ? CONSIST.themeOf(n.iso, n.cont) : 'soviet';
   };
 
-  /* what is shorter than MIN becomes as what is before it (the first: as what is after it) */
+  /* what is shorter than MIN becomes as what is before it (the first: as what is after it) — but the wires in a
+     tunnel under the sea stay */
   function even(runs, key) {
     for (let again = true; again;) {
       again = false;
       for (let i = 0; i < runs.length && !again;) {
         let j = i;
         while (j + 1 < runs.length && runs[j + 1][key] === runs[i][key]) j++;
-        if (runs[j].k1 - runs[i].k0 < MIN && (i > 0 || j + 1 < runs.length)) {
+        const kept = key === 'wire' && runs.slice(i, j + 1).some(q => q.under);
+        if (!kept && runs[j].k1 - runs[i].k0 < MIN && (i > 0 || j + 1 < runs.length)) {
           const v = i > 0 ? runs[i - 1][key] : runs[j + 1][key];
           for (let q = i; q <= j; q++) runs[q][key] = v;
           again = true;
@@ -169,6 +173,7 @@ const RAILS = (() => {
           k1: k + q.k1,
           wire: l.e.kind === 'ferry' ? null : wired(l.e, q.c),
           theme: themeOf(q.c),
+          under: l.e.kind === 'tunnel',
         });
       k += l.e.km;
     }

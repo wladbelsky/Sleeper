@@ -116,6 +116,8 @@ const WIRES = (() => {
   }
   function stands(x, all) {
     // (a passing loop lies where the mast would stand)
+    // (in a tunnel the wires hang from its roof)
+    if (TUBE.inside(x)) return { near: false, far: false, beam: false };
     const o = { near: !LOOP.near(x, 2, 1), far: !LOOP.near(x, 2, -1), beam: true };
     for (const q of all) {
       const d = x - q.x,

@@ -516,7 +516,7 @@ const WEATHER = (() => {
     U.far.value = Math.min(46000, 42000 * Math.max(0.05, cur.see));
     heap(cam.position.x + ORIGIN.x);
     // what falls: against the train's way as it runs (less than it does: the eye goes with the train)
-    const much = Math.max(rain, snow);
+    const much = Math.max(rain, snow) * (1 - smoothstep(0.1, 0.6, TUBE.dark));
     fall.visible = much > 0.02;
     if (fall.visible) {
       const v = TRAIN.st.v,
