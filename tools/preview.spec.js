@@ -1260,6 +1260,46 @@ const MODELS = [
     q: 'm=none&i=town-african:block-low@a,town-african:block-mid@b,town-african:block-high@c,town-african:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
   },
   {
+    name: 'town-brazilian-low',
+    q: 'm=none&i=town-brazilian:house-a@a,town-brazilian:house-a@b,town-brazilian:house-b@c,town-brazilian:house-b@d,town-brazilian:house-c@a,town-brazilian:house-c@b,town-brazilian:shop@c,town-brazilian:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-brazilian-high',
+    q: 'm=none&i=town-brazilian:block-low@a,town-brazilian:block-mid@b,town-brazilian:block-high@c,town-brazilian:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-brazilian-hill',
+    q: 'm=none&i=town-brazilian:hill@a,town-brazilian:hill-b@b,town-brazilian:hill@c,town-brazilian:hill@d&az=80&el=10&d=150&look=0,7,-20&hour=14&gap=0',
+  },
+  {
+    name: 'town-brazilian-close',
+    q: 'm=none&i=town-brazilian:house-b@c,town-brazilian:shop@b,town-brazilian:landmark@a&az=74&el=8&d=85&look=2,8,-16&hour=14&gap=4',
+  },
+  {
+    name: 'town-brazilian-flats',
+    q: 'm=none&i=town-brazilian:block-low@c,town-brazilian:block-mid@b,town-brazilian:block-high@a,town-brazilian:point-b@d,town-brazilian:point-c@b&az=70&el=10&d=260&look=0,24,-16&hour=14&gap=4',
+  },
+  {
+    name: 'town-brazilian-night',
+    q: 'm=none&i=town-brazilian:house-b@c,town-brazilian:hill@b,town-brazilian:block-mid@d,town-brazilian:block-high@a,town-brazilian:landmark@a&az=70&el=10&d=240&look=0,18,-16&hour=22.6&gap=6',
+  },
+  {
+    name: 'station-small-brazilian',
+    q: 'm=none&i=station-small:brazilian,station-platform:brazilian&az=74&el=11&d=90&look=-8,5,-6&hour=11',
+  },
+  {
+    name: 'station-city-brazilian',
+    q: 'm=none&i=station-cross:brazilian,station-city:brazilian,.station-people:brazilian,station-wide:brazilian,.station-people:brazilian&az=72&el=13&d=190&look=10,5,-14&hour=11&canopy=0',
+  },
+  {
+    name: 'station-big-brazilian',
+    q: 'm=none&i=station-big-hall:brazilian,station-big:brazilian,station-big-hall:brazilian&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-hub-brazilian',
+    q: 'm=none&i=station-hub-hall:brazilian,station-hub:brazilian,station-hub-hall:brazilian&az=62&el=18&d=460&look=0,8,-44&hour=22.4',
+  },
+  {
     name: 'town-landmarks-a',
     q: 'm=none&i=town-russian:landmark@c,town-northern:landmark@a,town-mediterranean:landmark@b,town-american:landmark@a,town-latin:landmark@b&az=70&el=10&d=200&look=0,12,-16&hour=11&gap=8',
   },
@@ -1316,6 +1356,22 @@ const MODELS = [
   { name: 'city-edge', q: 'm=none&city=indian:city&s=2400,3000&az=70&el=16&d=520&look=2700,4,-50&hour=14' },
   { name: 'city-night', q: 'm=none&city=russian:big&s=-400,400&az=68&el=14&d=700&look=0,10,-120&hour=22.5' },
   { name: 'city-street', q: 'm=none&city=mediterranean:town&s=-100,200&az=60&el=10&d=120&look=60,4,-34&hour=14' },
+  { name: 'city-brazilian-big', q: 'm=none&city=brazilian:big&s=-500,500&az=64&el=22&d=1100&look=0,10,-200&hour=14' },
+  { name: 'city-brazilian-low', q: 'm=none&city=brazilian:big&s=-800,800&az=86&el=6&d=330&look=0,30,-60&hour=14' },
+  {
+    name: 'city-brazilian-city',
+    q: 'm=none&city=brazilian:city&s=500,1500&az=68&el=16&d=700&look=1000,10,-140&hour=14',
+  },
+  { name: 'city-brazilian-town', q: 'm=none&city=brazilian:town&s=-400,400&az=70&el=15&d=560&look=0,8,-90&hour=14' },
+  {
+    name: 'city-brazilian-village',
+    q: 'm=none&city=brazilian:village&s=-300,300&az=70&el=12&d=300&look=0,4,-50&hour=14',
+  },
+  {
+    name: 'city-brazilian-night',
+    q: 'm=none&city=brazilian:big&s=-400,400&az=72&el=11&d=620&look=0,20,-120&hour=22.5',
+  },
+  { name: 'city-brazilian-street', q: 'm=none&city=brazilian:town&s=-100,200&az=62&el=11&d=110&look=60,4,-34&hour=14' },
   { name: 'flora-trees', q: 'm=none&i=group:flora&az=75&el=8&d=70&look=0,5,-14&hour=14&gap=2' },
   {
     name: 'flora-trees-b',
@@ -1736,6 +1792,11 @@ for (const [name, q, a, b, o] of [
   ['rails-japanese', 'hour=13&ts=1', 'Tokyo,JP', 'Osaka,JP', { run: 90 }],
   ['rails-indian', 'hour=13&ts=1', 'Delhi,IN', 'Agra,IN', { run: 90 }],
   ['rails-american', 'hour=13&ts=1&hemi=W', 'Chicago,US', 'Dallas,US', { run: 90 }],
+  ['rails-brazilian', 'hour=13&ts=1&hemi=W', 'Campinas,BR', 'São Paulo,BR', { run: 45 }],
+  ['rails-brazilian-town', 'hour=9&ts=1&hemi=W', 'Rio Claro,BR', 'Campinas,BR', { run: 30 }],
+  ['rails-brazilian-suburb', 'hour=10&ts=1&hemi=W', 'Campinas,BR', 'São Paulo,BR', { run: 260 }],
+  ['rails-brazilian-hill', 'hour=16&ts=1&hemi=W', 'Belo Horizonte,BR', 'Rio de Janeiro,BR', { run: 170 }],
+  ['rails-brazilian-night', 'hour=21.5&ts=1&hemi=W', 'Belo Horizonte,BR', 'Rio de Janeiro,BR', { run: 45 }],
   ['rails-station-soviet', 'hour=13&ts=1', 'Moscow,RU', '', { run: 3 }],
   ['rails-station-european', 'hour=13&ts=1', 'Berlin,DE', '', { run: 3 }],
   ['rails-station-chinese', 'hour=13&ts=1', 'Beijing,CN', '', { run: 3 }],
