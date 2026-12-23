@@ -228,6 +228,19 @@ const EUR = { G: 1.435, BUF: 0.62 };
         );
         EUR.end(K, s, XB);
         K.at(K.frame(0, 0, 0, s > 0 ? 0 : Math.PI), () => {
+          // the frame under the cab that carries the beam (as the electric's: it hung in the air)
+          K.ink('frame').plate(
+            [
+              [7.4, Y.f + 0.04],
+              [7.4, 1.08],
+              [9.0, 1.08],
+              [9.04, 0.55],
+              [XB - 0.1, 0.5],
+              [XB - 0.1, Y.f + 0.04],
+            ],
+            -1.2,
+            1.2
+          );
           K.ink('frame').plate(
             [
               [XB - 0.16, 0.86],

@@ -2388,6 +2388,7 @@ async function sheet(page, prefix, w, cols = 1) {
 test('award sheets', async ({ page }) => {
   await sheet(page, 'flair', 880, 2);
   await sheet(page, 'paint', 900, 2);
+  await sheet(page, 'nose', 640, 3);
 });
 /* … from near: by day and by night; the page of medals, the one that slides in, the depot's tab */
 test('awards ui', async ({ wp }) => {
