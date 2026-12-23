@@ -18,7 +18,7 @@
   const { RT, BT, G, bar } = INFRA,
     B = BUILD,
     { face, walls, band, win, door, roof, P, block, tower } = B,
-    { platform, lampAt, base, PE, PN } = STATION,
+    { platform, lampAt, base, glazing, valance, glassCanopy, PE, PN } = STATION,
     IB = PE + 7.5, // the island's far edge
     IM = (PE + IB) / 2, // its middle
     Z3 = IB + 1.9, // tracks 3 and 4
@@ -137,6 +137,38 @@
         K.ink(0xf2ead6).slab(x0, x1, y + 3.86, y + 4.04, zc + s * 1.7 - 0.12, zc + s * 1.7 + 0.12);
       }
       K.ink(KIT.shade(S.roof, 0.7)).slab(x0, x1, y + 5.26, y + 5.42, zc - 0.12, zc + 0.12);
+    } else if (S.canopy === 'glazed') {
+      // two rows of iron columns, a ridge of glass over them, boards cut to points along each edge
+      const iron = 0x7a2a26,
+        cream = 0xeee8d6;
+      for (let i = 0; i < n; i++)
+        for (const s of [-1, 1]) {
+          const z = zc + s * 1.75;
+          K.ink(iron).slab(at(i) - 0.16, at(i) + 0.16, y, y + 0.5, z - 0.16, z + 0.16, { skip: '-y' });
+          K.cyl([at(i), y + 0.5, z], [at(i), y + 4, z], 0.1, 0.08, 6, false);
+          K.ink(cream);
+          for (const e of [-1, 1]) {
+            bar(K, [at(i), y + 2.9, z], [at(i) + e * 0.45, y + 3.6, z], 0.07, 0.07, { skip: '-x+x' });
+            bar(K, [at(i) + e * 0.45, y + 3.6, z], [at(i) + e * 1.3, y + 3.95, z], 0.07, 0.07, { skip: '-x+x' });
+          }
+          bar(K, [at(i), y + 3.2, z], [at(i), y + 4, z + s * 1.2], 0.07, 0.07, { skip: '-x+x' });
+        }
+      for (const s of [-1, 1]) {
+        K.ink(iron).slab(x0, x1, y + 3.92, y + 4.1, zc + s * 1.75 - 0.08, zc + s * 1.75 + 0.08);
+        glazing(K, x0, x1, [y + 5.1, zc], [y + 4.1, zc + s * 3.3]);
+        valance(K, x0, x1, zc + s * 3.3, y + 4.16, s);
+      }
+      K.ink(0x5a616c).slab(x0, x1, y + 5.06, y + 5.2, zc - 0.16, zc + 0.16);
+      for (const [x, s] of [
+        [x0, -1],
+        [x1, 1],
+      ])
+        K.ribs(cream, 0.24, RIB.z, 0.8).tri(
+          [x + s * 0.02, y + 4.0, zc + s * 3.3],
+          [x + s * 0.02, y + 4.0, zc - s * 3.3],
+          [x + s * 0.02, y + 5.1, zc]
+        );
+      yl = y + 3.8;
     } else {
       // one row of timber posts with brackets, a shallow roof
       for (let i = 0; i < n; i++) {
@@ -332,6 +364,32 @@
     K.at(K.frame((x0 + x1) / 2, 0, z1), () =>
       B.clock(K, 0, y + (o.up ?? 0.9) + h * 0.3, Math.min(0.85, (x1 - x0) * 0.16), 0.06)
     );
+  }
+  /* a gable of brick over the front at x, `w` half its width, on the eaves at y: stone along its edges, a round-headed
+     window in it (the British style's) */
+  function gabled(K, S, x, w, z1, y, h = w * 1.05) {
+    const R = S.rule;
+    roof(K, [x - w, x + w, -4, z1 + 0.05], y - 0.05, P.gable(h), R.roof.ink, {
+      gable: true,
+      ridge: 'z',
+      wall: R.wall,
+      ov: 0.06,
+      ovg: 0.06,
+    });
+    K.ink(R.trim);
+    for (const s of [-1, 1]) bar(K, [x + s * (w + 0.1), y - 0.1, z1 + 0.14], [x, y + h, z1 + 0.14], 0.16, 0.26);
+    K.at(K.frame(x, 0, z1 + 0.1), () =>
+      win(K, 0, y + h * 0.14, w * 0.36, h * 0.46, { arch: 'round', frame: R.trim, fw: 0.14, off: 0.03 })
+    );
+  }
+  /* a stack of brick with `n` clay pots in a row across the ridge */
+  function potted(K, S, x, z, y0, y1, n) {
+    const d = n * 0.26;
+    B.ink(K, S.rule.wall).slab(x - 0.4, x + 0.4, y0, y1, z - d, z + d, { skip: '-y' });
+    K.ink(S.rule.trim).slab(x - 0.5, x + 0.5, y1 - 0.3, y1, z - d - 0.1, z + d + 0.1);
+    K.ink(0xb5673f);
+    B.row(z - d, z + d, n, pz => K.cyl([x, y1, pz], [x, y1 + 0.65, pz], 0.16, 0.12, 6, true));
+    K.smoke(x, y1 + 0.7, z, 'hearth', 0.4);
   }
   /* a rail of balusters along x at z on y */
   const balusters = (K, x0, x1, z, y, col) => {
@@ -784,6 +842,47 @@
       K.ink(0x35505a).slab(x - 0.9, x + 0.9, 13, 15.4, -3.6, -2.1);
       K.at(K.frame(x, 0, -2.1), () => B.clock(K, 0, 14.2, 0.85));
     },
+    // brick striped with stone under slate: three gables over the doors, one at each end, a clock tower with a roof
+    // like a tent, a canopy of iron and glass the length of the platform, rows of pots
+    british(K, S, Y) {
+      const R = S.rule,
+        { C, L, R: Q, yc, yw } = body(K, S, Y, { cx: 9, wx: 15, D: 11, nc: 2, nw: 2, fwd: 0.8, doors: 3, attic: 0.9 });
+      for (const [x, z1, y, w] of [
+        [-5.8, C[3], yc, 2.6],
+        [0, C[3], yc, 2.6],
+        [5.8, C[3], yc, 2.6],
+        [L[0] + 3.4, 0, yw, 3.4],
+        [Q[1] - 3.4, 0, yw, 3.4],
+      ])
+        gabled(K, S, x, w, z1, y);
+      const t = [L[1] - 5.2, L[1] - 0.6, -6.6, -2];
+      const y1 = tower(K, S, t, yw, 16.5, { clock: 14.2, head: { kind: 'none' } });
+      B.turned(
+        K,
+        (t[0] + t[1]) / 2,
+        (t[2] + t[3]) / 2,
+        y1,
+        [
+          [3.7, 0],
+          [2.5, 1.5],
+          [0, 7],
+        ],
+        4,
+        R.roof.ink,
+        { facet: true }
+      );
+      K.ink(0xd8b23a, KIND.metal).cyl(
+        [(t[0] + t[1]) / 2, y1 + 6.9, -4.3],
+        [(t[0] + t[1]) / 2, y1 + 8.4, -4.3],
+        0.07,
+        0.01,
+        4,
+        false
+      );
+      glassCanopy(K, [L[0] + 0.6, Q[1] - 0.6, C[3], 4.6], 0, 3.75);
+      for (const x of [-20, 13, 20]) potted(K, S, x, -5.5, yw + 2.2, yw + 5, 4);
+      for (const x of [-2.9, 2.9]) potted(K, S, x, -7, yc + 2, yc + 5, 5);
+    },
   };
 
   /* ---------- people ---------- */
@@ -932,6 +1031,8 @@
     tiers,
     veranda,
     gate,
+    gabled,
+    potted,
     PITCH,
     isl,
     mid,

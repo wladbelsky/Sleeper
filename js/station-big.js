@@ -15,8 +15,26 @@
   const { RT, bar } = INFRA,
     B = BUILD,
     { walls, band, face, win, door, roof, P, tower } = B,
-    { lampAt, base, PE, PN, yard, canopy, well, body, clockGable, balusters, tiers, veranda, gate, mid, sideF, sideB } =
-      STATION,
+    {
+      lampAt,
+      base,
+      PE,
+      PN,
+      yard,
+      canopy,
+      well,
+      body,
+      clockGable,
+      balusters,
+      tiers,
+      veranda,
+      gate,
+      mid,
+      sideF,
+      sideB,
+      gabled,
+      potted,
+    } = STATION,
     WHITE = 0xf0eee4,
     IRON = 0x2f4f3f,
     GOLD = 0xd8b23a;
@@ -615,6 +633,55 @@
           });
         band(K, t, y1, 0.4, S.rule.trim, 0.8);
         face(K, t, 'f', () => B.clock(K, 0, y1 + 2.7, 1.75, 0.05, { gap: 0.04 }));
+      },
+    },
+    // a hotel's front of brick and stone: a row of gables along it, two turrets under pointed roofs, a tall clock
+    // tower with a corner turret on each side of its tent of slate, ranks of pots
+    british: {
+      d: { cx: 16, wx: 27, D: 15, nc: 4, nw: 3 },
+      feat(K, S, Y, o, k) {
+        const R = S.rule,
+          tent = (x, z, y, r, h) => {
+            B.turned(
+              K,
+              x,
+              z,
+              y,
+              [
+                [r * 1.5, 0],
+                [r * 1.05, h * 0.2],
+                [0, h],
+              ],
+              4,
+              R.roof.ink,
+              { facet: true }
+            );
+            K.ink(GOLD, KIND.metal).cyl([x, y + h - 0.1, z], [x, y + h + r * 0.6, z], 0.09, 0.01, 4, false);
+          };
+        for (const s of [-1, 0, 1]) gabled(K, S, s * o.C[1] * 0.62, s ? 3 : 4.2, o.C[3], o.yc);
+        for (const s of [-1, 1])
+          for (const u of [0.22, 0.78]) gabled(K, S, s * (o.C[1] + (o.R[1] - o.R[0]) * u), 3, 0, o.yw);
+        // the clock tower
+        const t = [o.R[0] + 1.2, o.R[0] + 7.6, -9, -2.6],
+          cx = (t[0] + t[1]) / 2,
+          cz = (t[2] + t[3]) / 2,
+          y1 = tower(K, S, t, o.yw, o.yw + 21 * k, { clock: o.yw + 17.6 * k, head: { kind: 'none' } });
+        for (const f of [0.35, 0.62]) band(K, t, o.yw + 21 * k * f, 0.4, R.trim, 0.12);
+        for (const x of [t[0], t[1]])
+          for (const z of [t[2], t[3]]) {
+            walls(K, [x - 0.7, x + 0.7, z - 0.7, z + 0.7], y1 - 3.4, y1 + 1.6, R.trim, '');
+            tent(x, z, y1 + 1.6, 0.75, 3.4);
+          }
+        tent(cx, cz, y1, 3.3, 11.5);
+        // turrets at the ends
+        for (const s of [-1, 1]) {
+          const x = s * (o.R[1] - 2.2);
+          walls(K, [x - 2, x + 2, -4, 0.3], 0, o.yw + 2.6, R.wall);
+          band(K, [x - 2, x + 2, -4, 0.3], o.yw + 2.3, 0.35, R.trim, 0.14);
+          tent(x, -1.85, o.yw + 2.6, 2, 6.4);
+        }
+        for (const x of [-34, -24, 24, 34]) potted(K, S, x, -7.5, o.yw + 2.4, o.yw + 5.8, 5);
+        for (const x of [-5, 5]) potted(K, S, x, -7.5, o.yc + 2.4, o.yc + 6, 6);
       },
     },
   };

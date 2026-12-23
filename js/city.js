@@ -47,6 +47,25 @@ const CITY = (() => {
     return h;
   };
   const HOUSES = { 'house-a': 3, 'house-b': 3, 'house-c': 2 };
+  /* where a style's towns are mixed otherwise than the recipe has it — homes: which houses in which layer (cottages in
+     the villages, terraces further in); lean: how much of a kind further in, as a share; plus: what else stands
+     there; sky, far: how much of the skyline, how many of the blocks far off are houses instead */
+  const BENT = {
+    british: {
+      homes: {
+        village: { 'house-a': 1, 'house-b': 1, 'house-c': 6 },
+        edge: { 'house-a': 2, 'house-b': 5, 'house-c': 1 },
+        suburb: { 'house-a': 7, 'house-b': 3 },
+      },
+      lean: { shop: 1.3, 'block-low': 2, 'block-mid': 0.6, 'block-high': 0.45, tower: 0.3, 'house-c': 0 },
+      plus: { inner: { 'house-a': 3 }, centre: { 'block-low': 4 } },
+      sky: 0.4,
+      far: 0.65,
+    },
+    // (tube houses in the suburbs; few towers where the towns are low)
+    tropical: { homes: { suburb: { 'house-a': 1, 'house-c': 5 } } },
+    turan: { lean: { tower: 0.3 }, sky: 0.45 },
+  };
   /* what grows in a style's towns and what its gardens are fenced with (js/flora.js): the tree of its streets,
      the trees of its gardens, the fence; blossom: its broad-leaved trees stand in bloom here and there */
   const GREEN = {
@@ -65,6 +84,7 @@ const CITY = (() => {
     tropical: { street: 'palm', garden: ['palm', 'bamboo', 'oak', 'shrub'], fence: 'hedge', own: true },
     // (`keep`: its streets are planted with it wherever the land has it at all)
     brazilian: { street: 'palm', garden: ['palm', 'oak', 'oak', 'shrub'], fence: 'wall', keep: true },
+    british: { street: 'oak', garden: ['oak', 'shrub', 'birch', 'oak'], fence: 'hedge' },
   };
   /* What a style's towns are over the recipes all of them share (`recipe`, `behind`, `far`); a village is as any other.
      By layer — `mix`: the weights of kinds in the rows from the second on, over the recipe's; `town`: those of a
@@ -94,8 +114,6 @@ const CITY = (() => {
       hills: 0.22,
     },
   };
-  /* the houses of a city's suburbs, where they are not those of its villages */
-  const HOMES = { tropical: { 'house-a': 1, 'house-c': 5 } };
   /* the grass under it all: the place's own (`o.turf`, js/clime.js) */
   const turf = o => o.turf ?? 0x7a8450;
   /* a town's trees: the style's, or what grows in such a land at all (`o.trees`: js/biome.js, `town`) */
@@ -132,21 +150,29 @@ const CITY = (() => {
     };
   }
   function common(r, layer, style) {
-    const row = (mix, fill) => ({ mix, fill }),
-      only = m => Object.fromEntries(Object.entries(m).filter(e => e[1] > 0));
+    const own = BENT[style] || {},
+      homes = own.homes?.[layer] || HOUSES,
+      { lean = {}, plus = {}, sky = 1 } = own,
+      row = (mix, fill) => ({ mix, fill }),
+      only = m => Object.fromEntries(Object.entries(m).filter(e => e[1] > 0)),
+      // (the style's own way with it)
+      bend = m => {
+        const o = {};
+        for (const k in only(m)) o[k] = m[k] * (lean[k] ?? 1);
+        return only({ ...plus[layer], ...only(o) });
+      };
     // (five streets of a village, four to six of a town's houses: built in full — a house is a few hundred triangles
     // and a row of them one draw; what stands behind them is `BACK`)
     if (layer === 'village')
-      return { lawn: true, ground: 0x7a8450, rows: [0.55, 0.5, 0.5, 0.45, 0.4, 0.3].map(f => row(HOUSES, f)) };
+      return { lawn: true, ground: 0x7a8450, rows: [0.55, 0.5, 0.5, 0.45, 0.4, 0.3].map(f => row(homes, f)) };
     if (layer === 'edge')
       return {
         lawn: true,
         ground: 0x7a8450,
-        rows: [0.45, 0.4, 0.35, 0.25].map(f => row(HOUSES, f)),
+        rows: [0.45, 0.4, 0.35, 0.25].map(f => row(homes, f)),
       };
     if (layer === 'suburb') {
-      const homes = HOMES[style] || HOUSES,
-        mid = only({ ...homes, 'block-low': r >= 2 ? 2 : 0 }),
+      const mid = only({ ...homes, 'block-low': r >= 2 ? 2 : 0 }),
         back = only({ ...homes, 'block-low': r >= 2 ? 4 : 0, 'block-mid': r >= 3 ? 2 : 0 });
       return {
         lawn: true,
@@ -155,8 +181,13 @@ const CITY = (() => {
       };
     }
     if (layer === 'inner') {
-      const front = only({ shop: 2, 'block-low': 4, 'house-c': r < 2 ? 3 : 0, 'block-mid': r >= 2 ? 3 : 0 }),
-        mid = only({ 'block-low': 3, 'block-mid': r >= 1 ? 3 : 0, 'block-high': r >= 3 ? 3 : r === 2 ? 1 : 0 });
+      const front = bend({
+          shop: 2,
+          'block-low': 4,
+          'house-c': r < 2 ? 3 : 0,
+          'block-mid': r >= 2 ? 3 : 0,
+        }),
+        mid = bend({ 'block-low': 3, 'block-mid': r >= 1 ? 3 : 0, 'block-high': r >= 3 ? 3 : r === 2 ? 1 : 0 });
       return {
         ground: 0x88867a,
         rows: [
@@ -166,11 +197,11 @@ const CITY = (() => {
           ...(r >= 2 ? [row(mid, 0.75)] : []),
           ...(r >= 3 ? [row(mid, 0.75), row(mid, 0.7)] : []),
         ],
-        sky: r >= 3 ? { n: r - 2, mix: { 'block-high': 3, tower: 1 } } : null,
+        sky: r >= 3 ? { n: (r - 2) * sky, mix: { 'block-high': 3, tower: 1 } } : null,
       };
     }
-    const front = only({ shop: 5, 'block-low': r < 2 ? 3 : 1, 'block-mid': r >= 1 ? 3 : 0 }),
-      mid = only({
+    const front = bend({ shop: 5, 'block-low': r < 2 ? 3 : 1, 'block-mid': r >= 1 ? 3 : 0 }),
+      mid = bend({
         'block-low': r < 2 ? 3 : 0,
         'block-mid': 3,
         'block-high': r >= 2 ? 3 : 0,
@@ -185,7 +216,7 @@ const CITY = (() => {
         ...(r >= 2 ? [row(mid, 0.85)] : []),
         ...(r >= 3 ? [row(mid, 0.85), row(mid, 0.8)] : []),
       ],
-      sky: r >= 2 ? { n: [0, 0, 0.6, 2, 4][r], mix: { tower: r >= 3 ? 3 : 1, 'block-high': 2 } } : null,
+      sky: r >= 2 ? { n: [0, 0, 0.6, 2, 4][r] * sky, mix: { tower: r >= 3 ? 3 : 1, 'block-high': 2 } } : null,
     };
   }
 
@@ -322,7 +353,7 @@ const CITY = (() => {
     if (!own) return null;
     const layer = layerOf(size, mid, jitter, o.half) || own,
       g = grid(o, r),
-      n = recipe(r, layer).rows.length,
+      n = recipe(r, layer, o.style).rows.length,
       need = needOf(o, i * SEG, (i + 1) * SEG),
       to = Math.min(n, Math.max(1, Math.ceil(n * (0.2 + 0.8 * fadeOf(o, size, mid))))),
       W = r && OWN[o.style],
@@ -345,17 +376,21 @@ const CITY = (() => {
         inner: { deep: 520, homes: r < 2 ? 22 : 6, blocks: r < 2 ? 8 : 18, tall: r >= 3 ? 4 : 0, trees: 22 },
         centre: { deep: 560, homes: r < 1 ? 14 : 0, blocks: 18, tall: r >= 2 ? 5 : 0, trees: 16 },
       }[layer],
-      rows = recipe(r, layer).rows.length,
+      rows = recipe(r, layer, at.style).rows.length,
       end = g.rows[rows] ? g.rows[rows].zs - ROAD : g.end,
       zs = g.end - 26 * Math.floor((g.end - end) / 26) + ROAD,
       z0 = zs - ROAD + 6,
-      n = Math.floor(B.deep / 26);
+      n = Math.floor(B.deep / 26),
+      far = BENT[at.style]?.far || 0;
     // (a hillside: its houses climb on behind the rows)
     if (W) {
       B.points = Math.round((W.points[layer] || 0) * (r > 1 ? 1 : 0.35));
       B.hills = at.climb ? 18 : 3;
       if (at.climb) B.homes = Math.round(B.homes * 0.4);
     }
+    B.homes += Math.round(B.blocks * far * 1.6);
+    B.blocks = Math.round(B.blocks * (1 - far));
+    B.tall = Math.round(B.tall * (1 - far));
     return { ...B, zs, z0, n, first: z0 - 7, last: z0 + (n - 1) * 26 - 7 };
   }
   /* a town does not end at a line (the user, 2026-12-22: "a very hard border"): over its last 300 m — or its last
@@ -656,7 +691,9 @@ const CITY = (() => {
     const carOf = (rr, moving) => {
       const fleet = ROADS.FLEET[o.style] || ROADS.FLEET.russian,
         mix = Object.fromEntries(
-          Object.entries(fleet).filter(e => moving || !['bus', 'truck', 'tractor', 'ambulance'].includes(e[0]))
+          Object.entries(fleet).filter(
+            e => moving || !['bus', 'decker', 'truck', 'tractor', 'ambulance'].includes(e[0])
+          )
         ),
         kind = pick(mix, rr()),
         lv = Object.keys(INFRA.DEFS['car-' + kind].liveries);

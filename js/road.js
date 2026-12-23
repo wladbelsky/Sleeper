@@ -126,6 +126,47 @@ const ROADS = (() => {
     },
     900
   );
+  /* a bus of two decks: a band between two rows of windows, a rounded roof; its door on the left, behind the front
+     axle's overhang (it runs where one keeps left) */
+  vehicle(
+    'decker',
+    'Double-decker bus',
+    10.9,
+    { red: 0xb8261e, crimson: 0x8f1f22, green: 0x2f6648 },
+    K => {
+      const [a, b, hw] = [-5.35, 5.35, 1.25],
+        PANE = 0x0c1418;
+      K.ink('body').slab(a, b, 0.36, 1.2, -hw, hw, { t: [0.02, 0.01] });
+      // each deck: glass, its pillars, the panels over it
+      for (const [y0, y1, y2, front] of [
+        [1.2, 2.15, 2.72, 0.02],
+        [2.72, 3.6, 3.98, 0.12],
+      ]) {
+        K.glass(GLASS.room, y0, PANE).slab(a + 0.08, b - 0.05, y0, y1, -hw + 0.06, hw - 0.06, {
+          t: [front, 0.02],
+          skip: '-y+y',
+        });
+        K.ink('body');
+        for (const x of [-5.2, -3.7, -2.25, -0.8, 0.65, 2.1, 3.55, 4.95])
+          for (const z of [-1, 1])
+            K.slab(x - 0.07, x + 0.07, y0 - 0.02, y1 + 0.02, z * (hw - 0.05) - 0.04, z * (hw - 0.05) + 0.04, {
+              skip: '-y+y',
+            });
+        K.slab(a + 0.02, b - 0.02, y1, y2, -hw + 0.02, hw - 0.02, { t: y2 > 3 ? [0.22, 0.2] : [0, 0] });
+      }
+      K.ink(0xe9e2cc);
+      for (const z of [-1, 1]) K.slab(a + 0.05, b - 0.05, 2.18, 2.26, z * hw - 0.02, z * hw + 0.005);
+      K.ink(0xdedfda).slab(a + 0.5, b - 0.5, 3.98, 4.06, -0.85, 0.85, { skip: '-y' });
+      // the board over the windscreen
+      K.ink(0x14181b).slab(b - 0.03, b + 0.02, 2.24, 2.64, -0.8, 0.8, { skip: '-x' });
+      K.lampInk(0xffb648, LAMP.night, 1.2).slab(b + 0.02, b + 0.03, 2.32, 2.54, -0.6, 0.6, { skip: '-x' });
+      K.glass(GLASS.room, 0.5, PANE).slab(3.75, 4.75, 0.46, 1.2, -hw - 0.012, -hw + 0.02);
+      K.ink(DARK).slab(a - 0.05, b + 0.05, 0.36, 0.56, -1.18, 1.18);
+      wheels(K, [2.75, -2.9], 1.26, 0.48, 0.3);
+      lamps(K, a, b, 0.84, 1.1, 0.18);
+    },
+    900
+  );
   // a lorry: a cab and a box body on a frame
   vehicle('truck', 'Lorry', 8.4, { white: 0xe9e9e4, blue: 0x2f5a94, red: 0xa82a24, green: 0x3f6e52 }, K => {
     K.ink(DARK).slab(-4.1, 4.0, 0.55, 0.9, -0.5, 0.5);
@@ -410,10 +451,14 @@ const ROADS = (() => {
         ambulance: 0.1,
       },
       brazilian: { ...COMMON, hatch: 7, pickup: 2, minibus: 0.6, bus: 1.6, truck: 1 },
+      british: { ...COMMON, hatch: 6, sedan: 2.5, wagon: 1.5, van: 2, bus: 0.2, decker: 1 },
     },
-    LEFT = { japanese: true, indian: true },
+    LEFT = { japanese: true, indian: true, british: true },
     // … and countries that do, of styles that do not
-    LEFT_IN = 'TH MY SG ID BN TL'.split(' '),
-    left = (style, iso) => !!LEFT[style] || LEFT_IN.includes(iso);
+    LEFT_IN =
+      'TH MY SG ID BN TL AU NZ PG FJ KE TZ UG ZM ZW MW MZ BW NA ZA LS SZ MU CY MT HK MO JM TT BB BS GY SR'.split(' '),
+    // (Korea keeps right in towns that look like Japan's; Burma though it once was of the Raj)
+    RIGHT_IN = 'KR KP MM'.split(' '),
+    left = (style, iso) => !RIGHT_IN.includes(iso) && (!!LEFT[style] || LEFT_IN.includes(iso));
   return { KINDS, FLEET, LEFT, left, PAINTS, BEND };
 })();

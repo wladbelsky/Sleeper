@@ -136,7 +136,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=100`.
+  (WE's CEF caches aggressively). Current: `v=101`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -839,7 +839,9 @@ what was done, and what comes next — and wait for their word before the next s
        nine: `MORE` in js/town.js — `hill`, a quarter that climbs a slope, `point`, a tower of flats —; `BUILD.azulejo`, `shells`)
        **Brazil and the coast of Latin America**: white towers, quarters climbing the slopes, coloured houses. With it
        ✅ (`DRESS.plant`) **plantations**: tea, palms, sugar cane, vineyards, olives — each where it grows, all over the world.
-    6. **Britain and Ireland**: brick terraces with their chimneys. With them ✅ (`BIOME.regional`, rows `fjord`, `moor`; `steep`: walls close behind the line) **fjords and moors** (Norway, Scotland,
+    6. ✅ (style `british`: GB IE; `BENT` in js/city.js: which kinds a style's towns have more or less of; `car-decker`; the great train
+       shed, `STATION.gabled`, `potted`, `glassCanopy`; brick in fine courses, 0.15 / 0.16: at the kit's pitch it looks like logs)
+       **Britain and Ireland**: brick terraces with their chimneys. With them ✅ (`BIOME.regional`, rows `fjord`, `moor`; `steep`: walls close behind the line) **fjords and moors** (Norway, Scotland,
        Iceland).
     7. ✅ (style `turan`: KZ UZ TM KG TJ; js/build.js `TILE`, `frieze`, `horns`, `ribbed`, `portal`; `CROWN` in js/town.js; the aryk in
        `town-street`; `field:cotton`, `town-fence:clay`; a `FARM` row's `south`: its crops below 43° N) **Central Asia**: courtyards, water channels, domes among the slab blocks. With it ✅ (`redland`, `marsh`: the stretch `mere`) the **red desert** (Australia,

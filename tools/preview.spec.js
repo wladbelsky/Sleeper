@@ -447,6 +447,26 @@ const SHOTS = [
   { name: 'front-japan', query: 'hour=10&ts=1&from=Osaka,JP', run: 8 },
   { name: 'front-village', query: 'hour=15&ts=1&from=Krasnodar,RU', to: ['Tbilisi', 'GE'], run: 30 },
   { name: 'west-cruise', query: 'hemi=W&hour=10&ts=60', to: ['Los Angeles', 'US'], run: 60 },
+  { name: 'british-stand', query: 'hour=11&from=Birmingham,GB&train=european:fast:6', run: 3 },
+  {
+    name: 'british-cruise',
+    query: 'hour=11&ts=1&from=Birmingham,GB&train=european:fast:6',
+    to: ['Manchester', 'GB'],
+    run: 60,
+  },
+  {
+    name: 'british-edge',
+    query: 'hour=15&ts=1&from=Birmingham,GB&train=european:fast:6',
+    to: ['Manchester', 'GB'],
+    run: 130,
+  },
+  {
+    name: 'british-farm',
+    query: 'hour=14&ts=1&from=Birmingham,GB&train=european:fast:6',
+    to: ['Manchester', 'GB'],
+    run: 1,
+    country: 'farm',
+  },
 ];
 for (const s of SHOTS)
   test(s.name, async ({ wp }) => {
@@ -1892,6 +1912,64 @@ const MODELS = [
     name: 'eur-liveries',
     q: 'm=eur-electric@red,eur-coach@white,eur-coach@blue,eur-coach@red,eur-coach@green,eur-coach@two&az=76&el=9&d=230&look=0,3,2&hour=13',
   },
+  // the British style (stage 11): -g british
+  ...[
+    [
+      'town-british-low',
+      'town-british:house-a@a,town-british:house-a@b,town-british:house-b@a,town-british:house-b@c,town-british:house-c@a,town-british:house-c@c,town-british:shop@a,town-british:landmark@a&az=78&el=12&d=330&look=0,5,-16&hour=11&gap=3',
+    ],
+    [
+      'town-british-low-night',
+      'town-british:house-a@a,town-british:house-b@c,town-british:house-c@a,town-british:shop@a&az=78&el=10&d=150&look=0,5,-16&hour=22.3&gap=3',
+    ],
+    [
+      'town-british-high',
+      'town-british:block-low@a,town-british:block-mid@a,town-british:block-high@b,town-british:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+    ],
+    [
+      'town-british-blocks',
+      'town-british:block-low@b,town-british:block-mid@a,town-british:block-high@c&az=74&el=10&d=210&look=0,14,-16&hour=11&gap=8',
+    ],
+    [
+      'town-british-terrace',
+      'town-british:house-a@a,town-british:house-a@b&az=74&el=9&d=62&look=0,4,-16&hour=11&gap=4',
+    ],
+    [
+      'town-british-homes',
+      'town-british:house-b@a,town-british:house-c@a,town-british:house-b@c&az=74&el=9&d=72&look=0,4,-16&hour=11&gap=6',
+    ],
+    ['town-british-street', 'town-british:shop@a,town-british:block-low@a&az=76&el=8&d=62&look=0,5,-16&hour=11'],
+    ['town-british-church', 'town-british:landmark@a&az=70&el=9&d=90&look=0,8,-22&hour=15'],
+    ['car-decker', 'car-decker@red,car-bus@red,car-decker@green~,car-hatch&az=62&el=9&d=40&look=0,2,-12&hour=14&gap=2'],
+    [
+      'station-small-british',
+      'station-platform:british,station-small:british,station-platform:british&az=74&el=11&d=120&look=0,4,-6&hour=11',
+    ],
+    ['station-small-british-close', 'station-small:british&az=66&el=9&d=62&look=0,4,-8&hour=15'],
+    [
+      'station-city-british',
+      'station-cross:british,station-city:british,.station-people:british,station-wide:british,.station-people:british&az=72&el=13&d=190&look=10,5,-14&hour=11&canopy=0',
+    ],
+    [
+      'station-city-british-canopy',
+      'station-cross:british,station-city:british,.station-people:british,station-wide:british&az=72&el=11&d=110&look=0,5,-12&hour=15',
+    ],
+    [
+      'station-big-british',
+      'station-big-hall:british,station-big:british,station-big-hall:british&az=64&el=16&d=330&look=0,8,-30&hour=11',
+    ],
+    [
+      'station-hub-british',
+      'station-hub-hall:british,station-hub:british,station-hub-hall:british&az=70&el=26&d=420&look=0,8,-60&hour=11',
+    ],
+  ].map(([name, q]) => ({ name, q: 'm=none&i=' + q })),
+  { name: 'city-british-village', q: 'm=none&city=british:village&s=-300,300&az=70&el=14&d=420&look=0,4,-50&hour=14' },
+  { name: 'city-british-town', q: 'm=none&city=british:town&s=-300,300&az=70&el=16&d=520&look=0,6,-70&hour=14' },
+  { name: 'city-british-city', q: 'm=none&city=british:city&s=-400,400&az=66&el=20&d=760&look=0,6,-120&hour=14' },
+  { name: 'city-british-suburb', q: 'm=none&city=british:city&s=1200,1800&az=72&el=14&d=360&look=1500,5,-60&hour=11' },
+  { name: 'city-british-big', q: 'm=none&city=british:big&s=-500,500&az=64&el=22&d=1100&look=0,10,-200&hour=14' },
+  { name: 'city-british-street', q: 'm=none&city=british:big&s=-900,-500&az=72&el=9&d=200&look=-700,8,-40&hour=11' },
+  { name: 'city-british-night', q: 'm=none&city=british:big&s=-400,400&az=68&el=14&d=700&look=0,10,-120&hour=22.5' },
 ];
 for (const s of MODELS)
   test(s.name, async ({ wp }) => {

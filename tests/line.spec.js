@@ -69,9 +69,12 @@ test('a town round the station the train starts at; it runs to the next, brakes 
       LINE.styleOf('VN', 'Asia'),
       LINE.styleOf('BR', 'South America'),
       LINE.styleOf('MX', 'North America'),
+      LINE.styleOf('IE', 'Europe'),
     ];
     // (which side a road keeps to is the country's, where a style is of both)
-    out.left = ['VN', 'TH', 'PH', 'SG', 'JP', 'CN'].filter(c => ROADS.left(LINE.styleOf(c, 'Asia'), c));
+    out.left = ['VN', 'TH', 'PH', 'SG', 'JP', 'KR', 'CN', 'GB', 'AU', 'US', 'KE', 'DE'].filter(c =>
+      ROADS.left(LINE.styleOf(c, 'Asia'), c)
+    );
     out.sizes = [2e5, 5e5, 2e6, 9e6].map(LINE.sizeOf);
     return out;
   });
@@ -117,8 +120,9 @@ test('a town round the station the train starts at; it runs to the next, brakes 
     'tropical',
     'brazilian',
     'latin',
+    'british',
   ]);
-  expect(r.left).toEqual(['TH', 'SG', 'JP']);
+  expect(r.left).toEqual(['TH', 'SG', 'JP', 'GB', 'AU', 'KE']);
   expect(r.sizes).toEqual(['town', 'city', 'big', 'metropolis']);
 });
 

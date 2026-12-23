@@ -664,7 +664,7 @@ test('the land kit: a turbine turns, a pumpjack nods, a crane slews; vehicles, b
   for (let k = 0; k < 4; k++) expect(Math.abs(r.b[k] - r.a[k])).toBeGreaterThan(0.01);
   expect(Math.abs(r.b[1])).toBeLessThan(0.3);
   expect(r.groups.flora).toBeGreaterThanOrEqual(12);
-  expect(r.groups.road).toBe(17);
+  expect(r.groups.road).toBe(18);
   expect(r.groups.works).toBe(7);
   expect(r.groups.fauna).toBe(11);
   expect(r.groups.sky).toBe(3);

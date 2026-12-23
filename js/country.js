@@ -64,6 +64,11 @@ const COUNTRY = (() => {
       herd: ['cow', 'cow', 'horse'],
       cross: 'cross-open:cross',
     },
+    british: {
+      crops: 'green green green wheat rape hay',
+      herd: ['sheep', 'sheep', 'cow', 'horse'],
+      cross: 'cross-manned:gates',
+    },
   };
   const hash = (a, b) => {
     let h = (Math.imul(a ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(b + 0x7f4a, 0x85ebca6b)) >>> 0;
@@ -618,7 +623,11 @@ const COUNTRY = (() => {
 
     /* ----- the road over the line ----- */
     if (cross) {
-      const [name, variant] = F.cross.split(':'),
+      // (half barriers stand on the side one keeps to: the yellow ones are the left hand's)
+      const by = F.cross.startsWith('cross-half') ? s.left : null,
+        [name, variant] = (by === null ? F.cross : by ? 'cross-half:yellow' : F.cross.replace('yellow', 'red')).split(
+          ':'
+        ),
         kind = name === 'cross-open' ? 'earth' : 'asphalt',
         // (to the village's street; past the first fields; on the camera's side out of the frame)
         end = s.kind === 'village' && fr.every(Boolean) ? CITY.FIRST - CITY.ROAD + 2.4 : NEAR + 335;
@@ -657,7 +666,7 @@ const COUNTRY = (() => {
     for (let n = 0; n < 4; n++) {
       // (few makes a stretch: each is a draw of its own)
       const mix = Object.keys(ROADS.FLEET[s.style] || ROADS.FLEET.russian).filter(
-          c => !['bus', 'truck', 'tractor', 'rickshaw', 'police', 'police-us', 'ambulance'].includes(c)
+          c => !['bus', 'decker', 'truck', 'tractor', 'rickshaw', 'police', 'police-us', 'ambulance'].includes(c)
         ),
         c = 'car-' + any(mix);
       fleet.push([c, any(liveries(c))]);
