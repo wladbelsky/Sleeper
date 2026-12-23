@@ -135,7 +135,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=97`.
+  (WE's CEF caches aggressively). Current: `v=98`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -829,7 +829,9 @@ what was done, and what comes next — and wait for their word before the next s
        met on the line and at stations, js/traffic.js) **The Soviet electric multiple unit after the ER2**: a set that drives itself (as `asia-commuter`), for the 1520
        lands' suburban lines; a row in `TRACTION.LOCO`, a preset, the commuter trains one meets.
     3. ✅ (js/stock-european-hs.js: `eur-hs-end`, `-car`, `-panto`, `-bistro`; the push-pull is the theme's `local`) **A European high-speed set**: the European theme's fast train; the push-pull stays as a train one meets.
-    4. **South-East Asia**: a town style of its own (Vietnam, Thailand, Indonesia, the Philippines and their
+    4. ✅ (style `tropical`: VN LA KH TH MM MY SG ID PH BN TL; `BUILD.tier`, a roof with upturned corners; `HOMES`, `GREEN.own` in
+       js/city.js; the side of the road by country: `ROADS.left(style, iso)`; a water buffalo; a herd is the style's `FARM.herd`)
+       **South-East Asia**: a town style of its own (Vietnam, Thailand, Indonesia, the Philippines and their
        neighbours, ~480 cities now `chinese`): tube houses, shops under awnings, pagoda roofs. With it ✅ **rice**: paddies and
        terraces, and the **karst hills** of southern China and northern Vietnam.
     5. **Brazil and the coast of Latin America**: white towers, quarters climbing the slopes, coloured houses. With it

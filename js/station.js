@@ -645,6 +645,86 @@ const STATION = (() => {
       B.fence(K, 11.8, 24.8, -0.2, -Y, Y + 1.2, 0xe6e0d0, 0.3);
       return [-11.7, 11.5];
     },
+    // open to the air: a hall of white columns between two rooms with shutters, a wide roof of tiles in two tiers
+    // with upturned corners, louvres between them; plants in pots
+    tropical(K, S, Y) {
+      const all = [-12, 12, -9, 0],
+        T = S.trim,
+        G = 0x4f8378,
+        W = 0xf6f2e6,
+        xs = [-11.6, -7.9, -4.2, -1.45, 1.45, 4.2, 7.9, 11.6];
+      base(K, all, Y, 0x9a9488);
+      for (const [xa, xb] of [
+        [-11.4, -4.2],
+        [4.2, 11.4],
+      ]) {
+        const b = [xa, xb, -8.6, -2.5];
+        walls(K, b, 0, 3.7, S.wall);
+        band(K, b, 0, 0.95, T, 0.03);
+        face(K, b, 'f', wd =>
+          row(-wd / 2 + 0.3, wd / 2 - 0.3, 3, (x, i) =>
+            i === 1
+              ? door(K, x, 0, 1.3, 2.6, { col: G, frame: W })
+              : win(K, x, 1.1, 1.0, 1.6, { frame: W, shutters: G, bars: [2, 2] })
+          )
+        );
+        for (const sd of 'lr')
+          face(K, b, sd, () => {
+            for (const x of [-1.6, 1.6]) win(K, x, 1.1, 1.0, 1.6, { frame: W, shutters: G, bars: [2, 2] });
+          });
+      }
+      // the hall between them: the ticket window in its back wall, benches, lamps under the beams
+      walls(K, [-4.2, 4.2, -8.6, -8.3], 0, 3.7, S.wall);
+      K.at(K.frame(0, 0, -8.3), () => {
+        win(K, 0, 1.0, 3.2, 1.3, { frame: T, fw: 0.12, bars: [4, 1], barCol: W });
+        B.board(K, 0, 2.85, 3.6, 0.5, S.sign[1], S.sign[0]);
+      });
+      for (const s of [-1, 1]) B.bench(K, s * 2.2, -5.2, 0, 0x6a4630);
+      K.lampInk(0xffe9c0, LAMP.night, 1.5);
+      for (const x of [-9.75, 0, 9.75]) K.slab(x - 0.35, x + 0.35, 3.5, 3.58, -1.5, -1.3);
+      for (const x of xs) {
+        K.ink(W).slab(x - 0.17, x + 0.17, 0, 3.7, -0.57, -0.23, { skip: '-y+y' });
+        K.ink(T).slab(x - 0.23, x + 0.23, 0, 0.8, -0.63, -0.17, { skip: '-y' });
+        for (const s of [-1, 1])
+          bar(K, [x + s * 0.12, 3.0, -0.4], [x + s * 0.62, 3.66, -0.4], 0.09, 0.09, { skip: '-x+x' });
+      }
+      K.ink(W).slab(-12, 12, 3.66, 3.95, -0.62, -0.18);
+      const tile = S.rule.roof.ink,
+        lo = B.tier(K, all, 3.95, 3.1, tile, { ov: 1.1, up: 0.5, k: 0.56, edge: T });
+      walls(K, lo.b, lo.y - 0.4, lo.y + 0.75, S.wall);
+      face(K, lo.b, 'f', wd =>
+        row(-wd / 2 + 0.3, wd / 2 - 0.3, 9, x => win(K, x, lo.y + 0.1, 1.35, 0.42, { frame: T, fw: 0.06 }))
+      );
+      const hi = B.tier(K, lo.b, lo.y + 0.72, 2.0, tile, { ov: 0.95, up: 0.45, edge: T }),
+        zr = (hi.b[2] + hi.b[3]) / 2;
+      K.ink(KIT.shade(S.roof, 0.7)).slab(hi.b[0], hi.b[1], hi.y - 0.08, hi.y + 0.18, zr - 0.12, zr + 0.12);
+      for (const s of [-1, 1]) {
+        const x = s > 0 ? hi.b[1] : hi.b[0];
+        bar(K, [x - s * 0.1, hi.y + 0.05, zr], [x + s * 0.5, hi.y + 0.95, zr], 0.12, 0.2);
+      }
+      // the clock and the name in a gable over the way in
+      roof(K, [-2.7, 2.7, -4, 0.5], 4.3, P.bell(2.3, 0.4), tile, {
+        gable: true,
+        ridge: 'z',
+        wall: S.wall,
+        ov: 0.5,
+        ovg: 0.25,
+      });
+      K.at(K.frame(0, 0, 0.75), () => {
+        B.clock(K, 0, 5.3, 0.46, 0.04);
+        K.ink(T);
+        for (const s of [-1, 1]) {
+          bar(K, [s * 3.24, 4.26, 0.04], [s * 1.9, 4.72, 0.04], 0.1, 0.18);
+          bar(K, [s * 1.9, 4.72, 0.04], [-s * 0.14, 6.85, 0.04], 0.1, 0.18);
+        }
+      });
+      K.at(K.frame(0, 0, -0.16), () => B.board(K, 0, 3.8, 4.6, 0.52, S.sign[0], S.sign[1], 0.02));
+      for (const x of [-9.75, -5.9, 5.9, 9.75]) {
+        K.ink(0x9a4f34).cyl([x, 0, 0.35], [x, 0.45, 0.35], 0.2, 0.28, 7, false);
+        K.ink(0x4a8a3c).slab(x - 0.42, x + 0.42, 0.42, 1.15, -0.02, 0.72, { t: [-0.1, -0.1], skip: '-y' });
+      }
+      return [-12.6, 12.6];
+    },
   };
 
   /* what stands on the platforms of a station's 50 m: lamps, the name, benches — clear of the building, whose ends

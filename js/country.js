@@ -57,6 +57,7 @@ const COUNTRY = (() => {
       herd: ['sheep', 'horse', 'sheep', 'camel'],
       cross: 'cross-manned:plates',
     },
+    tropical: { crops: 'paddy paddy paddy green maize', herd: ['buffalo', 'cow'], cross: 'cross-manned:gates' },
   };
   const hash = (a, b) => {
     let h = (Math.imul(a ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(b + 0x7f4a, 0x85ebca6b)) >>> 0;
@@ -68,6 +69,11 @@ const COUNTRY = (() => {
   function style(x) {
     const c = WORLD.countries[BORDER.countryAt(x)];
     return c ? LINE.styleOf(c.iso, c.cont) : 'northern';
+  }
+  /* … and which side its roads keep to */
+  function keepsLeft(x) {
+    const c = WORLD.countries[BORDER.countryAt(x)];
+    return ROADS.left(style(x), c && c.iso);
   }
 
   /* ---------- laid: what a stretch is ---------- */
@@ -116,6 +122,7 @@ const COUNTRY = (() => {
       x0: k * LEN,
       kind,
       style: own,
+      left: keepsLeft((k + 0.5) * LEN),
       P,
       seed: hash(k, salt + 2),
       // (the road beside the line comes and goes by the kilometre)
@@ -1011,6 +1018,7 @@ const COUNTRY = (() => {
           shut: null,
           held: false,
           style: s.style,
+          left: s.left,
           village: s.kind === 'village' && fr.every(Boolean) ? CITY.FIRST : 0,
           end: NEAR + 330,
           road: roadAt(s.k),
@@ -1024,6 +1032,7 @@ const COUNTRY = (() => {
       const c = CITY.make(
         {
           style: s.style,
+          left: s.left,
           size: 'village',
           seed: s.seed % 100000,
           back: s.back,
@@ -1129,7 +1138,7 @@ const COUNTRY = (() => {
   }
   const V = { 1: 21, '-1': 18 }; // m/s with the train and against it: a lane runs at one speed
   function drive(dt, cx, vx, half) {
-    const left = ROADS.LEFT[style()] ? -1 : 1,
+    const left = keepsLeft() ? -1 : 1,
       edge = half + 40;
     for (const c of cars) {
       if (!c.on) {

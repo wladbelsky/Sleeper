@@ -325,6 +325,33 @@ const FAUNA = (() => {
     }
   );
 
+  animal(
+    'buffalo',
+    'Water buffalo',
+    2.8,
+    { slate: 0x5a5652, dark: 0x45403d, rust: 0x6b564a },
+    {
+      L: 2.3,
+      H: 1.42,
+      W: 0.86,
+      deep: 0.86,
+      leg: 0.18,
+      neck: [0.55, 0.05],
+      head: [0.6, 0.32, 0.3],
+      tail: 0.8,
+      extra: (K, hl, hh, hw) => {
+        // (its horns: out and back in a wide crescent)
+        K.ink(0x6a645c);
+        for (const s of [-1, 1]) {
+          const at = [-0.1, hh / 2 - 0.02, s * (hw * 0.45 + 0.36)];
+          bar(K, [0, hh / 2, s * hw * 0.45], at, 0.1, 0.09);
+          bar(K, at, [-0.62, hh / 2 + 0.02, s * (hw * 0.45 + 0.44)], 0.07, 0.06);
+        }
+        ears(K, hl, hh, hw, 0.02);
+      },
+      pace: 4,
+    }
+  );
   /* a kangaroo: upright on its hind legs and its tail (no bones: it stands, or sits up) */
   INFRA.def('animal-kangaroo', {
     group: 'fauna',

@@ -396,7 +396,23 @@ const ROADS = (() => {
         police: 0.15,
         ambulance: 0.12,
       },
+      tropical: {
+        hatch: 3,
+        sedan: 2,
+        suv: 1.5,
+        pickup: 3,
+        minibus: 1.5,
+        van: 1,
+        rickshaw: 1.5,
+        bus: 0.8,
+        truck: 1,
+        police: 0.12,
+        ambulance: 0.1,
+      },
     },
-    LEFT = { japanese: true, indian: true };
-  return { KINDS, FLEET, LEFT, PAINTS, BEND };
+    LEFT = { japanese: true, indian: true },
+    // … and countries that do, of styles that do not
+    LEFT_IN = 'TH MY SG ID BN TL'.split(' '),
+    left = (style, iso) => !!LEFT[style] || LEFT_IN.includes(iso);
+  return { KINDS, FLEET, LEFT, left, PAINTS, BEND };
 })();

@@ -664,7 +664,7 @@ test('the land kit: a turbine turns, a pumpjack nods, a crane slews; vehicles, b
   expect(r.groups.flora).toBeGreaterThanOrEqual(12);
   expect(r.groups.road).toBe(17);
   expect(r.groups.works).toBe(7);
-  expect(r.groups.fauna).toBe(10);
+  expect(r.groups.fauna).toBe(11);
   expect(r.groups.sky).toBe(3);
   expect(r.groups.water).toBe(5);
   expect(r.groups.port).toBe(10);

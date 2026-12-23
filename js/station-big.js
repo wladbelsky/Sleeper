@@ -15,7 +15,8 @@
   const { RT, bar } = INFRA,
     B = BUILD,
     { walls, band, face, win, door, roof, P, tower } = B,
-    { lampAt, base, PE, PN, yard, canopy, well, body, clockGable, balusters, mid, sideF, sideB } = STATION,
+    { lampAt, base, PE, PN, yard, canopy, well, body, clockGable, balusters, tiers, veranda, gate, mid, sideF, sideB } =
+      STATION,
     WHITE = 0xf0eee4,
     IRON = 0x2f4f3f,
     GOLD = 0xd8b23a;
@@ -540,6 +541,39 @@
         base(K, b, Y, 0xa89a80);
         tower(K, S, b, 0, 25 * k, { clock: 19.5 * k, arch: 'pointed', belfry: 2.8, head: { kind: 'none' } });
         B.ribbed(K, o.L[0] - 3.25, -4.75, 25 * k + 0.1, 2.4, 1.1, S.roof, { wall: R.trim, n: 12 });
+      },
+    },
+    // an arcade the length of the front, great tiers of upturned roofs over the middle, a pavilion of two tiers at
+    // each end, a clock tower under a tiered roof
+    tropical: {
+      d: { cx: 16, wx: 26, D: 16, nc: 3, nw: 2, fwd: 0, croof: false },
+      feat(K, S, Y, o, k) {
+        const R = S.rule;
+        veranda(K, S, o.L[0], -6.4, 3.6);
+        veranda(K, S, 6.4, o.R[1], 3.6);
+        gate(K, S, 6, 4.6, o.yc - 4.4);
+        tiers(K, S, [o.C[0], o.C[1], -16, 0], o.yc, [2.8, 2.6 * k, 2.4 * k, 3.0], 1.9);
+        for (const s of [-1, 1]) {
+          const x = s * (o.R[1] - 6),
+            b = [x - 4.6, x + 4.6, -11, -1.6];
+          walls(K, b, o.yw + 0.4, o.yw + 4.2, R.wall);
+          face(K, b, 'f', () =>
+            B.row(-4, 4, 3, px => win(K, px, o.yw + 2.0, 1.2, 1.5, { frame: S.trim, fw: 0.09, shutters: 0x4f8378 }))
+          );
+          tiers(K, S, b, o.yw + 4.2, [1.9, 2.4], 1.3);
+        }
+        const t = [o.C[1] + 3, o.C[1] + 8, -7.5, -2.5],
+          yt = o.yw + 13 * k;
+        tower(K, S, t, o.yw, yt, { clock: yt - 3.6, belfry: 2.0, head: { kind: 'none' } });
+        const top = tiers(K, S, t, yt, [1.3, 3.2], 1.1);
+        K.ink(GOLD, KIND.metal).cyl(
+          [(t[0] + t[1]) / 2, top, -5],
+          [(t[0] + t[1]) / 2, top + 2.2, -5],
+          0.12,
+          0.01,
+          5,
+          false
+        );
       },
     },
   };

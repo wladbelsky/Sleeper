@@ -396,6 +396,21 @@ const SHOTS = [
   },
   { name: 'country-meadow', query: 'hour=11&ts=1&from=Lyon,FR', to: ['Paris', 'FR'], run: 1, country: 'meadow' },
   { name: 'country-wind', query: 'hour=17&ts=1&from=Hamburg,DE', to: ['Berlin', 'DE'], run: 1, country: 'wind' },
+  { name: 'country-tropical-farm', query: 'hour=10&ts=1&from=Vinh,VN', to: ['Hanoi', 'VN'], run: 1, country: 'farm' },
+  {
+    name: 'country-tropical-village',
+    query: 'hour=15&ts=1&from=Lampang,TH',
+    to: ['Bangkok', 'TH'],
+    run: 1,
+    country: 'village',
+  },
+  {
+    name: 'country-tropical-meadow',
+    query: 'hour=16&ts=1&from=Lampang,TH',
+    to: ['Bangkok', 'TH'],
+    run: 1,
+    country: 'meadow',
+  },
   { name: 'country-wild', query: 'hour=10&ts=1&from=Tver,RU', to: ['Saint Petersburg', 'RU'], run: 1, country: 'wild' },
   { name: 'country-asia', query: 'hour=13&ts=1&from=Wuhan,CN', to: ['Beijing', 'CN'], run: 1, country: 'farm' },
   {
@@ -1415,6 +1430,65 @@ const MODELS = [
     name: 'field-cotton',
     q: 'm=none&i=field:cotton,field:wheat,field:cotton&az=84&el=9&d=130&look=0,3,-20&hour=15&gap=4',
   },
+  // South-East Asia's style: -g tropical
+  {
+    name: 'town-tropical-low',
+    q: 'm=none&i=town-tropical:house-a@a,town-tropical:house-a@b,town-tropical:house-b@c,town-tropical:house-b@d,town-tropical:house-c@a,town-tropical:house-c@b,town-tropical:shop@c,town-tropical:landmark@a&az=70&el=12&d=170&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-tropical-high',
+    q: 'm=none&i=town-tropical:block-low@a,town-tropical:block-mid@b,town-tropical:block-high@c,town-tropical:tower@d&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-tropical-huts',
+    q: 'm=none&i=town-tropical:house-a@b,town-tropical:house-b@c&az=62&el=11&d=62&look=0,3,-12&hour=10&gap=3',
+  },
+  {
+    name: 'town-tropical-tubes',
+    q: 'm=none&i=town-tropical:house-c@b,town-tropical:shop@a&az=66&el=10&d=88&look=0,7,-14&hour=10&gap=3',
+  },
+  { name: 'town-tropical-temple', q: 'm=none&i=town-tropical:landmark@a&az=64&el=10&d=92&look=0,11,-16&hour=10' },
+  {
+    name: 'town-tropical-flats',
+    q: 'm=none&i=town-tropical:block-low@c,town-tropical:block-mid@a&az=68&el=8&d=150&look=0,12,-16&hour=10&gap=4',
+  },
+  {
+    name: 'town-tropical-night',
+    q: 'm=none&i=town-tropical:house-a@a,town-tropical:house-c@a,town-tropical:shop@c,town-tropical:landmark@a,town-tropical:block-low@b&az=70&el=10&d=190&look=0,8,-16&hour=22.6&gap=3',
+  },
+  { name: 'station-small-tropical', q: 'm=none&i=station-small:tropical&az=74&el=10&d=100&look=0,4,-6&hour=11' },
+  {
+    name: 'station-city-tropical',
+    q: 'm=none&i=station-cross:tropical,station-city:tropical,.station-people:tropical,station-wide:tropical,.station-people:tropical&az=72&el=13&d=190&look=10,5,-14&hour=11&canopy=0',
+  },
+  {
+    name: 'station-city-tropical-roof',
+    q: 'm=none&i=station-city:tropical,station-wide:tropical,.station-people:tropical&az=64&el=12&d=130&look=20,4,-10&hour=11',
+  },
+  {
+    name: 'station-big-tropical',
+    q: 'm=none&i=station-big-hall:tropical,station-big:tropical,station-big-hall:tropical&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  { name: 'station-hub-tropical-night', q: 'm=none&i=station-hub:tropical&az=72&el=14&d=330&look=0,8,-40&hour=22.6' },
+  { name: 'city-tropical', q: 'm=none&city=tropical:city&s=-400,400&az=66&el=20&d=760&look=0,6,-120&hour=14' },
+  { name: 'city-tropical-low', q: 'm=none&city=tropical:city&s=-400,600&az=86&el=5&d=300&look=330,14,-30&hour=10' },
+  {
+    name: 'city-tropical-suburb',
+    q: 'm=none&city=tropical:city&s=1200,1800&az=68&el=18&d=420&look=1500,5,-60&hour=14',
+  },
+  { name: 'city-tropical-town', q: 'm=none&city=tropical:town&s=-300,400&az=66&el=14&d=330&look=230,6,-50&hour=10' },
+  {
+    name: 'city-tropical-village',
+    q: 'm=none&city=tropical:village&s=-300,300&az=70&el=13&d=280&look=0,4,-45&hour=10',
+  },
+  {
+    name: 'city-tropical-night',
+    q: 'm=none&city=tropical:city&s=-400,600&az=74&el=10&d=420&look=300,10,-70&hour=22.5',
+  },
+  {
+    name: 'fauna-buffalo',
+    q: 'm=none&i=animal-buffalo:*,animal-cow@brown&az=65&el=10&d=22&look=0,1,-12&hour=14&gap=1.2',
+  },
   // the railway places: -g "place-"
   { name: 'place-hump', q: 'm=none&i=yard-hump:8,yard-tracks:8,yard-tracks:8&az=66&el=20&d=300&look=10,2,-22&hour=11' },
   {
@@ -1899,6 +1973,9 @@ for (const [name, q, a, b, o] of [
   ['rails-chinese', 'hour=13&ts=1', 'Beijing,CN', 'Shanghai,CN', { run: 90 }],
   ['rails-japanese', 'hour=13&ts=1', 'Tokyo,JP', 'Osaka,JP', { run: 90 }],
   ['rails-indian', 'hour=13&ts=1', 'Delhi,IN', 'Agra,IN', { run: 90 }],
+  ['rails-tropical-start', 'hour=13&ts=1', 'Hanoi,VN', 'Vinh,VN', { run: 3 }],
+  ['rails-tropical', 'hour=13&ts=1', 'Hanoi,VN', 'Vinh,VN', { run: 90 }],
+  ['rails-tropical-left', 'hour=10&ts=1', 'Bangkok,TH', '', { run: 3 }],
   ['rails-american', 'hour=13&ts=1&hemi=W', 'Chicago,US', 'Dallas,US', { run: 90 }],
   ['rails-station-soviet', 'hour=13&ts=1', 'Moscow,RU', '', { run: 3 }],
   ['rails-station-european', 'hour=13&ts=1', 'Berlin,DE', '', { run: 3 }],

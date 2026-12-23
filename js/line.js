@@ -35,11 +35,12 @@ const LINE = (() => {
     northern: 'GB IE FR BE NL LU DE CH AT DK NO SE FI IS PL CZ SK HU LT LV EE SI',
     mediterranean: 'ES PT IT GR MT CY HR BA RS ME AL MK BG RO TR',
     american: 'US CA AU NZ',
-    chinese: 'CN TW HK MO VN LA KH TH MM MY SG ID PH',
+    chinese: 'CN TW HK MO',
     japanese: 'JP KR KP',
     indian: 'IN PK BD LK NP BT',
     arabian: 'SA AE QA KW BH OM YE IQ SY JO LB IL PS IR AF EG LY TN DZ MA SD',
     turan: 'KZ UZ TM KG TJ',
+    tropical: 'VN LA KH TH MM MY SG ID PH BN TL',
   };
   function styleOf(iso, cont) {
     for (const k in STYLE_OF) if (STYLE_OF[k].split(' ').includes(iso)) return k;
@@ -534,7 +535,13 @@ const LINE = (() => {
         crowd: stops ? 1 : 0.34,
         job: null,
       };
-    p.o = { style: p.style, size, half, seed: 1 + (((city * 2654435761) >>> 0) % 100000) };
+    p.o = {
+      style: p.style,
+      left: ROADS.left(p.style, c.cc),
+      size,
+      half,
+      seed: 1 + (((city * 2654435761) >>> 0) % 100000),
+    };
     p.lay = layout(p);
     p.o.clear = p.lay.clear;
     const lm = typeof LANDMARKS !== 'undefined' ? LANDMARKS.of(c) : null;
