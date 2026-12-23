@@ -139,11 +139,12 @@ const WATER = (() => {
       ['bridge-truss', 'parker', 80],
     ]);
   }
-  function lay(x, w, name, seed) {
+  function lay(x, w, name, seed, own = null) {
     const rnd = seeded(seed),
-      [span, variant, len] = spansFor(w, rnd()),
+      [span, variant, len] = own ? own.span : spansFor(w, rnd()),
       n = Math.max(1, Math.ceil((w + 22) / len)),
       L = n * len;
+    if (own) x = own.x0 + 6 + L / 2;
     // (the bridge's ends on the land's grid)
     const x0 = Math.round((x - L / 2) / 4) * 4,
       mid = x0 + L / 2,
@@ -165,6 +166,7 @@ const WATER = (() => {
         lean: (rnd() - 0.5) * 0.5,
         phase: rnd() * 400,
         steel: rnd(),
+        own: own && own.of,
         group: null,
         units: [],
         built: 0,
@@ -176,6 +178,20 @@ const WATER = (() => {
     COUNTRY.relay(r.x0 - 10, r.x1 + 10);
     return r;
   }
+  /* The river a border runs along (js/border.js): laid with its post, part of that place's own ground, let go with it —
+     nobody else's to move or clear. Its bridge begins at x0 (an abutment, then the valley); at most ROOM m of it, so that
+     it ends where the post's ground does */
+  const ROOM = 92;
+  function along(of, x0, w, name, seed) {
+    // (so wide that a truss of 80 m still spans it: a Mekong is no wider here)
+    w = Math.min(w, ROOM - 34);
+    const fits = [1, 2, 3, 4, 5]
+      .map(k => spansFor(w, (k - 0.5) / 5))
+      .filter(s => Math.ceil((w + 22) / s[2]) * s[2] <= ROOM);
+    return lay(0, w, name, seed, { of, x0: Math.ceil(x0 / 4) * 4, span: fits[seed % fits.length] });
+  }
+  /* where its near bank begins at z: x in the scene */
+  const bankOf = (r, z) => midOf(r, z) - r.w / 2 - r.bank - 0.22 * Math.max(0, Math.abs(z) - 40);
   /* what the bridge is made of, from its west end: [name, variant, middle, turned round] */
   function parts(r) {
     const stone = r.span === 'bridge-arch' || r.span === 'bridge-girder',
@@ -268,6 +284,11 @@ const WATER = (() => {
       for (let i = 0; i < r.rivers.length; i++) {
         const q = r.rivers[i];
         if (done.has(i)) continue;
+        // (a border runs along it: it is laid with the post)
+        if (BORDER.takes(q)) {
+          done.add(i);
+          continue;
+        }
         const d = LINE.metres(q.km - js.km);
         if (d > AHEAD + 14000) break;
         // (behind the train, or in the town it is just leaving: that one is crossed at the town's edge)
@@ -523,7 +544,8 @@ const WATER = (() => {
     sail(dt, cx);
   }
   function reset() {
-    for (const r of [...rivers]) drop(r);
+    // (a border's goes with its post)
+    for (const r of [...rivers]) if (!r.own) drop(r);
     for (const b of boats) {
       scene.remove(b.u.mesh);
       forget(b.u.mesh);
@@ -556,6 +578,8 @@ const WATER = (() => {
     shoreAt,
     open,
     drop,
+    along,
+    bankOf,
     crossing,
     rivers,
     boats,

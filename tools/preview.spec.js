@@ -1730,10 +1730,28 @@ test('flags', async ({ wp }) => {
 });
 /* the border's things in the showroom, and a border on the line: the train looked at, by day and by night; an open
    one run past: -g border- */
+const POST_VIEW = 'az=90&el=13&d=172&look=2,7,-4';
 for (const [name, q] of [
-  ['border-models-a', 'm=none&i=border-post:house@BY-PL&view=high&hour=13'],
-  ['border-models-b', 'm=none&i=border-post:gate@KR-KP&view=high&hour=13'],
-  ['border-models-c', 'm=none&i=border-post:halt@AR-CL&view=high&hour=13'],
+  // every family by day: the usual post, the guarded one
+  ...[
+    ['slab', 'PL-BY', 'RU-FI'],
+    ['gable', 'RU-FI', 'BY-PL'],
+    ['south', 'GR-TR', 'EH-MA'],
+    ['east', 'VN-CN', 'KR-KP'],
+    ['desert', 'JO-SA', 'IQ-IR'],
+    ['american', 'MX-US', 'MX-US'],
+    ['indian', 'BD-IN', 'PK-IN'],
+  ].flatMap(([f, a, b]) => [
+    [`border-house-${f}`, `m=none&i=border-post:house-${f}@${a}&${POST_VIEW}&hour=13`],
+    [`border-gate-${f}`, `m=none&i=border-post:gate-${f}-b@${b}&${POST_VIEW}&hour=13`],
+    [`border-halt-${f}`, `m=none&i=border-post:halt-${f}@${a}&${POST_VIEW}&hour=13`],
+    [`border-light-${f}`, `m=none&i=border-post:light-${f}@${a}&${POST_VIEW}&hour=13`],
+  ]),
+  // the lands
+  ['border-land-pass', `m=none&i=border-post:house-south@AR-CL,.border-land:pass&${POST_VIEW}&hour=13`],
+  ['border-land-desert', `m=none&i=border-post:halt-desert@LY-DZ,.border-land:desert@sand&${POST_VIEW}&hour=13`],
+  ['border-land-woods', `m=none&i=border-post:house-gable@BY-LV,.border-land:woods&${POST_VIEW}&hour=13`],
+  ['border-gate-night', `m=none&i=border-post:gate-slab@PL-BY&${POST_VIEW}&hour=23`],
   ['border-models-d', 'm=none&i=border-open@FR-DE&az=90&el=9&d=140&look=0,4,-6&hour=13'],
   ['border-models-e', 'm=none&i=border-guard:*&az=70&el=8&d=16&look=0,1,-8&hour=13'],
 ])
@@ -1755,6 +1773,12 @@ for (const [name, q, a, b, from, to, wait] of [
   ['border-korea', 'hour=17&ts=20', ['Seoul', 'KR'], ['Pyongyang', 'KP'], 'KR', 'KP', 12],
   ['border-mongolia', 'hour=15&ts=20', ['Ulan Bator', 'MN'], ['Beijing', 'CN'], 'MN', 'CN', 20],
   ['border-open', 'hour=13&ts=20', ['Berlin', 'DE'], ['Warsaw', 'PL'], 'DE', 'PL', 0],
+  ['border-kazakh', 'hour=13&ts=20', ['Almaty', 'KZ'], ['Tashkent', 'UZ'], 'KZ', 'UZ', 20],
+  ['border-andes', 'hour=13&ts=20&hemi=W', ['Mendoza', 'AR'], ['Santiago', 'CL'], 'AR', 'CL', 20],
+  ['border-riogrande', 'hour=13&ts=20&hemi=W', ['Monterrey', 'MX'], ['San Antonio', 'US'], 'MX', 'US', 20],
+  ['border-punjab', 'hour=13&ts=20', ['Lahore', 'PK'], ['Delhi', 'IN'], 'PK', 'IN', 20],
+  ['border-mekong', 'hour=13&ts=20', ['Bangkok', 'TH'], ['Vientiane', 'LA'], 'TH', 'LA', 20],
+  ['border-riogrande-night', 'hour=23&ts=20&hemi=W', ['Monterrey', 'MX'], ['San Antonio', 'US'], 'MX', 'US', 20],
 ])
   test(name, async ({ wp }) => {
     test.setTimeout(240000);
