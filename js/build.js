@@ -1,5 +1,5 @@
 'use strict';
-/* The building kit and the ten region styles. What is built — a station, a house, a block — is put together from
+/* The building kit and the eleven region styles. What is built — a station, a house, a block — is put together from
    these parts through the kit's writer (js/kit.js): walls, openings with their heads and surrounds, roofs of every
    kind from one function, round roofs from another, canopies, arcades, columns, and the small things that stand
    about (lamps, benches, name boards). A **style** (`STYLE`) is a palette and a few rules; the builders of stations
@@ -191,6 +191,70 @@ const BUILD = (() => {
       cell: o.gable ? (i, j) => void ink(K, j % 2 ? (o.wall ?? col) : col) : undefined,
     });
     return y + prof[prof.length - 1][1];
+  }
+  /* A roof whose eaves rise to its corners (South-East Asia's), over box b from y: `h` high at its ridge — or cut
+     short at the share `o.k` of its half-depth, for the next tier to stand on. o: { ov, up: how much higher its
+     corners are than the middle of its eaves, edge: the ink of its fascia, horn: a finial's colour at every corner }
+     → where it ends: { y, b: the box it leaves open } */
+  function tier(K, b, y, h, col, o = {}) {
+    const ov = o.ov ?? 1,
+      up = o.up ?? 0.4,
+      k = o.k ?? 1,
+      N = 4,
+      [x0, x1, z0, z1] = [b[0] - ov, b[1] + ov, b[2] - ov, b[3] + ov],
+      half = Math.min(x1 - x0, z1 - z0) / 2,
+      C = [
+        [x0, z0],
+        [x1, z0],
+        [x1, z1],
+        [x0, z1],
+      ],
+      ring = (t, yy) => {
+        const d = t * half,
+          pts = [];
+        for (let s = 0; s < 4; s++)
+          for (let j = 0; j < N; j++) {
+            const p = C[s],
+              q = C[(s + 1) % 4],
+              u = j / N,
+              e = Math.abs(2 * u - 1) ** 3;
+            pts.push([
+              clamp(lerp(p[0], q[0], u), x0 + d, x1 - d),
+              yy + up * e * (1 - t) ** 2,
+              clamp(lerp(p[1], q[1], u), z0 + d, z1 - d),
+            ]);
+          }
+        return { pts };
+      },
+      prof = [
+        [0, -0.2],
+        [0, 0],
+        [0.3, 0.17],
+        [0.65, 0.5],
+        [1, 1],
+      ].filter((p, i) => i < 2 || p[0] < k - 0.05),
+      hk = k < 1 ? (k < 0.65 ? 0.17 + ((k - 0.3) / 0.35) * 0.33 : 0.5 + ((k - 0.65) / 0.35) * 0.5) : 1;
+    prof.push([k, hk]);
+    K.loft(
+      prof.map(([t, v], i) => ring(t, y + (i ? v * h : v))),
+      { caps: 'back', crease: 28, cell: i => void ink(K, i ? col : (o.edge ?? col)) }
+    );
+    if (o.horn != null) {
+      K.ink(o.horn);
+      for (const [cx, cz] of C) {
+        const sx = Math.sign(cx - (x0 + x1) / 2),
+          sz = Math.sign(cz - (z0 + z1) / 2);
+        INFRA.bar(
+          K,
+          [cx - sx * 0.2, y + up - 0.12, cz - sz * 0.2],
+          [cx + sx * 0.3, y + up * 1.5 + 0.3, cz + sz * 0.3],
+          0.12,
+          0.12
+        );
+      }
+    }
+    const i = k * half;
+    return { y: y + hk * h, b: [x0 + i, x1 - i, z0 + i, z1 - i] };
   }
   /* profiles of roofs: a plain pitch `h` high; bell-cast (shallow over the eaves); a mansard; sweeping — steep at
      the ridge, easing out to eaves that turn up */
@@ -616,10 +680,11 @@ const BUILD = (() => {
     bench,
     nameSign,
     fence,
+    tier,
   };
 })();
 
-/* The ten region styles (MODELS.md §5). A style: what its buildings are made of and painted, and what its stations
+/* The eleven region styles (MODELS.md §5). A style: what its buildings are made of and painted, and what its stations
    are like — `plat`: the platform's height over the rail, `pave` / `edge` / `line`: its surface, its coping, the
    line along its edge, `lamp`: the kind of lamp, `sign`: the name board's ground and letters. */
 const STYLE = {
@@ -743,13 +808,25 @@ const STYLE = {
     lamp: 'hook',
     sign: [0xf0f0ec, 0x1c1d1f],
   },
+  tropical: {
+    title: 'South-East Asian',
+    wall: 0xf2ead6,
+    trim: 0xc98f3a,
+    roof: 0xa34a2e,
+    plat: 0.45,
+    pave: 0xa89e8e,
+    edge: 0xc9c2b0,
+    line: 0xe6c84a,
+    lamp: 'globe',
+    sign: [0xf0f0ec, 0x1f3f7a],
+  },
 };
 const STYLES = Object.keys(STYLE);
 
 /* A style's **rule**: how a block of it is built storey by storey (`BUILD.block`) — storey heights, the width of a
    bay, the wall (and the ground floor's own dress), the trim, the windows of the ground floor and of the others,
    the roof. Stations of a city and more are put together from such blocks; so will the towns be. Also: `canopy`,
-   the kind of roof over an island platform ('iron' | 'butterfly' | 'shed'), `cross`, how one gets from the
+   the kind of roof over an island platform ('iron' | 'butterfly' | 'shed' | 'tiled'), `cross`, how one gets from the
    station's side to the island ('lattice' | 'concrete' | 'covered': a footbridge of that kind; 'subway'), and
    `shed`, what roofs the platforms of a great station ('arch': a vault of iron and glass; 'slab': one flat roof on
    tall columns; 'canopies': a canopy over every island). */
@@ -769,6 +846,7 @@ const STYLES = Object.keys(STYLE);
       indian: 'arch',
       arabian: 'slab',
       african: 'canopies',
+      tropical: 'canopies',
     },
     set = (k, canopy, cross, rule) => Object.assign(STYLE[k], { canopy, cross, rule, shed: SHED[k] });
   let t;
@@ -900,5 +978,17 @@ const STYLES = Object.keys(STYLE);
     win: { w: 1.0, h: 1.8, y: 1.0, o: { frame: W, fw: 0.1, shutters: G } },
     door: { w: 1.6, h: 2.7, o: { col: G } },
     roof: pitch(2.6, [0x9a4a3a, 0.2, RIB.x, 0.9]),
+  });
+  t = 0xc98f3a;
+  set('tropical', 'tiled', 'lattice', {
+    storey: 3.9,
+    ground: 4.3,
+    bay: 3.0,
+    wall: 0xf2ead6,
+    trim: t,
+    win: { w: 1.1, h: 2.0, y: 0.9, o: { frame: t, fw: 0.09, bars: [2, 3], barCol: W, shutters: 0x4f8378 } },
+    winG: { w: 1.4, h: 2.8, y: 0.5, o: { arch: 'round', frame: t, fw: 0.12, bars: [2, 3], barCol: W } },
+    door: { w: 1.7, h: 3.1, o: { arch: 'round', col: 0x6a4630, fan: 0.9 } },
+    roof: { prof: BUILD.P.bell(3.0, 0.36), ink: [0xa34a2e, 0.3, RIB.x, 0.75], ov: 1.1 },
   });
 })();

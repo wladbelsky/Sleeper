@@ -26,6 +26,7 @@ const HERD = (() => {
     cow: { walk: 1.0, run: 0, step: 0.6, hop: 0, n: [4, 9], gap: 3.6 },
     sheep: { walk: 0.9, run: 4.6, step: 0.45, hop: 0.08, n: [7, 12], gap: 1.7 },
     goat: { walk: 1.0, run: 5, step: 0.45, hop: 0.12, n: [5, 9], gap: 1.9 },
+    buffalo: { walk: 0.9, run: 0, step: 0.6, hop: 0, n: [3, 6], gap: 4.0 },
   };
   /* turns of its legs a second at v: at a walk by the way a step takes; the faster it goes the longer its strides, so
      that a gallop is two and a bit a second, a small beast's three (the user, 2026-12-23: they shook and jerked — at a
@@ -113,7 +114,7 @@ const HERD = (() => {
         force && force.kind
           ? [force.kind]
           : tame && (rnd() < 0.6 || !own.length)
-            ? R.herd || ['cow', 'horse', 'sheep']
+            ? R.herd || (COUNTRY.FARM[s.style] || {}).herd || ['cow', 'horse', 'sheep']
             : own;
     if (!list.length) return null;
     const kind = list[Math.floor(rnd() * list.length)],

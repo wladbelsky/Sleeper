@@ -50,7 +50,7 @@ const CROSSING = (() => {
      lane, stop }; d: 1 toward the camera, −1 away from it; e: which way along the street. A way: from A, by the
      corner K if there is one, to B; `s(z)`: how far along it a point of the road over the line is */
   function way(c, d, e) {
-    const hand = ROADS.LEFT[c.style] ? -1 : 1,
+    const hand = (c.left ?? ROADS.LEFT[c.style]) ? -1 : 1,
       x = c.x - c.lane * d * hand,
       near = 136;
     let A = [x, d > 0 ? -c.end : near],

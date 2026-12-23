@@ -390,7 +390,7 @@ test('nothing that stands on the line stands in a train’s way; every style has
     };
   });
   expect(r.foul).toEqual([]);
-  expect(r.styles.length).toBe(10);
+  expect(r.styles.length).toBe(11);
   expect(r.small).toEqual(r.styles);
   expect(r.plat).toEqual(r.styles);
   for (const v of r.city) expect(v).toEqual(r.styles);
@@ -523,7 +523,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.groups.yard.length).toBe(5);
   expect(r.groups.depot.length).toBe(5);
   expect(r.groups.border.sort()).toEqual(['border-guard', 'border-open', 'border-post', 'gauge-shed', 'gauge-tug']);
-  expect(r.offices).toBe(10);
+  expect(r.offices).toBe(11);
   for (const d of r.joined) expect(Math.abs(d)).toBeLessThan(0.01);
   // at rest: the container on its stack, nothing let down, the barrier across the line and its lamp red
   expect([r.rest.box, r.rest.top, r.rest.trolley, r.rest.hoist]).toEqual([0, 1, 0, -0]);
@@ -561,7 +561,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.over.table).toBe(0);
 });
 
-test('what a town is built of: nine kinds in each of the ten styles, each within its kind’s budget, lit windows', async ({
+test('what a town is built of: nine kinds in each of the eleven styles, each within its kind’s budget, lit windows', async ({
   wp,
 }) => {
   await wp.boot({ page: 'models.html', query: 'm=none&i=town-russian:house-a' });
@@ -583,7 +583,7 @@ test('what a town is built of: nine kinds in each of the ten styles, each within
       };
     })
   );
-  expect(r.length).toBe(10);
+  expect(r.length).toBe(11);
   for (const s of r) {
     expect(s.variants).toEqual([
       'house-a',
@@ -663,7 +663,7 @@ test('the land kit: a turbine turns, a pumpjack nods, a crane slews; vehicles, b
   expect(r.groups.flora).toBeGreaterThanOrEqual(12);
   expect(r.groups.road).toBe(13);
   expect(r.groups.works).toBe(7);
-  expect(r.groups.fauna).toBe(10);
+  expect(r.groups.fauna).toBe(11);
   expect(r.groups.sky).toBe(3);
   expect(r.groups.water).toBe(5);
   expect(r.groups.port).toBe(10);

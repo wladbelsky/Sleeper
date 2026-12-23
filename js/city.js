@@ -60,13 +60,17 @@ const CITY = (() => {
     indian: { street: 'palm', garden: ['oak', 'palm', 'shrub'], fence: 'wall' },
     arabian: { street: 'palm', garden: ['palm', 'acacia', 'shrub'], fence: 'wall' },
     african: { street: 'acacia', garden: ['acacia', 'palm', 'shrub'], fence: 'rail' },
+    // (own: planted whatever the land's biome would say — a savanna's acacias are not Asia's)
+    tropical: { street: 'palm', garden: ['palm', 'bamboo', 'oak', 'shrub'], fence: 'hedge', own: true },
   };
+  /* the houses of a city's suburbs, where they are not those of its villages */
+  const HOMES = { tropical: { 'house-a': 1, 'house-c': 5 } };
   /* the grass under it all: the place's own (`o.turf`, js/clime.js) */
   const turf = o => o.turf ?? 0x7a8450;
   /* a town's trees: the style's, or what grows in such a land at all (`o.trees`: js/biome.js, `town`) */
   const greens = o => {
     const G = GREEN[o.style] || GREEN.russian;
-    return o.trees ? { ...G, street: o.trees[0], garden: o.trees, blossom: 0 } : G;
+    return o.trees && !G.own ? { ...G, street: o.trees[0], garden: o.trees, blossom: 0 } : G;
   };
   const LINE = 16.5; // the fence between the railway and the town, metres behind the line's middle
   const CROSS = 11; // what a side street takes of a segment's frontage
@@ -74,7 +78,7 @@ const CITY = (() => {
   /* what a layer is made of in a city of rank r (0 a village … 4 a metropolis): rows from the line back, each
      { mix: kind → weight, fill: the share of its frontage that is built }; sky: how many stand in the skyline of
      one segment (a mean) and what; ground: the colour under it all */
-  function recipe(r, layer) {
+  function recipe(r, layer, style) {
     const row = (mix, fill) => ({ mix, fill }),
       only = m => Object.fromEntries(Object.entries(m).filter(e => e[1] > 0));
     // (five streets of a village, four to six of a town's houses: built in full — a house is a few hundred triangles
@@ -88,12 +92,13 @@ const CITY = (() => {
         rows: [0.45, 0.4, 0.35, 0.25].map(f => row(HOUSES, f)),
       };
     if (layer === 'suburb') {
-      const mid = only({ ...HOUSES, 'block-low': r >= 2 ? 2 : 0 }),
-        back = only({ ...HOUSES, 'block-low': r >= 2 ? 4 : 0, 'block-mid': r >= 3 ? 2 : 0 });
+      const homes = HOMES[style] || HOUSES,
+        mid = only({ ...homes, 'block-low': r >= 2 ? 2 : 0 }),
+        back = only({ ...homes, 'block-low': r >= 2 ? 4 : 0, 'block-mid': r >= 3 ? 2 : 0 });
       return {
         lawn: true,
         ground: 0x808654,
-        rows: [row(HOUSES, 0.75), row(mid, 0.7), row(back, 0.65), row(back, 0.6), row(back, 0.6), row(mid, 0.55)],
+        rows: [row(homes, 0.75), row(mid, 0.7), row(back, 0.65), row(back, 0.6), row(back, 0.6), row(mid, 0.55)],
       };
     }
     if (layer === 'inner') {
@@ -223,7 +228,7 @@ const CITY = (() => {
     if (g) return g;
     const deep = [];
     for (const l of r ? ['centre', 'inner', 'suburb', 'edge'] : ['village'])
-      recipe(r, l).rows.forEach((row, k) => {
+      recipe(r, l, o.style).rows.forEach((row, k) => {
         for (const kd of Object.keys(row.mix)) {
           const f = foot(o.style, kd);
           deep[k] = Math.max(deep[k] || 0, f.zf - f.zb);
@@ -308,7 +313,7 @@ const CITY = (() => {
     const { size, r, layer, need, g } = at,
       rnd = seeded(hash(o.seed >>> 0, i + 0x8000, r)),
       fade = fadeOf(o, size, (i + 0.5) * SEG),
-      R = recipe(r, layer),
+      R = recipe(r, layer, o.style),
       atStation = need > 0,
       liveries = Object.keys(INFRA.DEFS['town-' + o.style].liveries),
       items = [],
@@ -799,11 +804,11 @@ const CITY = (() => {
       for (const d of p.dress) add(d.name, d.variant, d.livery, d.x, d.z, d.ry, d.sx, d.s, d.name.startsWith('car-'));
     }
     /* the traffic: along every street, as far as it runs through these segments at one depth, cars each way — on
-       the right, or on the left where the style's country keeps left; at the street's end a car turns round.
+       the right, or on the left where the country keeps left (`o.left`, else the style's way); at the street's end a car turns round.
        More of them the nearer the centre */
     const movers = [],
       rt = seeded(hash(o.seed >>> 0, i0 + 0x8000, 4242)),
-      hand = ROADS.LEFT[o.style] ? -1 : 1,
+      hand = (o.left ?? ROADS.LEFT[o.style]) ? -1 : 1,
       DENS = { centre: 1.1, inner: 0.8, suburb: 0.4, edge: 0.15, village: 0.12 },
       lanes = new Map();
     for (const p of plans)

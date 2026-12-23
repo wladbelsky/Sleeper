@@ -103,6 +103,40 @@
       for (const s of [-1, 1])
         K.ink(0xe6dcc0).slab(x0, x1, y + 3.76, y + 4.1, zc + s * 3.3 - 0.03, zc + s * 3.3 + 0.03);
       yl = y + 3.8;
+    } else if (S.canopy === 'tiled') {
+      // two rows of white columns under a roof of tiles in two tiers, a gap for the air between them
+      // (a yard of them in a row: weathered, not as red as the building's)
+      const tile = [0x8c5642, 0.3, RIB.x, 0.7],
+        slope = (za, ya, zb, yb) => {
+          B.ink(K, tile).prism(
+            [
+              [ya, za],
+              [ya + 0.14, za],
+              [yb + 0.14, zb],
+              [yb, zb],
+            ],
+            x0,
+            x1
+          );
+        };
+      for (let i = 0; i < n; i++)
+        for (const s of [-1, 1]) {
+          K.ink(0xf2ead6).slab(at(i) - 0.15, at(i) + 0.15, y, y + 4.0, zc + s * 1.7 - 0.15, zc + s * 1.7 + 0.15, {
+            skip: '-y+y',
+          });
+          K.ink(S.trim).slab(at(i) - 0.2, at(i) + 0.2, y, y + 0.7, zc + s * 1.7 - 0.2, zc + s * 1.7 + 0.2, {
+            skip: '-y',
+          });
+          bar(K, [at(i), y + 3.2, zc + s * 1.75], [at(i), y + 3.75, zc + s * 2.8], 0.09, 0.09, { skip: '-x+x' });
+        }
+      for (const s of [-1, 1]) {
+        slope(zc + s * 3.5, y + 3.62, zc + s * 1.3, y + 4.5);
+        K.ink(S.trim).slab(x0, x1, y + 3.5, y + 3.8, zc + s * 3.5 - 0.04, zc + s * 3.5 + 0.04);
+        slope(zc + s * 1.9, y + 4.6, zc, y + 5.2);
+        K.ink(S.trim).slab(x0, x1, y + 4.5, y + 4.74, zc + s * 1.9 - 0.04, zc + s * 1.9 + 0.04);
+        K.ink(0xf2ead6).slab(x0, x1, y + 3.86, y + 4.04, zc + s * 1.7 - 0.12, zc + s * 1.7 + 0.12);
+      }
+      K.ink(KIT.shade(S.roof, 0.7)).slab(x0, x1, y + 5.26, y + 5.42, zc - 0.12, zc + 0.12);
     } else {
       // one row of timber posts with brackets, a shallow roof
       for (let i = 0; i < n; i++) {
@@ -306,6 +340,84 @@
       skip: '-y+y',
     });
   };
+
+  /* South-East Asia's: tiers of upturned roofs over box b from y, each standing on a low storey of louvred windows on
+     the one below (`hs`: how high each is), a finial at each end of the last one's ridge */
+  function tiers(K, S, b, y, hs, ov) {
+    const tile = S.rule.roof.ink,
+      T = S.trim;
+    let at = { y, b };
+    hs.forEach((h, i) => {
+      const last = i === hs.length - 1;
+      if (i) {
+        const q = at.b;
+        walls(K, q, at.y - 0.5, at.y + 0.95, S.wall);
+        face(K, q, 'f', wd => {
+          const n = Math.max(3, Math.round(wd / 1.7));
+          B.row(-wd / 2 + 0.3, wd / 2 - 0.3, n, x => win(K, x, at.y + 0.12, 1.15, 0.5, { frame: T, fw: 0.07 }));
+        });
+        at = { y: at.y + 0.9, b: q };
+      }
+      at = B.tier(K, at.b, at.y, h, tile, {
+        ov: ov * (1 - 0.18 * i),
+        up: 0.55 - 0.08 * i,
+        k: last ? 1 : 0.5,
+        edge: T,
+      });
+    });
+    const z = (at.b[2] + at.b[3]) / 2,
+      [xa, xb] = [at.b[0], at.b[1]];
+    K.ink(KIT.shade(S.roof, 0.7)).slab(xa, xb, at.y - 0.1, at.y + 0.2, z - 0.13, z + 0.13);
+    for (const [x, s] of [
+      [xa, -1],
+      [xb, 1],
+    ])
+      bar(K, [x - s * 0.1, at.y + 0.05, z], [x + s * 0.55, at.y + 1.05, z], 0.13, 0.2);
+    return at.y;
+  }
+  /* an arcade of round arches from xa to xb, `d` deep, under a lean-to of tiles */
+  function veranda(K, S, xa, xb, d) {
+    B.arcade(K, xa, xb, d, 0, 3.7, Math.round((xb - xa) / 3.1), S.wall, { pw: 0.55, ya: 3.2, th: 0.4 });
+    K.ink(S.trim).slab(xa - 0.1, xb + 0.1, 3.6, 3.82, d - 0.42, d + 0.1);
+    B.ink(K, S.rule.roof.ink).prism(
+      [
+        [3.66, d + 0.75],
+        [3.82, d + 0.75],
+        [4.95, 0],
+        [4.79, 0],
+      ],
+      xa - 0.3,
+      xb + 0.3
+    );
+  }
+  /* the way in: a gable on four columns, `hw` each way and `d` deep, its eaves at y, the clock in it, the name */
+  function gate(K, S, hw, d, y) {
+    const T = S.trim,
+      rh = hw * 0.95,
+      ys = y + 0.5;
+    B.columns(K, [-hw + 0.35, -hw * 0.42, hw * 0.42, hw - 0.35], d - 0.35, 0, y, 0.24, 0xf6f2e6, { taper: 1, cap: T });
+    K.ink(0xf6f2e6).slab(-hw, hw, y, ys, 0, d);
+    roof(K, [-hw, hw, -2.5, d], ys, P.bell(rh, 0.4), S.rule.roof.ink, {
+      gable: true,
+      ridge: 'z',
+      wall: S.wall,
+      ov: 0.7,
+      ovg: 0.35,
+    });
+    K.at(K.frame(0, 0, d + 0.35), () => {
+      B.clock(K, 0, ys + rh * 0.4, hw * 0.2, 0.05);
+      K.ink(T);
+      for (const s of [-1, 1]) {
+        const e = [s * (hw + 0.72), ys - 0.04, 0.05],
+          k = [s * (hw + 0.7) * 0.6, ys + rh * 0.16 + 0.05, 0.05],
+          t = [-s * 0.18, ys + rh + 0.3, 0.05];
+        bar(K, e, k, 0.12, 0.22);
+        bar(K, k, t, 0.12, 0.22);
+        bar(K, e, [e[0] + s * 0.4, e[1] + 0.5, 0.05], 0.12, 0.16);
+      }
+    });
+    K.at(K.frame(0, 0, d), () => B.board(K, 0, y + 0.25, hw * 1.5, 0.42, S.sign[0], S.sign[1], 0.02));
+  }
 
   /* style by style: (K, S, Y) writes the building in its own frame (y = 0 the platform, z = 0 the side platform's
      back, the front toward +z) */
@@ -606,6 +718,16 @@
       K.ink(0x6a6e72).slab(R[1] + 1.6, R[1] + 5.4, 6.4, 6.56, -6.9, -3.1);
       B.tank(K, R[1] + 3.5, -5, 6.56, 1.75, 2.4, 0xa9adaf);
     },
+    // white and ochre: an arcade the length of the front under a roof of tiles, three tiers of upturned roofs over
+    // the middle, the clock in a gable toward the trains
+    tropical(K, S, Y) {
+      const Rl = S.rule,
+        { L, R, yc } = body(K, S, Y, { cx: 9, wx: 14, D: 11, nc: 2, nw: 1, fwd: 0, doors: 3, croof: false });
+      veranda(K, S, L[0], -4.2, 3.4);
+      veranda(K, S, 4.2, R[1], 3.4);
+      gate(K, S, 3.9, 3.9, yc - 1.9);
+      tiers(K, S, [-9, 9, -11, 0], yc, [2.2, 2.0, 2.6], 1.5);
+    },
   };
 
   /* ---------- people ---------- */
@@ -743,5 +865,21 @@
     };
   });
   /* what the greater stations (js/station-big.js) take from here */
-  Object.assign(STATION, { yard, canopy, well, body, clockGable, balusters, PITCH, isl, mid, sideF, sideB, lines });
+  Object.assign(STATION, {
+    yard,
+    canopy,
+    well,
+    body,
+    clockGable,
+    balusters,
+    tiers,
+    veranda,
+    gate,
+    PITCH,
+    isl,
+    mid,
+    sideF,
+    sideB,
+    lines,
+  });
 })();

@@ -317,7 +317,7 @@ const DRESS = (() => {
       P.lon > 90 &&
       P.lat < 37 &&
       P.lat > -11 &&
-      (style === 'chinese' || style === 'japanese' || style === 'indian')
+      ['chinese', 'japanese', 'indian', 'tropical'].includes(style)
     )
       return u < 0.34 ? 'terraces' : '';
     // palms round a pool: the Old World's hot deserts
@@ -332,6 +332,9 @@ const DRESS = (() => {
     if (inBox(P, -45, -10, 112, 155))
       return list.map(t => (t === 'shrub' || t === 'palm' || t === 'cypress' ? t : 'eucalyptus'));
     if (P.a === 'savanna' && inBox(P, -27, 16, -18, 51)) return [...list, 'baobab'];
+    // (the monsoon lands of Indochina and the islands: no acacias there)
+    if (P.a === 'savanna' && inBox(P, -12, 24, 92, 135))
+      return list.map((t, i) => (t === 'acacia' ? ['oak', 'bamboo', 'palm'][i % 3] : t));
     if (P.a === 'mediterranean' && P.lon > -20 && P.lon < 45) return list.map(t => (t === 'oak' ? 'olive' : t));
     if (P.a === 'desert' && P.lon > -20 && P.lon < 75) return [...list, 'date'];
     return list;
