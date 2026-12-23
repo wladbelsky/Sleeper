@@ -32,13 +32,14 @@ const LINE = (() => {
   /* the style of a country's towns (ISO code, continent) */
   const STYLE_OF = {
     russian: 'RU BY UA KZ UZ TM KG TJ AZ AM GE MD MN',
-    northern: 'GB IE FR BE NL LU DE CH AT DK NO SE FI IS PL CZ SK HU LT LV EE SI',
+    northern: 'FR BE NL LU DE CH AT DK NO SE FI IS PL CZ SK HU LT LV EE SI',
     mediterranean: 'ES PT IT GR MT CY HR BA RS ME AL MK BG RO TR',
     american: 'US CA AU NZ',
     chinese: 'CN TW HK MO VN LA KH TH MM MY SG ID PH',
     japanese: 'JP KR KP',
     indian: 'IN PK BD LK NP BT',
     arabian: 'SA AE QA KW BH OM YE IQ SY JO LB IL PS IR AF EG LY TN DZ MA SD',
+    british: 'GB IE',
   };
   function styleOf(iso, cont) {
     for (const k in STYLE_OF) if (STYLE_OF[k].split(' ').includes(iso)) return k;

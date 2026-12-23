@@ -50,6 +50,11 @@ const COUNTRY = (() => {
     indian: { crops: 'paddy wheat green ploughed rape', herd: ['cow', 'goat'], cross: 'cross-manned:lifting' },
     arabian: { crops: 'stubble ploughed wheat', herd: ['camel', 'goat', 'sheep'], cross: 'cross-open:cross' },
     african: { crops: 'maize ploughed green stubble', herd: ['cow', 'goat'], cross: 'cross-open:cross' },
+    british: {
+      crops: 'green green green wheat rape hay',
+      herd: ['sheep', 'sheep', 'cow', 'horse'],
+      cross: 'cross-manned:gates',
+    },
   };
   const hash = (a, b) => {
     let h = (Math.imul(a ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(b + 0x7f4a, 0x85ebca6b)) >>> 0;
@@ -583,7 +588,7 @@ const COUNTRY = (() => {
     for (let n = 0; n < 4; n++) {
       // (few makes a stretch: each is a draw of its own)
       const mix = Object.keys(ROADS.FLEET[s.style] || ROADS.FLEET.russian).filter(
-          c => !['bus', 'truck', 'tractor', 'rickshaw', 'police', 'police-us', 'ambulance'].includes(c)
+          c => !['bus', 'decker', 'truck', 'tractor', 'rickshaw', 'police', 'police-us', 'ambulance'].includes(c)
         ),
         c = 'car-' + any(mix);
       fleet.push([c, any(liveries(c))]);

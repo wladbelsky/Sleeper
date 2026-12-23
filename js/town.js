@@ -222,11 +222,18 @@ const TOWN = (() => {
                 )
               );
           });
-        K.ink('wall').slab(b[0] - 0.15, b[1] + 0.15, y0 + n * fh, y0 + n * fh + 0.8, b[2] - 0.15, b[3] + 0.15);
+        K.ink(o.band ?? 'wall').slab(
+          b[0] - 0.15,
+          b[1] + 0.15,
+          y0 + n * fh,
+          y0 + n * fh + 0.8,
+          b[2] - 0.15,
+          b[3] + 0.15
+        );
         return y0 + n * fh + 0.8;
       };
     foot(K, [-o.w / 2 - 2, o.w / 2 + 2, -o.d - 2, 2], 0);
-    K.ink('wall*0.9').slab(-o.w / 2 - 1.5, o.w / 2 + 1.5, Y0, Y0 + 5, -o.d - 1.5, 1.5, { skip: '-y' });
+    K.ink(o.band ?? 'wall*0.9').slab(-o.w / 2 - 1.5, o.w / 2 + 1.5, Y0, Y0 + 5, -o.d - 1.5, 1.5, { skip: '-y' });
     face(K, [-o.w / 2 - 1.5, o.w / 2 + 1.5, -o.d - 1.5, 1.5], 'f', wd =>
       K.pane(-wd / 2 + 1, Y0 + 0.4, wd / 2 - 1, Y0 + 4.2, { frame: DARK, fw: 0.1, mode: GLASS.room })
     );
@@ -517,6 +524,130 @@ const TOWN = (() => {
       });
       cross(K, 5.5, 11.5, -1.5, 1.1);
       return 18;
+    },
+    // a parish church of grey stone, lying along the line: a square tower with battlements and a pinnacle at every
+    // corner, a nave over an aisle with buttresses, a porch, the chancel; yews and gravestones behind a low wall
+    british(K) {
+      const st = [0xaaa595, 0.32, RIB.y, 0.1],
+        pale = 0xc6c0ae,
+        lead = [0x6b727a, 0.9, RIB.x, 0.3],
+        g = { arch: 'pointed', frame: pale, fw: 0.16 },
+        n = [-9, 10, -14, -5], // the nave
+        c = [10, 17.5, -13, -6], // the chancel
+        p = [-8.5, -5.1, 0, 3], // the porch
+        t = [-15.8, -9, -12.9, -6.1], // the tower
+        H = 17.4;
+      foot(K, [-9, 10, -14, 0]);
+      foot(K, c);
+      foot(K, p);
+      foot(K, t, 0.5);
+      walls(K, n, Y0, 8.6, st);
+      roof(K, n, 8.6, P.gable(3.2), lead, { gable: true, ridge: 'x', wall: st, ov: 0.25, ovg: 0.1 });
+      face(K, n, 'f', wd => row(-wd / 2, wd / 2, 6, x => win(K, x, 6.85, 0.9, 1.3, g)));
+      // the aisle under its lean-to
+      B.ink(K, st).prism(
+        [
+          [Y0, 0],
+          [4.6, 0],
+          [6.2, -5],
+          [Y0, -5],
+        ],
+        -9,
+        10
+      );
+      B.ink(K, lead).prism(
+        [
+          [4.55, 0.35],
+          [4.72, 0.35],
+          [6.38, -5],
+          [6.2, -5],
+        ],
+        -9.2,
+        10.2
+      );
+      for (let i = 0; i < 6; i++) {
+        const x = -8.6 + i * 3.64;
+        B.ink(K, st).slab(x - 0.3, x + 0.3, Y0, 3.9, 0, 0.8, { skip: '-y-z', t: [0, 0.35] });
+        if (i && i < 5) win(K, x + 1.82, 1.5, 1.5, 2.5, { ...g, bars: [2, 1], barCol: pale });
+      }
+      walls(K, p, Y0, 2.6, st);
+      roof(K, p, 2.6, P.gable(1.9), lead, { gable: true, ridge: 'z', wall: st, ov: 0.2, ovg: 0.1 });
+      face(K, p, 'f', () => door(K, 0, Y0, 1.7, 2.7, { arch: 'pointed', col: 0x3a2f28, frame: pale, fw: 0.2 }));
+      cross(K, -6.8, 4.4, 2.9, 0.8);
+      // the chancel: lower, a great window in its end
+      walls(K, c, Y0, 6, st);
+      roof(K, c, 6, P.gable(3), lead, { gable: true, ridge: 'x', wall: st, ov: 0.25, ovg: 0.1 });
+      face(K, c, 'f', wd => row(-wd / 2 + 0.6, wd / 2 - 0.6, 3, x => win(K, x, 2, 1, 2.9, g)));
+      face(K, c, 'r', () => win(K, 0, 1.8, 2.8, 4.6, { ...g, bars: [3, 1], barCol: pale }));
+      cross(K, 17.5, 8.9, -9.5, 1.1);
+      // the tower
+      walls(K, t, Y0, H, st);
+      for (const y of [Y0, 5.6, 11.2, H - 0.25]) band(K, t, y, 0.28, pale, 0.12);
+      for (const f of 'flr')
+        face(K, t, f, wd => {
+          B.ink(K, st);
+          for (const s of [-1, 1])
+            for (const [y0, y1, out] of [
+              [Y0, 5.6, 0.7],
+              [5.6, 11.2, 0.45],
+            ])
+              K.slab(s * (wd / 2 - 0.45) - 0.4, s * (wd / 2 - 0.45) + 0.4, y0, y1, 0, out, {
+                skip: '-y-z',
+                t: [0, 0.18],
+              });
+          // the bells behind louvres, the battlements
+          for (const s of [-1, 1]) {
+            K.ink(pale).poly(B.outline(s * 0.95, 12.4, 1.15, 3.6, 'pointed', 0.16), 0.02);
+            K.ribs(0x4a463e, 0.3, RIB.y, 0.9).poly(B.outline(s * 0.95, 12.4, 1.15, 3.6, 'pointed'), 0.034);
+          }
+          B.ink(K, st).slab(-wd / 2 - 0.12, wd / 2 + 0.12, H, H + 0.7, -0.3, 0.12, { skip: '-y' });
+          row(-wd / 2 + 0.5, wd / 2 - 0.5, 4, x =>
+            K.slab(x - 0.42, x + 0.42, H + 0.7, H + 1.45, -0.3, 0.12, { skip: '-y' })
+          );
+        });
+      face(K, t, 'f', () => {
+        win(K, 0, 6.2, 1.1, 2.3, g);
+        B.clock(K, 0, 9.95, 0.95, 0.06);
+      });
+      K.ink(0x5f6468).slab(t[0] + 0.2, t[1] - 0.2, H, H + 0.12, t[2] + 0.2, t[3] - 0.2, { skip: '-y' });
+      for (const x of [t[0], t[1]])
+        for (const z of [t[2], t[3]]) {
+          K.ink(pale).slab(x - 0.42, x + 0.42, H, H + 1.9, z - 0.42, z + 0.42, { skip: '-y' });
+          B.turned(K, x, z, H + 1.9, P.cone(0.62, 1.9), 4, pale, { facet: true });
+        }
+      K.ink(0x8f9396, KIND.metal).cyl([-12.4, H, -9.5], [-12.4, H + 5, -9.5], 0.07, 0.04, 5, false);
+      // the churchyard: its wall with a gap before the porch, stones, two yews
+      B.ink(K, [0x948f80, 0.24, RIB.y, 0.25]);
+      K.slab(-17.5, -8, 0, 0.95, 6.6, 7, { skip: '-y' });
+      K.slab(-5.6, 18.5, 0, 0.95, 6.6, 7, { skip: '-y' });
+      K.ink(0xa8a08c).quadO([-7.7, 0.04, 6.8], [-5.9, 0.04, 6.8], [-5.9, 0.04, 3], [-7.7, 0.04, 3], [0, 1, 0]);
+      [-14.6, -12.7, -10.6, -2.4, 1.2, 3.4, 5.6, 12.4, 14.8].forEach((x, i) => {
+        const z = 3 + ((i * 7) % 5) * 0.55;
+        K.ink([0x8f8c82, 0xa9a596, 0x77756c][i % 3]);
+        K.slab(x - 0.3, x + 0.3, 0, 0.8 + (i % 3) * 0.14, z - 0.06, z + 0.06, { skip: '-y' });
+      });
+      for (const [x, z, h] of [
+        [9.4, 3.4, 4.6],
+        [17, 0.4, 5.6],
+      ]) {
+        K.ink(0x4a3c30).cyl([x, 0, z], [x, 1.2, z], 0.24, 0.2, 5, false);
+        K.leaf(0x33522e);
+        B.turned(
+          K,
+          x,
+          z,
+          0.9,
+          [
+            [0.9, 0],
+            [h * 0.34, h * 0.28],
+            [h * 0.28, h * 0.62],
+            [0, h],
+          ],
+          7,
+          null
+        );
+      }
+      return 38;
     },
   };
 
@@ -1313,6 +1444,595 @@ const TOWN = (() => {
         tower: K => tower(K, S, { w: 20, d: 20, floors: 18, form: 'slab', body: 0x7a7468, tint: 0x243a3a }),
       };
     },
+    british: () => {
+      /* (brick in fine courses: at the kit's usual pitch a wall looks built of logs) */
+      const brick = c => [c, 0.15, RIB.y, 0.16],
+        wall = brick('wall'),
+        STONE = 0xe4dcc6,
+        slate = slates(0x4b5260, 0.3),
+        POT = 0xb5673f,
+        DOOR = [0xa3271f, 0x1f4a38, 0x24447a, 0x23262a, 0xd2a22e, 0x2f7a86],
+        IRON = 0x23262a;
+      /* a sash window: two panes one over the other in white, a pale lintel and a sill (o.trim: null: none); n: panes
+         across */
+      const sash = (K, x, y, w, h, n = 1, o = {}) => {
+        const off = o.off ?? 0.02,
+          l = x - w / 2,
+          r = x + w / 2,
+          m = y + h * 0.5;
+        if (o.trim !== null) {
+          K.ink(STONE).rect(l - 0.14, y + h, r + 0.14, y + h + 0.24, off);
+          K.rect(l - 0.12, y - 0.15, r + 0.12, y, off);
+        }
+        K.ink(WHITE).rect(l, y, r, y + h, off);
+        K.glass(GLASS.room, y).rect(l + 0.08, y + 0.08, r - 0.08, m - 0.03, off + 0.012);
+        K.rect(l + 0.08, m + 0.03, r - 0.08, y + h - 0.08, off + 0.012);
+        if (n > 1) K.ink(WHITE);
+        for (let i = 1; i < n; i++) K.rect(l + (w * i) / n - 0.025, y, l + (w * i) / n + 0.025, y + h, off + 0.024);
+      };
+      /* a bay window of three sides at x on the wall's foot, `w` wide, `out` deep: a storey each of `ys` (its sill's
+         height and its head's), walls of `col` between them; a little roof of slate over it, or none (o.roof: false) */
+      const bay = (K, x, w, out, ys, col, o = {}) => {
+        const c = 0.6,
+          p = [
+            [x - w / 2, 0],
+            [x - w / 2 + c, out],
+            [x + w / 2 - c, out],
+            [x + w / 2, 0],
+          ],
+          top = ys[ys.length - 1][1] + 0.28;
+        for (let i = 0; i < 3; i++) {
+          const [a, b] = [p[i], p[i + 1]],
+            L = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+          K.at(K.frame((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, Math.atan2(a[1] - b[1], b[0] - a[0])), () => {
+            let y = 0;
+            for (const [s, h] of ys) {
+              B.ink(K, col).rect(-L, y, L, s);
+              K.ink(WHITE).rect(-L, s, L, h);
+              K.glass(GLASS.room, s).rect(-L + 0.1, s + 0.1, L - 0.1, s + (h - s) * 0.58, 0.012);
+              K.rect(-L + 0.1, s + (h - s) * 0.58 + 0.07, L - 0.1, h - 0.08, 0.012);
+              y = h;
+            }
+            K.ink(o.trim ?? STONE).rect(-L, y, L, top);
+          });
+        }
+        if (o.roof === false) return;
+        const e = [
+            [p[0][0] - 0.1, top, 0],
+            [p[1][0] - 0.06, top, out + 0.12],
+            [p[2][0] + 0.06, top, out + 0.12],
+            [p[3][0] + 0.1, top, 0],
+          ],
+          q = [p[1], p[2]].map(v => [v[0], top + 0.75, 0]);
+        B.ink(K, slate);
+        K.tri(e[0], e[1], q[0]).quad(e[1], e[2], q[1], q[0]).tri(e[2], e[3], q[1]);
+      };
+      /* a stack of brick `d` deep with a row of clay pots; `s`: does it smoke */
+      const stack = (K, x, z, y0, y1, d, pots, col = wall, s = true) => {
+        B.ink(K, col).slab(x - 0.28, x + 0.28, y0, y1, z - d / 2, z + d / 2, { skip: '-y' });
+        K.slab(x - 0.35, x + 0.35, y1 - 0.3, y1, z - d / 2 - 0.07, z + d / 2 + 0.07);
+        K.ink(POT);
+        row(z - d / 2, z + d / 2, pots, pz =>
+          K.slab(x - 0.12, x + 0.12, y1, y1 + 0.5, pz - 0.12, pz + 0.12, { t: [0.03, 0.03], skip: '-y' })
+        );
+        if (s) K.smoke(x, y1 + 0.55, z, 'hearth', 0.3);
+      };
+      /* a garden's low wall along the pavement from x0 to x1 at z, a hedge behind it */
+      const garden = (K, x0, x1, z, hedge, col = wall) => {
+        B.ink(K, col).slab(x0, x1, 0, 0.72, z - 0.11, z + 0.11, { skip: '-y' });
+        if (hedge)
+          K.leaf(0x41682f).slab(x0 + 0.05, x1 - 0.05, 0, 1.2, z - 0.75, z - 0.15, { skip: '-y', t: [0.05, 0.1] });
+      };
+      /* a front door on the floor, a light over it, a step before it */
+      const front = (K, x, col, h = 2.1) => {
+        K.ink(WHITE).rect(x - 0.61, Y0, x + 0.61, Y0 + h + 0.6, 0.02);
+        K.ink(col).rect(x - 0.47, Y0, x + 0.47, Y0 + h, 0.034);
+        K.glass(GLASS.room, Y0 + h).rect(x - 0.47, Y0 + h + 0.08, x + 0.47, Y0 + h + 0.48, 0.034);
+        K.ink(0xb9b3a4).slab(x - 0.67, x + 0.67, 0, Y0 + 0.02, 0, 0.55, { skip: '-y-z' });
+      };
+      const flat = { trim: null, off: 0.05 },
+        rail = (K, x0, x1, y, z, h = 0.95) => {
+          const n = Math.round((x1 - x0) / 0.34);
+          K.ink(IRON).slab(x0, x1, y + h, y + h + 0.07, z - 0.05, z + 0.05);
+          K.rect(x0, y + 0.08, x1, y + 0.14, z);
+          for (let i = 0; i <= n; i++) {
+            const x = x0 + 0.04 + ((x1 - x0 - 0.08) * i) / n;
+            K.rect(x - 0.035, y, x + 0.035, y + h, z);
+          }
+        };
+      return {
+        // a terrace: six houses in one row, built in pairs — door beside door —, a bay to each, a stack of pots on
+        // every party wall, two of them painted, a strip of garden behind a low wall
+        'house-a': K => {
+          const W = 4.9,
+            b = [-3 * W, 3 * W, -8.4, 0],
+            sh = 2.8,
+            yt = Y0 + 2 * sh,
+            RH = 3.1;
+          foot(K, b);
+          walls(K, b, Y0, yt, wall);
+          band(K, b, yt - 0.24, 0.24, STONE, 0.1);
+          roof(K, b, yt, P.gable(RH), slate, { gable: true, ridge: 'x', wall, ov: 0.35, ovg: 0.12 });
+          for (let i = 0; i <= 6; i++) {
+            const x = clamp(-3 * W + i * W, b[0] + 0.32, b[1] - 0.32);
+            stack(K, x, -4.2, yt + RH - 0.75, yt + RH + 1.35, 1.7, i % 2 ? 3 : 4, wall, i % 3 === 1);
+          }
+          for (let i = 0; i < 6; i++) {
+            const cx = -3 * W + (i + 0.5) * W,
+              m = i % 2 ? -1 : 1,
+              xd = cx + m * 1.5,
+              xb = cx - m * 0.85,
+              paint = [0, 0xe9e2d0, 0, 0, 0xa9bcc4, 0][i];
+            if (paint) K.ink(paint).rect(cx - W / 2 + 0.03, Y0, cx + W / 2 - 0.03, yt - 0.24, 0.01);
+            front(K, xd, DOOR[(i * 5 + 2) % 6]);
+            sash(K, xd, Y0 + sh + 0.75, 0.95, 1.5);
+            sash(K, xb, Y0 + sh + 0.75, 1.25, 1.5);
+            bay(K, xb, 2.5, 0.75, [[Y0 + 0.75, Y0 + 2.35]], paint || wall);
+            garden(K, m > 0 ? cx - W / 2 : xd + 0.75, m > 0 ? xd - 0.75 : cx + W / 2, 2.6, i % 3 !== 1);
+            B.ink(K, wall).slab(cx - W / 2 - 0.08, cx - W / 2 + 0.08, 0, 0.72, 0, 2.6, { skip: '-y-z' });
+          }
+          return 34;
+        },
+        // a pair of semi-detached villas under one hipped roof of tiles: a bay of two storeys under a gable to each,
+        // the doors in the middle, a garage at the side, a hedge
+        'house-b': K => {
+          const b = [-6.7, 6.7, -8.2, 0],
+            sh = 2.75,
+            yt = Y0 + 2 * sh,
+            red = brick(0x98523f),
+            tl = c => tiles(0x86503f, c, 0.3, 0.6);
+          foot(K, b);
+          walls(K, b, Y0, Y0 + sh, red);
+          walls(K, b, Y0 + sh, yt, wall, '-y+y');
+          band(K, b, Y0 + sh - 0.1, 0.16, STONE, 0.05);
+          roof(K, b, yt, P.gable(3.4), tl('x'), { ridge: 'x', ov: 0.5 });
+          stack(K, 0, -4.1, yt + 2.6, yt + 4.7, 1.8, 4, red);
+          for (const s of [-1, 1]) {
+            const x = s * 4.1,
+              g = [x - 1.95, x + 1.95, -3.4, 0.95];
+            stack(K, s * 6.5, -5.2, yt - 0.5, yt + 3.1, 1, 2, red, false);
+            bay(
+              K,
+              x,
+              3.3,
+              0.85,
+              [
+                [Y0 + 0.75, Y0 + 2.4],
+                [Y0 + sh + 0.75, Y0 + 2 * sh - 0.25],
+              ],
+              red,
+              { roof: false, trim: WHITE }
+            );
+            // the gable over it: boards of black on white
+            K.ink(0xefe9db).slab(g[0], g[1], yt - 0.02, yt + 0.1, 0, g[3], { skip: '+y-z' });
+            roof(K, g, yt + 0.1, P.gable(2.1), tl('z'), {
+              gable: true,
+              ridge: 'z',
+              wall: 0xefe9db,
+              ov: 0.3,
+              ovg: 0.12,
+            });
+            K.at(K.frame(x, yt + 0.1, g[3] + 0.12), () => {
+              K.ink(0x33302c);
+              for (const u of [-1.2, -0.6, 0, 0.6, 1.2])
+                K.rect(u - 0.07, 0.1, u + 0.07, 1.9 - Math.abs(u) * 0.95, 0.012);
+              K.rect(-1.9, 0.02, 1.9, 0.2, 0.014);
+            });
+            front(K, s * 1.05, DOOR[s > 0 ? 1 : 0], 2);
+            sash(K, s * 1.1, Y0 + sh + 0.95, 0.85, 1.15);
+            // a hood over the door
+            B.ink(K, tl('x')).prism(
+              [
+                [Y0 + 2.62, 0],
+                [Y0 + 2.62, 0.9],
+                [Y0 + 2.72, 0.9],
+                [Y0 + 3.2, 0],
+              ],
+              s * 1.05 - 0.9,
+              s * 1.05 + 0.9
+            );
+            face(K, b, s < 0 ? 'l' : 'r', () => {
+              sash(K, 2.4 * s, Y0 + sh + 0.9, 0.9, 1.2);
+              sash(K, 2.4 * s, Y0 + 0.9, 0.9, 1.3);
+            });
+            garden(K, Math.min(s * 1.8, s * 6.7), Math.max(s * 1.8, s * 6.7), 4.2, true, red);
+          }
+          // the garage, its doors, the drive
+          walls(K, [7.3, 10.2, -7.6, -1.6], 0, 2.4, red);
+          K.ink(STONE).slab(7.2, 10.3, 2.4, 2.58, -7.7, -1.5);
+          K.ribs(0x2f6a4a, 0.3, RIB.x, 0.6).rect(7.6, 0, 9.9, 2.05, -1.58);
+          K.ink(0x9a958a).quadO([7.5, 0.05, 4.2], [10, 0.05, 4.2], [10, 0.05, -1.6], [7.5, 0.05, -1.6], [0, 1, 0]);
+          return 21;
+        },
+        // a cottage of stone, its upper windows in gables that break the eaves, a lower one beside it in colour, roses
+        // round the door, a dry-stone wall
+        'house-c': K => {
+          const st = [0xb9ad91, 0.22, RIB.y, 0.16],
+            sl = slates(0x76705f, 0.24),
+            b = [-6.6, 2.6, -6, 0],
+            w = [2.6, 7.6, -5.4, -0.3];
+          foot(K, b);
+          foot(K, w);
+          walls(K, b, Y0, 3, st);
+          roof(K, b, 3, P.gable(3), sl, { gable: true, ridge: 'x', wall: st, ov: 0.3, ovg: 0.1 });
+          walls(K, w, Y0, 2.5, wall);
+          roof(K, w, 2.5, P.gable(2.5), slate, { gable: true, ridge: 'x', wall, ov: 0.3, ovg: 0.1 });
+          stack(K, -6.2, -3, 5.2, 6.9, 0.95, 2, st);
+          stack(K, 2.2, -3, 5.2, 6.9, 0.95, 2, st, false);
+          for (const x of [-4.6, 0.6]) {
+            const g = [x - 1, x + 1, -2.6, 0.36];
+            walls(K, g, 2.7, 4.2, st);
+            roof(K, g, 4.2, P.gable(1.1), sl, { gable: true, ridge: 'z', wall: st, ov: 0.2, ovg: 0.1 });
+            face(K, g, 'f', () => sash(K, 0, 3.1, 1, 1.05, 2, { trim: null }));
+            sash(K, x, Y0 + 0.75, 1.15, 1.2, 2);
+          }
+          // the door under leaves and roses
+          front(K, -2, DOOR[1], 1.95);
+          K.leaf(0x4a7034);
+          for (const s of [-1, 1])
+            K.slab(-2 + s * 0.95 - 0.28, -2 + s * 0.95 + 0.28, 0, 2.6, 0, 0.3, { t: [0.12, 0.08], skip: '-y-z' });
+          K.slab(-3.2, -0.8, 2.6, 3, 0, 0.4, { t: [0.3, 0.08], skip: '-z' });
+          K.ink(0xd06a7a);
+          for (let i = 0; i < 9; i++) {
+            const y = 2.62 + ((i * 5) % 4) * 0.06;
+            K.rect(-3 + i * 0.23, y, -2.86 + i * 0.23, y + 0.14, 0.41);
+          }
+          face(K, b, 'l', () => sash(K, 0.6, Y0 + 0.75, 1, 1.2, 2));
+          face(K, w, 'f', wd => {
+            front(K, -wd / 2 + 1, DOOR[2], 1.7);
+            sash(K, 0.9, Y0 + 0.7, 1.3, 1.1, 2);
+          });
+          // the wall before it, what flowers behind it
+          B.ink(K, [0xa0967d, 0.2, RIB.y, 0.3]);
+          K.slab(-7.6, -2.7, 0, 0.9, 3.6, 4, { skip: '-y', t: [0, 0.05] });
+          K.slab(-1.3, 7.8, 0, 0.9, 3.6, 4, { skip: '-y', t: [0, 0.05] });
+          K.ink(0xb0a68c).quadO([-2.6, 0.05, 4], [-1.4, 0.05, 4], [-1.4, 0.05, 0.4], [-2.6, 0.05, 0.4], [0, 1, 0]);
+          [0xc95a6a, 0xe2c44a, 0x7a6ab0, 0xe9e4e0].forEach((c, i) => {
+            const x = [-6.2, -4.2, 0.2, 5.9][i];
+            K.leaf(0x4f7a38).slab(x - 0.8, x + 0.8, 0, 0.6, 0.45, 1.3, { t: [0.12, 0.12], skip: '-y' });
+            K.leaf(c).slab(x - 0.62, x + 0.62, 0.6, 0.78, 0.6, 1.15, { t: [0.1, 0.08], skip: '-y' });
+          });
+          return 19;
+        },
+        // a Georgian terrace: five houses of four storeys, the lowest of stucco, sashes that grow lower floor by
+        // floor, a balcony of iron along the first, a parapet, railings to the street
+        'block-low': K => {
+          const W = 6.3,
+            n = 5,
+            b = [(-n * W) / 2, (n * W) / 2, -11, 0],
+            Y = [Y0, Y0 + 3.6, Y0 + 7.2, Y0 + 10.2, Y0 + 12.8],
+            yt = Y[4],
+            pale = 0xeae4d4;
+          foot(K, b);
+          walls(K, b, Y0, yt, wall);
+          walls(K, [b[0] - 0.03, b[1] + 0.03, b[2], 0.04], Y0, Y[1], [pale, 0.45, RIB.y, 0.2]);
+          band(K, b, Y[1] - 0.1, 0.28, pale, 0.14);
+          band(K, b, yt - 0.5, 0.4, pale, 0.28);
+          B.parapet(K, b, yt - 0.1, 1, wall, pale);
+          roof(K, [b[0] + 0.4, b[1] - 0.4, -10.4, -0.6], yt, P.gable(1.7), slate, {
+            gable: true,
+            ridge: 'x',
+            wall,
+            ov: 0,
+            ovg: 0,
+          });
+          for (let i = 0; i <= n; i++) {
+            const x = clamp(b[0] + i * W, b[0] + 0.32, b[1] - 0.32);
+            stack(K, x, -5.5, yt + 0.6, yt + 3.1, 3, 6, wall, i % 3 === 1);
+          }
+          for (let i = 0; i < n; i++) {
+            const x0 = b[0] + i * W,
+              own = i % 2 ? 2 : 0, // which of its three bays the door is in
+              xd = x0 + (W * (own + 0.5)) / 3;
+            row(x0, x0 + W, 3, (x, j) => {
+              if (j !== own) sash(K, x, Y0 + 0.75, 1.1, 2.1, 3, { trim: null, off: 0.06 });
+              sash(K, x, Y[1] + 0.35, 1.15, 2.55, 3);
+              sash(K, x, Y[2] + 0.55, 1.1, 1.8, 3);
+              sash(K, x, Y[3] + 0.55, 1.05, 1.2, 3);
+            });
+            K.ink(WHITE).poly(B.outline(xd, Y0, 1.5, 3.1, 'round', 0.12), 0.055);
+            door(K, xd, Y0, 1.25, 2.95, {
+              arch: 'round',
+              col: DOOR[(i * 5 + 3) % 6],
+              fan: 0.75,
+              leaves: 1,
+              off: 0.06,
+            });
+            K.ink(0xb9b3a4).slab(xd - 0.85, xd + 0.85, 0, Y0 + 0.05, 0, 1.7, { skip: '-y-z' });
+            if (own) rail(K, x0, xd - 0.9, 0, 1.62, 1.1);
+            else rail(K, xd + 0.9, x0 + W, 0, 1.62, 1.1);
+          }
+          K.ink(pale).slab(b[0] + 0.3, b[1] - 0.3, Y[1] + 0.02, Y[1] + 0.16, 0, 0.75, { skip: '-z' });
+          rail(K, b[0] + 0.3, b[1] - 0.3, Y[1] + 0.16, 0.7, 0.8);
+          for (const f of 'lr')
+            face(K, b, f, () => {
+              for (const x of [-2.4, 2.4])
+                for (let l = 1; l < 4; l++) sash(K, x, Y[l] + 0.55, 1.1, l < 3 ? 1.8 : 1.2, 3);
+            });
+          return n * W + 5;
+        },
+        // mansion flats: six storeys of brick striped with stone, bays the height of the front under gables, balconies
+        // between them, dormers in a tall roof of slate
+        'block-mid': K => {
+          const b = [-18, 18, -13, 0],
+            g = 4.2,
+            sh = 3.3,
+            y = l => (l ? Y0 + g + (l - 1) * sh : Y0),
+            yt = y(6),
+            HB = 2.6,
+            ground = [STONE, 0.5, RIB.y, 0.25],
+            stripes = q => {
+              for (let l = 1; l < 6; l++) for (const dy of [0.72, 2.75]) band(K, q, y(l) + dy, 0.2, STONE, 0.025);
+            };
+          foot(K, b);
+          walls(K, b, Y0, yt, wall);
+          walls(K, [b[0] - 0.04, b[1] + 0.04, b[2], 0.04], Y0, y(1), ground);
+          band(K, b, yt - 0.3, 0.4, STONE, 0.3);
+          roof(K, b, yt + 0.1, P.mansard(3.2, 1), slate, { ov: 0.2 });
+          stripes(b);
+          for (const x of [-15.6, -6.3, 6.3, 15.6]) stack(K, x, -6.5, yt + 2.8, yt + 6.2, 2.6, 5, wall, x > 0);
+          for (const x of [-12.5, 0, 12.5]) {
+            const q = [x - HB, x + HB, -1.5, 1.1],
+              up = yt + 0.6,
+              // its gable: shoulders, a curve, a little pediment
+              half = [
+                [1, 0],
+                [1, 0.9],
+                [0.72, 1.3],
+                [0.6, 2.3],
+                [0.34, 2.8],
+                [0.34, 3.5],
+              ],
+              pts = [...half, [0, 4.1], ...half.map(p => [-p[0], p[1]]).reverse()];
+            walls(K, q, Y0, up, wall);
+            walls(K, [q[0] - 0.04, q[1] + 0.04, 0, q[3] + 0.04], Y0, y(1), ground);
+            stripes(q);
+            band(K, q, yt + 0.35, 0.3, STONE, 0.16);
+            K.ink(STONE).plate(
+              pts.map(p => [x + p[0] * HB * 1.06, up + p[1] * 1.05]),
+              0.55,
+              0.98
+            );
+            K.at(K.frame(x, up, 1), () => {
+              B.ink(K, wall).poly(pts.map(p => [p[0] * HB * 0.9, p[1] * 0.94]));
+              sash(K, 0, 0.5, 1.2, 1.5, 2);
+            });
+            K.at(K.frame(x, 0, 1.1), () => {
+              for (let l = 0; l < 6; l++)
+                for (const s of [-1, 1]) sash(K, s * 1.15, y(l) + 0.95, 1.35, l ? 1.75 : 2.2, 2, flat);
+            });
+            for (const f of 'lr')
+              face(K, [q[0], q[1], 0, 1.1], f, () => {
+                for (let l = 0; l < 6; l++) K.glass(GLASS.room, y(l)).rect(-0.25, y(l) + 1, 0.25, y(l) + 2.6, 0.045);
+              });
+          }
+          for (const x of [-6.25, 6.25]) {
+            // a door between the bays, windows and balconies over it
+            door(K, x, Y0, 1.7, 3.3, {
+              arch: 'round',
+              col: DOOR[x < 0 ? 1 : 0],
+              frame: WHITE,
+              fw: 0.2,
+              fan: 0.9,
+              off: 0.06,
+            });
+            for (const s of [-1, 1]) sash(K, x + s * 2.3, Y0 + 1, 1.1, 2.2, 2, flat);
+            for (let l = 1; l < 6; l++) {
+              for (const s of [-1, 1]) sash(K, x + s * 2.3, y(l) + 0.95, 1.15, 1.75, 2, flat);
+              sash(K, x, y(l) + 0.1, 1.2, 2.6, 2, flat);
+              K.ink(STONE).slab(x - 1.4, x + 1.4, y(l) - 0.12, y(l) + 0.04, 0, 1, { skip: '-z' });
+              rail(K, x - 1.4, x + 1.4, y(l) + 0.04, 0.95);
+            }
+            for (const s of [-1, 1]) {
+              const q = [x + s * 1.9 - 0.8, x + s * 1.9 + 0.8, -2.6, -0.4];
+              K.ink(WHITE).slab(q[0], q[1], yt + 0.6, yt + 2.7, q[2], q[3], { skip: '-y' });
+              K.ink(0x5a616c).slab(q[0] - 0.15, q[1] + 0.15, yt + 2.7, yt + 2.85, q[2], q[3] + 0.15);
+              K.at(K.frame(x + s * 1.9, 0, q[3]), () => sash(K, 0, yt + 0.95, 1.15, 1.6, 2, { trim: null }));
+            }
+          }
+          for (const x of [-16.6, 16.6])
+            for (let l = 0; l < 6; l++) sash(K, x, y(l) + 0.95, 1.1, l ? 1.75 : 2.2, 2, flat);
+          for (const f of 'lr')
+            face(K, b, f, wd =>
+              row(-wd / 2 + 1, wd / 2 - 1, 4, x => {
+                for (let l = 0; l < 6; l++) sash(K, x, y(l) + 0.95, 1.1, l ? 1.75 : 2.2, 2, flat);
+              })
+            );
+          return 42;
+        },
+        // a council slab: twelve storeys of concrete, a gallery along every floor behind panels in colour, walls
+        // between the flats, the stair and the lifts in a tower of their own at its end
+        'block-high': K => {
+          const b = [-21, 21, -11, 0],
+            sh = 2.75,
+            n = 12,
+            nb = 12,
+            bw = 42 / nb,
+            fl = l => (l ? Y0 + 3.4 + (l - 1) * sh : Y0),
+            yt = fl(n),
+            conc = 0xbab5a8,
+            t = [21, 26.5, -8.6, -1.2];
+          foot(K, [-21, 26.5, -11, 1.4]);
+          walls(K, b, Y0, yt, [0xa9a497, sh, RIB.y, 0.2]);
+          K.ink(conc).slab(-21.3, 21, yt, yt + 0.9, -11.2, 1.5);
+          for (let l = 0; l < n; l++) {
+            const y = fl(l);
+            if (l) {
+              K.ink(conc).slab(-21, 21, y - 0.22, y, 0, 1.4, { skip: '-z' });
+              K.ink('wall').slab(-21, 21, y, y + 1.05, 1.28, 1.4, { skip: '-y' });
+            }
+            row(-21, 21, nb, (x, i) => {
+              if (!l && i % 4 === 2) return door(K, x, Y0, 1.8, 2.5, { col: 0x3a4a55, frame: conc });
+              K.glass(GLASS.room, y + 0.85).rect(x - 1.35, y + 0.85, x + 0.35, y + 2.25, 0.02);
+              K.ink([0x2f5f7a, 0xa85a32, 0x7a7f52, 0xd6d0c0][(i + l * 3) % 4]);
+              K.rect(x + 0.6, y, x + 1.4, y + 2.15, 0.02);
+            });
+          }
+          K.ink(conc);
+          for (let i = 2; i < nb; i += 2)
+            K.slab(-21 + i * bw - 0.15, -21 + i * bw + 0.15, Y0, yt, 0, 1.5, { skip: '-y+y-z' });
+          walls(K, [-21.4, -21, -11.1, 1.5], Y0, yt + 0.9, wall);
+          face(K, [-21.4, 0, -11, 0], 'l', () => {
+            for (let l = 0; l < n; l++) K.glass(GLASS.room, fl(l)).rect(-0.5, fl(l) + 1, 0.5, fl(l) + 2.1, 0.02);
+          });
+          // the tower: a slit of light up it, the tank room on top
+          walls(K, t, Y0, yt + 4.6, [conc, 1.4, RIB.x, 0.25]);
+          K.ink(0x8a867a).slab(t[0] - 0.2, t[1] + 0.2, yt + 4.6, yt + 4.9, t[2] - 0.2, t[3] + 0.2);
+          face(K, t, 'f', () => {
+            door(K, 0, Y0, 1.8, 2.4, { col: 0x3a4a55, frame: 0xd6d0c0 });
+            for (let l = 1; l < n; l++) K.glass(GLASS.room, 3).rect(-0.45, fl(l), 0.45, fl(l + 1) - 0.35, 0.02);
+          });
+          face(K, t, 'r', () => {
+            for (let l = 1; l < n; l++) K.glass(GLASS.room, 3).rect(-0.4, fl(l) + 0.8, 0.4, fl(l + 1) - 0.5, 0.02);
+          });
+          K.ink(0x9a9890).slab(-9, -5, yt + 0.9, yt + 2.8, -8, -4, { skip: '-y' });
+          return 53;
+        },
+        // the high street: three shops of painted wood under upper floors of brick, each its own height, and the pub
+        // on the corner with gold letters, lanterns, its sign on an arm and flowers over the door
+        shop: K => {
+          const g = 3.9,
+            sh = 3,
+            // (its left end, width, storeys, wall, the shop's paint, its letters)
+            U = [
+              [-14.2, 6.2, 3, wall, 0x24447a, 0xf0eee4],
+              [-8, 5.8, 3, 0xe9e2d0, 0x1f2224, 0xd8b23a],
+              [-2.2, 6.4, 2, brick('wall*0.86'), 0x8f2a24, 0xf0eee4],
+            ];
+          foot(K, [-14.2, 14.2, -10, 0]);
+          U.forEach(([x0, w, n, wl, col, fg], i) => {
+            const b = [x0, x0 + w, -10, 0],
+              yt = Y0 + g + (n - 1) * sh;
+            walls(K, b, Y0, yt, wl);
+            if (i === 1) {
+              // a gable to the street
+              roof(K, b, yt, P.gable(3), slate, { gable: true, ridge: 'z', wall: wl, ov: 0.06, ovg: 0.1 });
+              face(K, b, 'f', () => sash(K, 0, yt + 0.55, 0.9, 1.15, 2, { off: 0.12 }));
+            } else {
+              band(K, b, yt - 0.26, 0.3, STONE, 0.12);
+              roof(K, b, yt, P.gable(2.8), slate, { gable: true, ridge: 'x', wall: wl, ov: 0.3, ovg: 0.02 });
+            }
+            stack(K, x0 + 0.35, -5.4, yt + 1.9, yt + 4.2, 2, 4, i === 1 ? wall : wl, i !== 1);
+            face(K, b, 'f', wd => {
+              for (let l = 1; l < n; l++)
+                row(-wd / 2 + 0.3, wd / 2 - 0.3, i === 1 ? 2 : 3, x =>
+                  sash(K, x, Y0 + g + (l - 1) * sh + 0.75, 1, 1.6, 2)
+                );
+              // the shop: a riser, two panes and a door set between pilasters, the fascia with its letters
+              K.ink(col).slab(-wd / 2 + 0.08, wd / 2 - 0.08, Y0, Y0 + g - 0.35, 0, 0.24, { skip: '-y-z' });
+              const s = i % 2 ? 1 : -1, // (which way from the door its windows lie)
+                xd = -s * (wd / 2 - 1.25),
+                xe = s * (wd / 2 - 0.45),
+                xi = xd + s * 0.75,
+                xm = (xi + xe) / 2;
+              K.glass(GLASS.room, Y0 + 0.7);
+              for (const [a, c] of [
+                [xi, xm - s * 0.05],
+                [xm + s * 0.05, xe],
+              ])
+                K.rect(Math.min(a, c), Y0 + 0.65, Math.max(a, c), Y0 + 2.75, 0.255);
+              K.ink(KIT.shade(col, 0.6)).rect(xd - 0.6, Y0, xd + 0.6, Y0 + 2.75, 0.255);
+              K.glass(GLASS.room, Y0 + 1).rect(xd - 0.4, Y0 + 0.9, xd + 0.4, Y0 + 2.5, 0.267);
+              K.ink(col).slab(-wd / 2, wd / 2, Y0 + 2.9, Y0 + 3.62, 0, 0.42, { skip: '-z' });
+              K.ink(fg).greek(-wd * 0.34, Y0 + 3.06, wd * 0.68, 0.62, 1, 0.435);
+              K.ink(KIT.shade(col, 1.25)).slab(-wd / 2, wd / 2, Y0 + 3.62, Y0 + 3.74, 0, 0.55, { skip: '-z' });
+              if (i !== 1)
+                K.ribs(i ? 0xd9d2bf : 0x3f6fa8, 0.5, RIB.x, 0.5).prism(
+                  [
+                    [Y0 + 2.88, 0.42],
+                    [Y0 + 2.94, 0.42],
+                    [Y0 + 2.3, 1.75],
+                    [Y0 + 2.24, 1.75],
+                  ],
+                  Math.min(xi, xe),
+                  Math.max(xi, xe)
+                );
+            });
+          });
+          // the pub: green tiles below, cream above, two gables of black and white over its front
+          const b = [4.2, 14.2, -10, 0],
+            yt = Y0 + g + sh,
+            GN = 0x1d4736,
+            GOLD = 0xd8b23a,
+            cream = 0xe9e0c6;
+          walls(K, b, Y0, yt, cream);
+          roof(K, b, yt, P.gable(3.3), slate, { gable: true, ridge: 'x', wall: cream, ov: 0.35, ovg: 0.12 });
+          stack(K, 13.8, -5, yt + 2, yt + 5, 2.2, 5);
+          stack(K, 4.6, -5, yt + 2, yt + 5, 2.2, 5, wall, false);
+          for (const x of [6.5, 11.9]) {
+            const q = [x - 1.7, x + 1.7, -4, 0.35];
+            walls(K, q, Y0 + g - 0.1, yt + 0.4, cream);
+            roof(K, q, yt + 0.4, P.gable(2.1), slate, {
+              gable: true,
+              ridge: 'z',
+              wall: cream,
+              ov: 0.2,
+              ovg: 0.14,
+            });
+            face(K, q, 'f', () => {
+              for (const s of [-1, 1]) sash(K, s * 0.62, Y0 + g + 0.7, 1.1, 1.7, 2, { trim: null });
+              K.ink(0x33302c);
+              for (const u of [-0.95, -0.32, 0.32, 0.95])
+                K.rect(u - 0.06, yt + 0.5, u + 0.06, yt + 2.3 - Math.abs(u) * 1.1, 0.155);
+              K.rect(-1.75, yt + 0.42, 1.75, yt + 0.58, 0.157);
+            });
+          }
+          for (const f of 'fr')
+            face(K, b, f, wd => {
+              K.ribs(GN, 0.3, RIB.y, 0.25).slab(-wd / 2 - 0.02, wd / 2 + 0.02, Y0, Y0 + g - 0.7, 0, 0.14, {
+                skip: '-y-z',
+              });
+              K.ink(GN).slab(-wd / 2 - 0.05, wd / 2 + 0.05, Y0 + g - 0.75, Y0 + g - 0.1, 0, 0.28, { skip: '-z' });
+              K.ink(GOLD).greek(-2.6, Y0 + g - 0.6, 5.2, 0.6, 1, 0.295);
+              for (const x of f === 'f' ? [-3.7, -1.9, 1.9, 3.7] : [-3, 0, 3]) {
+                K.ink(GOLD).rect(x - 0.72, Y0 + 0.95, x + 0.72, Y0 + 2.85, 0.155);
+                K.glass(GLASS.room, Y0 + 1, 0x2a2010).rect(x - 0.65, Y0 + 1.02, x + 0.65, Y0 + 2.78, 0.167);
+                K.ink(GN).rect(x - 0.03, Y0 + 1.02, x + 0.03, Y0 + 2.78, 0.179);
+              }
+              sash(K, 0, Y0 + g + 0.75, 1.1, 1.55, 2);
+              if (f === 'r') return;
+              K.ink(0x5a2a1e).rect(-0.8, Y0, 0.8, Y0 + 2.4, 0.155);
+              K.glass(GLASS.room, Y0 + 1.2, 0x2a2010);
+              for (const s of [-1, 1]) K.rect(s * 0.4 - 0.27, Y0 + 1.1, s * 0.4 + 0.27, Y0 + 2.2, 0.167);
+              // baskets of flowers, lanterns
+              [-4.6, -2.8, -1.1, 1.1, 2.8, 4.6].forEach((x, i) => {
+                K.leaf(0x4a7a34).slab(x - 0.34, x + 0.34, Y0 + 2.5, Y0 + 2.98, 0.3, 0.85, { t: [0.05, 0.05] });
+                K.leaf([0xd0405a, 0xe9e0e6, 0x9a5ab0][i % 3]).slab(
+                  x - 0.29,
+                  x + 0.29,
+                  Y0 + 2.98,
+                  Y0 + 3.14,
+                  0.35,
+                  0.8,
+                  { t: [0.08, 0.08], skip: '-y' }
+                );
+              });
+              for (const x of [-4.4, 4.4])
+                K.lampInk(0xffdf9e, LAMP.night, 1.8).slab(x - 0.12, x + 0.12, Y0 + 3.85, Y0 + 4.2, 0.1, 0.35);
+            });
+          // its sign on an arm
+          K.ink(IRON).slab(4.62, 4.7, Y0 + 5.9, Y0 + 5.98, 0, 1.7);
+          K.ink(GOLD).slab(4.6, 4.72, Y0 + 4.4, Y0 + 5.85, 0.55, 1.6);
+          for (const s of [-1, 1])
+            K.at(K.frame(4.66 + s * 0.06, Y0 + 5.12, 1.075, (s * Math.PI) / 2), () => {
+              K.ink(0x7a231d).rect(-0.45, -0.62, 0.45, 0.62, 0.012);
+              K.ink(0xe9e0c6).circ(0, 0.1, 0.3, 0.024, 8);
+            });
+          return 32;
+        },
+        tower: K =>
+          tower(K, STYLE.british, {
+            w: 26,
+            d: 24,
+            floors: 30,
+            form: 'step',
+            band: 0xc4c9c8,
+            body: 0x6f7f86,
+            tint: 0x24485a,
+            mast: 8,
+          }),
+      };
+    },
   };
   const PALETTE = {
     russian: [0x5f8f72, 0x4f7396, 0xc79a4a, 0x8a5a3a],
@@ -1325,6 +2045,7 @@ const TOWN = (() => {
     indian: [0xead4a8, 0x7fb4c9, 0xe0a0a0, 0xa8d0a0],
     arabian: [0xf2ede0, 0xdcc7a0, 0xe6d8b8, 0xd9c4a8],
     african: [0xe6dcc0, 0xc9905a, 0x8fb0b8, 0xd9c08a],
+    british: [0x9e5240, 0xc4a873, 0xe6dfcd, 0x7e4537],
   };
   const BUDGET = { house: 1500, block: 6500, shop: 2500, landmark: 3000, tower: 3500 };
   for (const k of STYLES) {
@@ -1358,6 +2079,7 @@ const TOWN = (() => {
     indian: 0xb5ab9a,
     arabian: 0xd2c6aa,
     african: 0x9a5a3c,
+    british: 0x474d59,
   };
   INFRA.def('town-far', {
     group: 'town',

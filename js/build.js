@@ -743,6 +743,18 @@ const STYLE = {
     lamp: 'hook',
     sign: [0xf0f0ec, 0x1c1d1f],
   },
+  british: {
+    title: 'British',
+    wall: 0x9c5340,
+    trim: 0xe6dfcc,
+    roof: 0x4b5260,
+    plat: 0.92,
+    pave: 0x8d8b86,
+    edge: 0xd9d6ca,
+    line: 0xe6c84a,
+    lamp: 'lantern',
+    sign: [0x1f4a38, 0xf0eee4],
+  },
 };
 const STYLES = Object.keys(STYLE);
 
@@ -769,6 +781,7 @@ const STYLES = Object.keys(STYLE);
       indian: 'arch',
       arabian: 'slab',
       african: 'canopies',
+      british: 'arch',
     },
     set = (k, canopy, cross, rule) => Object.assign(STYLE[k], { canopy, cross, rule, shed: SHED[k] });
   let t;
@@ -900,5 +913,19 @@ const STYLES = Object.keys(STYLE);
     win: { w: 1.0, h: 1.8, y: 1.0, o: { frame: W, fw: 0.1, shutters: G } },
     door: { w: 1.6, h: 2.7, o: { col: G } },
     roof: pitch(2.6, [0x9a4a3a, 0.2, RIB.x, 0.9]),
+  });
+  // (courses of brick: fine ones, or a wall looks built of logs)
+  t = 0xe6dfcc;
+  set('british', 'glazed', 'lattice', {
+    storey: 3.7,
+    ground: 4.3,
+    bay: 2.6,
+    wall: [0x9c5340, 0.15, RIB.y, 0.16],
+    trim: t,
+    quoin: 0.4,
+    win: { w: 1.1, h: 2.1, y: 0.85, o: { frame: W, fw: 0.07, bars: [2, 2], sill: t, lintel: t } },
+    winG: { w: 1.3, h: 2.7, y: 0.8, o: { arch: 'segment', frame: t, fw: 0.14, bars: [2, 2], barCol: W, sill: t } },
+    door: { w: 1.7, h: 3.2, o: { arch: 'round', col: 0x7a231d, fan: 0.9 } },
+    roof: pitch(3.2, [0x4b5260, 0.3, RIB.y, 0.45], 0.35, { gable: true }),
   });
 })();

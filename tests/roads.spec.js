@@ -82,6 +82,7 @@ for (const [from, to, hemi] of [
   ['Tver,RU', 'Moscow,RU', 'E'],
   ['Kano,NG', 'Abuja,NG', 'E'],
   ['Denver,US', 'Chicago,US', 'W'],
+  ['Birmingham,GB', 'Manchester,GB', 'E'],
 ])
   test('no road and no street ends in nothing: ' + from, async ({ wp }) => {
     await wp.boot({ query: `hour=12&weather=clear&ts=20&hemi=${hemi}&from=${from}` });

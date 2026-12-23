@@ -158,7 +158,7 @@ test('the road beside the line never breaks off: it bends away out of the frame,
 });
 
 // (a journey is kept from boot to boot: a page of its own for every town)
-for (const from of ['Tver,RU', 'Berlin,DE', 'Osaka,JP', 'Delhi,IN', 'Nairobi,KE', 'Milan,IT'])
+for (const from of ['Tver,RU', 'Berlin,DE', 'Osaka,JP', 'Delhi,IN', 'Nairobi,KE', 'Milan,IT', 'Birmingham,GB'])
   test(`by a town the camera’s side is more than fields, all of it under the line of sight: ${from}`, async ({
     wp,
   }) => {

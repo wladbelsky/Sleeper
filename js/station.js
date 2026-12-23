@@ -64,6 +64,62 @@ const STATION = (() => {
     for (const x of [x0, x1]) bar(K, [x, y - 0.05, z], [(x0 + x1) / 2, y + h - 0.05, z], 0.1, 0.24);
   };
   const brick = (c = 0x8a4a3a) => [c, 0.25, RIB.y, 0.4];
+  /* a roof of glass from x0 to x1 that falls from [y, z] `a` to [y, z] `b`, its bars on it */
+  function glazing(K, x0, x1, a, b, col = 0xe6dfcc) {
+    // (paint, not the kit's glass: a clear pane lying flat is all sky, a frosted one all white)
+    K.ink(0x8fa5aa);
+    for (const up of [1, -1])
+      K.quadO([x0, a[0], a[1]], [x1, a[0], a[1]], [x1, b[0], b[1]], [x0, b[0], b[1]], [0, up, 0]);
+    const n = Math.round((x1 - x0) / 1.25);
+    K.ink(col);
+    for (let i = 0; i <= n; i++) {
+      const x = clamp(x0 + ((x1 - x0) * i) / n, x0 + 0.05, x1 - 0.05),
+        p = (dx, q) => [x + dx, q[0] + 0.03, q[1]];
+      K.quadO(p(-0.05, a), p(0.05, a), p(0.05, b), p(-0.05, b), [0, 1, 0]);
+    }
+  }
+  /* the board hung along a canopy's edge at z under y, looking the way of `s` (±1 along z): boards cut to points */
+  function valance(K, x0, x1, z, y, s = 1, col = 0xeee8d6) {
+    K.ribs(col, 0.24, RIB.x, 0.8).slab(x0, x1, y - 0.3, y, z - 0.025, z + 0.025);
+    const n = Math.round((x1 - x0) / 0.48),
+      w = (x1 - x0) / n,
+      zf = z + s * 0.025;
+    for (let i = 0; i < n; i++) {
+      const [a, m, b] = [0, 0.5, 1].map(u => x0 + (i + u) * w);
+      if (s > 0) K.tri([a, y - 0.3, zf], [m, y - 0.56, zf], [b, y - 0.3, zf]);
+      else K.tri([b, y - 0.3, zf], [m, y - 0.56, zf], [a, y - 0.3, zf]);
+    }
+  }
+  /* a canopy of iron and glass before a building: box b, its floor at y0, its gutter at y, against the wall `slope`
+     higher; columns with brackets along its front, `n` bays */
+  function glassCanopy(K, b, y0, y, o = {}) {
+    const [x0, x1, z0, z1] = b,
+      n = o.n ?? Math.round((x1 - x0) / 4.4),
+      zc = z1 - 0.7,
+      iron = o.iron ?? 0x7a2a26;
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + 0.3 + ((x1 - x0 - 0.6) * i) / n;
+      K.ink(iron).slab(x - 0.16, x + 0.16, y0, y0 + 0.5, zc - 0.16, zc + 0.16, { skip: '-y' });
+      K.cyl([x, y0 + 0.5, zc], [x, y, zc], 0.09, 0.075, 6, false);
+      K.ink(0xeee8d6);
+      for (const s of [-1, 1])
+        if (i + s >= 0 && i + s <= n) {
+          bar(K, [x, y - 1.05, zc], [x + s * 0.4, y - 0.4, zc], 0.07, 0.07, { skip: '-x+x' });
+          bar(K, [x + s * 0.4, y - 0.4, zc], [x + s * 1.1, y - 0.08, zc], 0.07, 0.07, { skip: '-x+x' });
+        }
+    }
+    K.ink(iron).slab(x0, x1, y - 0.1, y + 0.08, zc - 0.07, zc + 0.07);
+    glazing(K, x0, x1, [y + (o.slope ?? 0.7), z0], [y + 0.1, z1]);
+    valance(K, x0, x1, z1, y + 0.16);
+    // (its ends)
+    for (const [x, s] of [
+      [x0, -1],
+      [x1, 1],
+    ])
+      K.at(K.frame(x, 0, (z0 + z1) / 2, (s * Math.PI) / 2), () =>
+        valance(K, -(z1 - z0) / 2, (z1 - z0) / 2, 0, y + 0.16)
+      );
+  }
 
   /* ---------- the station of a town, style by style: (K, S, Y: the platform over the ground) → [its left end, its
      right end] ---------- */
@@ -596,6 +652,79 @@ const STATION = (() => {
       K.ink(0x6a6e72, KIND.metal).cyl([-15, -Y, -5], [-15, 5.2, -5], 0.06, 0.06, 5, false);
       return [-16.8, 18];
     },
+    // of brick with pale dressings: the master's house of two storeys, its gable to the platform, a long low range
+    // under a canopy of iron and glass with a valance of pointed boards, a gabled pavilion at its other end; pots on
+    // every chimney, tubs of flowers
+    british(K, S, Y) {
+      const h = [-15, -7.6, -8.6, 0.3],
+        m = [-7.6, 9, -7.4, 0],
+        e = [9, 14.6, -8, 0.3],
+        bk = [S.wall, 0.15, RIB.y, 0.16],
+        st = S.trim,
+        slate = [S.roof, 0.3, RIB.y, 0.45],
+        green = 0x1f4a38,
+        w0 = { arch: 'segment', frame: st, fw: 0.14, bars: [2, 2], barCol: WHITE, sill: st },
+        w1 = { frame: WHITE, fw: 0.07, bars: [2, 2], sill: st, lintel: st },
+        stack = (x, z, y0, y1, n) => {
+          B.ink(K, bk).slab(x - 0.35, x + 0.35, y0, y1, z - n * 0.24, z + n * 0.24, { skip: '-y' });
+          K.ink(st).slab(x - 0.44, x + 0.44, y1 - 0.26, y1, z - n * 0.24 - 0.09, z + n * 0.24 + 0.09);
+          K.ink(0xb5673f);
+          row(z - n * 0.24, z + n * 0.24, n, pz => K.cyl([x, y1, pz], [x, y1 + 0.55, pz], 0.14, 0.11, 6, true));
+          K.smoke(x, y1 + 0.6, z, 'hearth', 0.3);
+        };
+      base(K, [h[0], e[1], -8.6, 0.3], Y, 0x8a857a);
+      for (const [q, y1, rh] of [
+        [h, 6.4, 3.3],
+        [e, 3.9, 2.5],
+      ]) {
+        walls(K, q, 0, y1, bk);
+        band(K, q, 0, 0.5, st, 0.06);
+        band(K, q, y1 - 0.2, 0.2, st, 0.08);
+        corners(K, q, 0.5, y1 - 0.2, st, 0.35, 0.04);
+        roof(K, q, y1, P.gable(rh), slate, { gable: true, ridge: 'z', wall: bk, ov: 0.4, ovg: 0.25 });
+        verge(K, q[0] - 0.4, q[1] + 0.4, q[3] + 0.3, y1, rh, 0xeee8d6);
+      }
+      walls(K, m, 0, 3.9, bk);
+      band(K, m, 0, 0.5, st, 0.06);
+      roof(K, m, 3.9, P.gable(2.9), slate, { gable: true, ridge: 'x', wall: bk, ov: 0.3, ovg: 0.02 });
+      face(K, h, 'f', () => {
+        door(K, -2.2, 0, 1.1, 2.7, { col: green, frame: st, leaves: 1, fan: 0.5 });
+        win(K, 1.1, 0.9, 1.9, 1.9, { ...w0, bars: [3, 2] });
+        for (const s of [-1, 1]) win(K, s * 1.7, 4, 1.1, 1.7, w1);
+        B.clock(K, 0, 7.35, 0.6, 0.31);
+      });
+      face(K, h, 'l', () => {
+        for (const x of [-2.2, 2.2]) for (const y of [0.95, 4]) win(K, x, y, 1.1, 1.7, w1);
+      });
+      face(K, e, 'f', () => {
+        for (const s of [-1, 1]) win(K, s * 1.35, 0.95, 1.2, 2, w0);
+        K.ink(st).circ(0, 4.75, 0.55, 0.3, 12);
+        K.glass(GLASS.room, 4).circ(0, 4.75, 0.4, 0.315, 12);
+      });
+      face(K, e, 'r', () => {
+        for (const x of [-2, 2]) win(K, x, 0.95, 1.2, 2, w0);
+      });
+      face(K, m, 'f', wd =>
+        row(-wd / 2 + 0.6, wd / 2 - 0.6, 7, (x, i) => {
+          if (i % 2) door(K, x, 0, 1.3, 2.9, { col: green, frame: st, fan: 0.55 });
+          else win(K, x, 0.95, 1.25, 1.9, w0);
+        })
+      );
+      glassCanopy(K, [m[0] + 0.3, m[1] - 0.3, 0, 3.7], 0, 3.45);
+      stack(-9.1, -5.2, 7.4, 10.8, 4);
+      for (const x of [-3.2, 4.6]) stack(x, -3.7, 6.2, 8.4, 3);
+      stack(13.2, -5, 4.8, 7.6, 2);
+      // tubs of flowers under the windows of the house
+      for (const x of [-10.2, 10.2, 13.2]) {
+        K.ink(0x6a4a34).slab(x - 0.45, x + 0.45, 0, 0.42, 0.5, 1.05, { skip: '-y', t: [-0.05, -0.04] });
+        K.leaf(0x4a7a34).slab(x - 0.46, x + 0.46, 0.42, 0.7, 0.5, 1.05, { skip: '-y', t: [0.06, 0.06] });
+        K.leaf(0xd0405a).slab(x - 0.34, x + 0.34, 0.7, 0.84, 0.58, 0.97, { skip: '-y', t: [0.06, 0.06] });
+      }
+      // a fence of pales along the back of the platform
+      B.fence(K, -24.8, -15.2, -0.2, -Y, Y + 1.15, 0xeee8d6, 0.18);
+      B.fence(K, 14.8, 24.8, -0.2, -Y, Y + 1.15, 0xeee8d6, 0.18);
+      return [-15, 14.6];
+    },
   };
 
   /* what stands on the platforms of a station's 50 m: lamps, the name, benches — clear of the building, whose ends
@@ -647,5 +776,5 @@ const STATION = (() => {
     },
   });
   /* what the bigger stations (js/station-city.js) share with these */
-  return { platform, lampAt, base, verge, brick, PE, PB, PN };
+  return { platform, lampAt, base, verge, brick, glazing, valance, glassCanopy, PE, PB, PN };
 })();
