@@ -384,6 +384,18 @@ const ROADS = (() => {
         police: 0.12,
         ambulance: 0.08,
       },
+      turan: {
+        sedan: 5,
+        suv: 3,
+        hatch: 2,
+        minibus: 2.5,
+        van: 1,
+        pickup: 0.5,
+        truck: 1.2,
+        bus: 0.8,
+        police: 0.15,
+        ambulance: 0.12,
+      },
     },
     LEFT = { japanese: true, indian: true };
   return { KINDS, FLEET, LEFT, PAINTS, BEND };

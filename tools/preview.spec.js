@@ -58,6 +58,11 @@ const SHOTS = [
   { name: 'mark-rio', query: 'hour=10&from=Rio de Janeiro,BR&hemi=W', run: 3 },
   { name: 'mark-rio-cruise', query: 'hour=10&from=Rio de Janeiro,BR&hemi=W&ts=1', to: ['Los Angeles', 'US'], run: 34 },
   { name: 'mark-agra', query: 'hour=9&from=Agra,IN', run: 3 },
+  { name: 'line-turan-shymkent', query: 'hour=11&from=Shymkent,KZ', run: 3 },
+  { name: 'line-turan-out', query: 'hour=11&from=Shymkent,KZ&ts=1&month=9', to: ['Tashkent', 'UZ'], run: 34 },
+  { name: 'line-turan-land', query: 'hour=11&from=Shymkent,KZ&ts=1&month=9', to: ['Tashkent', 'UZ'], run: 20, wild: 1 },
+  { name: 'line-turan-winter', query: 'hour=14&from=Karagandy,KZ&ts=1&month=1', to: ['Astana', 'KZ'], run: 34 },
+  { name: 'line-turan-night', query: 'hour=22&from=Shymkent,KZ&ts=1&month=9', to: ['Tashkent', 'UZ'], run: 20 },
   { name: 'mark-agra-cruise', query: 'hour=9&from=Agra,IN&ts=1', to: ['Berlin', 'DE'], run: 34 },
   { name: 'mark-newcastle', query: 'hour=11&from=Newcastle upon Tyne,GB', run: 3 },
   { name: 'mark-busan', query: 'hour=10&from=Busan,KR', run: 3 },
@@ -1328,6 +1333,87 @@ const MODELS = [
   {
     name: 'town-night',
     q: 'm=none&i=town-russian:block-mid,town-chinese:block-high,town-american:tower,town-northern:house-c,town-latin:shop&az=66&el=10&d=300&look=0,20,-16&hour=22.6&gap=6',
+  },
+  // Central Asia: -g turan
+  {
+    name: 'town-turan-low',
+    q: 'm=none&i=town-turan:house-a@a,town-turan:house-a@b,town-turan:house-b@c,town-turan:house-b@a,town-turan:house-c@b,town-turan:house-c@d,town-turan:shop@b,town-turan:landmark@a&az=70&el=12&d=190&look=0,5,-16&hour=11&gap=2',
+  },
+  {
+    name: 'town-turan-houses',
+    q: 'm=none&i=town-turan:house-a@b,town-turan:house-b@a,town-turan:house-c@a&az=76&el=14&d=62&look=0,2.5,-16&hour=11&gap=3',
+  },
+  {
+    name: 'town-turan-shop',
+    q: 'm=none&i=town-turan:shop@b,town-turan:landmark@a&az=74&el=12&d=78&look=0,7,-18&hour=11&gap=6',
+  },
+  {
+    name: 'town-turan-high',
+    q: 'm=none&i=town-turan:block-low@b,town-turan:block-mid@c,town-turan:block-high@a,town-turan:tower@a&az=66&el=10&d=520&look=0,50,-16&hour=15&gap=6',
+  },
+  {
+    name: 'town-turan-blocks',
+    q: 'm=none&i=town-turan:block-low@b,town-turan:block-mid@c,town-turan:block-high@a&az=66&el=9&d=200&look=0,17,-16&hour=15&gap=8',
+  },
+  {
+    name: 'town-turan-night',
+    q: 'm=none&i=town-turan:house-a@b,town-turan:shop@b,town-turan:landmark@a,town-turan:block-low@b,town-turan:block-high@a&az=70&el=10&d=210&look=0,14,-16&hour=22.6&gap=6',
+  },
+  {
+    name: 'station-small-turan',
+    q: 'm=none&i=station-platform:turan,station-small:turan,.station-people:turan,station-platform:turan&az=72&el=11&d=92&look=0,4,-4&hour=11',
+  },
+  {
+    name: 'station-city-turan',
+    q: 'm=none&i=station-cross:turan,station-city:turan,.station-people:turan,station-wide:turan,.station-people:turan&az=72&el=13&d=190&look=10,5,-14&hour=11&canopy=0',
+  },
+  {
+    name: 'station-big-turan',
+    q: 'm=none&i=station-big-hall:turan,station-big:turan,station-big-hall:turan&az=64&el=16&d=330&look=0,8,-30&hour=11',
+  },
+  {
+    name: 'station-hub-turan',
+    q: 'm=none&i=station-hub-hall:turan,station-hub:turan,station-hub-hall:turan&az=70&el=14&d=380&look=0,10,-50&hour=16',
+  },
+  {
+    name: 'station-big-turan-night',
+    q: 'm=none&i=station-big-hall:turan,station-big:turan,station-big-hall:turan&az=74&el=12&d=240&look=0,10,-34&hour=22.5',
+  },
+  {
+    name: 'city-turan-village',
+    q: 'm=none&city=turan:village&s=-300,300&az=70&el=14&d=420&look=0,4,-50&hour=14',
+  },
+  {
+    name: 'city-turan-town',
+    q: 'm=none&city=turan:town&s=-300,300&az=70&el=16&d=520&look=0,6,-70&hour=14',
+  },
+  {
+    name: 'city-turan-city',
+    q: 'm=none&city=turan:city&s=-400,400&az=66&el=20&d=760&look=0,6,-120&hour=14',
+  },
+  {
+    name: 'city-turan-big',
+    q: 'm=none&city=turan:big&s=-500,500&az=64&el=22&d=1100&look=0,10,-200&hour=14',
+  },
+  {
+    name: 'city-turan-night',
+    q: 'm=none&city=turan:big&s=-400,400&az=68&el=14&d=700&look=0,10,-120&hour=22.5',
+  },
+  {
+    name: 'city-turan-street',
+    q: 'm=none&city=turan:town&s=500,900&az=72&el=11&d=150&look=700,4,-40&hour=14',
+  },
+  {
+    name: 'cam-turan-suburb',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=turan:city&s=1300,1900&view=cruise&hour=13&mx=1600&look=1600,12,0',
+  },
+  {
+    name: 'cam-turan-city',
+    q: 'm=sov-electric,sov-sleeper,sov-sleeper,sov-diner,sov-compartment,sov-compartment,sov-baggage&city=turan:city&s=300,900&view=cruise&hour=13&mx=600&look=600,12,0',
+  },
+  {
+    name: 'field-cotton',
+    q: 'm=none&i=field:cotton,field:wheat,field:cotton&az=84&el=9&d=130&look=0,3,-20&hour=15&gap=4',
   },
   // the railway places: -g "place-"
   { name: 'place-hump', q: 'm=none&i=yard-hump:8,yard-tracks:8,yard-tracks:8&az=66&el=20&d=300&look=10,2,-22&hour=11' },

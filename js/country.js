@@ -50,6 +50,13 @@ const COUNTRY = (() => {
     indian: { crops: 'paddy wheat green ploughed rape', herd: ['cow', 'goat'], cross: 'cross-manned:lifting' },
     arabian: { crops: 'stubble ploughed wheat', herd: ['camel', 'goat', 'sheep'], cross: 'cross-open:cross' },
     african: { crops: 'maize ploughed green stubble', herd: ['cow', 'goat'], cross: 'cross-open:cross' },
+    // (`south`: below 43° N but for the mountains, where the summer is long and the water comes by channels, whatever the land is like)
+    turan: {
+      crops: 'wheat wheat stubble ploughed hay',
+      south: 'cotton cotton wheat ploughed green',
+      herd: ['sheep', 'horse', 'sheep', 'camel'],
+      cross: 'cross-manned:plates',
+    },
   };
   const hash = (a, b) => {
     let h = (Math.imul(a ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(b + 0x7f4a, 0x85ebca6b)) >>> 0;
@@ -225,7 +232,11 @@ const COUNTRY = (() => {
       R = BIOME.rowOf(P, (s.seed % 101) / 101),
       G = CITY.greens({ style: s.style, trees: R.town }),
       // (the region's crops, or what grows in such a land at all; by winter the fields are bare)
-      crops = (P.S.bare > 0.5 ? 'ploughed stubble green ploughed' : R.crops || F.crops).split(' '),
+      crops = (
+        P.S.bare > 0.5
+          ? 'ploughed stubble green ploughed'
+          : (P.lat < 43 && P.a !== 'puna' && F.south) || R.crops || F.crops
+      ).split(' '),
       herds = R.herd || F.herd,
       wilds = DRESS.trees(P, P.lon < -30 ? R.west : R.trees).filter(t => t !== 'shrub'),
       any = l => l[Math.floor(rnd() * l.length)],

@@ -64,6 +64,8 @@ test('a town round the station the train starts at; it runs to the next, brakes 
       LINE.styleOf('IN', 'Asia'),
       LINE.styleOf('EG', 'Africa'),
       LINE.styleOf('KE', 'Africa'),
+      LINE.styleOf('KZ', 'Asia'),
+      LINE.styleOf('AZ', 'Asia'),
     ];
     out.sizes = [2e5, 5e5, 2e6, 9e6].map(LINE.sizeOf);
     return out;
@@ -105,6 +107,8 @@ test('a town round the station the train starts at; it runs to the next, brakes 
     'indian',
     'arabian',
     'african',
+    'turan',
+    'russian',
   ]);
   expect(r.sizes).toEqual(['town', 'city', 'big', 'metropolis']);
 });

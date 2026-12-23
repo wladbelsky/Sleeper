@@ -1,5 +1,5 @@
 'use strict';
-/* The building kit and the ten region styles. What is built — a station, a house, a block — is put together from
+/* The building kit and the region styles. What is built — a station, a house, a block — is put together from
    these parts through the kit's writer (js/kit.js): walls, openings with their heads and surrounds, roofs of every
    kind from one function, round roofs from another, canopies, arcades, columns, and the small things that stand
    about (lamps, benches, name boards). A **style** (`STYLE`) is a palette and a few rules; the builders of stations
@@ -586,6 +586,215 @@ const BUILD = (() => {
     return y1 + h;
   }
 
+  /* ---------- tiles, portals, ribbed domes (Central Asia) ---------- */
+  /* the glazes: cobalt, turquoise, the pale ground between them, gold, burnt clay */
+  const TILE = { deep: 0x1f4a86, turq: 0x27a0ae, pale: 0xecebdc, gold: 0xd8a83a, clay: 0xb4603c };
+  /* a strip of glazed tiles in a wall's frame, rhombs in turn on a ground `bg`; it runs along its longer side */
+  function frieze(K, x0, x1, y0, y1, bg = TILE.deep, cols = [TILE.pale, TILE.turq], off = 0.02) {
+    ink(K, bg).rect(x0, y0, x1, y1, off);
+    const w = x1 - x0,
+      h = y1 - y0,
+      up = h > w,
+      n = Math.max(1, Math.round(Math.max(w, h) / Math.min(w, h) / 1.25)),
+      [a, b] = [(up ? w : w / n) * 0.4, (up ? h / n : h) * 0.4];
+    row(up ? y0 : x0, up ? y1 : x1, n, (p, i) => {
+      const [x, y] = up ? [(x0 + x1) / 2, p] : [p, (y0 + y1) / 2];
+      ink(K, cols[i % cols.length]).poly(rhomb(x, y, a, b), off + 0.014);
+    });
+  }
+  const rhomb = (x, y, a, b) => [
+    [x - a, y],
+    [x, y - b],
+    [x + a, y],
+    [x, y + b],
+  ];
+  /* the ram's horns of the steppe's felts, in a wall's frame: two scrolls that part from one stem, a rhomb over them;
+     `s` m high, its foot at (x, y) */
+  const HORN = [
+    [0.07, 0],
+    [0.07, 0.5],
+    [0.2, 0.78],
+    [0.42, 0.86],
+    [0.62, 0.72],
+    [0.64, 0.48],
+    [0.48, 0.34],
+    [0.32, 0.42],
+    [0.36, 0.58],
+  ];
+  function horns(K, x, y, s, col, off = 0.03) {
+    ink(K, col);
+    const t = 0.065 * s;
+    for (const e of [-1, 1])
+      for (let i = 0; i < HORN.length - 1; i++) {
+        const [a, b] = [HORN[i], HORN[i + 1]].map(p => [x + e * p[0] * s, y + p[1] * s]),
+          l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+          [ux, uy] = [((b[0] - a[0]) / l) * t, ((b[1] - a[1]) / l) * t],
+          // (each piece a little longer than its share: no gap at a bend)
+          p = (q, k, m) => [q[0] + ux * k - uy * m, q[1] + uy * k + ux * m, off];
+        K.quadO(p(a, -0.6, 1), p(a, -0.6, -1), p(b, 0.6, -1), p(b, 0.6, 1), [0, 0, 1]);
+      }
+    K.poly(rhomb(x, y + 0.87 * s, 0.13 * s, 0.15 * s), off);
+  }
+  /* a dome of tiles, its skin in `n` ribs, on a drum `hd` high about (x, z) from y: the drum of o.wall with a strip of
+     tiles round it and blind windows (o.wins), the dome a little wider than the drum, a golden point → its top */
+  function ribbed(K, x, z, y, r, hd, col = TILE.turq, o = {}) {
+    const n = o.n ?? 14,
+      m = o.m ?? 12,
+      h = r * (o.tall ?? 1.3),
+      ring = (pts, c) => turned(K, x, z, y, pts, m, c, { facet: true, caps: 'none' });
+    if (hd > 0) {
+      ring(
+        [
+          [r, 0],
+          [r, hd],
+        ],
+        o.wall ?? 0xdcc596
+      );
+      ring(
+        [
+          [r * 1.02, hd * 0.66],
+          [r * 1.02, hd * 0.92],
+        ],
+        TILE.deep
+      );
+      ring(
+        [
+          [r, hd * 0.92],
+          [r * 1.1, hd],
+          [r * 0.9, hd * 1.001],
+        ],
+        TILE.pale
+      );
+      const ap = r * 1.02 * Math.cos(Math.PI / m),
+        w = r * Math.tan(Math.PI / m);
+      for (let i = 0; i < m; i++) {
+        const a = (i / m) * TAU;
+        if (Math.cos(a) < -0.2) continue; // (its back is never seen)
+        K.at(K.frame(x + ap * Math.sin(a), y, z + ap * Math.cos(a), a), () => {
+          K.ink(i % 2 ? TILE.turq : TILE.pale).poly(rhomb(0, hd * 0.79, w * 0.6, hd * 0.1), 0.02);
+          if (o.wins && i % 2 === 0)
+            K.ink(0x3a3a3c, KIND.dark).poly(outline(0, hd * 0.12, w * 0.8, hd * 0.48, 'pointed'), 0.02);
+        });
+      }
+    }
+    // (every other point of a ring drawn in: the ribs)
+    ink(K, col);
+    K.loft(
+      [
+        [0.97, 0],
+        [1.05, 0.14],
+        [1.05, 0.34],
+        [0.93, 0.58],
+        [0.68, 0.8],
+        [0.34, 0.94],
+        [0.05, 1],
+      ].map(([k, dy]) => ({
+        pts: Array.from({ length: 2 * n }, (_, i) => {
+          const a = (i / (2 * n)) * TAU,
+            q = r * k * (i % 2 ? 0.93 : 1);
+          return [x + q * Math.cos(a), y + hd + dy * h, z + q * Math.sin(a)];
+        }),
+      })),
+      { crease: 20 }
+    );
+    const top = y + hd + h;
+    K.ink(TILE.gold, KIND.metal).cyl([x, top - 0.1, z], [x, top + r * 0.32, z], 0.05 + r * 0.02, 0.01, 5, false);
+    return top;
+  }
+  /* a slim round turret `h` high with bands of glaze, a small ribbed dome on it */
+  function turret(K, x, z, y, h, r, wall, col = TILE.turq) {
+    const ring = (a, b, g, c, g2 = g) =>
+      turned(
+        K,
+        x,
+        z,
+        y,
+        [
+          [r * g, a],
+          [r * g2, b],
+        ],
+        8,
+        c,
+        { caps: 'none' }
+      );
+    ring(0, h, 1, wall);
+    for (const k of [0.3, 0.6]) ring(h * k, h * k + r * 0.8, 1.05, TILE.deep);
+    ring(h - r * 1.2, h - r * 0.3, 1.05, col);
+    ring(h - r * 0.3, h, 1, TILE.pale, 1.35);
+    ring(h, h + 0.01, 1.35, TILE.pale, 0.8);
+    return ribbed(K, x, z, y + h, r * 0.95, 0, col, { n: 6 });
+  }
+  /* A portal (an iwan): a wall w × h with a pointed niche ow wide and oh high, its front in the plane z, `d` deep;
+     behind it stands the building. o: { x, y0, wall, sign: [ground, letters] a name over the arch, door: [w, h],
+     lit: false — no windows over the door, open: no back (one walks through) }. Strips of tiles up both sides and
+     across, glaze round the arch */
+  function portal(K, z, o) {
+    const { w, h, ow, oh, d } = o,
+      y0 = o.y0 ?? 0,
+      wall = o.wall ?? 0xdcc596,
+      sw = w * 0.075,
+      g = Math.max(0.14, ow * 0.045),
+      yb = o.sign ? w * 0.075 : 0,
+      yT = y0 + h - 0.26 - sw - (yb ? yb + 0.2 : 0),
+      e = w / 2 - 0.12;
+    K.at(K.frame(o.x ?? 0, 0, 0), () => {
+      arcade(K, -w / 2, w / 2, z, y0, y0 + h, 1, wall, { arch: 'pointed', pw: (w - ow) / 2, ya: y0 + oh, th: d });
+      K.ink(TILE.pale).slab(-w / 2 - 0.14, w / 2 + 0.14, y0 + h, y0 + h + 0.26, z - d - 0.05, z + 0.14);
+      if (!o.open)
+        K.at(K.frame(0, 0, z - d), () => {
+          K.ink(KIT.shade(wall, 0.74)).poly(outline(0, y0, ow + 0.02, oh, 'pointed'), 0.015);
+          const [dw, dh] = o.door ?? [ow * 0.42, oh * 0.38];
+          door(K, 0, y0, dw, dh, { arch: 'pointed', col: 0x6a4028, frame: TILE.turq, fw: Math.min(g, 0.2), off: 0.03 });
+          if (o.lit !== false)
+            for (const s of ow > 5 ? [-1, 0, 1] : [0])
+              win(K, s * ow * 0.25, y0 + dh + oh * 0.07, ow * 0.17, oh * 0.22, {
+                arch: 'pointed',
+                frame: TILE.pale,
+                bars: [2, 3],
+                barCol: TILE.turq,
+                off: 0.03,
+              });
+        });
+      K.at(K.frame(0, 0, z), () => {
+        const edge = k => {
+            const p = outline(0, y0, ow, oh, 'pointed', k).slice(1);
+            p[0][1] = y0;
+            return [...p, [-ow / 2 - k, y0]];
+          },
+          a = edge(0),
+          b = edge(g),
+          at = (p, off) => [p[0], p[1], off];
+        for (let i = 0; i < a.length - 1; i++) {
+          // the glaze between the arch and the strip over it, the arch's own edge
+          if (Math.abs(b[i][0] - b[i + 1][0]) > 1e-6)
+            K.ink(TILE.turq).quadO(
+              at(b[i], 0.014),
+              at(b[i + 1], 0.014),
+              [b[i + 1][0], yT, 0.014],
+              [b[i][0], yT, 0.014],
+              [0, 0, 1]
+            );
+          K.ink(TILE.pale).quadO(at(a[i], 0.02), at(a[i + 1], 0.02), at(b[i + 1], 0.02), at(b[i], 0.02), [0, 0, 1]);
+        }
+        // blind niches one over another up each pier
+        const xi = ow / 2 + g,
+          pw = e - sw - xi,
+          n = Math.max(1, Math.round(h / (pw * 2.6))),
+          hn = (h - sw - 1.2) / n;
+        for (const s of [-1, 1]) {
+          frieze(K, s > 0 ? e - sw : -e, s > 0 ? e : sw - e, y0 + 0.6, y0 + h - 0.12 - sw);
+          for (let i = 0; i < n && pw > 0.5; i++)
+            K.ink(i % 2 ? TILE.deep : TILE.turq).poly(
+              outline(s * (xi + pw / 2), y0 + 0.8 + i * hn, pw * 0.56, hn * 0.8, 'pointed'),
+              0.016
+            );
+        }
+        frieze(K, -e, e, y0 + h - 0.12 - sw, y0 + h - 0.12);
+        if (o.sign) board(K, 0, yT + 0.1 + yb / 2, w - 2 * sw - 0.9, yb, o.sign[0], o.sign[1], 0.02);
+      });
+    });
+  }
+
   return {
     block,
     tower,
@@ -616,10 +825,17 @@ const BUILD = (() => {
     bench,
     nameSign,
     fence,
+    TILE,
+    rhomb,
+    frieze,
+    horns,
+    ribbed,
+    turret,
+    portal,
   };
 })();
 
-/* The ten region styles (MODELS.md §5). A style: what its buildings are made of and painted, and what its stations
+/* The region styles (MODELS.md §5). A style: what its buildings are made of and painted, and what its stations
    are like — `plat`: the platform's height over the rail, `pave` / `edge` / `line`: its surface, its coping, the
    line along its edge, `lamp`: the kind of lamp, `sign`: the name board's ground and letters. */
 const STYLE = {
@@ -743,6 +959,18 @@ const STYLE = {
     lamp: 'hook',
     sign: [0xf0f0ec, 0x1c1d1f],
   },
+  turan: {
+    title: 'Central Asian',
+    wall: 0xe6d2a6,
+    trim: 0xf4eee0,
+    roof: 0x27a0ae,
+    plat: 0.25,
+    pave: 0x98928a,
+    edge: 0xbdb8aa,
+    line: 0xe9e6dc,
+    lamp: 'twin',
+    sign: [0xf0f0ec, 0x1f4a86],
+  },
 };
 const STYLES = Object.keys(STYLE);
 
@@ -769,6 +997,7 @@ const STYLES = Object.keys(STYLE);
       indian: 'arch',
       arabian: 'slab',
       african: 'canopies',
+      turan: 'canopies',
     },
     set = (k, canopy, cross, rule) => Object.assign(STYLE[k], { canopy, cross, rule, shed: SHED[k] });
   let t;
@@ -900,5 +1129,19 @@ const STYLES = Object.keys(STYLE);
     win: { w: 1.0, h: 1.8, y: 1.0, o: { frame: W, fw: 0.1, shutters: G } },
     door: { w: 1.6, h: 2.7, o: { col: G } },
     roof: pitch(2.6, [0x9a4a3a, 0.2, RIB.x, 0.9]),
+  });
+  t = 0xf4eee0;
+  set('turan', 'iron', 'lattice', {
+    storey: 3.9,
+    ground: 4.6,
+    bay: 3.1,
+    wall: 0xe8d8b4,
+    trim: t,
+    plinthCol: 0xa89a80,
+    course: false,
+    win: { w: 1.1, h: 2.3, y: 0.9, o: { arch: 'pointed', frame: t, fw: 0.13, bars: [2, 3], barCol: 0x2f6f9c } },
+    winG: { w: 1.4, h: 2.9, y: 0.8, o: { arch: 'pointed', frame: t, fw: 0.15, bars: [2, 3], barCol: 0x2f6f9c } },
+    door: { w: 1.8, h: 3.2, o: { arch: 'pointed', col: 0x6a4028 } },
+    roof: { flat: true, h: 0.6 },
   });
 })();

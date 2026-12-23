@@ -60,6 +60,7 @@ const CITY = (() => {
     indian: { street: 'palm', garden: ['oak', 'palm', 'shrub'], fence: 'wall' },
     arabian: { street: 'palm', garden: ['palm', 'acacia', 'shrub'], fence: 'wall' },
     african: { street: 'acacia', garden: ['acacia', 'palm', 'shrub'], fence: 'rail' },
+    turan: { street: 'poplar', garden: ['poplar', 'oak', 'shrub'], fence: 'clay' },
   };
   /* the grass under it all: the place's own (`o.turf`, js/clime.js) */
   const turf = o => o.turf ?? 0x7a8450;

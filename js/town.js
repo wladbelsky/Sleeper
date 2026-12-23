@@ -1,5 +1,5 @@
 'use strict';
-/* What a town is built of, style by style (MODELS.md §6, "Cities"): for each of the ten region styles one thing in
+/* What a town is built of, style by style (MODELS.md §6, "Cities"): for each of the region styles one thing in
    the register — `town-<style>` — whose variants are the **kinds** a town of that style is laid out from:
    three houses (`house-a`, `house-b`, `house-c`), three blocks of flats (`block-low`, `block-mid`, `block-high`),
    a row of shop fronts for the main street (`shop`), the style's landmark (`landmark`: a generic form, no real
@@ -107,7 +107,11 @@ const TOWN = (() => {
       b = [-o.w / 2, o.w / 2, -o.d, 0],
       h0 = R.ground ?? R.storey;
     foot(K, b);
-    const yt = B.block(K, { ...S, rule: R }, b, o.n, { y0: Y0, door: (i, nb) => (o.doors ?? [nb >> 1]).includes(i) });
+    const yt = B.block(K, { ...S, rule: R }, b, o.n, {
+      y0: Y0,
+      faces: o.faces, // ('f': its ends are blind)
+      door: (i, nb) => (o.doors ?? [nb >> 1]).includes(i),
+    });
     if (o.balc) {
       const m = R.margin ?? 0.5,
         nb = Math.max(1, Math.round((o.w - 2 * m) / R.bay));
@@ -517,6 +521,27 @@ const TOWN = (() => {
       });
       cross(K, 5.5, 11.5, -1.5, 1.1);
       return 18;
+    },
+    // a dome of ribbed turquoise on a high drum behind a portal of tiles, a turret each side of that
+    turan(K) {
+      const b = [-10, 10, -21, -3],
+        br = 0xdcc596,
+        T = B.TILE;
+      foot(K, [-10, 10, -21, 0.4]);
+      walls(K, b, Y0, 8.4, [br, 0.3, RIB.y, 0.25]);
+      B.parapet(K, b, 8.4, 0.5, br, T.pale);
+      for (const f of 'flr')
+        face(K, b, f, wd => {
+          B.frieze(K, -wd / 2, wd / 2, 7.2, 8.1);
+          row(-wd / 2 + 0.4, wd / 2 - 0.4, f === 'f' ? 6 : 5, (x, i) => {
+            if (f === 'f' && i > 0 && i < 5) return;
+            win(K, x, 1.2, 1.5, 4.4, { arch: 'pointed', frame: T.turq, fw: 0.16, bars: [2, 5], barCol: T.pale });
+          });
+        });
+      B.portal(K, 0.4, { w: 11.5, h: 14.6, ow: 6.4, oh: 10.8, d: 3.3, y0: Y0, wall: br });
+      for (const s of [-1, 1]) B.turret(K, s * 6.6, -0.6, Y0, 16, 0.85, br);
+      B.ribbed(K, 0, -12.4, 8.5, 5.4, 5, T.turq, { wall: br, wins: true, n: 18, m: 16 });
+      return 24;
     },
   };
 
@@ -1313,6 +1338,391 @@ const TOWN = (() => {
         tower: K => tower(K, S, { w: 20, d: 20, floors: 18, form: 'slab', body: 0x7a7468, tint: 0x243a3a }),
       };
     },
+    turan: S => {
+      const T = B.TILE,
+        BLUE = 0x2f7fb0,
+        WOOD = 0x8a5a34,
+        TC = 0xb4603c,
+        CREAM = 0xf0e4c8,
+        w = { frame: BLUE, fw: 0.12, bars: [2, 2], barCol: WHITE },
+        tin = col => tiles(col, 'x', 0.5, 0.5),
+        // a lean-to roof of sheets along x from its wall at (z0, y0) down to (z1, y1)
+        lean = (K, col, x0, x1, z0, y0, z1, y1) =>
+          K.ribs(col, 0.5, RIB.x, 0.5).prism(
+            [
+              [y0, z0],
+              [y0 + 0.1, z0],
+              [y1 + 0.1, z1],
+              [y1, z1],
+            ],
+            x0,
+            x1
+          ),
+        // a post of a gallery: slim, carved, a wide head
+        post = (K, x, z, y0, y1) => {
+          K.ink(WOOD).cyl([x, y0 + 0.3, z], [x, y1 - 0.2, z], 0.08, 0.11, 6, false);
+          K.slab(x - 0.14, x + 0.14, y0, y0 + 0.3, z - 0.14, z + 0.14, { skip: '-y' });
+          K.slab(x - 0.42, x + 0.42, y1 - 0.2, y1, z - 0.1, z + 0.1);
+        },
+        // a court's wall to the street, x0 to x1 at z, h high; at xg a carved gate under a little roof
+        street = (K, x0, x1, z, h, xg, col) => {
+          for (const [a, b] of [
+            [x0, xg - 1.35],
+            [xg + 1.35, x1],
+          ]) {
+            K.ink('wall').slab(a, b, 0, h, z - 0.32, z, { skip: '-y' });
+            K.ink('wall*0.78').slab(a, b, h, h + 0.12, z - 0.4, z + 0.08);
+          }
+          K.ink('wall*1.08');
+          for (const s of [-1, 1])
+            K.slab(xg + s * 1.2 - 0.22, xg + s * 1.2 + 0.22, 0, h + 0.55, z - 0.5, z + 0.1, { skip: '-y' });
+          K.ink(col).prism(
+            [
+              [h + 0.5, z - 0.8],
+              [h + 0.5, z + 0.5],
+              [h + 1, z - 0.15],
+            ],
+            xg - 1.75,
+            xg + 1.75
+          );
+          K.at(K.frame(xg, 0, z - 0.2), () => {
+            K.ribs(WOOD, 0.42, RIB.y, 0.8).slab(-1, 1, 0.1, h + 0.5, -0.1, 0);
+            K.ink(0x5a3820).rect(-0.03, 0.1, 0.03, h + 0.3, 0.012);
+            K.ink(T.gold);
+            for (const x of [-0.5, 0.5]) K.poly(B.rhomb(x, h * 0.6, 0.24, 0.34), 0.014);
+          });
+        },
+        // a vine over a court: leaves on a trellis
+        vine = (K, x0, x1, z0, z1, y) => {
+          K.ink(0x6a5a48);
+          for (const x of [x0, x1])
+            for (const z of [z0, z1]) K.slab(x - 0.05, x + 0.05, 0, y, z - 0.05, z + 0.05, { skip: '-y' });
+          const n = Math.max(2, Math.round((x1 - x0) / 1.5)),
+            dx = (x1 - x0) / n,
+            dz = (z1 - z0) / 2;
+          for (let i = 0; i < n; i++)
+            for (const j of [0, 1]) {
+              const x = x0 + i * dx,
+                z = z0 + j * dz,
+                up = ((i * 5 + j * 3) % 4) * 0.13;
+              K.leaf((i + j) % 2 ? 0x4f8a34 : 0x5f9a3c);
+              K.slab(x - 0.25, x + dx + 0.25, y - 0.25 - up, y + 0.2 + up, z - 0.2, z + dz + 0.2, { t: [0.3, 0.3] });
+            }
+        },
+        // a fruit tree by the house, its crown r wide from y up
+        fruit = (K, x, z, y, r) => {
+          K.ink(0x5a4634).cyl([x, 0.05, z], [x, y + 0.3, z], 0.13, 0.09, 5, false);
+          K.leaf(0x5d8f3c);
+          B.turned(
+            K,
+            x,
+            z,
+            y,
+            [
+              [r * 0.4, 0],
+              [r, r * 0.6],
+              [r * 0.8, r * 1.4],
+              [0, r * 1.9],
+            ],
+            7,
+            null
+          );
+        },
+        /* against the sun: pierced concrete before a bay from y0 to y1 — uprights as ribs, bars across them, a rhomb of
+           tiles on every storey */
+        screen = (K, x, wd, y0, y1) => {
+          const col = 0xf0e8d6,
+            n = Math.round((y1 - y0) / 0.93);
+          K.ribs(col, 0.4, RIB.x, 1).slab(x - wd / 2, x + wd / 2, y0, y1, 0, 0.42, { skip: '-y-z' });
+          K.at(K.frame(0, 0, 0.42), () => {
+            K.ink(col);
+            for (let i = 1; i < n; i++) {
+              const y = y0 + ((y1 - y0) * i) / n;
+              K.rect(x - wd / 2, y - 0.09, x + wd / 2, y + 0.09, 0.012);
+            }
+            K.ink(T.turq);
+            for (let y = y0 + 1.4; y < y1; y += 2.8) K.poly(B.rhomb(x, y, wd * 0.3, 0.75), 0.03);
+          });
+        },
+        // the blind ends of a block: a carpet of tiles from bottom to top, the ram's horns on it
+        ends = (K, b, y0, y1, bg) => {
+          for (const f of 'lr')
+            face(K, b, f, wd => {
+              const e = wd * 0.34,
+                n = Math.max(1, Math.round((y1 - y0 - 1.6) / (e * 1.5))),
+                h = (y1 - y0 - 2.6) / n;
+              K.ink(T.pale).rect(-e, y0, e, y1, 0.02);
+              K.ink(bg).rect(-e + 0.22, y0 + 0.22, e - 0.22, y1 - 0.22, 0.034);
+              for (const y of [y0 + 0.35, y1 - 1.05])
+                B.frieze(K, -e + 0.35, e - 0.35, y, y + 0.7, bg, [T.pale, T.turq], 0.04);
+              for (let i = 0; i < n; i++) B.horns(K, 0, y0 + 1.4 + i * h, Math.min(h * 0.86, e * 1.25), T.pale, 0.05);
+            });
+        };
+      return {
+        // of clay round a court: to the street a blind wall and a carved gate; within, a gallery on wooden posts, a vine
+        'house-a': K => {
+          const a = [-7, 7, -12.5, -8.4],
+            c = [3.2, 7, -8.4, 0];
+          K.ink(0xa8926c).slab(-7.15, 7.15, 0, Y0, -12.65, 0.15, { skip: '-y' });
+          for (const [q, y] of [
+            [a, 3.4],
+            [c, 3],
+          ]) {
+            walls(K, q, Y0, y, 'wall');
+            B.parapet(K, q, y, 0.22, 'wall', 'wall*0.8');
+          }
+          face(K, a, 'f', () =>
+            row(-6.6, 3, 4, (x, i) =>
+              i === 2 ? door(K, x, Y0, 1, 2.1, { col: WOOD, frame: BLUE, fw: 0.1 }) : win(K, x, 1.05, 1.1, 1.4, w)
+            )
+          );
+          face(K, c, 'l', () => {
+            for (const x of [-2, 1.4]) win(K, x, 1.05, 1.1, 1.3, w);
+          });
+          // (blind to the street but for two niches)
+          face(K, c, 'f', () => {
+            for (const x of [-0.95, 0.95]) K.ink('wall*0.86').poly(B.outline(x, 0.7, 1.2, 1.8, 'pointed'), 0.02);
+          });
+          K.ink(0xb0885a).slab(-6.7, 3.2, 3.02, 3.2, -8.4, -6.1);
+          K.ink(WOOD).slab(-6.7, 3.2, 2.84, 3.02, -6.35, -6.2);
+          for (const x of [-6.4, -3.3, -0.2, 2.9]) post(K, x, -6.28, Y0, 2.84);
+          K.ink('wall*0.94').slab(-7, -6.7, Y0, 2.5, -8.4, -0.3, { skip: '-y-z' });
+          street(K, -7, 3.2, 0, 2.5, -4.4, 0x9aa4a8);
+          vine(K, -2.4, 2.7, -5.2, -1.8, 2.75);
+          fruit(K, -5, -3.4, 2, 1.35);
+          return 17;
+        },
+        // painted, under a hipped roof of tin: blue frames and shutters, a porch of glass, a low fence (Kazakhstan's)
+        'house-b': K =>
+          house(K, {
+            w: 10.5,
+            d: 8,
+            wall: 'wall',
+            corner: true,
+            plinth: 0x7f8f98,
+            win: { ...w, fw: 0.15, pediment: BLUE, shutters: BLUE, sill: BLUE },
+            roof: { prof: P.gable(2.5), ink: tin(0xaab4b9), ov: 0.55 },
+            chimney: [-1.8, -4, 2.3],
+            fence: BLUE,
+            bays: 3,
+            doorAt: 9,
+            extra: (K2, b, yt) => {
+              const p = [2, 5.1, 0, 1.9];
+              foot(K2, p);
+              walls(K2, p, Y0, yt - 0.5, boards(BLUE, 0.2));
+              for (const f of 'flr')
+                face(K2, p, f, wd =>
+                  K2.pane(-wd / 2 + 0.2, 1.25, wd / 2 - (f === 'f' ? 1.3 : 0.2), 2.3, {
+                    mode: GLASS.room,
+                    frame: WHITE,
+                    fw: 0.07,
+                    off: 0.02,
+                  })
+                );
+              face(K2, p, 'f', () => door(K2, 0.95, Y0, 0.9, 2.05, { col: WHITE, leaves: 1 }));
+              lean(K2, 0xaab4b9, 1.8, 5.3, -0.02, yt - 0.1, 2.2, yt - 0.62);
+              fruit(K2, -6.4, -3, 1.7, 1.5);
+            },
+          }),
+        // two storeys of pale brick, a gallery on carved posts before the upper one, a court behind its wall
+        'house-c': K =>
+          house(K, {
+            w: 10.5,
+            d: 7.5,
+            n: 2,
+            storey: 2.75,
+            wall: [0xd6b684, 0.25, RIB.y, 0.3],
+            win: w,
+            bays: 3,
+            doorAt: 1,
+            door: WOOD,
+            len: 17,
+            roof: { prof: P.gable(1.5), ink: tin(0x4f7f9c), ov: 0.5 },
+            extra: (K2, b, yt) => {
+              const yd = Y0 + 2.75,
+                zp = 1.75;
+              K2.ink(0xa8926c).slab(-5.4, 5.4, 0.02, Y0 - 0.04, 0, 5.2, { skip: '-y' });
+              K2.ink(WOOD).slab(-5.25, 5.25, yd - 0.2, yd, 0, zp + 0.2);
+              for (const x of [-5, -2.5, 0, 2.5, 5]) {
+                K2.ink('wall').slab(x - 0.17, x + 0.17, Y0, yd - 0.2, zp - 0.17, zp + 0.17, { skip: '-y+y' });
+                post(K2, x, zp, yd, yt - 0.5);
+              }
+              K2.ribs(0x9a6a40, 0.2, RIB.x, 1).slab(-5, 5, yd + 0.1, yd + 0.85, zp - 0.03, zp + 0.03);
+              lean(K2, 0x4f7f9c, -5.6, 5.6, -0.02, yt - 0.08, zp + 0.5, yt - 0.52);
+              street(K2, -5.6, 5.6, 5.3, 1.9, 1.8, 0x4f7f9c);
+              vine(K2, -4.9, -0.6, 2.6, 4.5, 2.35);
+            },
+          }),
+        // four storeys of panels: screens against the sun before the stairs, balconies in colour, tiles on the ends
+        'block-low': K =>
+          flats(K, S, {
+            w: 46,
+            d: 12,
+            n: 4,
+            over: panel(0xe4dcc8, { frame: 0xf4f0e6 }),
+            faces: 'f',
+            balc: 2,
+            doors: [2, 6, 10],
+            extra: (K2, b, yt) => {
+              for (const i of [2, 6, 10]) {
+                const x = -22.5 + (45 * (i + 0.5)) / 14;
+                screen(K2, x, 2.9, Y0 + 2.8, yt - 0.3);
+                K2.ink(0xc9bfa8).slab(x - 1.5, x + 1.5, Y0 + 2.45, Y0 + 2.65, 0, 1.6);
+              }
+              face(K2, b, 'f', wd => B.frieze(K2, -wd / 2, wd / 2, yt - 0.02, yt + 0.42, T.clay, [T.pale]));
+              ends(K2, b, Y0 + 1.2, yt - 0.5, T.clay);
+            },
+          }),
+        // nine storeys: the balconies in columns between fins of concrete, the ram's horns up the blind ends
+        'block-mid': K =>
+          flats(K, S, {
+            w: 48,
+            d: 12.5,
+            n: 9,
+            over: panel(0xece4d2, { frame: 0xf4f0e6 }),
+            faces: 'f',
+            balc: 2,
+            doors: [2, 6, 10],
+            top: 'boxes',
+            extra: (K2, b, yt) => {
+              const bay = i => -23.5 + (47 * (i + 0.5)) / 15;
+              for (const i of [2, 6, 10]) screen(K2, bay(i), 2.8, Y0 + 3.1, yt - 0.3);
+              K2.ink(0xf4eee0);
+              for (const i of [4, 8, 12])
+                for (const s of [-1, 1])
+                  K2.slab(bay(i) + s * 1.5 - 0.1, bay(i) + s * 1.5 + 0.1, Y0 + 2.8, yt + 0.3, 0, 1.15, { skip: '-z' });
+              face(K2, b, 'f', wd => B.frieze(K2, -wd / 2, wd / 2, yt - 0.1, yt + 0.42));
+              ends(K2, b, Y0 + 1.4, yt - 0.6, T.deep);
+            },
+          }),
+        // new: cream and terracotta, its loggias under arches as tall as the house, pavilions with blue roofs on it
+        'block-high': K =>
+          flats(K, S, {
+            w: 34,
+            d: 16,
+            n: 13,
+            over: {
+              ...panel(CREAM),
+              storey: 3,
+              ground: 4.2,
+              bay: 3.4,
+              base: TC,
+              win: { w: 1.7, h: 1.6, y: 0.9, o: { frame: 0xfaf4e4, fw: 0.08 } },
+              winG: { w: 2.3, h: 2.9, y: 0.5, o: { arch: 'round', frame: 0xfaf4e4, fw: 0.12 } },
+              roof: { flat: true, h: 0.9 },
+            },
+            doors: [2, 7],
+            extra: (K2, b, yt) => {
+              const y0 = Y0 + 4.2;
+              for (const x of [-10.2, 0, 10.2]) {
+                const top = x ? yt + 1.4 : yt + 3.4,
+                  r = x ? 3.7 : 3.3;
+                B.arcade(K2, x - r, x + r, 1.5, y0, top, 1, TC, { pw: 0.8, ya: top - 1.1, th: 1.5 });
+                K2.ink(0xfaf4e4).slab(x - r - 0.2, x + r + 0.2, top, top + 0.35, -0.6, 1.8);
+                K2.ink(TC).slab(x - r, x + r, y0 - 0.25, y0, 0, 1.5);
+                K2.ink('wall');
+                for (let y = y0; y < yt - 1; y += 3)
+                  K2.slab(x - r + 0.8, x + r - 0.8, y - 0.1, y + 0.95, 0.2, 1.15, { skip: '-z-x+x' });
+              }
+              // (a gable behind the middle arch, which stands higher than the roof)
+              walls(K2, [-3.3, 3.3, -0.6, -0.02], yt, yt + 3.4, CREAM);
+              for (const f of 'flr')
+                face(K2, b, f, wd => {
+                  K2.ink(TC);
+                  for (const s of [-1, 1])
+                    K2.rect(s * (wd / 2 - 0.45) - 0.45, y0, s * (wd / 2 - 0.45) + 0.45, yt, 0.03);
+                });
+              for (const x of [-10.2, 10.2]) {
+                const p = [x - 3, x + 3, -9, -3];
+                walls(K2, p, yt + 0.1, yt + 3.2, CREAM);
+                face(K2, p, 'f', () =>
+                  row(-2.6, 2.6, 3, q => win(K2, q, yt + 1, 1.1, 1.7, { arch: 'round', frame: TC }))
+                );
+                roof(K2, p, yt + 3.2, P.gable(2.6), [0x2f7f98, 0.4, RIB.y, 0.4], { ov: 0.5 });
+              }
+            },
+          }),
+        // a covered bazaar: pointed arches along the street, a dome over each of them, a portal in the middle
+        shop: K => {
+          const col = 0xd2ae78,
+            br = [col, 0.28, RIB.y, 0.3],
+            h = 4.8,
+            GOODS = [0xc8402c, 0xe0a030, 0x4f8a3a, 0xd9762c, 0x8a3a6a, 0xe6d9b0],
+            room = x =>
+              K.at(K.frame(x, 0, -2.8), () =>
+                K.pane(-1.05, 0.9, 1.05, 2.9, { mode: GLASS.room, frame: WOOD, fw: 0.08 })
+              );
+          foot(K, [-10.5, 10.5, -9, 0.9]);
+          walls(K, [-10.5, 10.5, -9, -2.8], Y0, h, br);
+          K.ink('wall').slab(-10.5, 10.5, h - 0.3, h, -2.8, -0.02);
+          for (const s of [-1, 1]) walls(K, [s * 10.35 - 0.15, s * 10.35 + 0.15, -2.8, -0.45], Y0, h - 0.3, br);
+          B.arcade(K, -10.5, 10.5, 0, Y0, h, 7, br, { arch: 'pointed', pw: 0.5, ya: 3.9, th: 0.45 });
+          B.parapet(K, [-10.5, 10.5, -9, 0], h, 0.6, 'wall', T.pale);
+          for (const [a, b] of [
+            [-10.5, -2.6],
+            [2.6, 10.5],
+          ])
+            B.frieze(K, a, b, h + 0.02, h + 0.52, T.turq, [T.pale, T.deep]);
+          row(-10.25, 10.25, 7, (x, i) => {
+            room(x);
+            if (i === 3) return;
+            // a stall: a lit room, goods in heaps before it, an awning in the arch
+            K.ink(WOOD).slab(x - 1.1, x + 1.1, Y0, 0.95, -1.5, -0.5, { skip: '-y' });
+            for (let g = 0; g < 4; g++) {
+              const xg = x - 0.81 + g * 0.54;
+              K.ink(GOODS[(i * 5 + g) % 6]).slab(xg - 0.25, xg + 0.25, 0.95, 1.3, -1.45, -0.52, {
+                t: [0.12, 0.15],
+                skip: '-y',
+              });
+            }
+            if (i % 2)
+              K.ink([0xb23b2a, 0x2c6d9a, 0xd0a040][(i >> 1) % 3]).prism(
+                [
+                  [2.75, 0.02],
+                  [2.82, 0.02],
+                  [2.3, 1.5],
+                  [2.23, 1.5],
+                ],
+                x - 1.2,
+                x + 1.2
+              );
+            K.ink('wall').cyl([x, h + 0.1, -3], [x, h + 0.65, -3], 1.3, 1.3, 10, false);
+            B.turned(K, x, -3, h + 0.65, P.dome(1.28, 1.25, 4), 10, i % 2 ? T.turq : 'wall*0.9');
+          });
+          B.portal(K, 0.8, { w: 5, h: 7.4, ow: 2.6, oh: 4.7, d: 1.25, y0: Y0, open: true, wall: col });
+          B.ribbed(K, 0, -4.6, h + 0.1, 2.5, 1.7, T.turq, { wall: col, n: 10 });
+          return 25;
+        },
+        // of glass under a crown that draws in: a blue core between golden fins
+        tower: K =>
+          tower(K, S, {
+            w: 26,
+            d: 24,
+            floors: 21,
+            form: 'hat',
+            body: 0x7f949e,
+            tint: 0x1a4a68,
+            hat: (K2, b, y) => {
+              const cz = (b[2] + b[3]) / 2,
+                G = 'crown',
+                y1 = y + 15,
+                fin = (x, z, tx, tz) => bar(K2, [x, y + 0.9, cz + z], [tx, y1 + 0.3, cz + tz], 0.55, 0.55);
+              K2.ink(G, KIND.metal).slab(b[0] - 0.4, b[1] + 0.4, y, y + 1, b[2] - 0.4, b[3] + 0.4);
+              K2.glass(GLASS.dark, 0, 0x1f6f9a).slab(-11, 11, y + 1, y1, cz - 10, cz + 10, { t: [5, 4.6], skip: '-y' });
+              K2.ink(G, KIND.metal);
+              for (const u of [-1, -0.33, 0.33, 1])
+                for (const s of [-1, 1]) {
+                  fin(u * 11.4, s * 10.5, u * 6.3, s * 5.7);
+                  if (Math.abs(u) < 1) fin(s * 11.5, u * 10.4, s * 6.3, u * 5.7);
+                }
+              K2.slab(-6.7, 6.7, y1, y1 + 0.9, cz - 6.1, cz + 6.1);
+              B.turned(K2, 0, cz, y1 + 0.9, P.cone(6.6, 8), 4, null, { facet: true });
+              K2.cyl([0, y1 + 8, cz], [0, y1 + 15, cz], 0.22, 0.04, 5, false);
+              K2.lampInk(0xffd890, LAMP.night, 0.9).slab(-6.8, 6.8, y1 - 0.25, y1, cz - 6.2, cz + 6.2);
+            },
+          }),
+      };
+    },
   };
   const PALETTE = {
     russian: [0x5f8f72, 0x4f7396, 0xc79a4a, 0x8a5a3a],
@@ -1325,7 +1735,10 @@ const TOWN = (() => {
     indian: [0xead4a8, 0x7fb4c9, 0xe0a0a0, 0xa8d0a0],
     arabian: [0xf2ede0, 0xdcc7a0, 0xe6d8b8, 0xd9c4a8],
     african: [0xe6dcc0, 0xc9905a, 0x8fb0b8, 0xd9c08a],
+    turan: [0xf0e9da, 0xd4b588, 0xa9cad4, 0xcf9468],
   };
+  /* a second colour of a style's liveries: the metal of its towers' heads — gold, steel, blue */
+  const CROWN = { turan: [0xdcae42, 0xc4cdd2, 0x2a6fa0, 0xdcae42] };
   const BUDGET = { house: 1500, block: 6500, shop: 2500, landmark: 3000, tower: 3500 };
   for (const k of STYLES) {
     const S = STYLE[k],
@@ -1336,7 +1749,9 @@ const TOWN = (() => {
       place: 'side',
       z: 16,
       variants: KINDS,
-      liveries: Object.fromEntries(PALETTE[k].map((c, i) => ['abcd'[i], { wall: c }])),
+      liveries: Object.fromEntries(
+        PALETTE[k].map((c, i) => ['abcd'[i], { wall: c, ...(CROWN[k] && { crown: CROWN[k][i] }) }])
+      ),
       budget: 6500,
       len: 20,
       clean: 1,
@@ -1358,6 +1773,7 @@ const TOWN = (() => {
     indian: 0xb5ab9a,
     arabian: 0xd2c6aa,
     african: 0x9a5a3c,
+    turan: 0xa3adb1,
   };
   INFRA.def('town-far', {
     group: 'town',
@@ -1529,8 +1945,23 @@ const TOWN = (() => {
       for (let x = -49; x < 46; x += 8)
         K.quadO([x, 0.075, -0.07], [x + 3, 0.075, -0.07], [x + 3, 0.075, 0.07], [x, 0.075, 0.07], [0, 1, 0]);
       for (const s of [-1, 1]) {
-        const z0 = s < 0 ? -5.5 : 3.4;
-        K.ink(0x9a988f).slab(-50, 50, 0, Y0, z0, z0 + 2.1, { skip: '-y-x+x' });
+        /* (Central Asia's: water runs along the street in its channel, brimful, a slab over it here and there; the
+           trees js/city.js plants stand on its bank) */
+        const aryk = s > 0 && o.variant === 'turan';
+        if (aryk) {
+          K.ink(0xb9b5a8).slab(-50, 50, 0, Y0, 3.4, 3.54, { skip: '-y-x+x' });
+          K.glass(GLASS.dark, 0, 0x4d7f88).quadO(
+            [-50, 0.165, 4.36],
+            [50, 0.165, 4.36],
+            [50, 0.165, 3.54],
+            [-50, 0.165, 3.54],
+            [0, 1, 0]
+          );
+          K.ink(0xa8a498);
+          for (const x of [-37.5, -12.5, 12.5, 37.5])
+            K.slab(x - 1.1, x + 1.1, 0.12, Y0 + 0.06, 3.4, 4.4, { skip: '-y' });
+        }
+        K.ink(0x9a988f).slab(-50, 50, 0, Y0, s < 0 ? -5.5 : aryk ? 4.36 : 3.4, s < 0 ? -3.4 : 5.5, { skip: '-y-x+x' });
       }
       for (const x of [-37.5, -12.5, 12.5, 37.5]) B.lamp(K, x, -4.1, Y0, STYLE[o.variant].lamp);
       return { len: 100 };

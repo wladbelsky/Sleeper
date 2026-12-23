@@ -233,9 +233,9 @@ test('where the line turns the sun goes round with it, it does not leap', async 
       out.leap = Math.max(out.leap, deg(s, sun));
       [sun, h] = [s, p];
     }
-    // (and it gets there)
+    // (and it gets there, from however far off)
     paused = true;
-    for (let i = 0; i < 1200; i++) ((T += 0.05), EASE.heading(100));
+    for (let i = 0; i < 2000; i++) ((T += 0.05), EASE.heading(100));
     out.end = turn(EASE.h, 100);
     return out;
   });

@@ -444,7 +444,7 @@ const FLORA = (() => {
     title: 'Garden fence, 4 m',
     place: 'side',
     z: 14,
-    variants: ['picket', 'board', 'wall', 'hedge', 'rail', 'panel'],
+    variants: ['picket', 'board', 'wall', 'hedge', 'rail', 'panel', 'clay'],
     len: 4,
     budget: 260,
     clean: 1,
@@ -470,6 +470,10 @@ const FLORA = (() => {
         K.slab(-2, 2, 0, 0.18, -0.07, 0.07, { skip: '-y' });
       } else if (v === 'hedge') {
         K.ink(0x3f6f30).slab(-2, 2, 0, 1.3, -0.4, 0.4, { t: [0, 0.12], skip: '-y' });
+      } else if (v === 'clay') {
+        // of beaten clay, in courses, its top rounded off
+        K.ribs(0xcdb084, 0.55, RIB.y, 0.3).slab(-2, 2, 0, 1.7, -0.2, 0.2, { t: [0, 0.02], skip: '-y+y' });
+        K.ink(0xbf9f72).slab(-2, 2, 1.7, 1.85, -0.18, 0.18, { t: [0, 0.12], skip: '-y' });
       } else {
         K.ink(0x6a5540);
         for (const x of [-1.9, 0, 1.9]) K.slab(x - 0.07, x + 0.07, 0, 1.2, -0.07, 0.07, { skip: '-y' });
@@ -634,6 +638,7 @@ const FLORA = (() => {
       'tea',
       'coffee',
       'cane',
+      'cotton',
     ],
     len: 50,
     budget: 950,
@@ -653,7 +658,19 @@ const FLORA = (() => {
       else if (v === 'tea') crop(0x4a8a34, 0.95, 1.5, 0.75, 0.35);
       else if (v === 'coffee') crop(0x35602c, 1.7, 2.6, 1.5, 0.8);
       else if (v === 'cane') crop(0x9db552, 2.7, 1.3, 0.8, 1);
-      else if (v === 'vineyard') {
+      else if (v === 'cotton') {
+        // in the boll: white rows over what is left of the leaves
+        crop(0x86814a, 0.7, 1.2, 0.35, 1);
+        K.crop(0xf4eed8, 0, 0.35, 1);
+        for (let x = -24.4; x < 24.7; x += 1.2)
+          K.quadO(
+            [x - 0.33, 0.74, -49.8],
+            [x + 0.33, 0.74, -49.8],
+            [x + 0.33, 0.74, -0.1],
+            [x - 0.33, 0.74, -0.1],
+            [0, 1, 0]
+          );
+      } else if (v === 'vineyard') {
         K.ink(0x8a7a52).slab(-25, 25, 0, 0.05, -50, 0, { skip: '-y' });
         for (let x = -23.8; x < 25; x += 2.4) {
           K.ink(0x4f7f34).slab(x - 0.3, x + 0.3, 0.55, 1.7, -48.5, -1.5, { t: [0.08, 0] });

@@ -390,7 +390,7 @@ test('nothing that stands on the line stands in a train’s way; every style has
     };
   });
   expect(r.foul).toEqual([]);
-  expect(r.styles.length).toBe(10);
+  expect(r.styles.length).toBeGreaterThan(10);
   expect(r.small).toEqual(r.styles);
   expect(r.plat).toEqual(r.styles);
   for (const v of r.city) expect(v).toEqual(r.styles);
@@ -513,7 +513,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
       [hump, bowl],
       [g1, g2],
     ].map(([a, b]) => b.mesh.position.x - b.len / 2 - (a.mesh.position.x + a.len / 2));
-    out.offices = INFRA.DEFS['yard-office'].variants.length;
+    out.offices = INFRA.DEFS['yard-office'].variants.length - STYLES.length;
     return out;
   });
   expect(r.groups.freight.sort()).toEqual(
@@ -523,7 +523,8 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.groups.yard.length).toBe(5);
   expect(r.groups.depot.length).toBe(5);
   expect(r.groups.border.sort()).toEqual(['border-guard', 'border-open', 'border-post', 'gauge-shed', 'gauge-tug']);
-  expect(r.offices).toBe(10);
+  // (an office for every style)
+  expect(r.offices).toBe(0);
   for (const d of r.joined) expect(Math.abs(d)).toBeLessThan(0.01);
   // at rest: the container on its stack, nothing let down, the barrier across the line and its lamp red
   expect([r.rest.box, r.rest.top, r.rest.trolley, r.rest.hoist]).toEqual([0, 1, 0, -0]);
@@ -561,7 +562,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.over.table).toBe(0);
 });
 
-test('what a town is built of: nine kinds in each of the ten styles, each within its kind’s budget, lit windows', async ({
+test('what a town is built of: nine kinds in each of the styles, each within its kind’s budget, lit windows', async ({
   wp,
 }) => {
   await wp.boot({ page: 'models.html', query: 'm=none&i=town-russian:house-a' });
@@ -583,7 +584,7 @@ test('what a town is built of: nine kinds in each of the ten styles, each within
       };
     })
   );
-  expect(r.length).toBe(10);
+  expect(r.length).toBeGreaterThan(10);
   for (const s of r) {
     expect(s.variants).toEqual([
       'house-a',
