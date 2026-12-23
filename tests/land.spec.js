@@ -149,3 +149,47 @@ test('winter in Tver: snow on the land and on what stands, bare trees; nothing t
   expect(r.lies).toBeGreaterThan(0.4);
   expect(r.grew).toBeLessThan(120);
 });
+
+test('the scene is never laid anew before one’s eyes: at 20× with a heavy train, after 240× was tried', async ({
+  wp,
+}) => {
+  for (const plan of [
+    [[20, 420]],
+    [
+      [20, 60],
+      [240, 120],
+      [20, 480],
+    ],
+    [
+      [60, 200],
+      [1, 450],
+    ],
+  ]) {
+    await wp.boot({ query: `hour=12&ts=${plan[0][0]}&from=Regensburg,DE&train=european:box:10` });
+    const r = await wp.eval(
+      ([plan]) => {
+        JOURNEY.go(WORLD.byName('Cape Town', 'ZA').id);
+        const out = { anew: 0, jump: 0, stood: 0 },
+          was = LAND.renew;
+        LAND.renew = () => (out.anew++, was());
+        let stood = 0;
+        for (const [ts, sec] of plan) {
+          __t.props({ timescale: ts });
+          for (let i = 0; i < sec * 10; i++) {
+            const x = TRAIN.st.x;
+            step(0.1);
+            out.jump = Math.max(out.jump, Math.abs(TRAIN.st.x - x - TRAIN.st.v * 0.1));
+            // (nor does it wait in a station for the journey to get there)
+            stood = JOURNEY.st.phase === 'run' && TRAIN.st.v < 0.01 ? stood + 0.1 : 0;
+            out.stood = Math.max(out.stood, stood);
+          }
+        }
+        return out;
+      },
+      [plan]
+    );
+    expect(r.anew, JSON.stringify(plan)).toBe(0);
+    expect(r.jump).toBeLessThan(0.5);
+    expect(r.stood).toBeLessThan(60);
+  }
+});

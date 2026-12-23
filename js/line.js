@@ -850,9 +850,27 @@ const LINE = (() => {
     p.wire = before === after ? null : { of: r, before, after, x };
   }
 
+  /* The time scale was turned down: the places laid ahead stand as near as the higher one had them, and the train would
+     run through a town the journey is an hour from, or stand in its station till the clock gets there (the user,
+     2026-12-23: 240×, then 20×). The journey hurries to the next of them, as fast as the train comes to it */
+  const LATE = 15; // s it may be late
+  function hurry() {
+    const r = JOURNEY.route,
+      js = JOURNEY.st;
+    let next = null;
+    if (r && js.phase === 'run' && !WORLD.seaAt(r, js.km))
+      for (const p of places) if (p.of === r && p.km > js.km + 1e-6 && (!next || p.km < next.km)) next = p;
+    if (!next || next.sea) return 1;
+    const x = stop && stop.id === next.id ? stop.x : next.x,
+      need = ((next.km - js.km) / JOURNEY.speed()) * 3600,
+      have = Math.max(0, x - TRAIN.st.x) / TRAIN.VMAX + LATE;
+    return need > 1.5 * have ? need / have : 1;
+  }
+
   /* dt seconds on: plan, build what the camera comes to (at most `budget` stretches a call), let go what is behind */
   function update(dt, cam, budget = 1) {
     plan();
+    JOURNEY.haste = hurry();
     // the stop's clock runs once the train stands: at a high time scale the journey is there before the train is
     if (stop && JOURNEY.st.phase !== 'run' && JOURNEY.st.wait > 0 && TRAIN.st.x < stop.x - 1.5) JOURNEY.st.wait += dt;
     const cx = cam.position.x + ORIGIN.x;

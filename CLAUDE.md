@@ -705,6 +705,11 @@ what was done, and what comes next — and wait for their word before the next s
    **Doors** are open at every station the train stands at, the end of its journey too (`TRAIN.update`); it does not
    leave before they are shut; a goods train's vans open theirs at the goods terminal while it works (`LINE.job`).
    A goods train is not on the departure board (the user, 2026-12-23).
+   **The scene is not laid anew under way** (the user, 2026-12-23: the picture jerked, the cars on the road were gone).
+   `CLIME` found out only under the train that the land was laid for another pace — some minutes after the time scale
+   was changed, at 20× after any slow start — and `anew()` did all of it at once. Now the land from `HIDDEN` (6 km) on is
+   checked every second and laid again out of sight; `lost()` is for a train that is at once somewhere else. When the time
+   scale is turned down the journey hurries (`JOURNEY.haste`, js/line.js `hurry`) to the places already laid.
 9. **Landmarks ✅** (2026-12-22, built by the helper session, merged) — see "A city's own landmark" in stage 4. Not yet
    checked: their cost and shimmer on a real GPU, most of the 280 in their place.
 10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the

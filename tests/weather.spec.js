@@ -132,12 +132,13 @@ test('terraces, oases, camps, mesas, reeds and termites stand where they belong 
       tag = new Map(
         ['dress-reeds', 'dress-termites', 'tree-date'].flatMap(n => ['a', 'b'].map(v => [INFRA.template(n, v), n]))
       ),
-      ride = (a, c, b, d, skip, secs, till) => {
+      ride = (a, c, b, d, km, secs, till) => {
         STORE.set('journey.E', null);
         JOURNEY.load(id(a, c));
         JOURNEY.go(id(b, d));
         __t.sim(5);
-        JOURNEY.advance((skip / JOURNEY.speed()) * 3600);
+        // (as the wallpaper makes up a gap: far enough for the scene to be laid anew)
+        skip((km / JOURNEY.speed()) * 3600);
         const kinds = {},
           names = {},
           seen = new Set();
@@ -168,7 +169,7 @@ test('terraces, oases, camps, mesas, reeds and termites stand where they belong 
       };
     __t.render();
     const p0 = renderer.info.memory.programs;
-    out.china = ride('Guilin', 'CN', 'Liuzhou', 'CN', 30, 260);
+    out.china = ride('Guilin', 'CN', 'Liuzhou', 'CN', 40, 260);
     out.arabia = ride('Riyadh', 'SA', 'Buraydah', 'SA', 60, 1600, 'oasis');
     out.steppe = ride('Karagandy', 'KZ', 'Taldykorgan', 'KZ', 200, 900, 'camp');
     out.russia = ride('Tver', 'RU', 'Saint Petersburg', 'RU', 60, 260);

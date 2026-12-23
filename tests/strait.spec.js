@@ -140,7 +140,8 @@ test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, 
   expect(o.dryAt).toBeGreaterThan(-1);
   expect(o.end).toBe('arrived');
   expect(o.gone).toEqual([true, true, 0]);
-  expect(o.kids).toBeLessThan(20);
+  // (from a town into the open country, where 30 to 55 more things stand, now more, now fewer: watched for 50 minutes)
+  expect(o.kids).toBeLessThan(80);
 });
 
 test('the quay: paved far to both sides of the line, all of it set out, nothing grows on it, the sea at its wall', async ({

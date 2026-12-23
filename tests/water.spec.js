@@ -134,7 +134,7 @@ test('by the sea there is water to the horizon', async ({ wp }) => {
     let best = 20;
     const r = JOURNEY.route;
     for (let k = 20; k < r.length - 20; k += 4) if (BIOME.at(r, k).wet > BIOME.at(r, best).wet) best = k;
-    JOURNEY.advance(((best - 2) / JOURNEY.speed()) * 3600);
+    skip(((best - 2) / JOURNEY.speed()) * 3600);
     __t.sim(80);
     const cx = CAM.view.position.x + ORIGIN.x,
       far = [];

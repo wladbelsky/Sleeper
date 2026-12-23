@@ -3,14 +3,16 @@
    and the scene's metres run at different speeds (js/line.js: at a high time scale the stretch between two cities is
    compressed), so what the land is like is *laid*, a node a kilometre, when something first asks for it — at the km
    the train will be at there (`LINE.kmAt`: by the places laid ahead, then by the speed it runs at now) — and stays: the segments of js/land.js and the stretches of
-   js/country.js, whenever they are built, find the same land. When the train is not where its nodes say (made up a
-   long gap; the time scale changed) all of it is laid anew.
+   js/country.js, whenever they are built, find the same land. When the journey gets on faster or slower than was
+   reckoned (another time scale, a heavy train slow to gather way, a long stop) the land out of sight, from `HIDDEN` on, is laid again
+   for where the train will be; only when the train is at once somewhere else is everything laid anew.
    `at(x)` → BIOME.mix's object at world x; `here` → at the train; `?biome=savanna&relief=<near>,<far>&month=1` for
    review sheets. */
 const CLIME = (() => {
   const D = 1000, // m between two nodes
     STEP = 10, // m: what lies closer together is given the same land
     KEEP = 30000, // m behind the train
+    HIDDEN = 6000, // m before the train: from here on the land may become another (out of sight, mountains too)
     CHECK = 1; // s
   const nodes = new Map(),
     cache = new Map();
@@ -43,8 +45,10 @@ const CLIME = (() => {
     if (!n) {
       const r = JOURNEY.route,
         k = pace();
-      n = r ? BIOME.mix(BIOME.at(r, LINE.kmAt(i * D, k), k * D), day()) : BIOME.mix(BIOME.plain('mixed'), day());
+      const km = r ? LINE.kmAt(i * D, k) : 0;
+      n = r ? BIOME.mix(BIOME.at(r, km, k * D), day()) : BIOME.mix(BIOME.plain('mixed'), day());
       n.span = k * D;
+      n.km = km;
       nodes.set(i, n);
     }
     return n;
@@ -66,29 +70,45 @@ const CLIME = (() => {
   function reset() {
     nodes.clear();
     cache.clear();
+    was = null;
   }
-  /* does the scene still show where the train is? */
+  /* the land out of sight is laid again: for the way as it is now */
+  function relay() {
+    const a = Math.ceil((TRAIN.st.x + HIDDEN) / D);
+    for (const i of nodes.keys()) if (i >= a) nodes.delete(i);
+    cache.clear();
+    LAND.relay((a - 1) * D, Infinity, true);
+  }
+  /* will the train be somewhere else, when it comes to the land out of sight, than that shows? (the user, 2026-12-23: it
+     was found out only under the train, and all of the scene was laid anew before one's eyes, the cars on the road
+     gone — some minutes after the time scale was changed, and at 20× after a train had gathered way) */
+  function off() {
+    const r = JOURNEY.route;
+    if (!r || forced()) return false;
+    const k = pace(),
+      x = TRAIN.st.x + HIDDEN;
+    for (const [i, n] of nodes)
+      if (i * D >= x && Math.abs(LINE.kmAt(i * D, k) - n.km) > Math.max(10, 3 * Math.max(n.span, k * D))) return true;
+    return false;
+  }
+  /* is the train at once somewhere else (a second ago it was far from here)? The land under it may well be some way off:
+     what lies before HIDDEN was laid at another pace, perhaps — that is no reason */
+  let was = null;
   function lost() {
     const r = JOURNEY.route;
     if (!r || forced()) return false;
-    const n = nodes.get(Math.round(TRAIN.st.x / D));
-    if (!n) return false;
     const p = WORLD.along(r, JOURNEY.st.km),
-      span = Math.max(n.span, pace() * D);
-    return WORLD.gcKm(p.lat, p.lon, n.lat, n.lon) > Math.max(30, 6 * span);
+      q = was;
+    was = p;
+    return !!q && nodes.size > 0 && WORLD.gcKm(p.lat, p.lon, q.lat, q.lon) > Math.max(30, 6 * pace() * D);
   }
   /* a new trip: what was laid ahead of the train was the last one's way (or, before the first, the city it stood in):
-     from 6 km on (out of sight as far as the mountains are) it is laid anew */
+     what is out of sight is laid anew */
   let of = null;
   function turn() {
     const r = JOURNEY.route;
     if (of === r) return;
-    if (of && nodes.size && !forced()) {
-      const a = Math.ceil((TRAIN.st.x + 6000) / D);
-      for (const i of nodes.keys()) if (i >= a) nodes.delete(i);
-      cache.clear();
-      LAND.relay((a - 1) * D, Infinity, true);
-    }
+    if (of && nodes.size && !forced()) relay();
     of = r;
   }
   let shown = -1;
@@ -108,9 +128,12 @@ const CLIME = (() => {
     if (checked < CHECK) return false;
     checked = 0;
     for (const i of nodes.keys()) if (i * D < TRAIN.st.x - KEEP) nodes.delete(i);
-    if (!lost()) return false;
-    reset();
-    return true;
+    if (lost()) {
+      reset();
+      return true;
+    }
+    if (off()) relay();
+    return false;
   }
   /* the ground under a town's lawns there, as a colour of the kit's: the grass as it is on that day */
   function turf(P) {
