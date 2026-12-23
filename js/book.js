@@ -355,9 +355,10 @@ const BOOK = (() => {
   function badge() {
     const b = document.getElementById('bookbtn'),
       n = unseen(),
-      open = !el.hidden,
-      t = open ? 'Close log' : n ? `Log · ${n}` : 'Log';
-    if (b.textContent !== t) b.textContent = t;
+      t = el.hidden && n ? String(n) : '',
+      k = b.querySelector('.n');
+    HUD.pressed('bookbtn', !el.hidden, 'The log: where the train has been, its postcards', 'Close the log');
+    if (k.textContent !== t) k.textContent = t;
   }
   async function draw() {
     const mine = ++turn;

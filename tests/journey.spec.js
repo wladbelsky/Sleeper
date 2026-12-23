@@ -109,3 +109,45 @@ test('the hemisphere switch keeps a journey for each', async ({ wp }) => {
   });
   expect(r).toEqual({ w: 'Chicago', e: 'Kazan' });
 });
+
+test('the bar: what comes next, when, how far, the hour, the degrees; its flaps turn and come to rest', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&ts=20&from=Moscow,RU&weather=clear' });
+  const r = await wp.eval(() => {
+    const out = {};
+    HUD.update(true);
+    out.idle = [HUD.rows(), document.getElementById('b-when').hidden];
+    JOURNEY.go(WORLD.byName('Berlin', 'DE').id);
+    __t.sim(30);
+    HUD.update();
+    out.turning = HUD.turning();
+    for (let i = 0; i < 100; i++) HUD.flip(i * 0.05);
+    out.still = HUD.turning();
+    out.said = HUD.said();
+    out.rows = HUD.rows();
+    __t.props({ degrees: 'F' });
+    out.f = HUD.said().temp;
+    __t.props({ degrees: 'C' });
+    out.c = HUD.said().temp;
+    // (it is all in the bar, the bar in the frame, nothing under the mini map)
+    const box = id => document.getElementById(id).getBoundingClientRect(),
+      h = box('hud');
+    out.fits = ['b-next', 'b-when', 'strip', 'b-clock', 'b-sky'].every(k => box(k).right <= h.right + 1);
+    out.wide = h.right <= innerWidth && h.bottom < box('map').top;
+    return out;
+  });
+  expect(r.idle).toEqual([expect.objectContaining({ next: 'MOSCOW', clock: '15:00' }), true]);
+  expect(r.turning).toBeGreaterThan(0);
+  expect(r.still).toBe(0);
+  expect(r.said.phase).toBe('Under way · Russia');
+  expect(r.said.in).toMatch(/^in \d+ km$/);
+  expect(r.rows.when).toMatch(/^\d\d:\d\d$/);
+  expect(r.rows.eta).toMatch(/^\d/);
+  expect(r.rows.temp.trim()).toBe(r.said.temp);
+  const [c, f] = [r.c, r.f].map(t => +t.replace('−', '-').replace('°', ''));
+  expect(Math.abs((c * 9) / 5 + 32 - f)).toBeLessThanOrEqual(1);
+  expect(c).toBeGreaterThan(12);
+  expect(c).toBeLessThan(35);
+  expect([r.fits, r.wide]).toEqual([true, true]);
+});

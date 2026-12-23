@@ -18,7 +18,7 @@ body {
 #map {
   position: fixed;
   right: 16px;
-  top: 72px;
+  top: 104px;
   width: min(30vw, 340px);
   height: min(28vh, 220px);
   display: block;
@@ -40,58 +40,186 @@ body[data-map='full'] #map {
 body[data-map='hidden'] #map {
   display: none;
 }
-/* the line strip: under the bar, as far as the mini map */
-#strip {
-  position: fixed;
-  z-index: 1;
-  left: 16px;
-  right: calc(min(30vw, 340px) + 32px);
-  top: 72px;
-  width: calc(100% - min(30vw, 340px) - 48px);
-  height: 74px;
-  pointer-events: none;
-}
-body[data-map='hidden'] #strip {
-  width: calc(100% - 32px);
-}
-#strip[hidden] {
-  display: none;
-}
+/* the bar: split flaps, the line of the route */
 #hud {
   position: fixed;
   z-index: 2;
-  left: 0;
-  right: 0;
-  top: 0;
+  left: 16px;
+  top: 12px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  height: 82px;
   display: flex;
-  gap: 24px;
+  gap: 18px;
   align-items: center;
-  padding: 10px 18px;
-  background: linear-gradient(#0b1724ee, #0b172400);
-  pointer-events: none;
+  padding: 0 16px;
+  background: #12161bf2;
+  border: 1px solid #2b343d;
+  border-radius: 9px;
+  box-shadow: 0 6px 24px #0007;
 }
-#hud .trip,
-#hud .next {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+#hud .b {
+  flex: none;
 }
-#hud .trip b {
-  font-size: 18px;
-  font-weight: 600;
+#hud .b[hidden],
+#strip[hidden] {
+  display: none;
 }
 #hud span {
+  display: block;
+  font-size: 12px;
+  line-height: 15px;
+  height: 15px;
+  margin-bottom: 5px;
   color: #aebdca;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#hud .clock {
-  margin-left: auto;
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
+#b-next span {
+  width: 268px;
 }
-#hud .btns {
+#b-when span {
+  width: 104px;
+}
+#b-left span {
+  width: 160px;
+}
+#b-clock span,
+#b-sky span {
+  width: 88px;
+}
+#b-clock span::first-letter,
+#b-sky span::first-letter {
+  text-transform: uppercase;
+}
+.fl {
+  display: flex;
+  gap: 2px;
+}
+.fl b {
+  width: 16px;
+  height: 26px;
+  border-radius: 3px;
+  text-align: center;
+  font:
+    700 16px/26px 'Bahnschrift',
+    'DIN Alternate',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: #f4ecd2;
+  background: linear-gradient(#2c333a 48%, #0a0d10 48%, #0a0d10 52%, #22282f 52%);
+}
+.fl.y b {
+  color: #ffd23f;
+}
+.fl b.half {
+  transform: scaleY(0.62);
+}
+#strip {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100vw;
+  height: 74px;
+}
+/* (a bar with less on it: what the line itself tells goes first) */
+@media (max-width: 1500px) {
+  #b-left {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  #b-when {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  #strip {
+    display: none;
+  }
+}
+/* the buttons: on the mini map the one that opens it, under it the depot's and the log's */
+.ic {
+  position: relative;
+  box-sizing: border-box;
+  width: 46px;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #12161bf2;
+  border: 1px solid #2b343d;
+  border-radius: 9px;
+  box-shadow: 0 4px 14px #0006;
+}
+.ic[hidden] {
+  display: none;
+}
+.ic svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: #f4ecd2;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ic svg.x,
+.ic.on svg {
+  display: none;
+}
+.ic.on svg.x {
+  display: block;
+}
+.ic .n:not(:empty) {
+  position: absolute;
+  right: -7px;
+  top: -7px;
+  min-width: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: #e8452c;
+  color: #fff;
+  font: 700 12px/20px 'Segoe UI', system-ui, sans-serif;
+  text-align: center;
+}
+#btns {
+  position: fixed;
+  z-index: 3;
+  right: 16px;
+  top: calc(116px + min(28vh, 220px));
   display: flex;
   gap: 8px;
-  pointer-events: auto;
+}
+#mapbtn {
+  position: fixed;
+  z-index: 3;
+  right: 22px;
+  top: calc(62px + min(28vh, 220px));
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+}
+#mapbtn svg {
+  width: 20px;
+  height: 20px;
+}
+body[data-map='hidden'] #btns {
+  top: 104px;
+  right: 70px;
+}
+body[data-map='hidden'] #mapbtn,
+body[data-map='full'] #mapbtn {
+  top: 104px;
+  right: 16px;
+  width: 46px;
+  height: 46px;
+}
+body[data-map='full'] #btns {
+  display: none;
 }
 button {
   font: inherit;
@@ -174,7 +302,6 @@ button:hover {
   position: fixed;
   left: 16px;
   bottom: 16px;
-  min-width: 44px;
   z-index: 3;
 }
 #settings {

@@ -25,19 +25,20 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 | Journey speed | Real time, or 5× / 20× / 60× / 240× faster |
 | Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My PC's clock*: your own hour, wherever the train is |
 | Weather | *By the climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
+| Temperature in | °C or °F, for the bar along the top: no report, but what is likely there on that day and at that hour |
 | Zoom | The camera's distance |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Postcard on arrival | A card of the city slides in when the train stops there for the first time, or at a trip's end |
 | Load a save code | The code copied from the log on another computer: it replaces the log, the train and the journeys here |
 | Runs while closed, up to | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
 
-**Your train.** The **Train** button opens the depot: the train as a row of vehicles, a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian), and whole trains by a click (express, night train, fast train, mixed freight, coal and ore, tank train, containers). Add, take out, reorder, turn round, change the cargo or the paint — the train changes at once, under way too. **Follow the country** (on by default): the locomotive is always the country's, and a trip that begins in another part of the world begins with its train; putting a train together by hand turns this off — then a locomotive is replaced only where nothing in the train can pull (electrics without wires). With a diesel in the train as well there is no change: the electric lowers its pantograph and runs along. The trains you meet are those of the country you are in.
+**Your train.** The train's button (under the mini map) opens the depot: the train as a row of vehicles, a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian), and whole trains by a click (express, night train, fast train, mixed freight, coal and ore, tank train, containers). Add, take out, reorder, turn round, change the cargo or the paint — the train changes at once, under way too. **Follow the country** (on by default): the locomotive is always the country's, and a trip that begins in another part of the world begins with its train; putting a train together by hand turns this off — then a locomotive is replaced only where nothing in the train can pull (electrics without wires). With a diesel in the train as well there is no change: the electric lowers its pantograph and runs along. The trains you meet are those of the country you are in.
 
-**The log.** The **Log** button opens it: the numbers of the journey, a map of every line the train has run on, a postcard of each city it has stopped in, an atlas of countries and cities (a click on a city sends the train there), and the awards. **Copy save code** puts all of it on the clipboard as one line of text.
+**The log.** The book's button opens it: the numbers of the journey, a map of every line the train has run on, a postcard of each city it has stopped in, an atlas of countries and cities (a click on a city sends the train there), and the awards. **Copy save code** puts all of it on the clipboard as one line of text.
 
 **Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (depot, *Paint & ornaments*). Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
 
-In a browser: the ⚙ drawer, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?seed=N`.
+In a browser: the settings' button at the lower left, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?seed=N`.
 
 ## Running it
 

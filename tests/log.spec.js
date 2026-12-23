@@ -185,7 +185,7 @@ test('the log is leafed through by clicks; from the atlas one may ask to go to a
     for (let i = 0; i < 20; i++) LOG.stop(i * 3, true, 100, Date.now() + i, TRAIN.list());
   });
   // (how many cards were not looked at yet)
-  expect(await page.textContent('#bookbtn')).toBe('Log · 21');
+  expect(await page.textContent('#bookbtn .n')).toBe('21');
   await page.click('#bookbtn');
   await click('button[data-arg="map"]');
   expect(await wp.eval(() => document.querySelector('#book .world').width)).toBeGreaterThan(300);
@@ -210,5 +210,5 @@ test('the log is leafed through by clicks; from the atlas one may ask to go to a
   await page.click('#bookbtn');
   expect(await wp.eval(() => document.getElementById('depot').hidden)).toBe(true);
   await page.click('#book button[data-act="close"]');
-  expect(await page.textContent('#bookbtn')).toMatch(/^Log( · 1)?$/);
+  expect(await page.textContent('#bookbtn .n')).toMatch(/^1?$/);
 });

@@ -1,5 +1,5 @@
 'use strict';
-/* The line strip (stage 4): the route as a line of a metro's plan, over the scene. The train stands still on it, a
+/* The line strip (stage 4): the route as a line of a metro's plan, in the bar over the scene (js/hud.js). The train stands still on it, a
    little in from the left — as it does in the scene —, and the line runs past under it: every city of the route a
    dot, evenly spaced whatever the kilometres between; a stop a ring with its name, its name in the country's own
    script and the hour the train is there; a border a bar with the two countries' codes and flags (longer where the
@@ -15,7 +15,7 @@ const STRIP = (() => {
       done: '#8fa3b3',
       ink: '#e8eef3',
       dim: '#aebdca',
-      dot: '#0f2233',
+      dot: '#12161b',
       train: '#ffd23f',
       water: '#78c8ff',
       bridge: '#f0dca0',
@@ -125,13 +125,6 @@ const STRIP = (() => {
       R = pin ? W - 170 : W,
       a = Math.max(-20, px(nodes[0])),
       b = Math.min(R, px(end));
-    // the ground it is read on: as long as what is on it
-    const ga = Math.max(0, a - 60),
-      gb = pin ? W : Math.min(W, b + 80);
-    g.fillStyle = 'rgba(11, 23, 36, 0.72)';
-    g.beginPath();
-    g.roundRect(ga, 0, gb - ga, H, 10);
-    g.fill();
     // the line: what is behind the train, what is ahead
     g.lineCap = 'round';
     const run = (xa, xb, col, w = 5, dash = []) => {

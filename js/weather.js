@@ -118,6 +118,58 @@ const WEATHER = (() => {
       flakes,
     };
   }
+  /* How warm it is, °C (the user, 2026-12-23: "not a real report but what is likely there on that day and at that hour"):
+     the year's mean by latitude and climate — the Gulf Stream's side of Europe is warmer, the east of Asia and of
+     America colder —, how far summer and winter are from it, 4.5° less every 1,000 m, the hour (warmest at three, the
+     drier and clearer the more), and some days warmer, some colder than they should be. It goes with what the scene
+     shows: snow falls at zero or below, no rain in a frost. Pure. `snow`: how much of it lies */
+  // prettier-ignore
+  const MEAN = [[0, 26.5], [12, 27], [20, 25.5], [30, 20.5], [40, 14], [50, 7.5], [60, 0.5], [70, -10], [90, -24]],
+    // a climate → [the mean is off by, half of what lies between summer and winter, half of what lies between day and night]
+    YEAR = {
+      Af: [0, 0.8, 3.5], Am: [0, 1.4, 3.5], Aw: [0, 2.6, 5], BWh: [2.5, 9, 7], BWk: [-0.5, 15, 7.5], BSh: [2, 6.5, 6.5],
+      BSk: [0.5, 12.5, 6.5], Csa: [2, 8.5, 5], Csb: [1, 5.5, 4.5], Csc: [0, 5, 4], Cwa: [1, 7.5, 4.5], Cwb: [0, 3.5, 5.5],
+      Cwc: [-1, 3.5, 6], Cfa: [-0.5, 9.5, 4.5], Cfb: [1.5, 6.5, 3.8], Cfc: [1, 5, 2.5], Dsa: [-1, 13, 6], Dsb: [-1, 12.5, 6],
+      Dwa: [-3, 16.5, 4.5], Dwb: [-4.5, 17.5, 5], Dfa: [-0.5, 14, 5], Dfb: [-0.5, 13, 4.5], ET: [-2, 9, 3], EF: [-12, 14, 3],
+    };
+  const COLD = { c: [-3.5, 18, 4.5], d: [-8, 27, 4.5] }; // (D climates with a short summer, with a terrible winter)
+  function degrees(k, lat, lon, elev, ms, day, hour, w = NEUTRAL, snow = 0) {
+    const K = BIOME.KOPPEN[k] || 'Cfb',
+      al = Math.abs(lat),
+      [off, half, daily] = YEAR[K] || (K[0] === 'D' && COLD[K[2]]) || [0, 10, 5],
+      i = Math.max(
+        1,
+        MEAN.findIndex(q => q[0] >= al)
+      ),
+      [a, b] = [MEAN[i - 1], MEAN[i]],
+      gulf = lat > 42 ? mixN(0, 9, step01(42, 68, lat)) * step01(-30, -8, lon) * (1 - step01(20, 62, lon)) : 0,
+      east =
+        lat > 28 && K[0] !== 'B'
+          ? -3 *
+            step01(28, 44, lat) *
+            Math.max(step01(-108, -92, lon) * (1 - step01(-60, -50, lon)), step01(100, 118, lon))
+          : 0,
+      mean = mixN(a[1], b[1], (al - a[0]) / (b[0] - a[0])) + off + gulf + east - 0.0045 * Math.max(0, elev),
+      // (the sea evens the year out in the west of Europe; the middle of Siberia knows neither sea nor measure)
+      far =
+        K[0] === 'D'
+          ? 1 + 0.6 * step01(40, 95, lon) * step01(45, 62, lat)
+          : lat > 30
+            ? 1 - 0.3 * step01(-14, -8, lon) * (1 - step01(8, 25, lon))
+            : 1,
+      // (the sun is highest in June, the warmth a month later: day 200)
+      year = Math.cos((2 * Math.PI * (day - 200)) / 365) * (lat < 0 ? -0.85 : 1) * half * far,
+      clear = 1 - 0.7 * w.cover,
+      sun = Math.cos((2 * Math.PI * (hour - 15)) / 24) * daily * (0.35 + 0.65 * clear) * (1 - 0.45 * (snow > 0.3)),
+      odd =
+        (2 * wander(lat, lon, ms, 900, 60, 6) - 1) *
+        ({ A: 1.6, B: 4.5, C: 4, D: 5.5, E: 5 }[K[0]] || 4) *
+        (year < 0 ? 1.25 : 0.9);
+    let t = mean + year + sun + odd - (w.rain > 0 ? (year > 0 ? 3.5 : 0) * w.rain : 0) + 3 * w.dust;
+    if (snow > 0.4) t = Math.min(t, 2);
+    if (w.rain > 0.04) t = w.flakes > 0.5 ? Math.min(t, 0) : Math.max(t, 2);
+    return t;
+  }
   /* one kind of weather, always (the property, ?weather=) */
   const KINDS = {
     clear: { cover: 0.04 },
@@ -581,5 +633,12 @@ const WEATHER = (() => {
       return heaps;
     },
     text: () => words(cur),
+    degrees,
+    /* … where the train is, now */
+    here() {
+      const P = CLIME.here,
+        h = skyMs(P.lon) / 3600e3 + P.lon / 15;
+      return degrees(P.k, P.lat, P.lon, P.elev, Date.now(), CLIME.day(), ((h % 24) + 24) % 24, cur, P.S.snow);
+    },
   };
 })();

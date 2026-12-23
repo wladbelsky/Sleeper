@@ -143,6 +143,22 @@ const WE_PROPERTIES = {
    }
   ]
  },
+ "degrees": {
+  "order": 7,
+  "text": "Temperature in",
+  "type": "combo",
+  "value": "C",
+  "options": [
+   {
+    "label": "°C",
+    "value": "C"
+   },
+   {
+    "label": "°F",
+    "value": "F"
+   }
+  ]
+ },
  "weather": {
   "order": 6,
   "text": "Weather",

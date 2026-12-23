@@ -44,6 +44,7 @@ const CFG = {
   seed: 1,
   timeMode: 'local', // the sky's hour: 'local' where the train is, 'pc' the PC's clock
   weather: 'auto', // by the climate, or always one kind (js/weather.js: `KINDS`)
+  degrees: 'C', // the temperature in the bar (js/hud.js): C | F
   zoom: 100, // % (the camera's distance)
   dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)

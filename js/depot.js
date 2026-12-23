@@ -254,7 +254,7 @@ const DEPOT = (() => {
     // (the frame goes down a little while the panel is open: the train stands clear above it)
     CAM.lower(on);
     if (!on) CAM.focus(null);
-    document.getElementById('trainbtn').textContent = on ? 'Close train' : 'Train';
+    HUD.pressed('trainbtn', on, 'Put the train together', 'Close the depot');
   }
   function init() {
     el = document.getElementById('depot');

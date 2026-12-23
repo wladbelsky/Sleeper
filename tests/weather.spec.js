@@ -75,7 +75,7 @@ test('every kind is shown by what the warm-up made; Siberia has snow for rain; l
       out.falls[k] = WEATHER.fall.visible;
       out.see[k] = WEATHER.cur.see;
       out.sun[k] = WEATHER.cur.sun;
-      if (k === 'rain') out.hud = document.getElementById('clock').textContent;
+      if (k === 'rain') out.hud = document.getElementById('sky').textContent;
     }
     URLQ.set('weather', 'storm');
     WEATHER.reset();
@@ -289,4 +289,62 @@ test('snow lies on a meadow whichever way its numbers are rounded, and not on a 
     return { snow: KIT.U.snow.value, out };
   });
   expect(r).toEqual({ snow: 1, out: [0, 0, 0] });
+});
+
+test('how warm it is: as it is there in January and in July, by day and by night; no snow in the warm, no rain in a frost', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12' });
+  const r = await wp.eval(() => {
+    const out = { off: [], swing: [], bad: [], jump: 0 },
+      // (the mean of January, of July)
+      REAL = {
+        'Moscow,RU': [-6.5, 19],
+        'London,GB': [5.5, 19],
+        'Madrid,ES': [6.5, 25.5],
+        'Rome,IT': [8, 25],
+        'Oslo,NO': [-4, 17],
+        'Cairo,EG': [14, 28.5],
+        'Lagos,NG': [27.5, 25.5],
+        'Delhi,IN': [14, 31],
+        'Beijing,CN': [-3, 27],
+        'Tokyo,JP': [5, 26],
+        'Harbin,CN': [-18, 23],
+        'Yakutsk,RU': [-38, 19],
+        'Novosibirsk,RU': [-17, 19.5],
+        'Sydney,AU': [23, 12.5],
+        'Cape Town,ZA': [21, 12.5],
+        'Singapore,SG': [26.5, 28],
+      },
+      temp = (c, day, hour, w, snow, ms = 1.75e12) => {
+        const e = WORLD.adj[c.id][0],
+          q = BIOME.at(WORLD.route(c.id, e.a === c.id ? e.b : e.a), 0);
+        return WEATHER.degrees(q.k, c.lat, c.lon, q.elev, ms, day, hour, w, snow);
+      };
+    for (const k in REAL) {
+      const c = WORLD.byName(...k.split(','));
+      for (const [i, day] of [15, 196].entries()) {
+        let s = 0;
+        const N = 40;
+        for (let n = 0; n < N; n++)
+          s += temp(c, day, (n * 5) % 24, { cover: 0.4, rain: 0, flakes: 0, dust: 0 }, 0, 1.7e12 + n * 3.1e9);
+        if (Math.abs(s / N - REAL[k][i]) > 6.5) out.off.push([k, day, Math.round(s / N), REAL[k][i]].join());
+      }
+      const w = { cover: 0, rain: 0, flakes: 0, dust: 0 };
+      if (!(temp(c, 196, 15, w, 0) > temp(c, 196, 4, w, 0) + 3)) out.swing.push(k);
+      if (temp(c, 15, 12, { ...w, rain: 1, flakes: 1 }, 1) > 0) out.bad.push('snow ' + k);
+      if (temp(c, 15, 4, { ...w, rain: 1 }, 0) < 1) out.bad.push('rain ' + k);
+    }
+    for (let h = 0; h < 48; h += 0.25) {
+      const c = WORLD.byName('Moscow', 'RU'),
+        a = temp(c, 100, h % 24, { cover: 0.3, rain: 0, flakes: 0, dust: 0 }, 0, 1.7e12 + h * 3.6e6),
+        b = temp(c, 100, (h + 0.25) % 24, { cover: 0.3, rain: 0, flakes: 0, dust: 0 }, 0, 1.7e12 + (h + 0.25) * 3.6e6);
+      out.jump = Math.max(out.jump, Math.abs(a - b));
+    }
+    return out;
+  });
+  expect(r.off).toEqual([]);
+  expect(r.swing).toEqual([]);
+  expect(r.bad).toEqual([]);
+  expect(r.jump).toBeLessThan(0.8);
 });

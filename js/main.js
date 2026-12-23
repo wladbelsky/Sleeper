@@ -1,5 +1,5 @@
 'use strict';
-/* Start-up, Wallpaper Engine properties, the renderer and its warm-up, the frame loop, the HUD. */
+/* Start-up, Wallpaper Engine properties, the renderer and its warm-up, the frame loop. */
 
 let T = 0; // sim time, advanced only in step()
 let paused = false;
@@ -38,6 +38,9 @@ const PROP = {
   },
   zoom: v => {
     CFG.zoom = clamp(+v || 100, 50, 200);
+  },
+  degrees: v => {
+    CFG.degrees = v === 'F' ? 'F' : 'C';
   },
   weather: v => {
     CFG.weather = String(v);
@@ -107,99 +110,6 @@ function setHemi(h) {
     MAP.rebuild();
   }
 }
-
-/* ---------- HUD (a strip over the scene) ---------- */
-const HUD = (() => {
-  let last = '';
-  const set = (id, t) => {
-    const n = document.getElementById(id);
-    if (n && n.textContent !== t) n.textContent = t;
-  };
-  function update(force) {
-    const st = JOURNEY.st,
-      r = JOURNEY.route;
-    if (!r) return;
-    const C = WORLD.cities,
-      name = c => (WORLD.countries[c] || {}).name || '',
-      cn = WORLD.countries[WORLD.countryAt(r, st.km)],
-      ns = JOURNEY.nextStop,
-      bogies = ev => `Changing gauge: ${ev.g[0]} → ${ev.g[1]} mm`,
-      wagons =
-        TRAIN.exchanging &&
-        `${TRAIN.exchanging.to ? 'Leaving wagons at' : 'Taking on wagons at'} ${C[JOURNEY.origin()].name}`,
-      trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`,
-      phase = {
-        run: GAUGE.now()
-          ? bogies(GAUGE.now())
-          : STRAIT.text() ||
-            LOOP.text() ||
-            JUNCTION.text() ||
-            (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : WONDER.text() || 'Under way'),
-        dwell: TRAIN.exchanging
-          ? wagons
-          : JOURNEY.gauge
-            ? bogies(JOURNEY.gauge)
-            : JOURNEY.port
-              ? STRAIT.text()
-              : JOURNEY.border
-                ? (TRAIN.shunting ? 'Changing locomotives' : 'At the border') +
-                  `: ${name(JOURNEY.border.from)} → ${name(JOURNEY.border.to)}`
-                : TRAIN.shunting || TRAIN.wrong()
-                  ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${C[JOURNEY.origin()].name}`
-                  : 'Stopped at ' + C[JOURNEY.origin()].name,
-        arrived: TRAIN.exchanging ? wagons : r.from === r.to ? 'Waiting for a destination' : 'Arrived',
-        idle: 'Waiting',
-      }[st.phase],
-      next = ns
-        ? ns.kind === 'gauge'
-          ? `The gauge changes in ${fmtKm(ns.km - st.km)}`
-          : ns.kind === 'shore'
-            ? `${ns.way === 'on' ? 'The ferry' : 'Ashore'} in ${fmtKm(ns.km - st.km)}`
-            : ns.kind === 'border'
-              ? `Border of ${name(ns.to)} in ${fmtKm(ns.km - st.km)}`
-              : // (its names are on the line strip)
-                CFG.strip
-                ? `Next stop in ${fmtKm(ns.km - st.km)}`
-                : `Next stop ${C[ns.city].name}${C[ns.city].nat ? ' · ' + C[ns.city].nat : ''} · ${fmtKm(ns.km - st.km)}`
-        : '',
-      left = r.legs.length
-        ? `${fmtKm(Math.max(0, r.length - st.km))} to go · about ${fmtDur(JOURNEY.eta())}`
-        : 'Click a city on the map',
-      clock = clockText() + ' · ' + WEATHER.text(),
-      s = [trip, phase, cn && cn.name, next, left, clock].join('|');
-    if (!force && s === last) return;
-    last = s;
-    set('trip', trip);
-    set('phase', phase + (cn && !JOURNEY.border && !STRAIT.checking() ? ' · ' + cn.name : ''));
-    set('next', next);
-    set('left', left);
-    set('clock', clock);
-  }
-  /* mini (or hidden, by the property) over the scene; full to choose where to go. 'back': from full to the setting */
-  function mapView(v) {
-    if (v === 'back') v = CFG.mapView;
-    if (document.body.dataset.map === v) return;
-    document.body.dataset.map = v;
-    document.getElementById('mapbtn').textContent = v === 'full' ? 'Close map' : 'Map';
-    MAP.rebuild();
-  }
-  function init() {
-    document
-      .getElementById('mapbtn')
-      .addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
-    mapView(CFG.mapView);
-    DEPOT.init();
-    BOOK.init();
-    // a click on a vehicle of one's own train: the camera goes to it (again on it: it stays there — the user,
-    // 2026-12-22); on the locomotive: back to it — not to the middle of the terminal it stands at (the user, 2026-12-23)
-    document.getElementById('c').addEventListener('click', e => {
-      const i = CAM.pick(e.clientX, e.clientY);
-      // (a click beside the train does nothing — the user, 2026-12-22)
-      if (i >= 0) CAM.focus(i);
-    });
-  }
-  return { init, update, mapView };
-})();
 
 /* ---------- the renderer ---------- */
 const GL = URLQ.get('gl');
@@ -553,6 +463,7 @@ function frame() {
   }
   renderFrame();
   STRIP.draw();
+  HUD.flip(now);
   if (MAP.dirty || now - FRAME.map > 0.25) {
     FRAME.map = now;
     if (document.body.dataset.map !== 'hidden') MAP.draw();

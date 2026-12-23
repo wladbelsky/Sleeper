@@ -526,6 +526,39 @@ for (const s of SHOTS)
     await wp.page.screenshot({ path: path.join(OUT, s.name + '.png') });
   });
 
+/* the bar, the mini map, the buttons: at four widths, under way, waiting, the full map (review/bar-*.png) */
+test('bar', async ({ wp }) => {
+  test.setTimeout(400000);
+  for (const [n, w, h, q] of [
+    ['wide', 2560, 1080, 'hour=12&ts=20&from=Moscow,RU'],
+    ['hd', 1920, 1080, 'hour=17&ts=20&from=Moscow,RU'],
+    ['mid', 1366, 768, 'hour=12&ts=20&from=Moscow,RU'],
+    ['small', 1000, 700, 'hour=12&ts=20&from=Moscow,RU'],
+  ]) {
+    await wp.page.setViewportSize({ width: w, height: h });
+    await wp.boot({ query: q + '&weather=fair' });
+    await wp.eval(() => {
+      HUD.update(true);
+      MAP.draw();
+      __t.sim(1);
+      __t.render();
+    });
+    if (n === 'hd') await wp.page.screenshot({ path: 'review/bar-idle.png' });
+    await wp.eval(() => {
+      JOURNEY.go(WORLD.byName('Berlin', 'DE').id);
+      __t.sim(120);
+      HUD.update(true);
+      STRIP.draw(true);
+      MAP.draw();
+      __t.render();
+    });
+    await wp.page.screenshot({ path: `review/bar-${n}.png` });
+    if (n !== 'hd') continue;
+    await wp.page.click('#mapbtn');
+    await wp.eval(() => (MAP.draw(), STRIP.draw(true)));
+    await wp.page.screenshot({ path: 'review/bar-map.png' });
+  }
+});
 test('full-map-ask', async ({ wp }) => {
   await wp.page.setViewportSize({ width: 1920, height: 1080 });
   await wp.boot({ query: 'hour=12' });

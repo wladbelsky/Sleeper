@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → flair → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → flair → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -96,7 +96,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/loop.js` | `LOOP`: passing loops — a third track beside the line where ours waits for a faster train, or a freight for ours: `plan`, `near`, `z(l, x)` the way through it, `lay` a train on it, `limit`, `own`; `siding(x, long)`: a dead-end track with its points and buffer stop, for whoever lays it (the gauge hall), `drop` |
 | `js/traffic.js` | `TRAFFIC`: what else runs on the line — one train at a time, each another, by `KINDS` (meet / call / over / slow / held); `span()` where it is, `ask(kind)` (tests, previews); the block signals of both tracks (`sigs`) |
 | `js/smoke.js` | `SMOKE`: smoke and steam — read off the models (`K.smoke`, `meta.smoke`), one pool of puffs moved by the shader; `KIND`, `exhaust(v, load)`; `step` last in main.js's step, `rebase`, `reset` |
-| `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
+| `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own, in the bar |
+| `js/hud.js` | `HUD`: the bar of split flaps along the top (`flaps`: a row of cells turned by `flip(now)`, no timers; `said()`: what it says, in words), the buttons beside it (`pressed`), the map small or full (`mapView`) |
 | `js/card.js` | `CARD`: postcards, drawn on a canvas from the log's record of a city (`facts`: its sun, weather, season then) and cut-outs (js/data/cards.js, fetched when the first card is drawn) |
 | `js/book.js` | `BOOK`: the log's panel (Journey, Map, Postcards, Atlas; clicks only, paged), the card that slides in on arrival (`update`; property `postcards`) |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
@@ -124,7 +125,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
-| `js/main.js` | WE property listener (+ cache: WE sends properties once), HUD, the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
+| `js/main.js` | WE property listener (+ cache: WE sends properties once), the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` |
 | `tools/build_world.py` / `.ps1` | the world bake (sources → `data_src/`, git-ignored; runs in Docker `python:3.12-slim`) |
 | `tools/test.ps1`, `tools/format.ps1`, `tools/serve.py` | tests in Docker, Prettier in Docker, no-cache preview server |
@@ -132,7 +133,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=86`.
+  (WE's CEF caches aggressively). Current: `v=87`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -764,7 +765,7 @@ what was done, and what comes next — and wait for their word before the next s
       - **the log**: Journey, Map, Postcards, Atlas, Awards, in the same paper;
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
-    The wording is to be gone over with the user later. Built in parts: (1) the bar, the buttons, the weather's degrees;
+    The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
     (2) the map; (3) the depot, a paint a vehicle; (4) the journey: a new destination at once, the next one not by
     itself; (5) phones; (6) the ground's gaps, the zoom at 50 %, biomes at high speeds.
     The user's list (2026-12-22):
@@ -798,11 +799,11 @@ what was done, and what comes next — and wait for their word before the next s
     - **the next destination is not chosen by itself** unless one asks for it (the user, 2026-12-23): a setting, **off
       by default** — the train stands where it arrived until a city is picked —; on: a minute after arriving
       (`AUTO_WAIT`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
-    - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
+    - ✅ the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js) —, and **one strip with the line of the route** (the user, 2026-12-23): the
       trip, the clock, the weather and the metro line (js/strip.js) in one row, the line no longer as wide as the
       screen;
-    - **the weather with degrees** where the train is (the user, 2026-12-23): not a real report but what is likely there
+    - ✅ (`WEATHER.degrees`, checked against sixteen cities' Januaries and Julys) **the weather with degrees** where the train is (the user, 2026-12-23): not a real report but what is likely there
       on that day of the year and at that hour — by latitude, height, how far from the sea, the season, the weather the
       scene shows —, the same for the same place and day; °C or °F.
     After it, before stage 11: **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all

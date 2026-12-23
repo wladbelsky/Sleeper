@@ -121,16 +121,16 @@ test('the time of day: where the train is, or the PC clock’s hour; the clock i
     const vla = WORLD.byName('Vladivostok', 'RU'),
       el = () => SUN.at(skyMs(vla.lon), vla.lat, vla.lon).el;
     HUD.update(true);
-    const o = { local: el(), clock: document.getElementById('clock').textContent };
+    const o = { local: el(), clock: [HUD.said().clock, HUD.said().zone, HUD.said().sky].join(' ') };
     __t.props({ timemode: 'pc' });
     HUD.update(true);
-    Object.assign(o, { pc: el(), pcClock: document.getElementById('clock').textContent });
+    Object.assign(o, { pc: el(), pcClock: [HUD.said().clock, HUD.said().zone, HUD.said().sky].join(' ') });
     return o;
   });
   // 22:00 in Vladivostok: night there; by the PC's noon, day
   expect(r.local).toBeLessThan(0);
   expect(r.pc).toBeGreaterThan(40);
   // Moscow is UTC+3
-  expect(r.clock).toBe('15:00 local time · clear');
-  expect(r.pcClock).toBe('12:00 your time · clear');
+  expect(r.clock).toBe('15:00 local time clear');
+  expect(r.pcClock).toBe('12:00 your time clear');
 });
