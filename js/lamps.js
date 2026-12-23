@@ -153,6 +153,8 @@ const LAMPS = (() => {
       down = k === 'street' || k === 'mast',
       R = down ? Math.min(100, Math.max(6, S.reach * h)) : S.reach,
       d = g.n.clone();
+    // (a lantern that burns to all sides: a train's tail lamp)
+    if (k === 'signal' && g.ch && side < 0.5) g.halo = [1.7, 1.7];
     if (k === 'low' && red) ((g.weak = true), (g.halo = [0.6, 0.3]));
     let cone = -2,
       wrap = 0.2,
@@ -243,7 +245,7 @@ const LAMPS = (() => {
         if (L.lens) {
           _d.copy(L.lens).transformDirection(M);
           const c = (_d.x * (_c.x - q.p.x) + _d.y * (_c.y - q.p.y) + _d.z * (_c.z - q.p.z)) / _c.distanceTo(q.p);
-          f = L.k === 'signal' ? 0.45 + 0.55 * Math.max(0, c) : smoothstep(-0.12, 0.7, c);
+          f = L.k === 'signal' ? 0.65 + 0.35 * Math.max(0, c) : smoothstep(-0.12, 0.7, c);
           if (L.k === 'head' || L.k === 'car') f = 0.25 * smoothstep(-0.15, 0.05, c) + 0.75 * f * f;
         }
         const dark = L.ch ? 0.3 + 0.7 * night : night,

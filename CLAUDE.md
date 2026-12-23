@@ -116,7 +116,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=67`.
+  (WE's CEF caches aggressively). Current: `v=68`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -349,6 +349,8 @@ Reply to the user in Russian; code, docs and commits stay English.
     with all 255: 45 ms a frame without them, 52.5 with (0.6 of it the processor's). Lamps cast no shadows — tried
     (2026-12-23): three's shadow maps cost 6 ms a lamp redrawn, 3.5 kept; walls as boxes, looked up by the way round
     each lamp, 3 ms for all of them, but from this camera 0.01–0.3 % of the pixels change. Kept on the branch `lamp-walls`.
+    **A red lamp on the last wagon** (the user, 2026-12-23): coaches have theirs in the end wall; where a train's last
+    vehicle has none `STOCK.consist` hangs a lantern on it (`tail-lamp`, seen from every side; a child of its mesh).
     A car that is parked has its lamps out: `kitA.y = -1` on its mesh (a town's stand in meshes of their own).
   - **The sun must not jump at a time zone** ✅ (`EASE`, js/main.js; the user, 2026-12-22, watching an old build: the sun moved at once
     when the train crossed into the next zone). Whatever changes the hour the sky is drawn for (a zone crossed, the

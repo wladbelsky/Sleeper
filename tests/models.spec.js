@@ -116,6 +116,10 @@ test('one mesh a vehicle; a second of a kind makes no geometry, a new livery onl
     __t.render();
     const meshes = [];
     SHOW.row.group.traverse(o => o.isMesh && meshes.push(o));
+    const own = meshes.filter(m => m.parent === SHOW.row.group).length;
+    // (the draws are the vehicles' alone: the lamp at the tail is in the frame with four of them, not with eight)
+    const bare = () => ((SHOW.row.lamp.visible = false), __t.render());
+    bare();
     const g0 = renderer.info.memory.geometries,
       p0 = renderer.info.memory.programs,
       d0 = renderer.info.render.drawCalls,
@@ -123,7 +127,7 @@ test('one mesh a vehicle; a second of a kind makes no geometry, a new livery onl
     // the same four again, behind them
     SHOW.spec += ',sov-electric,sov-sleeper,sov-gondola,sov-flat:logs';
     SHOW.build();
-    __t.render();
+    bare();
     const g1 = renderer.info.memory.geometries,
       p1 = renderer.info.memory.programs,
       d1 = renderer.info.render.drawCalls;
@@ -134,7 +138,8 @@ test('one mesh a vehicle; a second of a kind makes no geometry, a new livery onl
     const a = SHOW.row.vehicles[0].mesh.geometry,
       b = STOCK.make('sov-electric', { livery: 'green' }).mesh.geometry;
     return {
-      meshes: meshes.length,
+      meshes: own,
+      all: meshes.length,
       buffers,
       geo: g1 - g0,
       prog: [p1 - p0, renderer.info.memory.programs - p0],
@@ -143,6 +148,8 @@ test('one mesh a vehicle; a second of a kind makes no geometry, a new livery onl
     };
   });
   expect(r.meshes).toBe(4);
+  // (and the red lamp hung on the last wagon: one a train)
+  expect(r.all).toBe(5);
   expect(r.buffers).toBeLessThanOrEqual(8);
   expect(r.geo).toBe(0);
   expect(r.prog).toEqual([0, 0]);

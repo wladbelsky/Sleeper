@@ -986,9 +986,23 @@ const STOCK = (() => {
       group.add(v.mesh);
       vehicles.push(v);
     });
+    /* a red lamp hung on the last wagon, if it has none of its own at that end (goods wagons: a coach's are in its
+       wall). It hangs on the wagon: where that goes it goes */
+    const last = vehicles[vehicles.length - 1],
+      end = last && last.flip ? LAMP.fr : LAMP.rr;
+    let lamp = null;
+    if (last && last.def.kind !== 'loco' && !LAMPS.of(last.mesh.userData.tpl).some(l => l.ch === end)) {
+      const s = last.flip ? 1 : -1;
+      lamp = INFRA.make('tail-lamp', {}).mesh;
+      lamp.userData.kitL.set(0, 0, 0, 1);
+      lamp.castShadow = false; // (a hand's breadth of shadow is not worth a draw)
+      SKY.moving(lamp).position.set((s > 0 ? last.couplers[1] : last.couplers[0]) - s * 0.42, 1.24, 0);
+      last.mesh.add(lamp);
+    }
     const c = {
       group,
       vehicles,
+      lamp,
       length: off,
       tick(dt, st = {}) {
         const n = vehicles.length,
@@ -1009,6 +1023,10 @@ const STOCK = (() => {
         });
       },
       dispose() {
+        if (lamp) {
+          lamp.removeFromParent();
+          if (typeof forget === 'function') forget(lamp);
+        }
         for (const v of vehicles) {
           group.remove(v.mesh);
           if (typeof forget === 'function') forget(v.mesh);

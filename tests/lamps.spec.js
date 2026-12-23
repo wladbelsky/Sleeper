@@ -80,6 +80,36 @@ test('by night lamps light what is about them, by day nothing: a town, the way b
   expect(day.lamps).toBe(0);
 });
 
+test('a red lamp burns on the last wagon of every train, whichever way it is turned', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const bad = [],
+      hung = [];
+    for (const n of STOCK.names())
+      for (const flip of [false, true]) {
+        const d = STOCK.DEFS[n];
+        if (d.part || d.kind === 'loco') continue;
+        const c = STOCK.consist([{ name: 'sov-electric' }, { name: n, flip }]),
+          v = c.vehicles[c.vehicles.length - 1],
+          L = v.mesh.userData.kitL,
+          own = LAMPS.of(v.mesh.userData.tpl).some(l => l.ch && L.getComponent(l.ch - 1) > 0);
+        c.group.updateMatrixWorld(true);
+        if (own === !!c.lamp) bad.push(n);
+        if (c.lamp) {
+          hung.push(n);
+          // (behind the last wagon's body, before its coupler's end)
+          const x = new THREE.Vector3().setFromMatrixPosition(c.lamp.matrixWorld).x;
+          if (x > -c.length + 0.6 || x < -c.length) bad.push(n + ' ' + x);
+        }
+        c.dispose();
+        if (v.mesh.children.length) bad.push(n + ' keeps its lamp');
+      }
+    return { bad, hung: new Set(hung).size };
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.hung).toBeGreaterThan(20);
+});
+
 test('a parked car is dark, one that drives has its lamps on', async ({ wp }) => {
   await wp.boot({ query: 'hour=23&from=Tver,RU&ts=1' });
   const r = await wp.eval(() => {

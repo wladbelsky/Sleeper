@@ -48,6 +48,16 @@
     }
   });
 
+  /* the red lamp hung on a train's last wagon (the user, 2026-12-23): a lantern of red glass that is seen from every
+     side, on a bracket over the coupler (js/stock.js `consist` hangs it) */
+  side('tail-lamp', 'Tail lamp', 1, 200, null, K => {
+    K.ink(0x2a2c2e, KIND.metal).slab(-0.03, 0.03, 0, 0.2, -0.05, 0.05, { skip: '-y' });
+    K.ink(0xd8a82a).cyl([0, 0.2, 0], [0, 0.26, 0], 0.13, 0.13, 8, true);
+    K.lampInk(0xff2a1a, LAMP.rr, 1.6).cyl([0, 0.26, 0], [0, 0.48, 0], 0.11, 0.11, 8, false);
+    K.ink(0xd8a82a).cyl([0, 0.48, 0], [0, 0.56, 0], 0.13, 0.06, 8, true);
+    K.ink(0x2a2c2e, KIND.metal).slab(-0.012, 0.012, 0.56, 0.68, -0.05, 0.05, { skip: '-y' });
+  });
+
   side('side-gradient', 'Gradient post', 2, 300, null, K => {
     // a post with two arms: each leans the way the line does on its side, the figure on it
     K.ink(WHITE).slab(-0.05, 0.05, 0, 1.7, -0.05, 0.05, { skip: '-y' });
