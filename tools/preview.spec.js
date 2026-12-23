@@ -559,6 +559,56 @@ test('bar', async ({ wp }) => {
     await wp.page.screenshot({ path: 'review/bar-map.png' });
   }
 });
+/* a phone upright and on its side: the scene, the map, the depot, the log (review/phone-*.png, then "phone sheet") */
+test('phone', async ({ wp }) => {
+  test.setTimeout(900000);
+  for (const [n, w, h] of [
+    ['up', 390, 844],
+    ['side', 844, 390],
+  ]) {
+    await wp.page.setViewportSize({ width: w, height: h });
+    await wp.boot({ query: 'hour=14&from=Tver,RU&train=soviet:express:9&ts=20&weather=fair' });
+    await wp.eval(() => {
+      for (const a of AWARDS.LIST) if (a.id !== 'road384') LOG.S.awards[a.id] = 1;
+      __t.props({ postcards: false });
+      CFG.train.paint = 'breeze';
+      TRAIN.set();
+      JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
+      __t.sim(60);
+    });
+    const shot = async k => {
+      await wp.page.waitForFunction(() => PHOTO.idle(), null, { timeout: 120000 });
+      await wp.eval(() => (__t.sim(5), HUD.update(true), STRIP.draw(true), MAP.draw(), __t.render()));
+      await wp.page.waitForTimeout(150);
+      await wp.page.screenshot({ path: `review/phone-${n}-${k}.png` });
+    };
+    await shot('0');
+    await wp.page.click('#mapbtn');
+    await wp.eval(() => MAP.ask(WORLD.byName('Almaty', 'KZ').id));
+    await shot('1map');
+    await wp.page.click('#ask [data-act=no]');
+    await wp.page.click('#mapbtn');
+    await wp.page.click('#trainbtn');
+    await wp.page.click('#depot .car[data-arg="1"]');
+    await shot('2train');
+    for (const t of ['whole', 'paints', 'wear']) {
+      await wp.page.click(`#depot [data-act=tab][data-arg=${t}]`);
+      await shot('3' + t);
+    }
+    await wp.page.click('#depot [data-act=close]');
+    await wp.page.click('#bookbtn');
+    await shot('4log');
+    await wp.page.click('#book [data-arg=awards]');
+    await shot('5awards');
+    await wp.page.click('#book [data-act=close]');
+    await wp.page.click('#gear');
+    await shot('6settings');
+  }
+});
+test('phone sheet', async ({ page }) => {
+  await sheet(page, 'phone-up', 390, 5);
+  await sheet(page, 'phone-side', 640, 3);
+});
 /* the depot's book, page by page, on a large screen and a small one (review/depot-*.png) */
 test('depot book', async ({ wp }) => {
   test.setTimeout(900000);

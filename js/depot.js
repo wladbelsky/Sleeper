@@ -499,7 +499,7 @@ const DEPOT = (() => {
         .map(k => btn('tab', k, TABS[k], false, k === tab ? 'on' : ''))
         .join(
           ''
-        )}<span class="gap"></span>${btn('close', '', '✕ Close')}</div><div class="book pg-${tab}">${PAGES[tab]()}</div>` +
+        )}<span class="gap"></span>${btn('close', '', '✕<em> Close</em>')}</div><div class="book pg-${tab}">${PAGES[tab]()}</div>` +
       windowed();
     for (const c of el.querySelectorAll('canvas[data-flag]'))
       FLAGS.paint(c.getContext('2d'), c.dataset.flag, 0, 0, c.width, c.height);

@@ -134,11 +134,6 @@ body[data-map='hidden'] #map {
     display: none;
   }
 }
-@media (max-width: 860px) {
-  #strip {
-    display: none;
-  }
-}
 /* the buttons: on the mini map the one that opens it, under it the depot's and the log's */
 .ic {
   position: relative;
@@ -505,6 +500,9 @@ body.depot #gear {
   background: #d8c9a4;
   border: 0;
   border-radius: 8px 8px 0 0;
+}
+#depot .tabs em {
+  font-style: normal;
 }
 #depot .tabs button.on {
   color: #22303f;
@@ -1227,4 +1225,328 @@ body.depot #gear {
 #medal b {
   display: block;
   font-size: 19px;
+}
+
+/* ---------- phones (stage 10, part 5) ----------
+   Fingers, not a mouse: four buttons along the foot, the bar in two rows, the books a page wide — and scrolled, which
+   nothing is anywhere else (Wallpaper Engine passes no wheel; a phone has fingers). Upright: narrow; on its side: low. */
+@media (max-width: 760px), (max-height: 480px) {
+  :root {
+    --foot: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+  body:not([data-map='full']) #map {
+    display: none;
+  }
+  #hud {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    left: 6px;
+    right: 6px;
+    max-width: none;
+    gap: 10px;
+    padding: 6px 12px;
+  }
+  #b-left,
+  #b-when,
+  #b-sky {
+    display: none;
+  }
+  #hud .fl b {
+    width: 13px;
+    height: 21px;
+    font-size: 13.5px;
+    line-height: 21px;
+  }
+  #hud span {
+    margin-bottom: 3px;
+  }
+  #b-next span {
+    width: 223px;
+  }
+  #b-clock {
+    margin-left: auto;
+  }
+  #b-clock span {
+    width: 96px;
+    text-align: right;
+  }
+  #b-clock .fl {
+    justify-content: flex-end;
+  }
+  /* the foot */
+  #mapbtn,
+  body[data-map='hidden'] #mapbtn,
+  body[data-map='full'] #mapbtn,
+  #btns,
+  body[data-map='hidden'] #btns,
+  body[data-map='full'] #btns,
+  #gear {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    height: var(--foot);
+    z-index: 3;
+  }
+  #mapbtn,
+  body[data-map='hidden'] #mapbtn,
+  body[data-map='full'] #mapbtn {
+    left: 0;
+    right: auto;
+    width: 25vw;
+  }
+  #btns,
+  body[data-map='hidden'] #btns,
+  body[data-map='full'] #btns {
+    display: flex;
+    gap: 0;
+    left: 25vw;
+    right: 25vw;
+  }
+  #gear {
+    left: auto;
+    right: 0;
+    width: 25vw;
+  }
+  #btns .ic {
+    flex: 1;
+    height: 100%;
+  }
+  #mapbtn,
+  #btns .ic,
+  #gear {
+    align-content: center;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border: 0;
+    border-top: 1px solid #2b343d;
+    border-radius: 0;
+    box-shadow: none;
+    background: #12161bfa;
+  }
+  #mapbtn svg {
+    width: 26px;
+    height: 26px;
+  }
+  .ic[data-label]::after {
+    content: attr(data-label);
+    font-size: 11px;
+    line-height: 13px;
+    color: #aebdca;
+  }
+  .ic .n:not(:empty) {
+    right: calc(50% - 26px);
+    top: 4px;
+  }
+  /* what slides in, the settings, the city's card */
+  #card {
+    right: 10px;
+    bottom: calc(var(--foot) + 12px);
+    width: min(330px, 78vw);
+  }
+  #medal {
+    left: 10px;
+    bottom: calc(var(--foot) + 12px);
+  }
+  #settings {
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--foot) + 8px);
+    width: auto;
+    max-height: 62vh;
+  }
+  #ask,
+  body[data-map='full'] #ask {
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--foot) + 8px);
+    width: auto;
+    transform: none;
+  }
+  body[data-map='full'] #pad {
+    top: 176px;
+    bottom: auto;
+    right: 8px;
+  }
+  body[data-map='full'] #halves {
+    left: 8px;
+    top: 176px;
+  }
+  /* the depot */
+  #depot {
+    inset: 30vh 0 0;
+  }
+  #depot .book {
+    padding: 0 12px calc(14px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #depot .tabs {
+    left: 8px;
+    right: 8px;
+    gap: 3px;
+  }
+  #depot .tabs button {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  #depot .tabs button {
+    white-space: nowrap;
+  }
+  #depot .tabs button[data-act='close'] {
+    padding: 0 14px;
+  }
+  #depot .tabs em {
+    display: none;
+  }
+  #depot .book > *,
+  #depot .book .paints {
+    flex: none;
+  }
+  #depot .two {
+    display: block;
+    flex: none;
+  }
+  #depot .two > div + div::before {
+    display: none;
+  }
+  #depot .car {
+    flex: 1 1 0;
+  }
+  #depot .paints,
+  #depot .win .paints,
+  #depot .win .names,
+  #depot .wear {
+    grid-template-columns: 1fr 1fr;
+  }
+  #depot .pair {
+    grid-template-columns: 1fr;
+  }
+  #depot .cat {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #depot .cat.wide {
+    grid-template-columns: 1fr 1fr;
+  }
+  #depot .p img {
+    max-height: none;
+  }
+  #depot .set b {
+    flex-basis: 92px;
+  }
+  #depot .win {
+    width: 96vw;
+    max-height: 86vh;
+    padding: 4px 12px 14px;
+    overflow-y: auto;
+  }
+  #depot .foot {
+    margin-top: 12px;
+  }
+  /* the log */
+  #book {
+    left: 0;
+    top: 0;
+    transform: none;
+    width: 100vw;
+    height: calc(100% - var(--foot));
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+    border-radius: 0;
+  }
+  #book .h {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  #book .h button {
+    padding: 6px 10px;
+  }
+  #book .page {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #book .nums,
+  #book .grid,
+  #book .lands,
+  #book .medals,
+  #book .towns,
+  #book .pager {
+    flex: none;
+  }
+  #book .nums {
+    grid-template-columns: 1fr 1fr;
+  }
+  #book .grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+  }
+  #book .grid canvas,
+  #book .one canvas {
+    width: 100%;
+  }
+  #book .lands {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: none;
+  }
+  #book .lands button {
+    min-height: 52px;
+  }
+  #book .medals {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+  }
+  #book .m {
+    padding-bottom: 6px;
+  }
+  #book .sum {
+    flex-wrap: wrap;
+  }
+  #book .pager .left {
+    position: static;
+  }
+}
+/* upright: the line of the route in a row of its own */
+@media (max-width: 760px) {
+  #hud {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 2px;
+  }
+  #strip {
+    order: 9;
+    flex: 0 0 100%;
+    width: 100%;
+  }
+}
+/* on its side: a book leaves less of the train, two pages fit again */
+@media (max-height: 480px) and (min-width: 761px) {
+  #hud {
+    height: 62px;
+  }
+  #strip {
+    height: 74px;
+    margin: -6px 0;
+  }
+  #depot .two {
+    display: grid;
+    gap: 24px;
+  }
+  #depot .paints,
+  #depot .wear {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #depot .pair {
+    grid-template-columns: 1fr 1fr;
+  }
+  body[data-map='full'] #pad,
+  body[data-map='full'] #halves {
+    top: 78px;
+  }
+  body[data-map='full'] #ask {
+    left: auto;
+    width: 350px;
+    right: 70px;
+  }
+  #book .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  #book .medals {
+    grid-template-columns: 1fr 1fr;
+  }
 }

@@ -91,6 +91,7 @@ const HUD = (() => {
     return s.slice(0, cut > 5 ? cut : n);
   };
   const NEXT = 15; // cells for what comes next
+  const small = () => innerWidth <= 760 || innerHeight <= 480;
 
   /* °C → as it is written */
   function degrees(c) {
@@ -178,14 +179,15 @@ const HUD = (() => {
         sky,
         temp,
       },
-      s = JSON.stringify(all);
+      s = JSON.stringify(all) + small();
     if (!force && s === last) return;
     last = s;
     said = all;
     set('phase', where);
     set('in', in_);
     set('left', left);
-    set('zone', all.zone);
+    // (a phone's bar has no room for the weather's own flaps: its words stand over the clock)
+    set('zone', small() ? `${temp} ${sky}` : all.zone);
     set('sky', sky);
     hide('b-when', !ns);
     F.next.set(fit(next, NEXT), force);

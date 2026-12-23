@@ -191,5 +191,98 @@ test('the scene is never laid anew before one’s eyes: at 20× with a heavy tra
     expect(r.anew, JSON.stringify(plan)).toBe(0);
     expect(r.jump).toBeLessThan(0.5);
     expect(r.stood).toBeLessThan(60);
+    // (the next one is a new journey, not this one gone on with: its locomotive would be changed on the way)
+    await wp.eval(() => {
+      STORE.shut = true;
+      localStorage.clear();
+    });
+  }
+});
+
+for (const from of ['Lyon,FR', 'Almaty,KZ', 'Innsbruck,AT'])
+  test(`the land is of a piece: every segment meets the next, however fast it was laid, none ends in the air: ${from}`, async ({
+    wp,
+  }) => {
+    test.setTimeout(300000);
+    await wp.page.setViewportSize({ width: 480, height: 270 });
+    await wp.boot({ query: `hour=12&dof=0&weather=clear&ts=20&from=${from}` });
+    const r = await wp.eval(() => {
+      const out = { gap: [], missing: 0, apron: [], seen: 0 },
+        me = WORLD.cities[JOURNEY.st.to],
+        off = c => Math.abs(WORLD.gcKm(me.lat, me.lon, c.lat, c.lon) - 1500),
+        far = WORLD.cities.filter(c => c.hemi === CFG.hemi && c.pop > 5e5).sort((a, b) => off(a) - off(b));
+      __t.props({ postcards: false });
+      JOURNEY.go(far[0].id);
+      const check = tag => {
+        for (const key of ['near', 'mid', 'far']) {
+          const S = LAND.slots
+            .filter(s => s.band.key === key && s.seg !== null && !s.stale)
+            .sort((a, b) => a.seg - b.seg);
+          for (const s of S) {
+            // (its outermost row hangs down)
+            const p = s.ground.geometry.attributes.position,
+              k = 40 * s.nx;
+            if (!(p.getY(k) < p.getY(k + 1) - 5)) out.apron.push(key + tag);
+          }
+          for (let q = 1; q < S.length; q++) {
+            const [a, b] = [S[q - 1], S[q]];
+            if (b.seg !== a.seg + 1) continue;
+            const pa = a.ground.geometry.attributes.position,
+              pb = b.ground.geometry.attributes.position;
+            let d = 0;
+            for (let v = 1; v < a.nz - 1; v++)
+              d = Math.max(d, Math.abs(pa.getY(v * a.nx + a.nx - 2) - pb.getY(v * b.nx + 1)));
+            out.seen++;
+            if (d > 0.05) out.gap.push([key, tag, d.toFixed(2)].join(' '));
+          }
+        }
+      };
+      // (the paces that did it: up to 5 m apart)
+      for (let i = 0; i < 40; i++) {
+        __t.props({ timescale: [20, 20, 240, 20, 60, 5][i % 6] });
+        for (let j = 0; j < 24; j++) {
+          __t.sim(0.5);
+          if (j % 4 === 0) check(` ${i}.${j}`);
+        }
+      }
+      return out;
+    });
+    expect(r.seen).toBeGreaterThan(1000);
+    expect(r.gap.slice(0, 9)).toEqual([]);
+    expect(r.apron.slice(0, 9)).toEqual([]);
+  });
+
+test('from one biome into another the land goes over gradually, at 60× as at 5×', async ({ wp }) => {
+  test.setTimeout(300000);
+  await wp.page.setViewportSize({ width: 320, height: 180 });
+  for (const [ts, from, to, n] of [
+    [60, 'Casablanca,MA', 'Dakar,SN', 3],
+    [20, 'Marseille,FR', 'Frankfurt am Main,DE', 2],
+  ]) {
+    await wp.boot({ query: `hour=12&dof=0&weather=clear&ts=${ts}&from=${from}` });
+    const r = await wp.eval(to => {
+      JOURNEY.go(WORLD.byName(...to.split(',')).id);
+      const look = () => {
+          const P = CLIME.here;
+          return [...P.grass, ...P.dry, ...P.soil, P.near / 1000, P.S.snow, P.S.dry, P.hill];
+        },
+        seen = new Set();
+      let was = look(),
+        most = 0;
+      for (let i = 0; i < 1300; i++) {
+        __t.sim(0.5);
+        const a = look();
+        a.forEach((v, k) => (most = Math.max(most, Math.abs(v - was[k]))));
+        was = a;
+        seen.add(CLIME.here.A.key ?? CLIME.here.a);
+      }
+      return { most, seen: seen.size };
+    }, to);
+    expect(r.seen).toBeGreaterThanOrEqual(n);
+    expect(r.most).toBeLessThan(0.08);
+    await wp.eval(() => {
+      STORE.shut = true;
+      localStorage.clear();
+    });
   }
 });

@@ -32,9 +32,12 @@ const LAND = (() => {
       tree: 7,
       track: true,
       shadow: true,
+      apron: 9,
+      // (its front edge is drawn out to here, behind the camera from however far off it looks)
+      out: 420,
     },
-    { key: 'mid', z0: -2600, z1: -300, len: 500, dx: 20, dz: 25, pool: 12, trees: 1000, tree: 26 },
-    { key: 'far', z0: -16000, z1: -2500, len: 2500, dx: 50, dz: 100, pool: 12, trees: 0 },
+    { key: 'mid', z0: -2600, z1: -300, len: 500, dx: 20, dz: 25, pool: 12, trees: 1000, tree: 26, apron: 40 },
+    { key: 'far', z0: -16000, z1: -2500, len: 2500, dx: 50, dz: 100, pool: 12, trees: 0, apron: 300 },
   ];
   let seed = 1;
 
@@ -114,12 +117,14 @@ const LAND = (() => {
   }
   function zone(q) {
     zones.push(q);
-    // (what is already built there is built again in place)
-    for (const s of slots) {
-      if (s.seg === null || s.band.z1 < -q.depth - 250) continue;
+    // (what is already built there is built again in place: all of it is stale first, so that none takes over the edge of
+    // one that is to go — `mend`)
+    const l = slots.filter(s => {
       const x0 = s.seg * s.band.len;
-      if (x0 + s.band.len > q.x0 - 200 && x0 < q.x1 + 200) build(s, s.seg);
-    }
+      return s.seg !== null && s.band.z1 >= -q.depth - 250 && x0 + s.band.len > q.x0 - 200 && x0 < q.x1 + 200;
+    });
+    for (const s of l) s.stale = true;
+    for (const s of l) build(s, s.seg);
     return q;
   }
   /* the land between x0 and x1 is another: what stands there is built again, a few a frame (`far`: the mountains too) */
@@ -472,9 +477,13 @@ const LAND = (() => {
     _e = new THREE.Euler(),
     _tc = new THREE.Color();
 
+  /* The segments of a band and those of the next meet at their edges only as well as their grids do — a coarse one's
+     edge is a straight line where a fine one's follows the land —, and two neighbours laid at different paces do not meet
+     at all: through the crack one saw what is behind the land (the user, 2026-12-23: "a field did not meet the other").
+     So every segment has an **apron** all round: its outermost row again, `apron` m lower */
   function makeSlot(b) {
-    const nx = Math.round(b.len / b.dx) + 1,
-      nz = Math.round((b.z1 - b.z0) / b.dz) + 1,
+    const nx = Math.round(b.len / b.dx) + 3,
+      nz = Math.round((b.z1 - b.z0) / b.dz) + 3,
       g = new THREE.BufferGeometry(),
       n = nx * nz,
       idx = [];
@@ -516,6 +525,27 @@ const LAND = (() => {
     return s;
   }
 
+  /* What stands already beside a segment was laid at another pace perhaps, or before a town had its land levelled there:
+     the edges are up to some metres apart. The new one takes over the edge of the one that stands, and the difference runs
+     out over two fifths of its length. H: its heights, nx × nz */
+  function mend(s, seg, H, nx, nz) {
+    const b = s.band;
+    for (const side of [-1, 1]) {
+      const o = slots.find(q => q !== s && q.band === b && q.seg === seg + side && !q.stale && q.done === q.seg);
+      if (!o) continue;
+      const y = o.ground.geometry.attributes.position,
+        own = side < 0 ? 0 : nx - 1,
+        at = side < 0 ? o.nx - 2 : 1;
+      for (let j = 0; j < nz; j++) {
+        const d = y.getY((j + 1) * o.nx + at) - H[j * nx + own];
+        if (Math.abs(d) < 0.004) continue;
+        for (let i = 0; i < nx; i++) {
+          const k = 1 - smoothstep(0, 0.4 * (nx - 1), Math.abs(i - own));
+          if (k > 0) H[j * nx + i] += d * k;
+        }
+      }
+    }
+  }
   function build(s, seg) {
     const b = s.band,
       x0 = seg * b.len,
@@ -523,8 +553,8 @@ const LAND = (() => {
       nor = s.ground.geometry.attributes.normal,
       col = s.ground.geometry.attributes.color,
       sno = s.ground.geometry.attributes.snow,
-      nx = s.nx,
-      nz = s.nz;
+      nx = s.nx - 2,
+      nz = s.nz - 2;
     const H = new Float32Array(nx * nz),
       L = [];
     // (the land of each column, and of the one before the first and after the last)
@@ -533,10 +563,17 @@ const LAND = (() => {
       const z = b.z0 + j * b.dz;
       for (let i = 0; i < nx; i++) H[j * nx + i] = height(x0 + i * b.dx, z, L[i + 1]);
     }
-    for (let j = 0; j < nz; j++) {
-      const z = b.z0 + j * b.dz;
-      for (let i = 0; i < nx; i++) {
-        const k = j * nx + i,
+    s.done = null;
+    mend(s, seg, H, nx, nz);
+    for (let v = 0, q = 0; v < s.nz; v++) {
+      // (the outermost rows and columns: the apron)
+      const j = Math.min(nz - 1, Math.max(0, v - 1)),
+        z = b.z0 + j * b.dz,
+        front = b.out && v === s.nz - 1;
+      for (let u = 0; u < s.nx; u++, q++) {
+        const i = Math.min(nx - 1, Math.max(0, u - 1)),
+          rim = u === 0 || v === 0 || u === s.nx - 1 || v === s.nz - 1,
+          k = j * nx + i,
           x = x0 + i * b.dx,
           h = H[k],
           hx = (i < nx - 1 ? H[k + 1] : height(x + b.dx, z, L[i + 2])) - (i > 0 ? H[k - 1] : height(x - b.dx, z, L[i])),
@@ -544,16 +581,18 @@ const LAND = (() => {
             (j < nz - 1 ? H[k + nx] : height(x, z + b.dz, L[i + 1])) -
             (j > 0 ? H[k - nx] : height(x, z - b.dz, L[i + 1])),
           n = _p.set(-hx / (2 * b.dx), 1, -hz / (2 * b.dz)).normalize();
-        pos.setXYZ(k, i * b.dx, h, z);
-        nor.setXYZ(k, n.x, n.y, n.z);
-        sno.setX(k, groundColor(x, z, h, 1 - n.y, _c, L[i + 1]));
+        pos.setXYZ(q, i * b.dx, front && u > 0 && u < s.nx - 1 ? h : rim ? h - b.apron : h, front ? b.out : z);
+        nor.setXYZ(q, n.x, n.y, n.z);
+        sno.setX(q, groundColor(x, z, h, 1 - n.y, _c, L[i + 1]));
         // a little grain, so a field is not one flat colour
         const gr = 0.92 + 0.16 * hash(Math.floor(x / 9), Math.floor(z / 9), 21);
-        col.setXYZ(k, _c.r * gr, _c.g * gr, _c.b * gr);
+        col.setXYZ(q, _c.r * gr, _c.g * gr, _c.b * gr);
       }
     }
     pos.needsUpdate = nor.needsUpdate = col.needsUpdate = sno.needsUpdate = true;
     s.ground.geometry.computeBoundingSphere();
+    s.done = seg; // (its ground is that one's)
+    s.stale = false;
     // trees: on a jittered grid, in the woods and along the edges of the fields
     if (s.trees.length) {
       const st = b.tree,

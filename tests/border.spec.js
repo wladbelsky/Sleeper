@@ -280,6 +280,7 @@ test('setting out from its terminal: the frame goes along the train to the locom
   test.setTimeout(240000);
   await wp.boot({ query: 'ts=1&hemi=W&from=Baltimore,US&train=american:mixed:24' });
   const r = await wp.eval(() => {
+    CFG.autoNext = true;
     JOURNEY.go(WORLD.byName('Philadelphia', 'US').id);
     const d = JOURNEY.route.length - 3,
       at = () => CAM.target.x + ORIGIN.x,
@@ -313,6 +314,7 @@ test('at its terminal a click on the locomotive leads to it, not to the cranes; 
   test.setTimeout(240000);
   await wp.boot({ query: 'ts=1&hemi=W&from=Baltimore,US&train=american:mixed:24' });
   const r = await wp.eval(() => {
+    CFG.autoNext = true;
     JOURNEY.go(WORLD.byName('Philadelphia', 'US').id);
     const d = JOURNEY.route.length - 3,
       nose = () => {

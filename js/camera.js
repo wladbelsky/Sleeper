@@ -33,7 +33,7 @@ const CAM = (() => {
      goods train it flew in a second, as if it had been cut — the user, 2026-12-23) */
   const PAN = 42;
   const ABOARD = 42; // m behind the nose the frame's middle is, aboard a ferry
-  const NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge
+  let NOSE = 1 / 3; // where the locomotive's nose stands, from the left edge (an upright screen: two thirds in, `resize`)
   const AHEAD = 0.27; // of half the frame: how much further the frame runs ahead to a stop while the train comes to it
   let view;
   const cur = {
@@ -57,6 +57,7 @@ const CAM = (() => {
   }
   function resize(w, h) {
     view.aspect = w / h;
+    NOSE = w < h ? 0.68 : 1 / 3;
     view.updateProjectionMatrix();
   }
 
@@ -124,7 +125,8 @@ const CAM = (() => {
   function update(dt, snap) {
     mode = want();
     const p = POSE[mode],
-      z = 100 / Math.max(40, CFG.zoom || 100),
+      // (an upright screen shows but a strip of the line: from further off it is a train again)
+      z = Math.min(2.4, (100 / Math.max(40, CFG.zoom || 100)) * Math.pow(Math.max(1, 1.25 / view.aspect), 0.62)),
       tanH = Math.tan(((FOV / 2) * Math.PI) / 180) * view.aspect,
       vs = TRAIN.vehicles();
     if (focused != null && focused >= vs.length) focused = null;
@@ -186,7 +188,8 @@ const CAM = (() => {
   }
   /* `cur.low` 0 … 1: the picture is moved up as a whole, till the rails lie at `BAND` of the window's height: what is
      under it is the depot's book. (Not the camera: from anywhere else the train would look another) */
-  const BAND = 0.215;
+  const BAND = 0.215,
+    TALL = 0.25; // … on an upright screen
   function raise() {
     const w = innerWidth,
       h = innerHeight;
@@ -194,7 +197,7 @@ const CAM = (() => {
     if (!(cur.low > 0.001)) return;
     view.updateMatrixWorld();
     const y = (1 - _d.set(target.x, LAND.RAIL_Y, LAND.TRACKS.ours).project(view).y) / 2;
-    view.setViewOffset(w, h, 0, Math.max(0, y - BAND) * h * Math.min(1, cur.low), w, h);
+    view.setViewOffset(w, h, 0, Math.max(0, y - (w < h ? TALL : BAND)) * h * Math.min(1, cur.low), w, h);
   }
 
   /* the train's nose is `d` metres further on at once (another locomotive): the frame stays where it is */

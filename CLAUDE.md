@@ -134,7 +134,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=90`.
+  (WE's CEF caches aggressively). Current: `v=91`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -768,14 +768,15 @@ what was done, and what comes next — and wait for their word before the next s
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
     (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) ✅ the journey: a new destination at once, the next one not by
-    itself; (5) phones; (6) the ground's gaps, the zoom at 50 %, biomes at high speeds.
+    itself; (5) ✅ phones; (6) ✅ the ground's gaps, the zoom at 50 %, biomes at high speeds.
     The user's list (2026-12-22):
-    - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
+    - ✅ (style.css "phones"; previews "phone", then "phone sheet"; no `low` preset yet: stage 13) **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
       strip, the mini map and the panels laid out for a narrow screen, targets large enough for a finger, pan and pinch
       on the map, the frame's width (an upright screen shows little of the train), safe areas; with the `low` preset;
-    - **the zoom at 50 %** (seen 2026-12-23 on a review sheet): the ground ends before the frame's lower edge — a band of
+    - ✅ (the near segments' front edge is drawn out behind the camera: `out`, js/land.js) **the zoom at 50 %** (seen 2026-12-23 on a review sheet): the ground ends before the frame's lower edge — a band of
       sky or sea under the fields; the near band longer there, or the property's least value higher;
-    - **gaps in the ground** (the user, 2026-12-23: a field did not meet the one beside it, one saw through the map): to
+    - ✅ (neighbours laid at different paces stood up to 5 m apart: `mend` takes over the edge of the one that stands;
+      `apron`: a segment's outermost row hangs down, where a coarse grid meets a fine one) **gaps in the ground** (the user, 2026-12-23: a field did not meet the one beside it, one saw through the map): to
       be looked for by a run over many biomes, reliefs and speeds — the edges of neighbouring segments and cards compared
       in height, and frames looked at for what is seen under the ground — and closed;
     - ✅ (`MAP.zoom`, `pan`, `look`; East / West: `chooseHemi`) the map: zoom and pan — in a browser by dragging and the wheel, in Wallpaper Engine by buttons;
@@ -808,7 +809,8 @@ what was done, and what comes next — and wait for their word before the next s
     - ✅ (`WEATHER.degrees`, checked against sixteen cities' Januaries and Julys) **the weather with degrees** where the train is (the user, 2026-12-23): not a real report but what is likely there
       on that day of the year and at that hour — by latitude, height, how far from the sea, the season, the weather the
       scene shows —, the same for the same place and day; °C or °F.
-    After it, before stage 11: **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all
+    After it, before stage 11: ✅ (measured: at 5×, 20×, 60× and 240× no colour, no height of the land under the train
+    goes over by more than 5 % of its range in half a second) **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all
     on the way to a stop). 240× goes from the settings before the release; at 60×, 20× and 5× it is to be measured and
     looked at that the land goes over gradually on the screen, whatever the kilometres run (`CLIME`, js/clime.js).
 11. **More content** (the user, 2026-12-23; to be thought over first: a list of what is worth it goes to the user, who

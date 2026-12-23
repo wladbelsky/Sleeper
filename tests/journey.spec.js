@@ -333,3 +333,55 @@ test('sent from place to place all the way, at any speed: the places stand in th
   expect(r.bad).toEqual([]);
   expect(r.joined).toBeGreaterThan(2);
 });
+
+for (const [name, width, height] of [
+  ['upright', 390, 844],
+  ['on its side', 844, 390],
+])
+  test(`a phone ${name}: everything within the screen, large enough for a finger; the train in the picture`, async ({
+    wp,
+  }) => {
+    await wp.page.setViewportSize({ width, height });
+    await wp.boot({ query: 'hour=12&ts=20&from=Moscow,RU&train=soviet:express:6' });
+    const r = await wp.eval(() => {
+      const out = { bad: [] },
+        box = q => document.querySelector(q).getBoundingClientRect(),
+        look = (at, l) => {
+          for (const q of l) {
+            const b = box(q);
+            if (!(b.width > 0) || b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1)
+              out.bad.push([at, q, b.left, b.top, b.right, b.bottom].map(v => (v.toFixed ? Math.round(v) : v)).join());
+          }
+        },
+        press = q => document.querySelector(q).click();
+      JOURNEY.go(WORLD.byName('Berlin', 'DE').id);
+      __t.sim(30);
+      HUD.update(true);
+      STRIP.draw(true);
+      look('scene', ['#hud', '#strip', '#f-next', '#f-clock', '#mapbtn', '#trainbtn', '#bookbtn', '#gear']);
+      out.finger = ['#mapbtn', '#trainbtn', '#bookbtn', '#gear'].map(q => Math.min(box(q).width, box(q).height));
+      // (the locomotive from end to end, over the buttons)
+      const v = TRAIN.vehicles()[0],
+        at = d => new THREE.Vector3(TRAIN.head() + d, LAND.RAIL_Y, LAND.TRACKS.ours).project(CAM.view);
+      out.train = [at(-v.length).x, at(0).x, (1 - at(0).y) / 2];
+      press('#mapbtn');
+      MAP.ask(WORLD.byName('Kyiv', 'UA').id);
+      look('map', ['#ask', '#pad [data-pad=in]', '#halves', '#mapbtn']);
+      press('#ask [data-act=no]');
+      press('#mapbtn');
+      press('#trainbtn');
+      press('#depot .car');
+      look('depot', ['#depot .tabs', '#depot .row', '#depot .tabs button:last-child']);
+      out.wide = document.querySelector('#depot .book').scrollWidth <= innerWidth + 1;
+      press('#depot [data-act=close]');
+      press('#bookbtn');
+      look('log', ['#book', '#book .h button:last-child']);
+      return out;
+    });
+    expect(r.bad).toEqual([]);
+    expect(Math.min(...r.finger)).toBeGreaterThanOrEqual(44);
+    expect(r.train[0]).toBeGreaterThan(-1);
+    expect(r.train[1]).toBeLessThan(0.8);
+    expect(r.train[2]).toBeLessThan((height - 60) / height);
+    expect(r.wide).toBe(true);
+  });
