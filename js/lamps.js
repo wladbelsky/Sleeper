@@ -305,7 +305,9 @@ const LAMPS = (() => {
       const m = o.mesh,
         u = m.userData;
       // (by day only what burns by day: signals, headlights)
-      if (!m.visible || !m.parent || (night < 0.01 && !o.own)) continue;
+      // (nor what was let go since the last look: a stretch of a town taken off it has lost the town's own place, and
+      // its street lamps shone for a moment in the fields beside the train — the user, 2026-12-23)
+      if (!m.visible || (night < 0.01 && !o.own) || !inScene(m)) continue;
       m.updateWorldMatrix(true, false);
       const L = u.kitL;
       const count = m.isInstancedMesh ? m.count : 1;

@@ -119,7 +119,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=71`.
+  (WE's CEF caches aggressively). Current: `v=72`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -608,6 +608,9 @@ what was done, and what comes next — and wait for their word before the next s
    paving more than on grass, growing as `U.wet` rises, the last to dry (ten minutes); lamps shine in them. Not on what
    rolls, nor on roofs; snow hides them. The whole of a street under puddles looked like thaw: they are few.
    Both together about 1 ms at 1920×1080 on an Intel gen 12 (WebGPU).
+   Whoever keeps a list of meshes between two looks at the scene (js/lamps.js, js/smoke.js) asks `inScene(mesh)` before
+   it reads where one stands: a stretch let go has lost the place of the group it was in (the user, 2026-12-23: street
+   lamps flashed in a field). All red lamps of a crossing flash in turn, those on the booms too.
    **Traffic** ✅ (`js/traffic.js`, `js/crossing.js`): on the far track one train at a time, of the country's own railway,
    made while nobody sees it (its templates one a step), a new one every time. `chances` says what fits the moment:
    **meet** (the other way), **call** (a passenger train at a town's platform, doors open), **held** (a freight at a red

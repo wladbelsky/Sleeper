@@ -852,6 +852,7 @@ const KIT = (() => {
       R = reflect(V.negate(), N),
       f = float(1)
         .sub(max(dot(N, V), 0))
+        .max(0)
         .pow(4);
     return mix(U.skyLow, U.skyUp, ss(-0.05, 0.5, R.y)).mul(
       mix(
@@ -1008,6 +1009,7 @@ const KIT = (() => {
       R = reflect(V.negate(), normalWorldGeometry),
       sky = mix(U.skyLow, U.skyUp, ss(-0.05, 0.5, R.y)),
       fres = one(max(tdot(normalWorldGeometry, V), 0))
+        .max(0)
         .pow(4)
         .mul(0.85)
         .add(0.1);
@@ -1220,13 +1222,15 @@ const KIT = (() => {
             .mul(A.z.mul(0.3).add(0.7))
             .mul(isPaint.add(isCrop.mul(0.9)))
             .mul(n1.g.mul(0.25).add(0.72))
-            // (a roadway: its edges and a patch here and there)
+            // (a roadway: its edges and a patch here and there; only paint is one: a meadow's kit.c is 0.8 too, and on
+            // some cards it came out a hair under that — green pixels all over the snow: the user, 2026-12-23)
             .mul(
               mix(
                 float(1),
                 max(ss(K.w.mul(16).sub(1.0), K.w.mul(16).sub(0.25), abs(P.z)), ss(0.8, 0.95, n1.r)),
                 step(0.05, K.w)
-                  .mul(one(step(0.8, K.w)))
+                  .mul(one(step(0.7, K.w)))
+                  .mul(isPaint)
                   .mul(one(step(0.001, K.y)))
               )
             )

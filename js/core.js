@@ -3,6 +3,11 @@
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const lerp = (a, b, t) => a + (b - a) * t;
+/* is it in the scene still, whatever it is a part of (its own `parent` stays when the group round it is let go) */
+const inScene = o => {
+  while (o.parent) o = o.parent;
+  return !!o.isScene;
+};
 const smoothstep = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);

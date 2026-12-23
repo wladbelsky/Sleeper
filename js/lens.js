@@ -2,7 +2,10 @@
 /* The lens: what lies far behind the train is soft (the user, 2026-12-22: "take the blur in the distance from Pit
    Wall, so that a town looks less empty"). Only the far side is blurred, the further the more, as a long lens does it:
    a quarter-size picture of the far part alone (× how far out of focus) is spread over a disc, then laid under the
-   sharp one — nothing in focus leaks into the background. A city's own landmark is blurred with everything round it:
+   sharp one — nothing in focus leaks into the background. (A pixel of the small picture whose middle fell on a twig
+   in focus was empty, and what lay behind the twig in those four by four pixels came out black: dots that ran along
+   the bare trees — the user, 2026-12-23. So each of its four samples counts by its own depth, and where there is
+   still nothing to lay under, the sharp picture stays.) A city's own landmark is blurred with everything round it:
    kept sharp it looked pasted on (tried; the user, 2026-12-22: "blur them as ever, they will be known by their
    shape") — but by one the whole blur is lighter (`near`). `CFG.dof` (`?dof=0`): off. */
 const LENS = {
@@ -11,22 +14,27 @@ const LENS = {
   f: null,
   /* pass: the scene's pass → the picture's node */
   build(pass) {
-    const { uniform, rtt, Fn, uv, vec2, vec3, vec4, float, smoothstep: ss, mix, max, min, screenSize } = THREE.TSL,
+    const { uniform, rtt, Fn, uv, vec2, vec4, float, smoothstep: ss, mix, max, min, screenSize } = THREE.TSL,
+      { perspectiveDepthToViewZ } = THREE.TSL,
       f = (this.f = uniform(new THREE.Vector3(1e5, 0, 0))),
       S = pass.getTextureNode(),
-      z = pass.getViewZNode().negate(),
-      soft = float(1)
-        .sub(f.x.div(max(z, f.x)))
-        .mul(1.15)
-        .min(1)
-        .mul(f.z),
+      D = pass.getTextureNode('depth'),
+      // how far out of focus what is seen at p is, 0 … 1
+      softAt = p => {
+        const z = perspectiveDepthToViewZ(D.sample(p).r, pass._cameraNear, pass._cameraFar).negate();
+        return float(1)
+          .sub(f.x.div(max(z, f.x)))
+          .mul(1.15)
+          .min(1)
+          .mul(f.z);
+      },
       px = vec2(1).div(screenSize),
       O = { resolutionScale: 0.25, depthBuffer: false };
     const disc = (tex, n, r) =>
       Fn(() => {
         const p = uv(),
           c = tex.sample(p),
-          k = vec2(screenSize.y.div(screenSize.x), 1).mul(soft.mul(r)),
+          k = vec2(screenSize.y.div(screenSize.x), 1).mul(c.a.mul(r)),
           s = vec4(c).toVar();
         for (let i = 1; i < n; i++) {
           const a = i * 2.39996,
@@ -38,15 +46,18 @@ const LENS = {
     const A = rtt(
         Fn(() => {
           const p = uv(),
-            s = vec3(0).toVar();
+            s = vec4(0).toVar();
           for (const [x, y] of [
             [-1, -1],
             [1, -1],
             [-1, 1],
             [1, 1],
-          ])
-            s.addAssign(min(S.sample(p.add(px.mul(vec2(x, y)))).rgb, 8));
-          return vec4(s.mul(0.25).mul(soft), soft);
+          ]) {
+            const q = p.add(px.mul(vec2(x, y))),
+              w = softAt(q).toVar();
+            s.addAssign(vec4(min(S.sample(q).rgb, 8).mul(w), w));
+          }
+          return s.mul(0.25);
         })(),
         null,
         null,
@@ -56,7 +67,7 @@ const LENS = {
       C = rtt(disc(B, 8, this.R * 0.3), null, null, O);
     return Fn(() => {
       const c = C.sample(uv());
-      return vec4(mix(S.rgb, c.rgb.div(max(c.a, 0.004)), ss(0.03, 0.3, soft)), 1);
+      return vec4(mix(S.rgb, c.rgb.div(max(c.a, 0.004)), ss(0.03, 0.3, softAt(uv())).mul(ss(0.004, 0.03, c.a))), 1);
     })();
   },
   /* in focus: up to d metres from the camera; k: how strong the blur is beyond, 0 everything is sharp; near: 0 … 1,

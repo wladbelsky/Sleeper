@@ -144,6 +144,31 @@ test('what moves moves and what lights lights: points, a semaphore’s arm, a si
   for (const m of r.moved) expect(m).toBeGreaterThan(0.01);
 });
 
+test('no red lamp of a crossing merely burns: on the signals and on the booms they flash in turn', async ({ wp }) => {
+  await wp.boot({ page: 'models.html', query: 'm=none' });
+  const r = await wp.eval(() => {
+    const out = {};
+    for (const [name, v] of [
+      ['cross-half', 'red'],
+      ['cross-half', 'american'],
+      ['cross-half', 'yellow'],
+      ['cross-manned', 'plates'],
+      ['cross-manned', 'lifting'],
+    ]) {
+      const a = INFRA.make(name, { variant: v }).mesh.geometry.attributes,
+        n = {};
+      for (let i = 0; i < a.kit.count; i++) {
+        if (Math.round(a.kit.getX(i) % 16) !== KIND.lamp) continue;
+        // (red: hardly any green in it — the arrow is amber)
+        if (a.kitc.getY(i) < a.kitc.getX(i) * 0.35) n[a.kit.getY(i)] = (n[a.kit.getY(i)] || 0) + 1;
+      }
+      out[name + ':' + v] = [n[LAMP.fw] > 0, n[LAMP.fr] > 0, n[LAMP.rw] || 0];
+    }
+    return out;
+  });
+  for (const k in r) expect([k, ...r[k]]).toEqual([k, true, true, 0]);
+});
+
 test('a crossing shuts and opens, its two reds flash in turn; the white winks while it is open', async ({ wp }) => {
   await wp.boot({ page: 'models.html', query: 'm=none&i=cross-half,cross-manned:plates,cross-manned:gates&hour=12' });
   const r = await wp.eval(() => {

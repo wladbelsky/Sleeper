@@ -224,3 +224,60 @@ test('mesas stand in the American south-west, few at a time, and are let go beyo
   expect(r.deep).toBe(0);
   expect(r.left).toBe(0);
 });
+
+test('twigs before a blurred distance: no black dots run along them', async ({ wp }) => {
+  test.setTimeout(120000);
+  await wp.boot({ query: 'hour=20&ts=1&month=1&from=Tver,RU&train=soviet:express:8' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
+    TRAFFIC.st.wait = 1e9;
+    __t.sim(174);
+    const out = [],
+      c = document.createElement('canvas');
+    [c.width, c.height] = [renderer.domElement.width, renderer.domElement.height];
+    const g = c.getContext('2d', { willReadFrequently: true });
+    for (let k = 0; k < 6; k++) {
+      __t.sim(0.1);
+      __t.render();
+      g.drawImage(renderer.domElement, 0, 0);
+      const d = g.getImageData(0, 80, c.width, Math.floor(c.height * 0.47)).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] <= 3) n++;
+      out.push(n);
+    }
+    return out;
+  });
+  expect(r).toEqual([0, 0, 0, 0, 0, 0]);
+});
+
+test('snow lies on a meadow whichever way its numbers are rounded, and not on a road', async ({ wp }) => {
+  await wp.boot({ query: 'hour=12&ts=1&month=1&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    // (a value a pixel gets interpolated may be a hair off the one that was written)
+    const m = KIT.instances(INFRA.template('field', 'hay'), {}, 1),
+      kit = m.geometry.attributes.kit,
+      c = document.createElement('canvas'),
+      g = c.getContext('2d', { willReadFrequently: true }),
+      p = new THREE.Vector3(),
+      out = [];
+    [c.width, c.height] = [renderer.domElement.width, renderer.domElement.height];
+    m.setMatrixAt(0, new THREE.Matrix4());
+    m.position.set(CAM.view.position.x, 12, 20);
+    scene.add(m);
+    const own = Float32Array.from(kit.array);
+    for (const by of [0, -1e-6, 1e-6]) {
+      for (let i = 0; i < kit.count; i++) if (own[i * 4 + 3] > 0) kit.setW(i, own[i * 4 + 3] + by);
+      kit.needsUpdate = true;
+      __t.render();
+      g.drawImage(renderer.domElement, 0, 0);
+      p.set(m.position.x + 4, 12.12, 12).project(CAM.view);
+      const d = g.getImageData(((p.x + 1) / 2) * c.width, ((1 - p.y) / 2) * c.height, 8, 4).data;
+      let green = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 1] > d[i + 2] * 1.15) green++;
+      out.push(green);
+    }
+    scene.remove(m);
+    return { snow: KIT.U.snow.value, out };
+  });
+  expect(r).toEqual({ snow: 1, out: [0, 0, 0] });
+});

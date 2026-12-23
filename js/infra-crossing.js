@@ -7,7 +7,7 @@
      or lifting booms worked by hand from a lodge;
    - `cross-open`: nothing but the signs.
    `st.open` 1: open to the road (booms up, gates swung clear); 0: shut for a train. `st.t` flashes the lamps. Lamp
-   channels: A and B the two reds in turn, C what burns while it is shut, D the white that winks while it is open.
+   channels: A and B the two reds in turn, C what burns while it is shut (the lit arrow), D the white that winks while it is open.
    Where the road drives on the left (`lht`) the whole crossing is built mirrored. */
 (() => {
   const { RT, BT, COL, DIM, head, handed } = INFRA,
@@ -104,12 +104,13 @@
       K.ink(0x4a4d50);
       along(-0.95, 0, y - 0.05, y + 0.05, zb - 0.04, zb + 0.04);
       along(-1.15, -0.75, y - 0.2, y + 0.2, zb - 0.1, zb + 0.1);
-      for (const u of o.lamps || [len * 0.5, len - 0.15]) {
+      // (its lamps flash in turn as the signal's do: the user, 2026-12-23)
+      (o.lamps || [len * 0.5, len - 0.15]).forEach((u, i) => {
         K.ink(BLACK, KIND.dark);
         along(u - 0.07, u + 0.07, y + 0.055, y + 0.2, zb - 0.07, zb + 0.07);
-        K.lampInk(KIT.shade(COL.red, DIM), C, 1.5 / DIM);
+        K.lampInk(KIT.shade(COL.red, DIM), i % 2 ? B : A, 1.5 / DIM);
         along(u - 0.05, u + 0.05, y + 0.075, y + 0.18, zb - 0.085, zb + 0.085);
-      }
+      });
       // a skirt of rods hangs under it: a bone of its own, drawn up to the boom as that rises (o.skirt: where its
       // bone is noted)
       if (o.skirt) {

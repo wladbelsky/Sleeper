@@ -250,7 +250,7 @@ const SMOKE = (() => {
       const q = s.q,
         diesel = q.kind === 'diesel',
         D = KIND[q.kind];
-      if (s.out || (s.mesh && !s.mesh.visible)) continue;
+      if (s.out || (s.mesh && (!s.mesh.visible || !inScene(s.mesh)))) continue;
       place(s);
       const half = (cam.position.z - s.z) * tan + AHEAD + (diesel ? 40 : 0);
       if (half < 0 || Math.abs(s.x - cx) > half) continue;

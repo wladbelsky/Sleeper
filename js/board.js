@@ -26,12 +26,13 @@ const BOARD = (() => {
     INK = '#f3f1e6',
     OWN = '#ffd23f';
   /* by the station (js/city.js: a town's size): its columns and rows, its scale, its foot over the ground; `name`: the columns
-     of the station's name, `to`: of a train's destination */
+     of the station's name, `to`: of a train's destination; `tracks`: how many the station has — the line's two and its own
+     (the user, 2026-12-23: a small one with two sent a train from its sixth) */
   const SIZES = {
-    metropolis: { cols: 26, rows: 6, k: 1, y: 6.8, name: 20, to: 17 },
-    big: { cols: 26, rows: 6, k: 0.85, y: 6.8, name: 20, to: 17 },
-    city: { cols: 26, rows: 5, k: 0.7, y: 6.8, name: 20, to: 17 },
-    town: { cols: 20, rows: 3, k: 0.58, y: 4.5, name: 14, to: 11 },
+    metropolis: { cols: 26, rows: 6, k: 1, y: 6.8, name: 20, to: 17, tracks: 12 },
+    big: { cols: 26, rows: 6, k: 0.85, y: 6.8, name: 20, to: 17, tracks: 8 },
+    city: { cols: 26, rows: 5, k: 0.7, y: 6.8, name: 20, to: 17, tracks: 4 },
+    town: { cols: 20, rows: 3, k: 0.58, y: 4.5, name: 14, to: 11, tracks: 2 },
   };
   for (const k in SIZES) {
     const o = SIZES[k];
@@ -210,8 +211,8 @@ const BOARD = (() => {
 
   /* ---------- what it says ---------- */
   /* the trains leaving a city from `now` on: [{ ms, to: a city, track, own }] — its neighbours in the graph and
-     theirs, the bigger the likelier; a train every 6–40 minutes, the same whenever one looks */
-  function departures(id, now, n) {
+     theirs, the bigger the likelier; a train every 6–40 minutes, the same whenever one looks; from one of `tracks` */
+  function departures(id, now, n, tracks = 8) {
     const C = WORLD.cities,
       seen = new Set([id]),
       cand = [];
@@ -243,7 +244,7 @@ const BOARD = (() => {
           to = b;
           break;
         }
-      if (ms >= now && !out.some(o => o.to === to)) out.push({ ms, to, track: 1 + Math.floor(r() * 8) });
+      if (ms >= now && !out.some(o => o.to === to)) out.push({ ms, to, track: 1 + Math.floor(r() * tracks) });
     }
     return out;
   }
@@ -252,7 +253,7 @@ const BOARD = (() => {
       now = Date.now(),
       js = JOURNEY.st,
       r = JOURNEY.route,
-      list = departures(p.city, now, size.rows - 1);
+      list = departures(p.city, now, size.rows - 1, size.tracks);
     // one's own train: from here to where it goes, when its stop is over
     if (r && p.stops && js.to !== p.city) {
       const ev = r.events.find(e => e.kind === 'city' && e.city === p.city),

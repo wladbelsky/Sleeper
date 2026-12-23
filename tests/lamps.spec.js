@@ -181,3 +181,37 @@ test('the sun does not jump: another hour is gone over to in a minute', async ({
   near(r[4] - 24, 5);
   near(r[5], 1);
 });
+
+test('no street lamp shines for a moment where no street is: the towns behind are let go', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'hour=23&from=Tver,RU&ts=40' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
+    TRAFFIC.st.wait = 1e9;
+    // (a lamp by its place: the step it was first seen lit within the frame at, and the last)
+    const seen = new Map();
+    let towns = new Set();
+    for (let i = 0; i < 20 * 900; i++) {
+      __t.sim(0.05);
+      LAMPS.update(CAM.view);
+      const cx = CAM.view.position.x + ORIGIN.x;
+      for (const p of LINE.places) towns.add(p.id);
+      for (const q of LAMPS.picked) {
+        const x = q.p.x + ORIGIN.x;
+        if (q.L.k !== 'street' || Math.abs(x - cx) > 60) continue;
+        const k = Math.round(x) + ',' + Math.round(q.p.z),
+          o = seen.get(k);
+        if (o) o[1] = i;
+        else seen.set(k, [i, i]);
+      }
+    }
+    return {
+      towns: towns.size,
+      lamps: seen.size,
+      brief: [...seen].filter(([, o]) => o[1] - o[0] < 12 && o[1] < 17900),
+    };
+  });
+  expect(r.towns).toBeGreaterThan(3);
+  expect(r.lamps).toBeGreaterThan(300);
+  expect(r.brief).toEqual([]);
+});

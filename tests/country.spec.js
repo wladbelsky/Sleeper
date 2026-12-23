@@ -309,7 +309,8 @@ test('the departure board is as large as the station: small at a small one, fewe
 }) => {
   await wp.boot({ query: 'hour=12' });
   const r = await wp.eval(() => {
-    const out = [];
+    const out = [],
+      wrong = [];
     const near = { town: [1.2e5, 2e5], city: [4e5, 6e5], big: [1.2e6, 2e6], metropolis: [8e6, 5e7] };
     const g0 = [];
     for (let turn = 0; turn < 2; turn++)
@@ -323,10 +324,16 @@ test('the departure board is as large as the station: small at a small one, fewe
           b = new THREE.Box3().setFromObject(BOARD.mesh);
         if (!turn)
           out.push({ size: p.size, k, w: b.max.x - b.min.x, top: b.max.y, text: BOARD.text(), up: BOARD.mesh.visible });
+        // (no train leaves from a track the station has not got: its rails, two trains' worth, are what it is laid with)
+        const pairs = Math.max(0, ...p.units.filter(u => u.row === 'station').map(u => +u.def.pairs || 0));
+        if (BOARD.SIZES[k].tracks !== 2 + 2 * pairs) wrong.push([k, pairs]);
+        for (const o of BOARD.departures(c.id, Date.now(), 12, BOARD.SIZES[k].tracks))
+          if (o.track < 1 || o.track > BOARD.SIZES[k].tracks) wrong.push([k, o.track]);
         g0[turn] = renderer.info.memory.geometries;
       }
-    return { out, leak: g0[1] - g0[0] };
+    return { out, wrong, leak: g0[1] - g0[0] };
   });
+  expect(r.wrong).toEqual([]);
   let w = 0;
   for (const o of r.out) {
     expect(o.size).toBe(o.k);
