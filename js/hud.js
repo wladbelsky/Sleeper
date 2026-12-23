@@ -216,7 +216,9 @@ const HUD = (() => {
     $('c').addEventListener('click', e => {
       const i = CAM.pick(e.clientX, e.clientY);
       // (a click beside the train does nothing — the user, 2026-12-22)
-      if (i >= 0) CAM.focus(i);
+      if (i < 0) return;
+      CAM.focus(i);
+      DEPOT.pick(TRAIN.vehicles()[i].item);
     });
   }
   return {

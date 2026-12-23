@@ -67,13 +67,20 @@ const FLAIR = (() => {
   const PAINTED = new Map(),
     // the wagons that wear a paint too (the user, 2026-12-23: "a boxcar could well take it on"): those with walls
     SHUT = /-(boxcar|van|brake|caboose|autorack|hopper|tank)$|^asia-carrier$/;
-  /* a vehicle's livery, as the train wears it: a key of its own, or { slot: colour } */
-  function livery(name, own) {
+  /* the paint a vehicle of the list wears: its own choice (`paint`: a key, or '' — none, whatever the train has; the
+     user, 2026-12-23), else the train's */
+  const coat = q => (q.paint === undefined ? paint() : AWARDS.PAINTS[q.paint] && AWARDS.paint(q.paint) ? q.paint : '');
+  /* can it wear one at all */
+  const wears = (name, k) => {
     const d = STOCK.DEFS[name],
-      k = paint(),
-      P = k && AWARDS.PAINTS[k],
-      worn = P && d.kind !== 'special' && (d.kind !== 'freight' || P.all || SHUT.test(name));
-    if (!worn) return own;
+      P = AWARDS.PAINTS[k];
+    return !!P && d.kind !== 'special' && (d.kind !== 'freight' || !!P.all || SHUT.test(name));
+  };
+  /* a vehicle's livery, as the train wears it: a key of its own, or { slot: colour } */
+  function livery(name, own, k = paint()) {
+    const d = STOCK.DEFS[name],
+      P = AWARDS.PAINTS[k];
+    if (!wears(name, k)) return own;
     const base = typeof own === 'string' && d.liveries[own] ? own : Object.keys(d.liveries)[0],
       key = [name, base, k].join('|');
     let l = PAINTED.get(key);
@@ -95,7 +102,7 @@ const FLAIR = (() => {
   }
   const painted = list => [
     ...(on('rotary') ? [{ name: 'spec-rotary', eng: true, n: 0 }] : []),
-    ...list.map(q => ({ ...q, livery: livery(q.name, q.livery) })),
+    ...list.map(q => ({ ...q, livery: livery(q.name, q.livery, coat(q)), coat: coat(q) })),
   ];
 
   /* ---------- where things go ---------- */
@@ -647,6 +654,26 @@ const FLAIR = (() => {
   /* a route board's place on a coach */
   const boardAt = q => (q.board ||= place(q, [{ k: 'b', w: 3.4, h: 0.32, x: 0, y: 1.66 }]).b);
   const LOTS = 5; // so many orders of the small flags
+  /* what is drawn on a vehicle in its paint (`v.coat`): meshes to hang on it */
+  function pictures(c, n = 0, taken = []) {
+    const k = c.coat,
+      P = AWARDS.PAINTS[k],
+      out = [];
+    if (!wears(c.name, k)) return out;
+    const id = `${c.name}|${c.cargo}|`,
+      mark = P.stars ? 'stars' : P.chalk ? 'chalk' : '';
+    if (ART.use(k)) {
+      const o = kept(`${id}${c.flip}art|${k}|${n}|${taken.map(t => [t.x, t.y].map(v => v.toFixed(1))).join()}`, () =>
+        ART.geometry(c, n, shape(c), taken, k)
+      );
+      if (o.index.count) out.push(ART.mesh(o, c, k));
+    }
+    if (mark) {
+      const m = model(id + mark, K => marks(K, shape(c, false), c.name, mark), [0.3, 0.22]);
+      if (m) out.push(m);
+    }
+    return out;
+  }
   function dress(train) {
     for (const m of worn) {
       m.removeFromParent();
@@ -658,9 +685,8 @@ const FLAIR = (() => {
       set = Object.keys(PIECES).filter(on),
       ink = ['plate', 'flag'].filter(k => on(k) && (k !== 'flag' || flagOf())),
       row = string(),
-      P = AWARDS.PAINTS[paint()],
-      mark = P && (P.stars ? 'stars' : P.chalk ? 'chalk' : ''),
-      art = P && ART.use(paint());
+      coats = new Set(train.vehicles.map(v => v.coat));
+    ART.tend(coats);
     tints = { plate: tint(head.colours), boards: [] };
     // (all of them have their places, worn or not: none moves when another is put on)
     const hq = shape(head),
@@ -688,27 +714,14 @@ const FLAIR = (() => {
       const goods = c.def.kind === 'freight';
       if (c.def.kind === 'special' || (goods && !SHUT.test(c.name))) return;
       const id = `${c.name}|${c.cargo}|`,
-        q = () => shape(c, false);
-      if (art) {
-        // (what hangs on it: no lettering is put under that)
-        const n = i % 6,
-          f = c.flip ? -1 : 1,
-          b = on('boards') && c.def.kind === 'pass' && boardAt(q()),
-          taken = [
-            ...(c === head ? [...set, ...ink].map(k => at[k]).filter(Boolean) : []),
-            ...(b ? [{ ...b, x: f * b.x }] : []),
-          ],
-          o = kept(
-            `${id}${c.flip}art|${paint()}|${n}|${taken.map(t => [t.x, t.y].map(v => v.toFixed(1))).join()}`,
-            () => ART.geometry(c, n, shape(c), taken)
-          );
-        if (o.index.count) hang(c, ART.mesh(o, c));
-      }
-      if (mark)
-        hang(
-          c,
-          model(id + mark, K => marks(K, q(), c.name, mark), [0.3, 0.22])
-        );
+        q = () => shape(c, false),
+        b = on('boards') && c.def.kind === 'pass' && boardAt(q());
+      // (what hangs on it: no lettering is put under that)
+      for (const m of pictures(c, i % 6, [
+        ...(c === head ? [...set, ...ink].map(k => at[k]).filter(Boolean) : []),
+        ...(b ? [{ ...b, x: (c.flip ? -1 : 1) * b.x }] : []),
+      ]))
+        hang(c, m);
       // (nobody hangs lamps and flags on a wagon)
       if (goods) return;
       if (row)
@@ -743,7 +756,7 @@ const FLAIR = (() => {
     if (!worn.length) return;
     write();
     // (Postcard says where the journey began)
-    ART.use(paint());
+    ART.tick();
   }
   function init(sc) {
     scene = sc;
@@ -778,15 +791,15 @@ const FLAIR = (() => {
     TRAIN.set();
     TRAIN.keep();
   }
-  const next = (l, x) => l[(l.indexOf(x) + 1) % l.length];
-  function rename() {
-    deco().name = next(texts(), nameOf());
+  function rename(n) {
+    if (!texts().includes(n)) return;
+    deco().name = n;
     write();
     TRAIN.keep();
   }
-  function reflag() {
-    if (!AWARDS.whole().length) return;
-    deco().flag = next(AWARDS.whole(), flagOf());
+  function reflag(iso) {
+    if (!AWARDS.whole().includes(iso)) return;
+    deco().flag = iso;
     write();
     TRAIN.keep();
   }
@@ -799,11 +812,15 @@ const FLAIR = (() => {
     dress,
     wear,
     colour,
+    coat,
+    wears,
+    pictures,
     rename,
     reflag,
     on,
     paint,
     name: nameOf,
+    names: texts,
     flag: flagOf,
     shape,
     tint,

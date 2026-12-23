@@ -559,6 +559,54 @@ test('bar', async ({ wp }) => {
     await wp.page.screenshot({ path: 'review/bar-map.png' });
   }
 });
+/* the depot's book, page by page, on a large screen and a small one (review/depot-*.png) */
+test('depot book', async ({ wp }) => {
+  test.setTimeout(900000);
+  for (const [n, w, h] of [
+    ['hd', 1920, 1080],
+    ['small', 1366, 768],
+  ]) {
+    await wp.page.setViewportSize({ width: w, height: h });
+    await wp.boot({ query: 'hour=14&from=Tver,RU&train=soviet:express:11&ts=20&weather=fair' });
+    await wp.eval(() => {
+      for (const a of AWARDS.LIST) if (!['road384', 'rocket1', 'newyear1'].includes(a.id)) LOG.S.awards[a.id] = 1;
+      for (const c of WORLD.cities)
+        if (['JP', 'KZ'].includes(WORLD.countries[c.country].iso)) LOG.stop(c.id, false, 1, Date.now() - 1e9, []);
+      __t.props({ postcards: false });
+      CFG.train.paint = 'tropics';
+      CFG.train.deco = { on: ['plate', 'boards', 'flag'] };
+      CFG.train.custom = CONSIST.list(CFG.train, 1);
+      CFG.train.custom[2].paint = 'aurora';
+      CFG.train.custom[3].paint = '';
+      TRAIN.set();
+      JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
+      __t.sim(60);
+    });
+    const shot = async k => {
+      await wp.page.waitForFunction(() => PHOTO.idle(), null, { timeout: 120000 });
+      await wp.eval(() => (__t.sim(6), __t.render()));
+      await wp.page.waitForTimeout(150);
+      await wp.page.screenshot({ path: `review/depot-${n}-${k}.png` });
+    };
+    const click = q => wp.page.click('#depot ' + q);
+    await wp.page.click('#trainbtn');
+    await shot('0');
+    await click('.car[data-arg="2"]');
+    await shot('train');
+    await click('[data-act=win]');
+    await shot('coat');
+    await click('[data-act=shut]');
+    await click('[data-act=tab][data-arg=whole]');
+    await click('[data-act=keep]');
+    await shot('whole');
+    await click('[data-act=tab][data-arg=paints]');
+    await shot('paints');
+    await click('[data-act=tab][data-arg=wear]');
+    await shot('wear');
+    await click('[data-act=win][data-arg=name]');
+    await shot('name');
+  }
+});
 /* the full map: nearer, a city's card with the way there, Wallpaper Engine's arrows (review/map-*.png) */
 test('map views', async ({ wp }) => {
   test.setTimeout(300000);

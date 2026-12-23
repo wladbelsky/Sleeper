@@ -1,75 +1,96 @@
 'use strict';
-/* The depot: the panel one's own train is put together in (the user, 2026-12-22: "by a button on the wallpaper
-   itself — through the settings it would be too involved"). Clicks only: Wallpaper Engine passes no wheel and no
-   keys, so the train's row is paged.
-   - the train as a row of vehicles, **its head at the right** — as it runs on the screen (the user, 2026-12-22) —,
-     each a side view baked by tools/thumbs.spec.js (js/data/thumbs.js); a click selects one;
-   - what the selected one may be done with: moved toward the head or the tail, turned round, given its next cargo
-     or paint, taken out;
-   - the catalogue: a tab a theme, three sections — what pulls, coaches, wagons; a click adds one behind the
-     selected vehicle (or at the tail); a row of presets fills the whole train at once;
-   - a tab of what the awards gave (js/awards.js, js/flair.js): a paint for the whole train, ornaments.
+/* The depot (stage 10, part 3; the look is the user's: "the train takes 20 to 30 % of the screen, the panel all the
+   rest", "as paper: a book, a catalogue"): one's own train above, a book under it. Clicks only: Wallpaper Engine passes
+   no wheel and no keys, so what is long has pages, and what is chosen is chosen from a list in a small window.
+   - **Train**: the train as a row of vehicles, **its head at the right** — as it runs on the screen (the user,
+     2026-12-22) —, each as it is, in its paint (js/photo.js); the left page: the vehicle chosen — moved, turned round,
+     replaced, taken out, its paint, its cargo —; the right page: the catalogue, by themes. A click there adds one behind
+     the chosen vehicle (or at the tail).
+   - **Whole trains**: a train by a click; what pulls it abroad (`CFG.train.auto`); trains of one's own kept (`STABLE`).
+   - **Paints**: the awards' (js/awards.js), for the whole train, its locomotive or the vehicle chosen.
+   - **Ornaments**: what hangs on it (js/flair.js), the special cars.
    Every change goes to the train at once, under way too (`TRAIN.set`) — unless nothing would pull it: then the
-   panel says so and the train stays as it was. The list is kept (`STORE` 'train'). */
+   book says so and the train stays as it was. The list is kept (`STORE` 'train'); an entry's own paint is in it. */
 const DEPOT = (() => {
-  const PAGE = 14; // vehicles in the row at a time
+  const TABS = { train: 'Train', whole: 'Whole trains', paints: 'Paints', wear: 'Ornaments' },
+    STABLE = 6, // trains of one's own kept
+    TILES = 12, // paints in the small window at a time
+    LINES = 40; // names, or flags
   let el,
     list = [],
     sel = -1,
     page = 0,
-    tab = 'soviet',
-    why = '',
-    preset = 'express';
+    tab = 'train',
+    theme = 'soviet',
+    whole = 'soviet', // the theme of the page of whole trains
+    cars = 9,
+    target = 'all', // what a paint is for: all | loco | car
+    swap = false, // the next one from the catalogue takes the chosen one's place
+    win = null, // the small window: { kind: paint | name | flag, page }
+    why = '';
   const D = () => STOCK.DEFS,
-    esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+    cap = s => s[0].toUpperCase() + s.slice(1),
+    btn = (act, arg, text, off, cls = '') =>
+      `<button data-act="${act}" data-arg="${esc(arg)}"${off ? ' disabled' : ''}${cls ? ` class="${cls}"` : ''}>${text}</button>`;
+  /* vehicles in the row at a time */
+  const perPage = () => clamp(Math.floor((innerWidth - 130) / Math.max(104, innerWidth * 0.079)), 3, 14);
 
-  /* the train as it runs → the list the panel works on (a locomotive of two sections is one entry) */
+  /* the train as it runs → the list the book works on (a locomotive of two sections is one entry) */
   function current() {
     const c = CFG.train.custom && CONSIST.custom(CFG.train.custom);
     return (c && c.ok ? c.list : CONSIST.list(CFG.train, CFG.seed)).map(v => ({ ...v }));
   }
   const themeOf = CONSIST.themeBy;
   /* the list → the train, if something pulls it. Put together by hand it is one's own from then on, not the
-     country's; a whole train of the country's theme by a click stays the country's: the next is of that kind too */
+     country's; a whole train of the country's theme by a click stays the country's: the next is of that kind too; a
+     coat of paint changes neither */
   function apply(what) {
     const c = CONSIST.custom(list);
     why = c.ok ? '' : c.why === 'empty' ? 'Add a locomotive' : 'Nothing pulls it: put a locomotive at the head';
     if (c.ok) {
-      const o = { custom: list.map(v => ({ ...v })), made: what !== 'preset' };
-      if (what !== 'preset' || tab !== CFG.train.theme) o.auto = false;
-      if (what === 'preset')
-        Object.assign(o, { theme: tab, preset, cars: list.filter(v => D()[v.name].kind !== 'loco').length });
+      const o = { custom: list.map(v => ({ ...v })), made: what === 'paint' ? !!CFG.train.made : what !== 'preset' };
+      if (what !== 'paint' && (what !== 'preset' || whole !== CFG.train.theme)) o.auto = false;
+      if (what === 'preset') Object.assign(o, { theme: whole, cars });
       TRAIN.set(o);
       TRAIN.keep();
     }
     draw();
   }
+  const showPage = i => (page = Math.floor(Math.max(0, i) / perPage())),
+    stable = () => (Array.isArray(STORE.get('stable')) ? STORE.get('stable') : []),
+    full = () => list.length >= CONSIST.MAX + 3;
 
   const ACT = {
     close: () => void open(false),
     prev: () => void (page = Math.max(0, page - 1)),
-    next: () => void (page = Math.min(Math.floor(Math.max(0, list.length - 1) / PAGE), page + 1)),
-    pick: i => {
-      // (chosen already: no longer chosen, but the camera stays with it)
-      const again = sel === +i;
-      sel = again ? -1 : +i;
-      if (!again) CAM.focus(TRAIN.vehicles().findIndex(v => v.item === sel));
-    },
-    tab: k => void (tab = k),
+    next: () => void page++,
+    pick: i => void choose(+i),
+    tab: k => void ((tab = k), (swap = false), (win = null)),
+    theme: k => void (theme = k),
+    whole: k => void (whole = k),
+    cars: d => void (cars = clamp(cars + +d, CONSIST.MIN, CONSIST.MAX)),
+    target: k => void (target = k),
+    swap: () => void (swap = !swap),
+    win: kind => void (win = { kind, page: 0 }),
+    shut: () => void (win = null),
+    turnover: d => void (win.page = Math.max(0, win.page + +d)),
     add: name => {
-      const at = sel >= 0 ? sel + 1 : list.length,
-        cargo = (D()[name].cargo || []).find(c => c !== 'none');
-      if (list.length >= CONSIST.MAX + 3) return;
-      list.splice(at, 0, cargo ? { name, cargo } : { name });
+      const cargo = (D()[name].cargo || []).find(c => c !== 'none'),
+        v = cargo ? { name, cargo } : { name };
+      if (swap && sel >= 0) {
+        swap = false;
+        if (list[sel].paint !== undefined) v.paint = list[sel].paint;
+        list[sel] = v;
+        return true;
+      }
+      if (full()) return;
+      const at = sel >= 0 ? sel + 1 : list.length;
+      list.splice(at, 0, v);
       sel = at;
-      page = Math.floor(at / PAGE);
+      showPage(at);
       return true;
     },
-    wear: k => void FLAIR.wear(k),
-    colour: k => void FLAIR.colour(k),
-    rename: () => void FLAIR.rename(),
-    reflag: () => void FLAIR.reflag(),
-    awards: () => void BOOK.open(true, null, 'awards'),
     remove: () => {
       if (sel < 0) return;
       list.splice(sel, 1);
@@ -83,45 +104,142 @@ const DEPOT = (() => {
       list[sel].flip = !list[sel].flip;
       return true;
     },
-    cargo: () => cycle('cargo', v => D()[v.name].cargo || []),
-    paint: () => cycle('livery', v => Object.keys(D()[v.name].liveries)),
-    /* the country's trains: from the next trip on the train is the country's; what pulls it is so at once */
-    auto: () => {
-      CFG.train.auto = !CFG.train.auto;
+    cargo: k => {
+      if (sel < 0) return;
+      list[sel].cargo = k;
+      return true;
+    },
+    /* a paint of one vehicle: 'train' — the train's; 'own:key' — a livery of its own; else one of the awards' */
+    coat: k => {
+      if (sel < 0) return;
+      win = null;
+      const v = list[sel];
+      if (k === 'train') delete v.paint;
+      else if (k.startsWith('own:')) {
+        v.livery = k.slice(4);
+        v.paint = '';
+      } else v.paint = k;
+      return 'paint';
+    },
+    /* a paint from the page of paints, for what is chosen there */
+    paint: k => {
+      if (k && !AWARDS.paint(k)) return;
+      if (target === 'all') {
+        const own = list.some(v => v.paint !== undefined);
+        for (const v of list) delete v.paint;
+        CFG.train.paint = k;
+        if (own) return 'paint';
+        return void FLAIR.colour(k);
+      }
+      for (const v of target === 'loco' ? list.filter(pulls) : sel >= 0 ? [list[sel]] : []) v.paint = k;
+      return 'paint';
+    },
+    wear: k => void FLAIR.wear(k),
+    name: k => void (FLAIR.rename(k), (win = null)),
+    flag: k => void (FLAIR.reflag(k), (win = null)),
+    awards: () => {
+      open(false);
+      BOOK.open(true, null, 'awards');
+    },
+    /* the country's own at the border, or always one's own; what pulls it changes at once */
+    auto: k => {
+      CFG.train.auto = k === 'on';
       if (CFG.train.auto && list.length) CFG.train.theme = themeOf(list[0].name);
       TRAIN.set();
       TRAIN.keep();
     },
     preset: k => {
-      preset = k;
-      const cars = Math.max(CONSIST.MIN, list.filter(v => D()[v.name] && D()[v.name].kind !== 'loco').length || 9);
-      list = CONSIST.list({ theme: tab, preset: k, cars }, CFG.seed + list.length);
+      list = CONSIST.list({ theme: whole, preset: k, cars }, CFG.seed);
+      CFG.train.preset = k;
       sel = -1;
       page = 0;
       return 'preset';
     },
+    keep: () => {
+      const s = stable();
+      if (s.length < STABLE)
+        STORE.set('stable', [...s, { list: list.map(v => ({ ...v })), paint: CFG.train.paint, deco: CFG.train.deco }]);
+    },
+    take: i => {
+      const q = stable()[+i],
+        c = q && CONSIST.custom(q.list);
+      if (!c || !c.ok) return;
+      list = c.list.map(v => ({ ...v }));
+      CFG.train.paint = typeof q.paint === 'string' ? q.paint : '';
+      if (q.deco && typeof q.deco === 'object') CFG.train.deco = JSON.parse(JSON.stringify(q.deco));
+      sel = -1;
+      page = 0;
+      return true;
+    },
+    drop: i => {
+      const s = stable();
+      s.splice(+i, 1);
+      STORE.set('stable', s);
+    },
   };
+  const pulls = v => D()[v.name].kind === 'loco' || !!D()[v.name].cab;
+  function choose(i) {
+    // (chosen already: no longer chosen, but the camera stays with it)
+    const again = sel === i;
+    sel = again ? -1 : i;
+    swap = false;
+    if (!again) CAM.focus(TRAIN.vehicles().findIndex(v => v.item === sel));
+  }
   function move(d) {
     const to = sel + d;
     if (sel < 0 || to < 0 || to >= list.length) return;
     [list[sel], list[to]] = [list[to], list[sel]];
     sel = to;
-    page = Math.floor(sel / PAGE);
-    return true;
-  }
-  function cycle(key, options) {
-    if (sel < 0) return;
-    const o = options(list[sel]);
-    if (o.length < 2) return;
-    list[sel][key] = o[(o.indexOf(list[sel][key] ?? o[0]) + 1) % o.length];
+    showPage(sel);
     return true;
   }
 
+  /* ---------- pictures ---------- */
+  /* the picture `q` of js/photo.js; until it has been taken: the catalogue's */
+  function photo(q) {
+    const url = PHOTO.of(q);
+    return `<img src="${url || THUMBS[q.name]}"${url ? '' : ` data-key="${esc(PHOTO.keyOf(q))}"`} alt="">`;
+  }
+  const still = name => `<img src="${THUMBS[name]}" alt="">`;
+  /* a vehicle of the list as it is, the n-th of the train */
+  function pic(v, n = 0) {
+    const d = D()[v.name],
+      k = FLAIR.coat(v),
+      paint = FLAIR.wears(v.name, k) ? k : '',
+      livery = paint || liveryOf(v) === Object.keys(d.liveries)[0] ? undefined : v.livery,
+      cargo = d.cargo && v.cargo && v.cargo !== d.cargo[0] ? v.cargo : undefined;
+    if (!paint && !livery && !cargo && !v.flip) return still(v.name);
+    return photo({ name: v.name, livery, paint, cargo, flip: v.flip, n: paint ? n % 6 : 0 });
+  }
+  /* a vehicle in a paint, earned or not (one that is a secret is not shown) */
+  const shown = (v, k) =>
+    !k || secret(k) || !FLAIR.wears(v.name, k)
+      ? pic({ name: v.name, livery: v.livery, paint: '' })
+      : photo({ name: v.name, paint: k, n: 0 });
+
+  /* ---------- words ---------- */
+  const title = name => D()[name].title.replace(/ \(.*\)$/, '');
+  const liveryOf = v => {
+    const l = Object.keys(D()[v.name].liveries);
+    return l.includes(v.livery) ? v.livery : l[0];
+  };
+  const paintName = v => {
+    const k = FLAIR.coat(v);
+    if (!FLAIR.wears(v.name, k)) return cap(liveryOf(v));
+    return AWARDS.PAINTS[k].name + (v.paint === undefined ? ', as the whole train' : '');
+  };
+  /* c20x2 → 2 × 20′; the rest are words */
+  const cargoName = c =>
+    c === 'none'
+      ? 'Empty'
+      : /^c\d/.test(c)
+        ? [...c.matchAll(/c(\d+)(?:x(\d))?/g)].map(m => (m[2] ? m[2] + ' × ' : '') + m[1] + '′').join(' + ')
+        : cap(c);
   /* what it weighs, what its locomotives can do: how fast it gathers way (js/traction.js) */
   function weighs() {
-    if (!list.length) return '';
-    const q = TRACTION.sum(list);
-    return ` · ${Math.round(q.t / 10) * 10} t · ${(q.kW / 1000).toFixed(1)} MW`;
+    const q = TRACTION.sum(list),
+      t = (Math.round(q.t / 10) * 10).toLocaleString('en-US');
+    return `${list.length} vehicle${list.length === 1 ? '' : 's'} · ${t} t · ${(q.kW / 1000).toFixed(1)} MW`;
   }
   /* what pulls it at the moment, if that is not what heads the list */
   function note() {
@@ -129,145 +247,326 @@ const DEPOT = (() => {
     const v = TRAIN.vehicles().find(q => q.name !== 'spec-rotary');
     if (!v || !v.eng || !list.length || v.name === list[0].name) return '';
     const wire = !JOURNEY.route || RAILS.at(JOURNEY.route, JOURNEY.st.km).wire;
-    return ` · pulled here by: ${v.def.title}${wire ? '' : ' (no overhead line)'}`;
+    return `Pulled here by: ${v.def.title}${wire ? '' : ' (no overhead line)'}`;
   }
+  const giver = k => AWARDS.LIST.find(a => a.paint === k || a.extra === k || a.car === k),
+    how = k => (giver(k) || {}).how || '',
+    secret = k => {
+      const a = giver(k);
+      return !!a && !!a.hidden && !AWARDS.has(a.id);
+    };
 
-  /* what the awards gave: a paint for the train as a whole, what hangs on it */
-  function flair(btn, pic) {
-    const hex = c => '#' + c.toString(16).padStart(6, '0'),
-      P = AWARDS.PAINTS,
-      paints = AWARDS.paints(),
-      extras = AWARDS.extras().filter(k => k !== 'names'),
-      cars = AWARDS.cars(),
-      more = AWARDS.LIST.filter(a => !AWARDS.has(a.id)).length,
-      land = WORLD.countries.find(c => c.iso === FLAIR.flag()),
-      chip = k =>
-        `<button class="paint${FLAIR.paint() === k ? ' on' : ''}" data-act="colour" data-arg="${k}"><i>${[
-          P[k].roof,
-          P[k].belt ?? P[k].body,
-          P[k].band,
-          P[k].body,
-        ]
-          .map(c => `<s style="background:${hex(c)}"></s>`)
-          .join('')}</i>${esc(P[k].name)}</button>`,
-      worn = [
-        btn('colour', '', 'Its own colours', false, FLAIR.paint() ? '' : 'on') + paints.map(chip).join(''),
-        extras.map(k => btn('wear', k, AWARDS.EXTRAS[k], false, FLAIR.on(k) ? 'on' : '')).join('') +
-          (FLAIR.on('plate') ? btn('rename', '', `${FLAIR.name()} ›`) : '') +
-          (FLAIR.on('flag') && land ? btn('reflag', '', `Flag: ${land.name} ›`) : ''),
-      ];
-    return `<div class="cat flair"><div><div class="t">Paint for the whole train</div>${
-      worn[0]
-    }</div><div><div class="t">Ornaments</div>${worn[1]}</div><div>${
-      cars.length
-        ? '<div class="t">Special cars (behind the one chosen)</div>' +
-          cars
-            .map(
-              k =>
-                `<button class="item" data-act="add" data-arg="${k}"${list.length >= CONSIST.MAX + 3 ? ' disabled' : ''}>${pic(k)}<span>${esc(AWARDS.CARS[k])}</span></button>`
-            )
-            .join('')
-        : ''
-    }<div class="t">${
-      paints.length + extras.length + cars.length ? '' : 'Nothing yet: they come with the awards. '
-    }${more} to be earned</div>${btn('awards', '', 'See the awards')}</div></div>`;
+  /* ---------- the pages ---------- */
+  const nth = i => (i === 0 ? 'at the head' : i === list.length - 1 ? 'at the tail' : `number ${i + 1} from the head`);
+  function row() {
+    const N = perPage(),
+      pages = Math.ceil(Math.max(1, list.length) / N);
+    page = Math.min(page, pages - 1);
+    const car = (v, k) => {
+      const i = page * N + k;
+      return `<button class="car${i === sel ? ' sel' : ''}" data-act="pick" data-arg="${i}" title="${esc(D()[v.name].title)}">${pic(v, i)}<span>${esc(title(v.name))}</span></button>`;
+    };
+    return `<div class="row">${btn('next', '', '‹', page >= pages - 1)}<div class="cars">${list
+      .slice(page * N, page * N + N)
+      .map(car)
+      .join('')}</div>${btn('prev', '', '›', page === 0)}</div>`;
   }
-
-  function draw() {
+  function vehicle() {
     const v = sel >= 0 ? list[sel] : null,
-      d = v && D()[v.name],
-      pages = Math.floor(Math.max(0, list.length - 1) / PAGE) + 1,
-      S = CONSIST.stock(tab),
-      pic = (name, flip) =>
-        typeof THUMBS !== 'undefined' && THUMBS[name]
-          ? `<img src="${THUMBS[name]}" alt=""${flip ? ' class="flip"' : ''}>`
-          : '',
-      btn = (act, arg, text, off, cls = '') =>
-        `<button data-act="${act}" data-arg="${esc(arg)}"${off ? ' disabled' : ''}${cls ? ` class="${cls}"` : ''}>${esc(text)}</button>`,
-      row = list
-        .slice(page * PAGE, page * PAGE + PAGE)
-        .map((c, k) => {
-          const i = page * PAGE + k,
-            def = D()[c.name];
-          return `<button class="car ${def.kind}${i === sel ? ' sel' : ''}" data-act="pick" data-arg="${i}" title="${esc(def.title)}">${pic(
-            c.name,
-            c.flip
-          )}<span>${esc(def.title)}${c.cargo && c.cargo !== 'none' ? ' · ' + esc(c.cargo) : ''}</span></button>`;
+      warn = why ? `<p class="warn">${esc(why)}</p>` : '';
+    if (!v)
+      return (
+        `<h3>Your train</h3><p>${weighs()}</p>${warn}${note() ? `<p>${esc(note())}</p>` : ''}` +
+        `<p class="dim">Choose a vehicle in the row above, or in the picture, to move it, turn it round, paint it or take it out. One from the catalogue goes to the tail, or behind the one that is chosen.</p>`
+      );
+    const d = D()[v.name],
+      l = TRACTION.LOCO[v.name],
+      runs = TRAIN.vehicles().filter(q => q.item === sel),
+      n = Math.max(1, runs.length),
+      long = runs.reduce((a, q) => a + q.length, 0),
+      facts = [
+        `${Math.round(TRACTION.mass(v) * n)} t`,
+        long && `${Math.round(long)} m`,
+        l && `${((l[2] * n) / 1000).toFixed(1)} MW`,
+        d.power && cap(d.power),
+      ].filter(Boolean),
+      cargo = d.cargo || [];
+    return (
+      `<h3>${esc(title(v.name))} <i>${nth(sel)}</i></h3><div class="big">${pic(v, sel)}</div><p>${facts.join(' · ')}</p>${warn}` +
+      `<div class="line">${btn('right', '', '← To the tail', sel === list.length - 1)}${btn('left', '', 'To the head →', sel === 0)}` +
+      `${btn('turn', '', 'Turn round')}${btn('swap', '', swap ? 'Choose one →' : 'Replace…', false, swap ? 'on' : '')}${btn('remove', '', 'Take out', false, 'red')}</div>` +
+      `<h4>Paint</h4><div class="line">${btn('win', 'paint', `${esc(paintName(v))} ▾`)}</div>` +
+      (cargo.length
+        ? `<h4>Cargo</h4><div class="line">${cargo
+            .map(c => btn('cargo', c, esc(cargoName(c)), false, (v.cargo ?? cargo[0]) === c ? 'on' : ''))
+            .join('')}</div>`
+        : '')
+    );
+  }
+  const tile = (name, text, off, cls = '') =>
+    `<button class="item${cls}" data-act="add" data-arg="${esc(name)}"${off ? ' disabled' : ''} title="${esc(text)}">${still(name)}<span>${esc(text)}</span></button>`;
+  const themes = (act, now) =>
+    Object.keys(CONSIST.THEMES)
+      .map(k => btn(act, k, CONSIST.THEMES[k].title, false, k === now ? 'on' : ''))
+      .join('');
+  function catalogue() {
+    const S = CONSIST.stock(theme),
+      special = AWARDS.cars(),
+      part = (t, names) =>
+        names.length
+          ? `<h4>${t}</h4><div class="cat">${names.map(n => tile(n, title(n), full() && !swap)).join('')}</div>`
+          : '';
+    return (
+      `<h3>Catalogue <i>${swap ? 'a click puts it in the place of the chosen one' : 'a click adds one to the train'}</i></h3>` +
+      `<div class="line">${themes('theme', theme)}${special.length ? btn('theme', 'special', 'Special', false, theme === 'special' ? 'on' : '') : ''}</div>` +
+      (theme === 'special'
+        ? part('Special cars', special)
+        : part('Locomotives and sets', S.locos) + part('Coaches', S.pass) + part('Wagons', S.freight))
+    );
+  }
+  function trains() {
+    const own = stable(),
+      set = k =>
+        `<button class="set" data-act="preset" data-arg="${k}"><b>${CONSIST.TITLES[k]}</b><div>${CONSIST.list(
+          { theme: whole, preset: k, cars },
+          CFG.seed
+        )
+          .slice(0, 6)
+          .map(v => still(v.name))
+          .join('')}</div></button>`,
+      local = CONSIST.head(RAILS.at(JOURNEY.route, JOURNEY.st.km).theme, 'pass', true, seeded(1))[0].name,
+      way = (k, img, t, s) =>
+        `<button class="way${CFG.train.auto === (k === 'on') ? ' sel' : ''}" data-act="auto" data-arg="${k}">${still(img)}<b>${t}</b><span>${s}</span></button>`,
+      kept = (q, i) => {
+        const c = CONSIST.custom(q.list),
+          v = c.list[0];
+        if (!c.ok) return '';
+        const p = AWARDS.PAINTS[q.paint] ? ', ' + AWARDS.PAINTS[q.paint].name : '';
+        return `<div class="kept"><button data-act="take" data-arg="${i}">${pic({ paint: q.paint || '', ...v })}<b>${esc(title(v.name))}</b><span>${c.list.length} vehicles${esc(p)}</span></button>${btn('drop', i, '✕', false, 'x')}</div>`;
+      };
+    return (
+      `<div class="two"><div><h3>A whole train in one click</h3><div class="line">${themes('whole', whole)}</div><div class="line many">` +
+      `${btn('cars', -1, '−', cars <= CONSIST.MIN)}<b class="n">${cars} cars</b>${btn('cars', 1, '+', cars >= CONSIST.MAX)}</div>${CONSIST.PRESETS.map(set).join('')}</div>` +
+      `<div><h3>Locomotive change</h3><div class="pair">${way(
+        'on',
+        local,
+        'The country’s own',
+        'Changed at the border, as on a real railway; the coaches stay yours. The next trip begins with a train of the country it starts in.'
+      )}${way(
+        'off',
+        list.length ? list[0].name : 'sov-electric',
+        'Always mine',
+        'The train stays as you put it together. Another locomotive stands in only where yours cannot run: an electric without wires.'
+      )}</div><h3>Your own trains</h3><div class="pair">${own.map(kept).join('')}${
+        own.length < STABLE ? btn('keep', '', '＋ Keep the train as it is now', !list.length, 'dim') : ''
+      }</div></div></div>`
+    );
+  }
+  /* a tile of a paint */
+  const swatch = (act, arg, img, t, on, lock) =>
+    `<button class="p${on ? ' sel' : ''}${lock ? ' no' : ''}" data-act="${act}" data-arg="${arg}"${lock ? ' disabled' : ''} title="${esc(lock || t)}">${img}<b>${esc(t)}</b><span>${esc(lock || '')}</span></button>`;
+  function paints() {
+    const v = (target === 'car' && sel >= 0 && list[sel]) || list.find(pulls) || list[0];
+    if (!v) return '';
+    const now = target === 'all' ? FLAIR.paint() : FLAIR.coat(v),
+      all = Object.keys(AWARDS.PAINTS),
+      to = (k, t, off) => btn('target', k, t, off, target === k ? 'on' : '');
+    return (
+      `<div class="line top"><b>Paint</b>${to('all', 'The whole train')}${to('loco', 'The locomotive')}` +
+      `${to('car', sel >= 0 ? `The chosen vehicle: ${esc(title(list[sel].name).toLowerCase())}` : 'A vehicle chosen in the row', sel < 0)}` +
+      `<span class="gap"></span><i>${AWARDS.paints().length} of ${all.length} paints</i></div><div class="paints">${[
+        '',
+        ...all,
+      ]
+        .map(k => {
+          const lock = !k || AWARDS.paint(k) ? '' : secret(k) ? 'Not told yet' : how(k);
+          return swatch(
+            'paint',
+            k,
+            shown(v, k),
+            !k ? 'Its own colours' : secret(k) ? 'A secret' : AWARDS.PAINTS[k].name,
+            now === k,
+            lock
+          );
         })
-        .join(''),
-      section = (title, names) =>
-        `<div><div class="t">${title}</div>${names
-          .map(
-            n =>
-              `<button class="item" data-act="add" data-arg="${n}"${list.length >= CONSIST.MAX + 3 ? ' disabled' : ''} title="${esc(
-                D()[n].title
-              )}">${pic(n)}<span>${esc(D()[n].title)}</span></button>`
-          )
-          .join('')}</div>`;
+        .join('')}</div>`
+    );
+  }
+  function wear() {
+    const land = WORLD.countries.find(c => c.iso === FLAIR.flag()),
+      won = AWARDS.LIST.filter(a => AWARDS.has(a.id)).length,
+      card = k => {
+        const mine = AWARDS.extra(k),
+          on = FLAIR.on(k),
+          more =
+            k === 'plate' && mine
+              ? btn('win', 'name', `${esc(FLAIR.name())} ▾`)
+              : k === 'flag' && mine && land
+                ? btn('win', 'flag', `${esc(land.name)} ▾`)
+                : '';
+        return `<div class="w${on ? ' sel' : ''}${mine ? '' : ' no'}"><b>${secret(k) ? 'A secret' : esc(AWARDS.EXTRAS[k])}</b><span>${
+          mine ? '' : secret(k) ? 'Not told yet' : esc(how(k))
+        }</span><div class="line">${mine ? btn('wear', k, on ? 'Take it off' : 'Put it on', false, on ? 'on' : '') : ''}${more}</div></div>`;
+      };
+    return (
+      `<h3>Ornaments <i>they hang on the locomotive, lights and flags on the coaches as well</i></h3><div class="wear">${Object.keys(
+        AWARDS.EXTRAS
+      )
+        .filter(k => k !== 'names')
+        .map(card)
+        .join('')}</div><h3>Special cars</h3><div class="cat wide">${Object.keys(AWARDS.CARS)
+        .map(k => {
+          const mine = AWARDS.car(k);
+          return tile(k, mine ? AWARDS.CARS[k] : `${AWARDS.CARS[k]}: ${how(k)}`, !mine || full(), mine ? '' : ' no');
+        })
+        .join('')}</div>` +
+      `<div class="line foot"><i>${won} of ${AWARDS.LIST.length} awards earned</i>${btn('awards', '', 'See the awards')}</div>`
+    );
+  }
+
+  /* ---------- the small window ---------- */
+  function choices(v) {
+    const train = FLAIR.paint(),
+      bare = !FLAIR.wears(v.name, FLAIR.coat(v)),
+      own = Object.keys(D()[v.name].liveries);
+    return [
+      ...(FLAIR.wears(v.name, train)
+        ? [
+            swatch(
+              'coat',
+              'train',
+              shown(v, train),
+              `As the train: ${AWARDS.PAINTS[train].name}`,
+              v.paint === undefined
+            ),
+          ]
+        : []),
+      ...own.map(k =>
+        swatch(
+          'coat',
+          'own:' + k,
+          pic({ name: v.name, livery: k, cargo: v.cargo, paint: '' }),
+          cap(k),
+          bare && liveryOf(v) === k
+        )
+      ),
+      ...Object.keys(AWARDS.PAINTS)
+        .filter(k => FLAIR.wears(v.name, k) && !secret(k))
+        .sort((a, b) => AWARDS.paint(b) - AWARDS.paint(a))
+        .map(k => swatch('coat', k, shown(v, k), AWARDS.PAINTS[k].name, v.paint === k, AWARDS.paint(k) ? '' : how(k))),
+    ];
+  }
+  function windowed() {
+    const v = sel >= 0 ? list[sel] : null;
+    if (!win || (win.kind === 'paint' && !v)) return '';
+    let head, items;
+    if (win.kind === 'paint') {
+      head = `Paint of the ${title(v.name).toLowerCase()}`;
+      items = choices(v);
+    } else if (win.kind === 'name') {
+      head = 'The name on the nameplate';
+      items = FLAIR.names().map(n => btn('name', n, esc(n), false, n === FLAIR.name() ? 'on' : ''));
+      if (!AWARDS.extra('names')) items.push(`<i>More names: ${esc(how('names').toLowerCase())}</i>`);
+    } else {
+      head = 'The flag on the side';
+      items = AWARDS.whole().map(iso => {
+        const c = WORLD.countries.find(q => q.iso === iso);
+        return `<button data-act="flag" data-arg="${iso}"${iso === FLAIR.flag() ? ' class="on"' : ''}><canvas width="45" height="30" data-flag="${iso}"></canvas>${esc(c ? c.name : iso)}</button>`;
+      });
+    }
+    const per = win.kind === 'paint' ? TILES : LINES,
+      last = Math.max(0, Math.ceil(items.length / per) - 1);
+    win.page = Math.min(win.page, last);
+    return (
+      `<div class="veil"><div class="win"><div class="line top"><h3>${esc(head)}</h3><span class="gap"></span>${btn('shut', '', '✕', false, 'x')}</div>` +
+      `<div class="${win.kind === 'paint' ? 'paints' : 'names'}">${items.slice(win.page * per, win.page * per + per).join('')}</div>${
+        last
+          ? `<div class="pager">${btn('turnover', -1, '‹', win.page === 0)}<span>${win.page + 1} / ${last + 1}</span>${btn('turnover', 1, '›', win.page === last)}</div>`
+          : ''
+      }</div></div>`
+    );
+  }
+
+  const PAGES = {
+    train: () => row() + `<div class="two"><div>${vehicle()}</div><div>${catalogue()}</div></div>`,
+    whole: trains,
+    paints: () => row() + paints(),
+    wear,
+  };
+  function draw() {
     el.innerHTML =
-      `<div class="h"><b>Train</b><span>${list.length} vehicles${esc(weighs())}${esc(note())}${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</span>${btn(
-        'close',
-        '',
-        'Close'
-      )}</div>` +
-      `<div class="row">${btn('next', '', '‹', page >= pages - 1)}<div class="cars">${row}</div>${btn('prev', '', '›', page === 0)}</div>` +
-      `<div class="row tools">${btn('right', '', '← Toward the tail', !v || sel === list.length - 1)}${btn(
-        'left',
-        '',
-        'Toward the head →',
-        !v || sel === 0
-      )}${btn('turn', '', 'Turn round', !v)}${btn('cargo', '', 'Next cargo', !v || !(d.cargo && d.cargo.length > 1))}${btn(
-        'paint',
-        '',
-        'Next paint',
-        !v || Object.keys(d.liveries).length < 2
-      )}${btn('remove', '', 'Take out', !v)}</div>` +
-      `<div class="row tabs">${Object.keys(CONSIST.THEMES)
-        .map(k => btn('tab', k, CONSIST.THEMES[k].title, false, k === tab ? 'on' : ''))
+      `<div class="tabs">${Object.keys(TABS)
+        .map(k => btn('tab', k, TABS[k], false, k === tab ? 'on' : ''))
         .join(
           ''
-        )}${btn('tab', 'flair', 'Paint & ornaments', false, tab === 'flair' ? 'on' : '')}<span class="gap"></span>${btn(
-        'auto',
-        '',
-        'Follow the country: ' + (CFG.train.auto ? 'on' : 'off'),
-        false,
-        CFG.train.auto ? 'on' : ''
-      )}<span class="t">A whole train:</span>${CONSIST.PRESETS.map(k =>
-        btn('preset', k, CONSIST.TITLES[k], tab === 'flair')
-      ).join('')}</div>` +
-      (tab === 'flair'
-        ? flair(btn, pic)
-        : `<div class="cat">${section('Locomotives and sets', S.locos)}${section('Coaches', S.pass)}${section('Wagons', S.freight)}</div>`);
+        )}<span class="gap"></span>${btn('close', '', '✕ Close')}</div><div class="book pg-${tab}">${PAGES[tab]()}</div>` +
+      windowed();
+    for (const c of el.querySelectorAll('canvas[data-flag]'))
+      FLAGS.paint(c.getContext('2d'), c.dataset.flag, 0, 0, c.width, c.height);
   }
 
   function open(on) {
     if (on) {
       BOOK.open(false);
+      HUD.mapView('back');
       list = current();
       sel = -1;
       page = 0;
       why = '';
-      tab = list.length ? themeOf(list[0].name) : 'soviet';
+      win = null;
+      swap = false;
+      theme = whole = list.length ? themeOf(list[0].name) : 'soviet';
+      cars = clamp(list.filter(v => D()[v.name].kind !== 'loco').length || 9, CONSIST.MIN, CONSIST.MAX);
       draw();
     }
     el.hidden = !on;
-    // (the frame goes down a little while the panel is open: the train stands clear above it)
+    document.body.classList.toggle('depot', on);
+    // (the train goes up into what is left of the picture over the book)
     CAM.lower(on);
     if (!on) CAM.focus(null);
     HUD.pressed('trainbtn', on, 'Put the train together', 'Close the depot');
   }
   function init() {
     el = document.getElementById('depot');
+    PHOTO.onready = (key, url) => {
+      if (el.hidden || !url) return;
+      for (const i of el.querySelectorAll('img[data-key]'))
+        if (i.dataset.key === key) {
+          i.src = url;
+          i.removeAttribute('data-key');
+        }
+    };
     document.getElementById('trainbtn').addEventListener('click', () => open(el.hidden));
     el.addEventListener('click', e => {
       const b = e.target.closest('button[data-act]');
-      if (!b || b.disabled) return;
-      // (what changes the train goes to it at once; the rest only redraws the panel)
+      if (!b) {
+        // (beside the small window: it is shut)
+        if (win && e.target.classList.contains('veil')) {
+          win = null;
+          draw();
+        }
+        return;
+      }
+      if (b.disabled) return;
+      // (what changes the train goes to it at once; the rest only redraws the book)
       const what = ACT[b.dataset.act](b.dataset.arg);
       if (what) apply(what);
-      else if (b.dataset.act !== 'close') draw();
+      else if (!el.hidden) draw();
     });
+    addEventListener('resize', () => el.hidden || draw());
   }
 
-  return { init, open, state: () => ({ list, sel, page, tab, why }) };
+  return {
+    init,
+    open,
+    /* a vehicle clicked in the picture above the book: its number in the list */
+    pick(i) {
+      if (el.hidden || !(i >= 0) || i >= list.length) return;
+      if (sel !== i) choose(i);
+      if (tab === 'whole' || tab === 'wear') tab = 'train';
+      showPage(i);
+      draw();
+    },
+    state: () => ({ list, sel, page, tab, theme, why, win }),
+  };
 })();

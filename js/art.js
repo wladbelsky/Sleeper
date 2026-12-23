@@ -8,7 +8,7 @@
    - **A picture lies on the wall itself**: the triangles of a vehicle's painted walls (`WALLS`) are cut to its
      rectangle and drawn once more, a hair further out (`cut`). Windows, grilles, handrails and lamps stay as they are,
      a door takes its part of the picture along when it opens. A new vehicle needs nothing.
-   - One canvas for all: only one paint is worn at a time (`use`). A mesh a vehicle, a draw call. */
+   - A canvas for each paint the train wears (`use`, `tend`). A mesh a vehicle, a draw call. */
 const ART = (() => {
   const W = 4096,
     H = 1024,
@@ -1232,7 +1232,7 @@ const ART = (() => {
   /* the walls cut to rectangles of pictures [{ k, x, y, w, h, text, x0, x1, y0: no further than; sole: only its lowest
      row }] → a geometry in the
      vehicle's own frame */
-  function cut(q, list, f) {
+  function cut(q, list, f, AREA) {
     const P = [],
       N = [],
       U = [],
@@ -1276,15 +1276,17 @@ const ART = (() => {
     o.setIndex(I);
     return o;
   }
-  /* the pictures of the paint in use on a vehicle, the i-th of the train, as one geometry; `side`: FLAIR.shape of it; `taken`: what
+  /* the pictures of a paint on a vehicle, the i-th of the train, as one geometry; `side`: FLAIR.shape of it; `taken`: what
      hangs there [{ x, y, w, h }] (js/flair.js) */
-  function geometry(v, i, side, taken = []) {
+  function geometry(v, i, side, taken, paint) {
+    const S = SETS[paint],
+      AREA = use(paint).AREA;
     const w = walls(v),
       loco = v.def.kind === 'loco',
       q = { at: (x, y, s) => side.at(x, y, s), half: w.half, foot: w.foot, eave: w.eave, taken },
       list = [];
-    for (const p of SETS[used].lay(q, loco, i)) {
-      const [w0, h0] = SETS[used].draw[p.k],
+    for (const p of S.lay(q, loco, i)) {
+      const [w0, h0] = S.draw[p.k],
         s = p.s || 1,
         r = { k: p.k, y: p.y, w: w0 * s, h: h0 * s, text: p.text, y0: w.foot };
       if (p.tile === undefined) list.push({ ...r, x: p.x });
@@ -1296,38 +1298,52 @@ const ART = (() => {
           if (p.y <= w.foot) list.push({ ...t, y: w.foot - SOLE, h: SOLE, y0: -1e9, sole: true });
         }
     }
-    return cut(w, list, v.flip ? -1 : 1);
+    return cut(w, list, v.flip ? -1 : 1, AREA);
   }
 
-  /* ---------- the canvas and the material ---------- */
-  let cv,
-    g,
-    tex,
-    mat,
-    scene,
-    AREA = {},
-    used = '',
-    said = '';
-  const U = {};
-  /* the canvas painted for a paint; false: it has no pictures */
+  /* ---------- the canvases and their materials ---------- */
+  /* a sheet: the pictures of one paint on a canvas, with a material of its own: { k: the paint, g, tex, mat, glow, AREA:
+     where each is on it, said }. A train may wear several paints (the user, 2026-12-23): `tend` lets go of those it wears
+     no more, one is kept to be painted over */
+  const SHEETS = new Map(),
+    spare = [];
+  let scene;
+  function sheet() {
+    const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }),
+      tex = new THREE.CanvasTexture(cv),
+      glow = THREE.TSL.uniform(0);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.premultiplyAlpha = true;
+    tex.anisotropy = 4;
+    return { k: '', g: cv.getContext('2d'), tex, mat: material(tex, glow), glow, AREA: {}, said: '' };
+  }
+  const saysOf = k => (SETS[k].says ? SETS[k].says() : '');
+  /* the sheet of a paint; null: it has no pictures */
   function use(k) {
-    if (!SETS[k] || !scene) return false;
-    const says = SETS[k].says ? SETS[k].says() : '';
-    if (used === k && said === says) return true;
-    used = k;
-    said = says;
-    AREA = {};
+    if (!SETS[k] || !scene) return null;
+    let q = SHEETS.get(k);
+    if (q) return q;
+    q = spare.pop() || sheet();
+    SHEETS.set(k, q);
+    q.k = k;
+    draw(q);
+    return q;
+  }
+  function draw(q) {
+    const { k, g } = q,
+      D = SETS[k].draw;
+    q.said = saysOf(k);
+    q.AREA = {};
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     let x = GAP,
       y = GAP,
       row = 0;
-    const D = SETS[k].draw;
     for (const p of Object.keys(D).sort((a, b) => D[b][1] - D[a][1])) {
       const [w, h, fn] = D[p],
         [pw, ph] = [Math.round(w * PX), Math.round(h * PX)];
       if (x + pw + GAP > W) ((x = GAP), (y += row + GAP), (row = 0));
-      AREA[p] = [x, y, pw, ph];
+      q.AREA[p] = [x, y, pw, ph];
       g.save();
       g.beginPath();
       g.rect(x, y, pw, ph);
@@ -1338,17 +1354,31 @@ const ART = (() => {
       x += pw + GAP;
       row = Math.max(row, ph);
     }
-    U.glow.value = SETS[k].glow || 0;
-    tex.needsUpdate = true;
-    return true;
+    q.glow.value = SETS[k].glow || 0;
+    q.tex.needsUpdate = true;
   }
-  function material() {
+  /* only these are worn now */
+  function tend(keys) {
+    for (const [k, q] of SHEETS) {
+      if (keys.has(k)) continue;
+      SHEETS.delete(k);
+      if (!spare.length) spare.push(q);
+      else {
+        q.tex.dispose();
+        q.mat.dispose();
+      }
+    }
+  }
+  /* what is written on one is another now (Postcard's city): painted anew */
+  function tick() {
+    for (const [k, q] of SHEETS) if (q.said !== saysOf(k)) draw(q);
+  }
+  function material(tex, glow) {
     const T3 = THREE.TSL,
-      { Fn, attribute, referenceBuffer, texture, uniform, vec3, vec4, int, max, min, mix, pow, step } = T3,
+      { Fn, attribute, referenceBuffer, texture, vec3, vec4, int, max, min, mix, pow, step } = T3,
       { normalize, positionLocal, normalLocal, positionWorld, normalWorld, cameraPosition, diffuseColor } = T3,
       m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.55, metalness: 0 }),
       B = referenceBuffer('userData.kitB', 'mat4', KIT.NB);
-    U.glow = uniform(0);
     // (a door moves: its part of the picture with it, js/kit.js)
     m.positionNode = Fn(() => {
       const M = B.element(int(attribute('bone', 'float').add(0.5)));
@@ -1362,13 +1392,13 @@ const ART = (() => {
     m.opacityNode = t.a;
     m.emissiveNode = Fn(() => {
       const V = normalize(cameraPosition.sub(positionWorld));
-      return diffuseColor.rgb.mul(LAMPS.shine(positionWorld, normalWorld, V).d.add(KIT.U.night.mul(U.glow)));
+      return diffuseColor.rgb.mul(LAMPS.shine(positionWorld, normalWorld, V).d.add(KIT.U.night.mul(glow)));
     })();
     return m;
   }
-  /* a mesh of a geometry, to hang on a vehicle's own (its bones are the vehicle's) */
-  function mesh(o, v) {
-    const m = new THREE.Mesh(o, mat);
+  /* a mesh of a geometry, to hang on a vehicle's own (its bones are the vehicle's), with the sheet of paint `k` */
+  function mesh(o, v, k) {
+    const m = new THREE.Mesh(o, use(k).mat);
     m.receiveShadow = true;
     m.userData.kitB = v ? v.mesh.userData.kitB : new Float32Array(16 * KIT.NB);
     m.userData.from = o;
@@ -1376,19 +1406,30 @@ const ART = (() => {
   }
   function init(sc) {
     scene = sc;
-    cv = Object.assign(document.createElement('canvas'), { width: W, height: H });
-    g = cv.getContext('2d');
-    tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.NoColorSpace;
-    tex.premultiplyAlpha = true;
-    tex.anisotropy = 4;
-    mat = material();
     // (for the warm-up)
-    AREA = { x: [0, 0, 8, 8] };
-    const p = (x, y) => ({ p: [x, y, 0], n: [0, 0, 1], b: 0 }),
-      m = mesh(cut({ tris: [[1, [p(0, 1), p(1, 1), p(0, 2)]]] }, [{ k: 'x', x: 0, y: 1, w: 1, h: 1 }], 1));
+    const q = sheet(),
+      p = (x, y) => ({ p: [x, y, 0], n: [0, 0, 1], b: 0 }),
+      o = cut({ tris: [[1, [p(0, 1), p(1, 1), p(0, 2)]]] }, [{ k: 'x', x: 0, y: 1, w: 1, h: 1 }], 1, {
+        x: [0, 0, 8, 8],
+      }),
+      m = new THREE.Mesh(o, q.mat);
+    m.receiveShadow = true;
+    m.userData.kitB = new Float32Array(16 * KIT.NB);
     m.visible = false;
     scene.add(m);
+    spare.push(q);
   }
-  return { init, use, says: () => said, geometry, mesh, has: k => !!SETS[k], SETS, walls, canvas: () => cv };
+  return {
+    init,
+    use,
+    tend,
+    tick,
+    says: k => (SHEETS.has(k) ? SHEETS.get(k).said : ''),
+    geometry,
+    mesh,
+    has: k => !!SETS[k],
+    SETS,
+    SHEETS,
+    walls,
+  };
 })();

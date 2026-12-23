@@ -93,10 +93,12 @@ test('an award is given once, tells of itself, and opens what it says; it stays 
   await page.click('#book button[data-act="close"]');
   // chosen in the depot
   await page.click('#trainbtn');
-  await page.click('#depot button[data-arg="flair"]');
-  await page.click('#depot button[data-arg="tropics"]');
+  await page.click('#depot button[data-arg="paints"]');
+  await page.click('#depot .paints button[data-arg="tropics"]');
+  await page.click('#depot button[data-arg="wear"]');
   await page.click('#depot button[data-arg="plate"]');
-  await page.click('#depot button[data-act="rename"]');
+  await page.click('#depot button[data-act="win"][data-arg="name"]');
+  await page.click('#depot button[data-arg="Early Bird"]');
   const w = () =>
     wp.eval(() => ({
       paint: FLAIR.paint(),
@@ -237,8 +239,34 @@ test('the pictures of a paint lie on every vehicle: on its walls, no window unde
     out.leak = renderer.info.memory.geometries - geo;
     FLAIR.colour('gold');
     out.off = FLAIR.worn().length;
+    // (a paint for one vehicle alone, none for another; three sheets for three paints, and let go again)
+    CFG.train.paint = 'moon';
+    TRAIN.set({
+      custom: [
+        { name: 'eur-electric' },
+        { name: 'eur-coach', paint: 'tropics' },
+        { name: 'eur-coach', paint: '' },
+        { name: 'sov-boxcar', paint: 'mail' },
+        { name: 'sov-gondola', paint: 'mail' },
+      ],
+      made: true,
+      auto: false,
+    });
+    out.coats = TRAIN.vehicles().map(v => v.coat);
+    out.sheets = [...ART.SHEETS.keys()].sort();
+    out.arts = TRAIN.vehicles().map(v => FLAIR.worn().filter(m => m.parent === v.mesh).length);
+    __t.render();
+    __t.render();
+    out.later = renderer.info.memory.programs - p0;
+    FLAIR.colour('');
+    out.left = [...ART.SHEETS.keys()].sort();
     return out;
   });
+  expect(r.coats).toEqual(['moon', 'tropics', '', 'mail', 'mail']);
+  expect(r.sheets).toEqual(['mail', 'moon', 'tropics']);
+  expect(r.arts).toEqual([1, 1, 0, 1, 0]);
+  expect(r.later).toBe(0);
+  expect(r.left).toEqual(['mail', 'tropics']);
   expect(r.bad).toEqual([]);
   expect(r.unknown).toEqual([]);
   expect(r.n).toBeGreaterThan(400);
@@ -290,11 +318,11 @@ test('the plate and the boards take the colours of what they hang on, and can be
     out.said = JSON.parse(FLAIR.said().split('|').pop());
     FLAIR.colour('postcard');
     __t.sim(2);
-    out.first = ART.says();
+    out.first = ART.says('postcard');
     JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
     LOG.stop(WORLD.byName('Paris', 'FR').id, true, 100, Date.now() + 1e6, TRAIN.list());
     __t.sim(2);
-    out.then = [ART.says(), JOURNEY.route.from === WORLD.byName('Tver', 'RU').id];
+    out.then = [ART.says('postcard'), JOURNEY.route.from === WORLD.byName('Tver', 'RU').id];
     return out;
   });
   expect(r.dull).toEqual([]);

@@ -109,13 +109,17 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   const a = await state();
   expect(a.hidden).toBe(false);
   expect(a.list.length).toBeGreaterThan(5);
-  // the frame goes down while the panel is open; a vehicle picked in the row is looked at
+  // the picture goes up while the book is open: the train over it; a vehicle picked in the row is looked at
   await click('#depot .car[data-arg="4"]');
   const cam = await wp.eval(() => {
     __t.sim(6);
-    return { low: CAM.cur.low, shift: CAM.cur.shift, focused: CAM.focused, x: TRAIN.vehicles()[4].mesh.position.x };
+    const v = TRAIN.vehicles()[4],
+      p = new THREE.Vector3(TRAIN.head() + v.mesh.position.x, LAND.RAIL_Y, LAND.TRACKS.ours).project(CAM.view);
+    return { low: CAM.cur.low, shift: CAM.cur.shift, focused: CAM.focused, x: v.mesh.position.x, y: (1 - p.y) / 2 };
   });
-  expect(cam.low).toBeGreaterThan(5);
+  expect(cam.low).toBeGreaterThan(0.95);
+  expect(cam.y).toBeGreaterThan(0.16);
+  expect(cam.y).toBeLessThan(0.26);
   expect(cam.focused).toBe(4);
   expect(cam.shift).toBeLessThan(cam.x + 1);
   await click('#depot .car[data-arg="4"]');
@@ -133,11 +137,13 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   expect(c.sel).toBe(b.list.length - 2);
   expect(c.list[c.sel].flip).toBe(true);
   // another theme's tab: its express in place of the whole train
-  await click('#depot button[data-act="tab"][data-arg="american"]');
+  await click('#depot button[data-act="tab"][data-arg="whole"]');
+  await click('#depot button[data-act="whole"][data-arg="american"]');
   await click('#depot button[data-act="preset"][data-arg="express"]');
   const d = await state();
   expect(d.train[0]).toBe('am-streamliner');
   expect(d.train.every(n => n.startsWith('am-'))).toBe(true);
+  await click('#depot button[data-act="tab"][data-arg="train"]');
   // the locomotives taken out: nothing pulls it — the panel says so and the train stays
   await click('#depot .car[data-arg="0"]');
   for (let k = 0; k < 2; k++) await click('#depot button[data-act="remove"]');
@@ -146,7 +152,7 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   // (with one of its two it still ran; without both it stays as it last ran)
   expect(e.train).toEqual(d.train.slice(1));
   // a locomotive of another theme at the head: mixed trains are allowed
-  await click('#depot button[data-act="tab"][data-arg="indian"]');
+  await click('#depot button[data-act="theme"][data-arg="indian"]');
   await click('#depot button[data-act="add"][data-arg="ind-diesel"]');
   await click('#depot button[data-act="left"]');
   const f = await state();
@@ -161,7 +167,7 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
       p = new THREE.Vector3(TRAIN.head() + v.mesh.position.x, LAND.RAIL_Y + 2.5, LAND.TRACKS.ours).project(CAM.view);
     return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight, low: CAM.cur.low };
   });
-  expect(at.low).toBeLessThan(0.5);
+  expect(at.low).toBeLessThan(0.01);
   await page.mouse.click(at.x, at.y);
   expect(await wp.eval(() => CAM.focused)).toBe(1);
   // (a click beside the train changes nothing; on the vehicle again too; on the locomotive: back)
@@ -182,4 +188,83 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
   // kept: the page loaded again starts with the same train
   await wp.boot({});
   expect((await state()).train).toEqual(f.train);
+});
+
+test('the depot’s book: a paint for one vehicle from a list, replaced, its cargo; a train of one’s own kept and taken; what pulls it abroad', async ({
+  wp,
+  page,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'train=soviet:express:6&from=Tver,RU' });
+  const click = (act, arg) =>
+      page.click(`#depot [data-act="${act}"]` + (arg === undefined ? '' : `[data-arg="${arg}"]`)),
+    state = () =>
+      wp.eval(() => ({
+        list: DEPOT.state().list,
+        coats: TRAIN.vehicles().map(v => v.coat),
+        names: TRAIN.vehicles().map(v => v.name),
+        auto: CFG.train.auto,
+      }));
+  await wp.eval(() => {
+    for (const k of ['equator1', 'aurora1']) LOG.S.awards[k] = 1;
+  });
+  await page.click('#trainbtn');
+  await click('pick', 2);
+  // from the list: its own liveries, what was earned; what was not is there, and gives nothing
+  await click('win', 'paint');
+  expect(await page.locator('#depot .win [data-arg="own:green"]').count()).toBe(1);
+  expect(await page.locator('#depot .win .p.no').count()).toBeGreaterThan(3);
+  await click('coat', 'tropics');
+  expect(await page.locator('#depot .win').count()).toBe(0);
+  const a = await state();
+  expect(a.coats.filter(Boolean)).toEqual(['tropics']);
+  expect(a.coats[2]).toBe('tropics');
+  // the whole train: every one of them, that one too
+  await click('tab', 'paints');
+  await page.click('#depot .paints [data-arg="aurora"]');
+  expect(new Set((await state()).coats)).toEqual(new Set(['aurora']));
+  await click('target', 'loco');
+  await page.click('#depot .paints [data-arg=""]');
+  const b = await state();
+  expect(b.coats[0]).toBe('');
+  expect(b.coats[1]).toBe('aurora');
+  // replaced by one from the catalogue: it keeps its place; its cargo
+  await click('tab', 'train');
+  await click('swap');
+  await click('add', 'sov-flat');
+  await click('cargo', 'logs');
+  const c = await state();
+  expect(c.names.length).toBe(b.names.length);
+  expect(c.names[2]).toBe('sov-flat');
+  expect(c.list[2].cargo).toBe('logs');
+  // kept, another taken, the first again
+  await click('tab', 'whole');
+  await click('keep');
+  await click('preset', 'tank');
+  expect((await state()).names).toContain('sov-tank');
+  await click('take', 0);
+  expect((await state()).names).toEqual(c.names);
+  await click('drop', 0);
+  expect(await page.locator('#depot .kept').count()).toBe(0);
+  await click('auto', 'on');
+  expect((await state()).auto).toBe(true);
+  await click('auto', 'off');
+  expect((await state()).auto).toBe(false);
+  // the pictures come, and the picture of the scene is drawn as before
+  await wp.eval(() => __t.sim(4));
+  await page.waitForFunction(() => PHOTO.idle(), null, { timeout: 120000 });
+  const d = await wp.eval(() => {
+    const was = renderer.getRenderTarget();
+    __t.render();
+    return {
+      wait: document.querySelectorAll('#depot img[data-key]').length,
+      empty: [...document.querySelectorAll('#depot img')].filter(i => !i.src.startsWith('data:image/')).length,
+      sheets: [...ART.SHEETS.keys()],
+      target: was,
+    };
+  });
+  expect(d.wait).toBe(0);
+  expect(d.empty).toBe(0);
+  expect(d.sheets).toEqual(['aurora']);
+  expect(d.target).toBe(null);
 });

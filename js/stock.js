@@ -986,6 +986,7 @@ const STOCK = (() => {
       v.load = q.load;
       v.item = q.item; // (which entry of the list it stands for, is it a locomotive at the head: js/train.js)
       v.eng = !!q.eng;
+      v.coat = q.coat || ''; // (the paint of the awards' it wears: js/flair.js)
       // its front coupler (or, turned round, its rear one) at −off
       v.mesh.rotation.y = v.flip ? Math.PI : 0;
       v.mesh.position.x = -off - (v.flip ? -v.couplers[0] : v.couplers[1]);

@@ -207,7 +207,8 @@ test('the log is leafed through by clicks; from the atlas one may ask to go to a
   expect(await wp.eval(() => [WORLD.cities[JOURNEY.st.to].name, BOOK.state().open])).toEqual(['Hamburg', false]);
   // one panel at a time
   await page.click('#trainbtn');
-  await page.click('#bookbtn');
+  await page.click('#depot button[data-arg="wear"]');
+  await page.click('#depot button[data-act="awards"]');
   expect(await wp.eval(() => document.getElementById('depot').hidden)).toBe(true);
   await page.click('#book button[data-act="close"]');
   expect(await page.textContent('#bookbtn .n')).toMatch(/^1?$/);

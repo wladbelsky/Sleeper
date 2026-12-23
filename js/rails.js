@@ -238,7 +238,14 @@ const RAILS = (() => {
       T = o.auto ? state.theme : own,
       kind = CONSIST.kindOf(list),
       rnd = seeded((o.seed || 1) * 389 + (state.wire ? 1 : 0) + T.length * 7),
-      other = () => CONSIST.head(T, kind, state.wire, rnd).map(q => ({ ...q, item: n ? 0 : -1, eng: true })),
+      other = () =>
+        CONSIST.head(T, kind, state.wire, rnd).map(q => ({
+          ...q,
+          item: n ? 0 : -1,
+          eng: true,
+          // (it wears what the one it stands in for was given)
+          ...(n && list[0].paint !== undefined ? { paint: list[0].paint } : {}),
+        })),
       eng = list.slice(0, n),
       rest = list.slice(n).map((q, i) => ({ ...q, item: n + i }));
     let head = eng.map((q, i) => ({ ...q, item: i, eng: true }));

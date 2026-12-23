@@ -93,8 +93,8 @@ const CAM = (() => {
 
   /* a vehicle to look at (its number in the train; null: the usual frame — the locomotive a third in from the left,
      at some stops the place's own middle; 0: the locomotive, wherever the train stands) — by a click on it in
-     the scene or in the depot's row; and the frame lowered while the depot panel is open, so that the train stands
-     clear above it (the user, 2026-12-22) */
+     the scene or in the depot's row; and the picture moved up while the depot is open (`raise`), so that the train
+     stands clear above its book */
   let focused = null,
     lowered = false;
   const focus = i => (focused = i == null || i < 0 ? null : i),
@@ -151,7 +151,7 @@ const CAM = (() => {
           : fx != null
             ? fx - TRAIN.st.x - p.dist * z * tanH * (1 - 2 * NOSE)
             : cx || through(p.dist * z * tanH),
-      low = lowered ? 0.047 * p.dist * z : 0;
+      low = lowered ? 1 : 0;
     if (focused === 0 && fx == null && !cx && !TRAIN.shunting) focused = null;
     if (snap)
       Object.assign(cur, {
@@ -179,9 +179,22 @@ const CAM = (() => {
     const a = (cur.pitch * Math.PI) / 180,
       half = cur.dist * tanH;
     // the nose a third in from the left: the frame's centre ahead of it
-    target.set(TRAIN.head() + half * (1 - 2 * NOSE) + cur.shift, cur.y - cur.low, LAND.TRACKS.ours);
+    target.set(TRAIN.head() + half * (1 - 2 * NOSE) + cur.shift, cur.y, LAND.TRACKS.ours);
     view.position.set(target.x, target.y + cur.dist * Math.sin(a), target.z + cur.dist * Math.cos(a));
     view.lookAt(target);
+    raise();
+  }
+  /* `cur.low` 0 … 1: the picture is moved up as a whole, till the rails lie at `BAND` of the window's height: what is
+     under it is the depot's book. (Not the camera: from anywhere else the train would look another) */
+  const BAND = 0.215;
+  function raise() {
+    const w = innerWidth,
+      h = innerHeight;
+    if (view.view && view.view.enabled) view.clearViewOffset();
+    if (!(cur.low > 0.001)) return;
+    view.updateMatrixWorld();
+    const y = (1 - _d.set(target.x, LAND.RAIL_Y, LAND.TRACKS.ours).project(view).y) / 2;
+    view.setViewOffset(w, h, 0, Math.max(0, y - BAND) * h * Math.min(1, cur.low), w, h);
   }
 
   /* the train's nose is `d` metres further on at once (another locomotive): the frame stays where it is */
