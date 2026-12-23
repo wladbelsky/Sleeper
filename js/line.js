@@ -39,6 +39,7 @@ const LINE = (() => {
     japanese: 'JP KR KP',
     indian: 'IN PK BD LK NP BT',
     arabian: 'SA AE QA KW BH OM YE IQ SY JO LB IL PS IR AF EG LY TN DZ MA SD',
+    brazilian: 'BR VE GY SR GF',
   };
   function styleOf(iso, cont) {
     for (const k in STYLE_OF) if (STYLE_OF[k].split(' ').includes(iso)) return k;

@@ -60,13 +60,44 @@ const CITY = (() => {
     indian: { street: 'palm', garden: ['oak', 'palm', 'shrub'], fence: 'wall' },
     arabian: { street: 'palm', garden: ['palm', 'acacia', 'shrub'], fence: 'wall' },
     african: { street: 'acacia', garden: ['acacia', 'palm', 'shrub'], fence: 'rail' },
+    // (`keep`: its streets are planted with it wherever the land has it at all)
+    brazilian: { street: 'palm', garden: ['palm', 'oak', 'oak', 'shrub'], fence: 'wall', keep: true },
+  };
+  /* What a style's towns are over the recipes all of them share (`recipe`, `behind`, `far`); a village is as any other.
+     By layer — `mix`: the weights of kinds in the rows from the second on, over the recipe's; `town`: those of a
+     town (< 300k), in all of its rows; `sky`: how many more stand in a segment's skyline, and what; `points`: white
+     towers of flats among what stands behind the rows (a town has a third of both). `climb`: the chance that a
+     pair of segments is a hillside — its back rows, and what is behind them, a quarter that climbs a slope (the
+     style's own kind `hill`, js/town.js `MORE`). Far off: `high`: towers by that factor, `hills`: the share of
+     hillsides */
+  const WIDE = new Set(['tall', 'hill', 'point']); // of the far buildings, what fills its cell
+  const HILL = { hill: 3, 'hill-b': 2 };
+  const OWN = {
+    brazilian: {
+      mix: {
+        centre: { 'block-mid': 2, 'block-high': 2.5, 'point-b': 2, 'point-c': 1.5 },
+        inner: { 'block-high': 2, 'point-b': 2.5, 'point-c': 1 },
+        suburb: { 'block-low': 2, 'block-mid': 0.4, 'block-high': 0.3, 'point-b': 0.5 },
+      },
+      town: {
+        centre: { shop: 5, 'house-b': 4, 'block-low': 2, 'block-mid': 0.7, 'block-high': 0.6, 'point-b': 1 },
+        inner: { shop: 1, 'house-a': 3, 'house-b': 5, 'block-low': 3, 'block-mid': 0.4, 'point-b': 0.7 },
+      },
+      sky: { centre: 3, inner: 1.6 },
+      skyMix: { 'block-high': 2, 'point-b': 2, 'point-c': 2 },
+      points: { centre: 12, inner: 9, suburb: 2 },
+      climb: { inner: 0.25, suburb: 0.45, edge: 0.35 },
+      high: 2.4,
+      hills: 0.22,
+    },
   };
   /* the grass under it all: the place's own (`o.turf`, js/clime.js) */
   const turf = o => o.turf ?? 0x7a8450;
   /* a town's trees: the style's, or what grows in such a land at all (`o.trees`: js/biome.js, `town`) */
   const greens = o => {
     const G = GREEN[o.style] || GREEN.russian;
-    return o.trees ? { ...G, street: o.trees[0], garden: o.trees, blossom: 0 } : G;
+    if (!o.trees) return G;
+    return { ...G, street: G.keep && o.trees.includes(G.street) ? G.street : o.trees[0], garden: o.trees, blossom: 0 };
   };
   const LINE = 16.5; // the fence between the railway and the town, metres behind the line's middle
   const CROSS = 11; // what a side street takes of a segment's frontage
@@ -74,7 +105,28 @@ const CITY = (() => {
   /* what a layer is made of in a city of rank r (0 a village … 4 a metropolis): rows from the line back, each
      { mix: kind → weight, fill: the share of its frontage that is built }; sky: how many stand in the skyline of
      one segment (a mean) and what; ground: the colour under it all */
-  function recipe(r, layer) {
+  function recipe(r, layer, style) {
+    const R = common(r, layer),
+      W = r && OWN[style];
+    if (!W) return R;
+    const sky = (W.sky[layer] || 0) * (r > 1 ? 1 : 0.35),
+      mix = (r > 1 ? W.mix : W.town)[layer],
+      had = R.sky || { n: 0, mix: {} };
+    return {
+      ...R,
+      rows: R.rows.map((row, k) =>
+        k || r < 2
+          ? {
+              ...row,
+              mix: { ...row.mix, ...mix },
+              climb: W.climb[layer] && k > 1 ? { fill: 0.97, mix: HILL } : undefined,
+            }
+          : row
+      ),
+      sky: sky ? { n: had.n + sky, mix: { ...had.mix, ...W.skyMix } } : R.sky,
+    };
+  }
+  function common(r, layer) {
     const row = (mix, fill) => ({ mix, fill }),
       only = m => Object.fromEntries(Object.entries(m).filter(e => e[1] > 0));
     // (five streets of a village, four to six of a town's houses: built in full — a house is a few hundred triangles
@@ -223,8 +275,8 @@ const CITY = (() => {
     if (g) return g;
     const deep = [];
     for (const l of r ? ['centre', 'inner', 'suburb', 'edge'] : ['village'])
-      recipe(r, l).rows.forEach((row, k) => {
-        for (const kd of Object.keys(row.mix)) {
+      recipe(r, l, o.style).rows.forEach((row, k) => {
+        for (const kd of [...Object.keys(row.mix), ...Object.keys(row.climb?.mix || {})]) {
           const f = foot(o.style, kd);
           deep[k] = Math.max(deep[k] || 0, f.zf - f.zb);
         }
@@ -253,7 +305,7 @@ const CITY = (() => {
   }
   const taken = (g, k, need) => need > 0 && g.rows[k].zs - ROAD < need + 4;
   /* what segment i is of, and which rows of the grid it has: { layer, need, ks: [from, to) } — or null beyond the
-     city's end. Two segments, from one side street to the next, are of one layer */
+     city's end. Two segments, from one side street to the next, are of one layer (and, `climb`, one hillside) */
   function rowsAt(o, i) {
     const size = SIZES.includes(o.size) ? o.size : 'town',
       r = SIZES.indexOf(size),
@@ -266,16 +318,19 @@ const CITY = (() => {
       g = grid(o, r),
       n = recipe(r, layer).rows.length,
       need = needOf(o, i * SEG, (i + 1) * SEG),
-      to = Math.min(n, Math.max(1, Math.ceil(n * (0.2 + 0.8 * fadeOf(o, size, mid)))));
+      to = Math.min(n, Math.max(1, Math.ceil(n * (0.2 + 0.8 * fadeOf(o, size, mid))))),
+      W = r && OWN[o.style],
+      climb = !!W && seeded(hash(o.seed >>> 0, pair + 0x8000, 55))() < (W.climb[layer] || 0);
     let from = 0;
     while (from < to && taken(g, from, need)) from++;
-    return { size, r, layer, need, g, from, to, has: k => k >= from && k < to };
+    return { size, r, layer, need, climb, style: o.style, g, from, to, has: k => k >= from && k < to };
   }
   /* what lies behind the rows of a segment (`rowsAt`): how far back it goes, how many of what stands there, and its
      lanes — one before every 26 m of it, whole lanes from the grid's own end, so that they run on from one layer into
      the next → { …, zs: the front of the first, z0: the first cell's, n lanes, first, last: their middles } */
   function behind(at) {
     const { r, layer, g } = at,
+      W = r && OWN[at.style],
       B = {
         // (deep: a town is seen a long way in — the user, 2026-12-22: "it wants depth")
         village: { deep: 280, homes: 14, blocks: 0, tall: 0, trees: 40 },
@@ -289,6 +344,12 @@ const CITY = (() => {
       zs = g.end - 26 * Math.floor((g.end - end) / 26) + ROAD,
       z0 = zs - ROAD + 6,
       n = Math.floor(B.deep / 26);
+    // (a hillside: its houses climb on behind the rows)
+    if (W) {
+      B.points = Math.round((W.points[layer] || 0) * (r > 1 ? 1 : 0.35));
+      B.hills = at.climb ? 18 : 3;
+      if (at.climb) B.homes = Math.round(B.homes * 0.4);
+    }
     return { ...B, zs, z0, n, first: z0 - 7, last: z0 + (n - 1) * 26 - 7 };
   }
   /* a town does not end at a line (the user, 2026-12-22: "a very hard border"): over its last 300 m — or its last
@@ -308,7 +369,7 @@ const CITY = (() => {
     const { size, r, layer, need, g } = at,
       rnd = seeded(hash(o.seed >>> 0, i + 0x8000, r)),
       fade = fadeOf(o, size, (i + 0.5) * SEG),
-      R = recipe(r, layer),
+      R = recipe(r, layer, o.style),
       atStation = need > 0,
       liveries = Object.keys(INFRA.DEFS['town-' + o.style].liveries),
       items = [],
@@ -388,7 +449,8 @@ const CITY = (() => {
             }
           }
           if (rnd() < row.fill * (0.3 + 0.7 * fade)) put(kind, x, front);
-          x += w + 2 + rnd() * 4 + (kind === 'tower' ? 10 : 0);
+          // (a hillside is built wall to wall)
+          x += HILL[kind] ? w + 0.3 : w + 2 + rnd() * 4 + (kind === 'tower' ? 10 : 0);
         }
       };
     // (the style's generic one gives way to the city's own)
@@ -402,7 +464,7 @@ const CITY = (() => {
     };
     // (the station's building and its further tracks stand where the centre's first rows would: `at.from`)
     for (let k = at.from; k < at.to; k++) {
-      const row = R.rows[k],
+      const row = (at.climb && R.rows[k].climb) || R.rows[k],
         { zs, front, deep } = g.rows[k],
         // (no street ends in nothing — the user, 2026-12-23 —: at the town's own end a way leads round, `edgeWay`)
         x0 = X0 || starts(k) || !prev ? CROSS : 0,
@@ -632,10 +694,10 @@ const CITY = (() => {
             cx * 25 +
             3 +
             rd() * (cx === 0 && way0 ? 2 : 6) +
-            (variant === 'block' ? 9 : variant === 'tall' ? 7 : 2) +
+            (variant === 'block' ? 9 : WIDE.has(variant) ? 7 : 2) +
             (cx === 0 && way0 ? CROSS : 0),
           z = z0 + cz * 26 + rd() * 6;
-        if ((variant === 'block' || (variant === 'tall' && !next)) && cx === 3) continue;
+        if ((variant === 'block' || (WIDE.has(variant) && !next)) && cx === 3) continue;
         if (towers.some(t => Math.abs(i * SEG + x - (t.x0 + t.x1) / 2 - i * SEG) < 40 && Math.abs(z - t.front) < 50))
           continue;
         // (before the landmark a house in place of a block)
@@ -669,6 +731,8 @@ const CITY = (() => {
     if (X0) upright(CROSS / 2, BACK.first - 1, Math.max(BACK.last, lanesOf(prev)?.last ?? 0) + 2.6);
     else if (!prev) edgeWay(CROSS / 2);
     if (!next) edgeWay(SEG - CROSS / 2);
+    if (BACK.points) far('point', Math.round(BACK.points * fade));
+    if (BACK.hills) far('hill', Math.round(BACK.hills * fade));
     far('tall', Math.round(BACK.tall * fade));
     far('block', Math.round(BACK.blocks * fade));
     far('house', Math.ceil(BACK.homes * 0.6 * (0.25 + 0.75 * fade)));
@@ -1012,7 +1076,13 @@ const CITY = (() => {
       },
       // (the columns stand so that one of them is the boulevard)
       off = s ? ((s.x % 100) + 100) % 100 : 50,
-      tops = Object.fromEntries(['low', 'mid', 'high'].map(q => [q, topOf('town-quarter', o.style + '-' + q + '-a')]));
+      W = OWN[o.style],
+      tops = Object.fromEntries(
+        ['low', 'mid', 'high', ...(W ? ['hill'] : [])].map(q => [q, topOf('town-quarter', o.style + '-' + q + '-a')])
+      ),
+      // (hillsides: three quarters side by side)
+      slope = (x, z) =>
+        !!W && seeded(hash(o.seed >>> 0, Math.floor(x / 300) + 0x4000, Math.floor(z / 100) * 7 + 13))() < W.hills;
     for (let c = 0; c < FAR.LEN / 100 && D; c++) {
       const x = k * FAR.LEN + c * 100 + off,
         near = plan(o, Math.floor(x / SEG)),
@@ -1038,13 +1108,17 @@ const CITY = (() => {
         const e = (x / half) ** 2 + 0.85 * (z / D) ** 2;
         if (u > 1.02 - smoothstep(0.45, 1.05, e)) continue;
         const cap = SIGHT.cap(s && !SIGHT.open(s, x - 50, x + 50, z) ? s : null, x - 50, x + 50, z),
-          high = FAR.HIGH[o.size] * (1.3 - e),
+          high = FAR.HIGH[o.size] * (1.3 - e) * (W ? W.high : 1),
           mid = 0.75 - 0.6 * e,
           want = v < high ? 'high' : v < high + mid ? 'mid' : 'low',
-          q = ['high', 'mid', 'low']
-            .slice(['high', 'mid', 'low'].indexOf(want))
-            .find(t => tops[t] <= Math.max(cap, tops.low));
-        add(o.style + '-' + q + '-' + l, x + jx, z + jz, 0.92 + (u % 0.1) * 1.6);
+          q =
+            slope(x, z) && tops.hill <= cap
+              ? 'hill'
+              : ['high', 'mid', 'low']
+                  .slice(['high', 'mid', 'low'].indexOf(want))
+                  .find(t => tops[t] <= Math.max(cap, tops.low));
+        if (q === 'hill') add(o.style + '-hill-' + l, x, z, 1);
+        else add(o.style + '-' + q + '-' + l, x + jx, z + jz, 0.92 + (u % 0.1) * 1.6);
       }
     }
     const group = new THREE.Group(),

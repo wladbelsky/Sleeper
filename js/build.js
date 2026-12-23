@@ -469,6 +469,77 @@ const BUILD = (() => {
   const fence = (K, x0, x1, z, y, h, col, pitch = 0.22) =>
     K.ribs(col, pitch, RIB.x, 0.9).slab(x0, x1, y, y + h, z - 0.03, z + 0.03, { skip: '-y' });
 
+  /* a wall of painted tiles (written in a wall's frame), x0 … x1 by y0 … y1: white ones, on each a figure in blue —
+     half of the tile, a quarter, a diamond —, laid by its own stream so that no two walls are alike */
+  function azulejo(K, x0, x1, y0, y1, off = 0.03, o = {}) {
+    const s = o.s ?? 0.9,
+      nx = Math.max(1, Math.round((x1 - x0) / s)),
+      ny = Math.max(1, Math.round((y1 - y0) / s)),
+      w = (x1 - x0) / nx,
+      h = (y1 - y0) / ny,
+      rnd = seeded(o.seed ?? 5),
+      BLUES = o.inks ?? [0x2f5f96, 0x2f5f96, 0x6f9cc4];
+    K.ink(o.ground ?? 0xe9eef0).rect(x0, y0, x1, y1, off);
+    for (let i = 0; i < nx; i++)
+      for (let j = 0; j < ny; j++) {
+        const a = [x0 + i * w, y0 + j * h],
+          at = (u, v) => [a[0] + u * w, a[1] + v * h],
+          k = Math.floor(rnd() * 5);
+        K.ink(BLUES[Math.floor(rnd() * BLUES.length)]);
+        if (k < 4) {
+          const c = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
+          K.poly([c[k], c[(k + 1) % 4], c[(k + 2) % 4]], off + 0.012);
+        } else K.poly([at(0.5, 0), at(1, 0.5), at(0.5, 1), at(0, 0.5)], off + 0.012);
+      }
+    return K;
+  }
+  /* a row of n thin shells of concrete, vaults side by side from x0 to x1, each running from z0 (the back) forward
+     to z1: they spring at y and rise h. o: { col, th, zg: where the glass that closes them stands (none if not
+     said), post: how they stand along z1 — 'thin' (a slender column under every valley) | 'vee' (two that lean apart
+     from one foot) | none —, y0: the floor the posts stand on } */
+  function shells(K, x0, x1, n, z0, z1, y, h, o = {}) {
+    const w = (x1 - x0) / n,
+      N = 10,
+      th = o.th ?? 0.28,
+      col = o.col ?? 0xf0eee6,
+      pt = (xc, t, g) => [
+        xc - (w / 2 - (g ? 0.16 : 0)) * Math.cos(t),
+        y + (h - (g ? th : 0)) * Math.pow(Math.sin(t), 0.85),
+      ];
+    for (let k = 0; k < n; k++) {
+      const xc = x0 + (k + 0.5) * w;
+      for (let i = 0; i < N; i++) {
+        const [ta, tb] = [(i / N) * Math.PI, ((i + 1) / N) * Math.PI],
+          [a, b, c, d] = [pt(xc, ta, 0), pt(xc, tb, 0), pt(xc, ta, 1), pt(xc, tb, 1)],
+          out = [(a[0] + b[0]) / 2 - xc, w * 0.5, 0];
+        ink(K, col).quadO([...a, z0], [...b, z0], [...b, z1], [...a, z1], out);
+        K.quadO([...a, z1], [...b, z1], [...d, z1], [...c, z1], [0, 0, 1]);
+        ink(K, o.under ?? 0xd9d6cc).quadO([...c, z0], [...d, z0], [...d, z1], [...c, z1], [-out[0], -out[1], 0]);
+        if (o.zg != null && i > 0 && i < N - 1) {
+          K.glass(GLASS.room, y + 0.3, 0x24363c);
+          K.quadO([c[0], y, o.zg], [d[0], y, o.zg], [...d, o.zg], [...c, o.zg], [0, 0, 1]);
+        }
+      }
+    }
+    // (the beam in every valley, what it stands on)
+    for (let k = 0; k <= n; k++) {
+      const x = clamp(x0 + k * w, x0 + 0.14, x1 - 0.14),
+        y0 = o.y0 ?? 0;
+      ink(K, col).slab(x - 0.16, x + 0.16, y - 0.3, y + 0.1, z0, z1, { skip: '-z' });
+      if (o.post === 'thin') K.cyl([x, y0, z1 - 0.5], [x, y - 0.3, z1 - 0.5], 0.11, 0.19, 8, false);
+      if (o.post === 'vee' && k < n)
+        for (const s of [-1, 1])
+          INFRA.bar(
+            K,
+            [x + w / 2 + s * 0.25, y0, z1 - 0.9],
+            [x + w / 2 + s * (w / 2 - 0.25), y - 0.2, z1 - 0.9],
+            0.55,
+            0.42
+          );
+    }
+    return y + h;
+  }
+
   /* ---------- a block of storeys, by the style's rule ---------- */
   /* A block of `n` storeys on box b, by S.rule (see `STYLE`): its walls (the ground floor in its own dress if the
      rule has one), a plinth, a course at every floor, a cornice, dressed corners, windows bay by bay on the faces
@@ -616,6 +687,8 @@ const BUILD = (() => {
     bench,
     nameSign,
     fence,
+    azulejo,
+    shells,
   };
 })();
 
@@ -743,6 +816,19 @@ const STYLE = {
     lamp: 'hook',
     sign: [0xf0f0ec, 0x1c1d1f],
   },
+  // (Brazil and the tropical coast north of it)
+  brazilian: {
+    title: 'Brazilian',
+    wall: 0xe08e6a,
+    trim: 0xf4f0e4,
+    roof: 0xb5563a,
+    plat: 0.6,
+    pave: 0xada89c,
+    edge: 0xd0ccc0,
+    line: 0xe6c84a,
+    lamp: 'globe',
+    sign: [0x22604a, 0xf0f0ec],
+  },
 };
 const STYLES = Object.keys(STYLE);
 
@@ -769,6 +855,7 @@ const STYLES = Object.keys(STYLE);
       indian: 'arch',
       arabian: 'slab',
       african: 'canopies',
+      brazilian: 'slab',
     },
     set = (k, canopy, cross, rule) => Object.assign(STYLE[k], { canopy, cross, rule, shed: SHED[k] });
   let t;
@@ -900,5 +987,20 @@ const STYLES = Object.keys(STYLE);
     win: { w: 1.0, h: 1.8, y: 1.0, o: { frame: W, fw: 0.1, shutters: G } },
     door: { w: 1.6, h: 2.7, o: { col: G } },
     roof: pitch(2.6, [0x9a4a3a, 0.2, RIB.x, 0.9]),
+  });
+  // (what is public is modern: white walls between slabs of bare concrete, windows in bands)
+  t = 0xc6c2b6;
+  set('brazilian', 'butterfly', 'concrete', {
+    storey: 3.6,
+    ground: 4.0,
+    bay: 3.2,
+    wall: 0xf0ede4,
+    trim: t,
+    plinthCol: 0x8f8d86,
+    cornice: 0.5,
+    win: { w: 2.6, h: 1.6, y: 1.0, o: { frame: 0x6a6e70, fw: 0.06, bars: [3, 1], barCol: 0x6a6e70 } },
+    winG: { w: 2.6, h: 2.6, y: 0.5, o: { frame: 0x6a6e70, fw: 0.06, bars: [3, 2], barCol: 0x6a6e70 } },
+    door: { w: 2.2, h: 2.9, o: { col: 0x35505a, frame: t } },
+    roof: { flat: true, h: 0.5 },
   });
 })();

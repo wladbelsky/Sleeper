@@ -307,6 +307,17 @@
     });
   };
 
+  /* sun-breakers before a wall of box q: fins of thin concrete from y0 to y1, a ledge under and over them */
+  function breakers(K, q, y0, y1, out = 0.7, pitch = 1.07) {
+    const n = Math.round((q[1] - q[0] - 0.4) / pitch);
+    K.ink(0xeceae0);
+    for (let i = 0; i <= n; i++) {
+      const x = q[0] + 0.2 + ((q[1] - q[0] - 0.4) * i) / n;
+      K.slab(x - 0.06, x + 0.06, y0, y1, q[3] + 0.12, q[3] + out, { skip: '-z-y+y' });
+    }
+    for (const y of [y0 - 0.14, y1]) K.slab(q[0], q[1], y, y + 0.16, q[3], q[3] + out + 0.06, { skip: '-z' });
+  }
+
   /* style by style: (K, S, Y) writes the building in its own frame (y = 0 the platform, z = 0 the side platform's
      back, the front toward +z) */
   const CITY = {
@@ -606,6 +617,25 @@
       K.ink(0x6a6e72).slab(R[1] + 1.6, R[1] + 5.4, 6.4, 6.56, -6.9, -3.1);
       B.tank(K, R[1] + 3.5, -5, 6.56, 1.75, 2.4, 0xa9adaf);
     },
+    // of the modern years: thin shells of concrete on slender columns over the hall and the platform, a wall of
+    // painted tiles under them, long white wings behind sun-breakers, a clock between two blades of concrete
+    brazilian(K, S, Y) {
+      const { C, L, R, yc } = body(K, S, Y, { cx: 10, wx: 13, D: 11, nc: 2, nw: 2, fwd: 0, doors: 3, croof: false });
+      B.shells(K, C[0] - 1.5, C[1] + 1.5, 5, C[2] + 0.5, 4.4, yc + 0.5, 2.5, { post: 'thin', zg: 0.02 });
+      K.ink(S.rule.trim).slab(C[0], C[1], yc, yc + 0.3, C[2], 0.1);
+      face(K, C, 'f', () => {
+        B.azulejo(K, -9.6, 9.6, 3.55, yc - 0.3, 0.12);
+        B.board(K, 0, 5.4, 7, 0.9, S.sign[0], S.sign[1], 0.16);
+      });
+      for (const q of [L, R]) breakers(K, q, 0.5, yc - 0.6);
+      const x = R[1] + 2.6;
+      for (const s of [-1, 1])
+        K.ink(0xeceae0).slab(x + s * 1.1 - 0.22, x + s * 1.1 + 0.22, -Y, 17, -4.4, -1.6, { skip: '-y', t: [0, 0.5] });
+      K.ink(S.rule.trim);
+      for (const y of [4, 8, 12, 16.2]) K.slab(x - 0.9, x + 0.9, y, y + 0.3, -3.8, -2.2);
+      K.ink(0x35505a).slab(x - 0.9, x + 0.9, 13, 15.4, -3.6, -2.1);
+      K.at(K.frame(x, 0, -2.1), () => B.clock(K, 0, 14.2, 0.85));
+    },
   };
 
   /* ---------- people ---------- */
@@ -743,5 +773,6 @@
     };
   });
   /* what the greater stations (js/station-big.js) take from here */
-  Object.assign(STATION, { yard, canopy, well, body, clockGable, balusters, PITCH, isl, mid, sideF, sideB, lines });
+  Object.assign(STATION, { yard, canopy, well, body, clockGable, balusters, breakers });
+  Object.assign(STATION, { PITCH, isl, mid, sideF, sideB, lines });
 })();

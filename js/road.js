@@ -377,6 +377,7 @@ const ROADS = (() => {
         police: 0.12,
         ambulance: 0.08,
       },
+      brazilian: { ...COMMON, hatch: 7, pickup: 2, minibus: 0.6, bus: 1.6, truck: 1 },
     },
     LEFT = { japanese: true, indian: true };
   return { KINDS, FLEET, LEFT, PAINTS, BEND };
