@@ -567,6 +567,27 @@ const FLORA = (() => {
     },
   });
 
+  /* where a street can go no further: a round place to turn over its pavements, posts across its end (x = 0 its middle,
+     +x: what it cannot go on to) */
+  INFRA.def('town-turn', {
+    group: 'town',
+    title: 'Turning place',
+    place: 'side',
+    z: 16,
+    len: 11,
+    budget: 200,
+    clean: 1,
+    build(K) {
+      K.road(0x4a4b4d).cyl([0, 0, 0], [0, 0.215, 0], 5.45, 5.45, 20, true);
+      for (let i = -2; i <= 2; i++) {
+        const a = i * 0.42,
+          [x, z] = [5.1 * Math.cos(a), 5.1 * Math.sin(a)];
+        K.ink(0xe6e4dc).slab(x - 0.09, x + 0.09, 0.2, 1, z - 0.09, z + 0.09, { skip: '-y' });
+        K.ink(0xb23026).slab(x - 0.095, x + 0.095, 0.7, 0.86, z - 0.095, z + 0.095, { skip: '-y' });
+      }
+      return { len: 11 };
+    },
+  });
   /* where a side street comes out on a street: its asphalt goes on over the pavement (`kerb`, let down a little to
      each side) or over a country road's verge (`verge`) into the roadway, so that nothing parts the two. Laid like
      the side street, its end at x = 0, the other road ahead (+x) */

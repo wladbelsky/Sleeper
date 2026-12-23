@@ -514,3 +514,16 @@ test('the loading screen names the journey, and its window leaves nothing of its
     expect([width, height, ...out]).toEqual([width, height, true, true]);
   }
 });
+
+test('on a phone there is no torch: the page by night is of one light, a little darker than by day', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 390, height: 844 });
+  await wp.boot({ query: 'hour=23&from=Moscow,RU' });
+  const r = await wp.eval(() => {
+    __t.sim(2);
+    HUD.update(true);
+    BOOK.open(true, null, 'atlas');
+    const c = getComputedStyle(document.getElementById('book'), '::after');
+    return [c.backgroundImage, c.backgroundColor, +c.opacity > 0.9];
+  });
+  expect(r).toEqual(['none', 'rgb(204, 198, 188)', true]);
+});

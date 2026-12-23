@@ -1585,6 +1585,15 @@ const MODELS = [
     name: 'asia-liveries',
     q: 'm=asia-hs-end@red,asia-hs-end@green~,asia-hs-end@silver,asia-hs-end@yellow~,asia-coach@green,asia-coach@cream,asia-coach@silver,asia-coach@brown&az=78&el=9&d=310&look=0,3,2&hour=13',
   },
+  ...[
+    ['road-day', '&hour=13'],
+    ['road-night', '&hour=23'],
+  ].map(([name, q]) => ({
+    name,
+    q:
+      'm=none&i=car-semi@white,car-ambulance@white,car-police@white,car-police-us@black,car-ambulance@yellow,car-bus@white&az=62&el=12&d=36&look=0,1,0' +
+      q,
+  })),
   {
     name: 'eur-liveries',
     q: 'm=eur-electric@red,eur-coach@white,eur-coach@blue,eur-coach@red,eur-coach@green,eur-coach@two&az=76&el=9&d=230&look=0,3,2&hour=13',

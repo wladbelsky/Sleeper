@@ -714,6 +714,12 @@ const LINE = (() => {
   function shrink(q, room) {
     q.half = q.o.half = room;
     JUNCTION.trim(q);
+    // (what of it stands already at its new end, or beyond that, is laid again: its streets are to end there)
+    for (const [k, c] of q.chunks)
+      if (Math.max(-k, k + 1) * SEG * CHUNK > room) {
+        dropChunk(q, c);
+        q.chunks.delete(k);
+      }
     Object.assign(q.zone, { x0: q.x - room - 100, x1: q.x + room + 100 });
   }
   /* the cities of the route that are near enough are given their metres */

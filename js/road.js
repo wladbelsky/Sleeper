@@ -39,10 +39,7 @@ const ROADS = (() => {
       budget,
       len,
       clean: 0.5,
-      build: K => {
-        build(K);
-        return { len };
-      },
+      build: K => ({ len, ...build(K) }),
     });
   }
   /* a car: a body L long and 2·hw wide from the sills to its waist, a cabin from xa to xb */
@@ -94,21 +91,40 @@ const ROADS = (() => {
     wheels(K, [2.2, -2.1], 1.03, 0.38);
     lamps(K, -3.2, 3.2, 0.9, 0.9);
   });
-  // a bus: a long box, a band of glass, a skirt
+  /* a bus: a skirt, a band of dark glass parted by pillars, a roof thick enough to be told from it (the user,
+     2026-12-23: "it seems to have no windows"); doors on the kerb's side, a board over the windscreen */
   vehicle(
     'bus',
     'Bus',
     11.8,
     { red: 0xb23026, blue: 0x2f6aa8, green: 0x3f7a58, yellow: 0xe0a82a, white: 0xe6e6e0 },
     K => {
-      K.ink('body').slab(-5.8, 5.8, 0.4, 1.45, -1.25, 1.25, { t: [0.03, 0.02] });
-      cabin(K, -5.75, 5.8, 1.45, 3.05, 1.23, 0.12, 0xe6e6e0);
-      K.ink('body*0.85').slab(-5.8, 5.8, 1.42, 1.5, -1.26, 1.26);
+      const [y0, y1, hw] = [1.3, 2.5, 1.25];
+      K.ink('body').slab(-5.8, 5.8, 0.4, y0, -hw, hw, { t: [0.03, 0.02] });
+      K.glass(GLASS.room, y0, 0x0c1418).slab(-5.72, 5.74, y0, y1, -hw + 0.06, hw - 0.06, {
+        t: [0.05, 0.02],
+        skip: '-y+y',
+      });
+      // the pillars, the corners, the band over the windows, the roof with its boxes
+      K.ink('body');
+      for (const x of [-5.62, -4.25, -2.85, -1.45, -0.05, 1.35, 2.75, 4.15, 5.35])
+        for (const z of [-1, 1])
+          K.slab(x - 0.09, x + 0.09, y0 - 0.02, y1 + 0.02, z * (hw - 0.05) - 0.04, z * (hw - 0.05) + 0.04);
+      K.slab(-5.78, 5.78, y1, y1 + 0.42, -hw + 0.02, hw - 0.02, { t: [0.06, 0.04] });
+      K.ink(0xdedfda).slab(-5.6, 5.55, y1 + 0.42, y1 + 0.52, -hw + 0.12, hw - 0.12);
+      for (const x of [-3.2, 1.6])
+        K.ink(0xc4c6c4).slab(x - 1.1, x + 1.1, y1 + 0.52, y1 + 0.74, -0.8, 0.8, { t: [0.12, 0.1] });
+      K.ink(0x14181b).slab(5.74, 5.79, y1 + 0.06, y1 + 0.36, -0.85, 0.85, { skip: '-x' });
+      K.lampInk(0xffb648, LAMP.night, 1.2).slab(5.79, 5.8, y1 + 0.13, y1 + 0.29, -0.6, 0.6, { skip: '-x' });
+      // the doors: glass down to the step
+      K.glass(GLASS.room, 0.55, 0x0c1418);
+      for (const x of [4.75, -0.75])
+        for (const z of [-1, 1]) K.slab(x - 0.5, x + 0.5, 0.5, y0, z * hw - 0.02, z * hw + 0.02);
       K.ink(DARK).slab(-5.86, 5.86, 0.4, 0.62, -1.18, 1.18);
       wheels(K, [3.6, -3.3], 1.26, 0.48, 0.3);
       lamps(K, -5.8, 5.8, 0.9, 1.1, 0.18);
     },
-    300
+    900
   );
   // a lorry: a cab and a box body on a frame
   vehicle('truck', 'Lorry', 8.4, { white: 0xe9e9e4, blue: 0x2f5a94, red: 0xa82a24, green: 0x3f6e52 }, K => {
@@ -118,6 +134,95 @@ const ROADS = (() => {
     K.ribs(0xd9d7cf, 1.2, RIB.x, 0.25).slab(-4.1, 1.9, 0.95, 3.5, -1.25, 1.25);
     wheels(K, [3.1, -2.1, -3.2], 1.25, 0.5, 0.32);
     lamps(K, -4.1, 4.1, 0.95, 1.08, 0.16);
+  });
+  /* an articulated lorry: a tractor unit of two axles, a trailer of three under a curtain or a box. As stiff as one
+     piece: on the road along the line and in yards only, never round a street's corner */
+  vehicle(
+    'semi',
+    'Articulated lorry',
+    16.2,
+    { white: 0xe9e9e4, blue: 0x2f5a94, red: 0xa82a24, green: 0x3f6e52, yellow: 0xe0a82a },
+    K => {
+      K.ink(DARK).slab(2.2, 7.9, 0.5, 0.95, -0.5, 0.5);
+      K.ink('body').slab(5.9, 8, 0.6, 1.85, -1.24, 1.24, { t: [0.04, 0.03] });
+      cabin(K, 5.9, 8, 1.85, 2.85, 1.2, 0.16);
+      K.ink('body').slab(5.85, 7.4, 2.85, 3.75, -1.16, 1.16, { t: [0.5, 0.08] });
+      for (const z of [-1, 1])
+        K.ink(0x9aa0a4, KIND.metal).cyl([4, 0.75, z * 0.95], [5.4, 0.75, z * 0.95], 0.3, 0.3, 8, true);
+      // the trailer: its floor, its curtain in folds between a rail above and one below
+      K.ink(DARK).slab(-8, 5, 0.95, 1.2, -1.1, 1.1);
+      K.ribs('body*0.92', 0.62, RIB.x, 0.4).slab(-8, 5.5, 1.3, 3.8, -1.25, 1.25);
+      K.ink(0xc9ccca).slab(-8.04, 5.54, 1.2, 1.32, -1.28, 1.28);
+      K.slab(-8.04, 5.54, 3.78, 3.9, -1.28, 1.28);
+      for (const x of [2.9, 1.7]) K.ink(DARK).slab(x - 0.05, x + 0.05, 0.15, 1, -0.8, 0.8);
+      wheels(K, [7, 3.5, -4.4, -5.7, -7], 1.27, 0.5, 0.34);
+      lamps(K, -8.04, 8, 0.95, 1.1, 0.18);
+    },
+    700
+  );
+  /* what comes with a blue light: its lamps burn in turn while it is called (`st.call`, `st.t`), dark otherwise */
+  const beacons = (K, x, y, hw, col = [0x2a6bff, 0x2a6bff], w = 0.3) => {
+      K.ink(0x23262a).slab(x - w / 2, x + w / 2, y, y + 0.05, -hw, hw);
+      [-1, 1].forEach((s, i) => {
+        K.ink([0x27406e, 0x6e2727][col[i] === 0xff2a22 ? 1 : 0]).slab(
+          x - w / 2 + 0.02,
+          x + w / 2 - 0.02,
+          y + 0.05,
+          y + 0.15,
+          s * (hw / 2) - hw / 2 + 0.03,
+          s * (hw / 2) + hw / 2 - 0.03
+        );
+        K.lampInk(col[i], i ? LAMP.fr : LAMP.fw, 5).slab(
+          x - w / 2,
+          x + w / 2,
+          y + 0.05,
+          y + 0.17,
+          s * (hw / 2) - hw / 2 + 0.01,
+          s * (hw / 2) + hw / 2 - 0.01
+        );
+      });
+    },
+    called = {
+      lamps: st => {
+        if (!st.call) return [0, 0, 0, 0];
+        // (two quick flashes one side, two the other)
+        const u = ((st.t || 0) * 1.6) % 1,
+          on = a => (u >= a && u < a + 0.5 && (u - a) % 0.2 < 0.12 ? 1 : 0);
+        return [on(0), on(0.5), 0, 0];
+      },
+    };
+  // a police car: a saloon with a band down its sides; in America black with white doors
+  vehicle('police', 'Police car', 4.6, { white: 0xeeeeea, silver: 0xb4babd }, K => {
+    car(4.5, 0.86, 0.92, 1.42, -1.2, 0.85)(K);
+    for (const z of [-1, 1]) {
+      K.ink(0x1f4fa0).slab(-2.1, 2.1, 0.6, 0.78, z * 0.866 - 0.006, z * 0.866 + 0.006);
+      K.ink(0xe2c62a).slab(-2.1, 2.1, 0.55, 0.6, z * 0.866 - 0.006, z * 0.866 + 0.006);
+    }
+    beacons(K, -0.15, 1.42, 0.55);
+    return called;
+  });
+  vehicle('police-us', 'Police car, American', 5, { black: 0x202225 }, K => {
+    car(4.9, 0.94, 1.0, 1.56, -1.5, 0.9, { r: 0.34 })(K);
+    for (const z of [-1, 1]) K.ink(0xeeeeea).slab(-1.25, 0.85, 0.42, 0.95, z * 0.94 - 0.012, z * 0.94 + 0.012);
+    beacons(K, -0.3, 1.56, 0.6, [0x2a6bff, 0xff2a22]);
+    return called;
+  });
+  // an ambulance: a cab and a tall body, a band down its sides
+  vehicle('ambulance', 'Ambulance', 6.2, { white: 0xf2f2ee, yellow: 0xe6d430 }, K => {
+    K.ink('body').slab(-3, 1.25, 0.45, 2.7, -1.05, 1.05, { t: [0.04, 0.06] });
+    K.ink('body').slab(1.25, 3, 0.45, 1.2, -0.98, 0.98, { t: [0.06, 0.05] });
+    cabin(K, 0.95, 2.95, 1.2, 2.15, 0.94, 0.55);
+    for (const z of [-1, 1]) {
+      K.ink(0xc8322a).slab(-2.95, 1.2, 1.1, 1.4, z * 1.052 - 0.008, z * 1.052 + 0.008);
+      for (let x = -2.8; x < 1; x += 0.8)
+        K.ink(0x2c6a45).slab(x, x + 0.4, 0.8, 1.02, z * 1.056 - 0.006, z * 1.056 + 0.006);
+      K.glass(GLASS.dark, 1.6).slab(-1.6, -0.5, 1.65, 2.25, z * 1.04 - 0.012, z * 1.04 + 0.012);
+    }
+    K.ink(DARK).slab(-3.06, 3.06, 0.45, 0.62, -0.96, 0.96);
+    beacons(K, 0.7, 2.7, 0.85);
+    wheels(K, [2.05, -1.8], 1.05, 0.38);
+    lamps(K, -3, 3, 0.86, 0.9);
+    return called;
   });
   // a tractor: big wheels behind, a narrow bonnet, a cab of glass
   vehicle('tractor', 'Tractor', 4.2, { red: 0xb23026, green: 0x3f7a3a, blue: 0x2f6aa8, yellow: 0xe0a82a }, K => {
@@ -219,18 +324,59 @@ const ROADS = (() => {
   });
 
   /* which vehicles a style's streets carry (weights), and on which side they keep */
-  const COMMON = { sedan: 4, hatch: 3, wagon: 1, suv: 2, van: 1, bus: 0.5, truck: 0.6 },
+  const COMMON = { sedan: 4, hatch: 3, wagon: 1, suv: 2, van: 1, bus: 0.5, truck: 0.6, police: 0.12, ambulance: 0.1 },
     FLEET = {
-      russian: { sedan: 5, hatch: 2, wagon: 1, suv: 2, van: 1, minibus: 1.5, bus: 0.6, truck: 1 },
+      russian: {
+        sedan: 5,
+        hatch: 2,
+        wagon: 1,
+        suv: 2,
+        van: 1,
+        minibus: 1.5,
+        bus: 0.6,
+        truck: 1,
+        police: 0.15,
+        ambulance: 0.12,
+      },
       northern: { ...COMMON, wagon: 3 },
       mediterranean: { ...COMMON, hatch: 6, van: 1.5 },
-      american: { sedan: 3, suv: 4, pickup: 4, van: 1, bus: 0.3, truck: 1 },
+      american: { sedan: 3, suv: 4, pickup: 4, van: 1, bus: 0.3, truck: 1, 'police-us': 0.2, ambulance: 0.1 },
       latin: { ...COMMON, hatch: 5, pickup: 1.5, minibus: 1, bus: 1 },
       chinese: { ...COMMON, suv: 3, van: 2, bus: 1 },
-      japanese: { hatch: 6, sedan: 2, wagon: 1, van: 2, minibus: 1, bus: 0.5, truck: 0.5 },
-      indian: { rickshaw: 5, hatch: 4, sedan: 1, suv: 1, minibus: 1, bus: 1.2, truck: 1.2 },
+      japanese: {
+        hatch: 6,
+        sedan: 2,
+        wagon: 1,
+        van: 2,
+        minibus: 1,
+        bus: 0.5,
+        truck: 0.5,
+        police: 0.15,
+        ambulance: 0.1,
+      },
+      indian: {
+        rickshaw: 5,
+        hatch: 4,
+        sedan: 1,
+        suv: 1,
+        minibus: 1,
+        bus: 1.2,
+        truck: 1.2,
+        police: 0.12,
+        ambulance: 0.1,
+      },
       arabian: { ...COMMON, suv: 4, pickup: 2 },
-      african: { minibus: 3, pickup: 3, hatch: 2, sedan: 2, suv: 1.5, truck: 1, bus: 0.4 },
+      african: {
+        minibus: 3,
+        pickup: 3,
+        hatch: 2,
+        sedan: 2,
+        suv: 1.5,
+        truck: 1,
+        bus: 0.4,
+        police: 0.12,
+        ambulance: 0.08,
+      },
     },
     LEFT = { japanese: true, indian: true };
   return { KINDS, FLEET, LEFT, PAINTS, BEND };

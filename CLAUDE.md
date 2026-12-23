@@ -135,7 +135,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=92`.
+  (WE's CEF caches aggressively). Current: `v=93`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -768,7 +768,7 @@ what was done, and what comes next — and wait for their word before the next s
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
     By night the books are dark but for a torch's light at the mouse (the user, 2026-12-23; `HUD.dusk`, style.css "by
-    night").
+    night"); on a phone, where there is no mouse, only a little darker than by day (the user, 2026-12-24).
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
     (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) ✅ the journey: a new destination at once, the next one not by
     itself; (5) ✅ phones; (6) ✅ the ground's gaps, the zoom at 50 %, biomes at high speeds.
@@ -819,7 +819,9 @@ what was done, and what comes next — and wait for their word before the next s
 11. **More content** — picked by the user from a list on 2026-12-23 (not picked: Scandinavia, Korea, Turkey and Iran as
     styles; a railcar, an Indian multiple unit, an American electric, a train of Africa's own; trams; **no mopeds**).
     Built part by part, a commit and a push after each; no real marques, operators or liveries.
-    1. **Roads.** The bus's windows: a band of glass clearly darker than the body and the roof, with pillars. New
+    1. ✅ (js/road.js: `car-semi`, `car-police`, `car-police-us`, `car-ambulance`, `st.call`; js/city.js `behind`, `edgeWay`,
+       `town-turn`; js/country.js `builtOver`, `farmsOn`, `legs`, `gateway`; js/line.js `shrink` lays a shortened town's end
+       again; tests/roads.spec.js: every end of a road leads into another, or to a turning place) **Roads.** The bus's windows: a band of glass clearly darker than the body and the roof, with pillars. New
        vehicles: an articulated lorry, the tractor out on the roads of the country, an ambulance, a police car (by the
        style's own manner). **No road ends in nothing**: every road beside the line, in a town and behind it leads
        somewhere — into another, round a bend out of sight, to a yard, a turning place.

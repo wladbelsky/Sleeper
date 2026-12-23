@@ -1494,6 +1494,19 @@ body.depot #gear {
   filter: brightness(calc(1 - 0.25 * var(--dusk, 0)));
 }
 
+/* (on a phone, or wherever there is no mouse to hold it: no torch, the paper only a little darker than by day — the
+   user, 2026-12-24) */
+@media (max-width: 760px), (max-height: 480px), (hover: none) {
+  #book::after,
+  #depot::after,
+  #depot .win::after {
+    background: #ccc6bc;
+  }
+  #depot .tabs button {
+    filter: brightness(calc(1 - 0.22 * var(--dusk, 0)));
+  }
+}
+
 /* ---------- phones (stage 10, part 5) ----------
    Fingers, not a mouse: four buttons along the foot, the bar in two rows, the books a page wide — and scrolled, which
    nothing is anywhere else (Wallpaper Engine passes no wheel; a phone has fingers). Upright: narrow; on its side: low. */

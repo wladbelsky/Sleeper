@@ -271,6 +271,26 @@ const CITY = (() => {
     while (from < to && taken(g, from, need)) from++;
     return { size, r, layer, need, g, from, to, has: k => k >= from && k < to };
   }
+  /* what lies behind the rows of a segment (`rowsAt`): how far back it goes, how many of what stands there, and its
+     lanes — one before every 26 m of it, whole lanes from the grid's own end, so that they run on from one layer into
+     the next → { …, zs: the front of the first, z0: the first cell's, n lanes, first, last: their middles } */
+  function behind(at) {
+    const { r, layer, g } = at,
+      B = {
+        // (deep: a town is seen a long way in — the user, 2026-12-22: "it wants depth")
+        village: { deep: 280, homes: 14, blocks: 0, tall: 0, trees: 40 },
+        edge: { deep: 330, homes: 16, blocks: 0, tall: 0, trees: 34 },
+        suburb: { deep: 440, homes: 28, blocks: r >= 2 ? 6 : 1, tall: 0, trees: 40 },
+        inner: { deep: 520, homes: r < 2 ? 22 : 6, blocks: r < 2 ? 8 : 18, tall: r >= 3 ? 4 : 0, trees: 22 },
+        centre: { deep: 560, homes: r < 1 ? 14 : 0, blocks: 18, tall: r >= 2 ? 5 : 0, trees: 16 },
+      }[layer],
+      rows = recipe(r, layer).rows.length,
+      end = g.rows[rows] ? g.rows[rows].zs - ROAD : g.end,
+      zs = g.end - 26 * Math.floor((g.end - end) / 26) + ROAD,
+      z0 = zs - ROAD + 6,
+      n = Math.floor(B.deep / 26);
+    return { ...B, zs, z0, n, first: z0 - 7, last: z0 + (n - 1) * 26 - 7 };
+  }
   /* a town does not end at a line (the user, 2026-12-22: "a very hard border"): over its last 300 m — or its last
      fifth — it thins out: fewer streets, fewer houses along them, fewer behind; its paved ground ends before
      that, and the land's own fields come in between the houses */
@@ -384,8 +404,9 @@ const CITY = (() => {
     for (let k = at.from; k < at.to; k++) {
       const row = R.rows[k],
         { zs, front, deep } = g.rows[k],
-        x0 = X0 || starts(k) ? CROSS : 0,
-        x1 = SEG - (ends(k) ? CROSS : 0);
+        // (no street ends in nothing — the user, 2026-12-23 —: at the town's own end a way leads round, `edgeWay`)
+        x0 = X0 || starts(k) || !prev ? CROSS : 0,
+        x1 = SEG - (ends(k) || !next ? CROSS : 0);
       streets.push(zs);
       // the landmark: once a city, in the first segment east of the station
       if (i === 0 && k === g.lm && lmFits(row, front)) {
@@ -398,10 +419,8 @@ const CITY = (() => {
       } else fill(row, x0, x1 - 2, front);
       laid.push({ k, zs, front, deep, x0, x1 });
     }
-    // where the rows of this layer end: whole lanes (26 m) before the grid's own end, so that the lanes behind them
-    // run on from layer to layer too
-    const rowsEnd = g.rows[R.rows.length] ? g.rows[R.rows.length].zs - ROAD : g.end,
-      zs = g.end - 26 * Math.floor((g.end - rowsEnd) / 26) + ROAD;
+    const BACK = behind(at),
+      zs = BACK.zs;
     out.depth = zs - ROAD;
     // the skyline: towers and tall blocks standing apart behind the rows, each in a cell of its own
     if (R.sky) {
@@ -569,7 +588,7 @@ const CITY = (() => {
     const carOf = (rr, moving) => {
       const fleet = ROADS.FLEET[o.style] || ROADS.FLEET.russian,
         mix = Object.fromEntries(
-          Object.entries(fleet).filter(e => moving || !['bus', 'truck', 'tractor'].includes(e[0]))
+          Object.entries(fleet).filter(e => moving || !['bus', 'truck', 'tractor', 'ambulance'].includes(e[0]))
         ),
         kind = pick(mix, rr()),
         lv = Object.keys(INFRA.DEFS['car-' + kind].liveries);
@@ -597,16 +616,9 @@ const CITY = (() => {
           thing('town-fence', layer === 'village' ? 'board' : 'panel', '', x, LINE);
     /* behind the rows: the rest of the town, as far as one sees — buildings in a few faces (`town-far`) among
        trees, each in a cell of its own, fewer the further back; none where a tower of the skyline stands */
-    const BACK = {
-        // (deep: a town is seen a long way in — the user, 2026-12-22: "it wants depth")
-        village: { deep: 280, homes: 14, blocks: 0, tall: 0, trees: 40 },
-        edge: { deep: 330, homes: 16, blocks: 0, tall: 0, trees: 34 },
-        suburb: { deep: 440, homes: 28, blocks: r >= 2 ? 6 : 1, tall: 0, trees: 40 },
-        inner: { deep: 520, homes: r < 2 ? 22 : 6, blocks: r < 2 ? 8 : 18, tall: r >= 3 ? 4 : 0, trees: 22 },
-        centre: { deep: 560, homes: r < 1 ? 14 : 0, blocks: 18, tall: r >= 2 ? 5 : 0, trees: 16 },
-      }[layer],
-      z0 = zs - ROAD + 6,
+    const z0 = zs - ROAD + 6,
       towers = items.filter(it => it.front >= z0 - 1),
+      way0 = X0 || !prev,
       cells = [];
     for (let cx = 0; cx < 4; cx++) for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++) cells.push([cx, cz]);
     const far = (variant, n) => {
@@ -619,11 +631,11 @@ const CITY = (() => {
           x =
             cx * 25 +
             3 +
-            rd() * (cx === 0 && X0 ? 2 : 6) +
+            rd() * (cx === 0 && way0 ? 2 : 6) +
             (variant === 'block' ? 9 : variant === 'tall' ? 7 : 2) +
-            (cx === 0 ? X0 : 0),
+            (cx === 0 && way0 ? CROSS : 0),
           z = z0 + cz * 26 + rd() * 6;
-        if (variant === 'block' && cx === 3) continue;
+        if ((variant === 'block' || (variant === 'tall' && !next)) && cx === 3) continue;
         if (towers.some(t => Math.abs(i * SEG + x - (t.x0 + t.x1) / 2 - i * SEG) < 40 && Math.abs(z - t.front) < 50))
           continue;
         // (before the landmark a house in place of a block)
@@ -643,9 +655,20 @@ const CITY = (() => {
     }
     // its roads: one before every row of cells, and the side street runs on through them
     const lane = homes && layer !== 'suburb' ? 'track' : 'lane';
-    for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++)
-      thing('town-far', lane, o.style + '-a', SEG / 2, z0 + cz * 26 - 7);
-    if (X0) thing('town-far', lane, o.style + '-a', CROSS / 2, z0 + BACK.deep / 2 - 8, Math.PI / 2, BACK.deep / 100);
+    for (let cz = 0; cz < BACK.n; cz++) thing('town-far', lane, o.style + '-a', SEG / 2, z0 + cz * 26 - 7);
+    /* the way across them, as far as the last lane of either side: at a side street, and round the town's own ends,
+       there from the last of its streets on */
+    const lanesOf = q => (q ? behind(q) : null),
+      upright = (x, za, zb) =>
+        thing('town-far', lane, o.style + '-a', x, (za + zb) / 2, Math.PI / 2, Math.max(1, zb - za) / 100),
+      edgeWay = x => {
+        const L = at.to > at.from ? g.rows[at.to - 1] : null;
+        if (L) thing('town-mouth', 'kerb', '', x, L.zs + ROAD, -Math.PI / 2);
+        upright(x, L ? L.zs + ROAD + 0.4 : BACK.first - 1, BACK.last + 2.6);
+      };
+    if (X0) upright(CROSS / 2, BACK.first - 1, Math.max(BACK.last, lanesOf(prev)?.last ?? 0) + 2.6);
+    else if (!prev) edgeWay(CROSS / 2);
+    if (!next) edgeWay(SEG - CROSS / 2);
     far('tall', Math.round(BACK.tall * fade));
     far('block', Math.round(BACK.blocks * fade));
     far('house', Math.ceil(BACK.homes * 0.6 * (0.25 + 0.75 * fade)));
@@ -657,6 +680,9 @@ const CITY = (() => {
       const x = rd() * SEG,
         z = z0 + Math.pow(rd(), 1.4) * BACK.deep,
         X = i * SEG + x;
+      // (not on a lane, nor on the way across them)
+      if (Math.abs(((z - BACK.first + 13) % 26) - 13) < 3.4 || (way0 && x < CROSS) || (!next && x > SEG - CROSS))
+        continue;
       // (not in a tower, not in a house)
       if (towers.some(t => X > t.x0 + i * SEG - 2 && X < t.x1 + i * SEG + 2 && z > t.front - 2 && z < t.front + 45))
         continue;
@@ -708,6 +734,39 @@ const CITY = (() => {
       }
       for (let k = streets.length - 1; k >= 0; k--)
         if (on(i * SEG, (i + 1) * SEG, streets[k] - 4, streets[k] + 4)) streets.splice(k, 1);
+      // (a side street that led to a street it has taken goes with it; a street or a lane that has lost what it went on
+      // to ends in a place to turn)
+      const cut = (j, z) => on(j * SEG, (j + 1) * SEG, z - 4, z + 4),
+        gone = g.rows
+          .filter((L, k) => (at.has(k) && cut(i, L.zs)) || (!at.has(k) && had(prev, k) && cut(i - 1, L.zs)))
+          .map(L => L.zs);
+      for (let k = dress.length - 1; k >= 0; k--) {
+        const d = dress[k],
+          half = d.name === 'town-cross' ? 5 * d.sx : d.name === 'town-mouth' ? 0 : -1;
+        if (half >= 0 && gone.some(z => Math.abs(Math.abs(d.z - z) - half) < ROAD + 2)) dress.splice(k, 1);
+      }
+      const runs = (q, j, z, row) => {
+          if (!q || cut(j, z)) return false;
+          if (row) return g.rows.some((L, k) => L.zs === z && q.has(k));
+          const B = behind(q);
+          return z > B.first - 1 && z < B.last + 1;
+        },
+        // (what is left of the ways across, at this segment's start or its end)
+        way = (z, x) =>
+          dress.some(
+            d =>
+              d.ry &&
+              Math.abs(d.x - x) < CROSS &&
+              (d.name === 'town-cross' || d.name === 'town-far') &&
+              Math.abs(d.z - z) < d.sx * (d.name === 'town-far' ? 50 : 5) + ROAD + 1
+          ),
+        ends2 = (z, row) => {
+          if (!runs(prev, i - 1, z, row) && !way(z, 0)) thing('town-turn', '', '', 5.5, z, Math.PI);
+          if (!runs(next, i + 1, z, row) && !way(z, SEG)) thing('town-turn', '', '', SEG - 5.5, z);
+        };
+      for (const z of streets) ends2(z, true);
+      for (const d of [...dress])
+        if (d.name === 'town-far' && (d.variant === 'lane' || d.variant === 'track') && !d.ry) ends2(d.z, false);
     }
     // (paved as far as the rows go, where the town is whole; the far houses stand in the land's own fields)
     out.paved = fade > 0.8 && layer !== 'edge' && layer !== 'village' ? z0 + 6 : 0;

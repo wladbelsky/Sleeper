@@ -25,7 +25,7 @@ const COUNTRY = (() => {
     BEHIND = 450,
     ROAD_Z = 24, // the road's middle, on the camera's side
     NEAR = 14, // where the land beside the line begins to be used, either side
-    CARS = 12;
+    CARS = 15;
   const stretches = new Map();
   let scene,
     cars = null;
@@ -152,6 +152,43 @@ const COUNTRY = (() => {
       return !LINE.places.some(p => a < p.x + p.half + 5 && b > p.x - p.half - 5);
     });
   }
+  /* the town whose land piece i of a stretch is */
+  const placeAt = (s, i) =>
+    LINE.places.find(p => !p.border && s.x0 + i * SEG < p.x + p.half + 5 && s.x0 + (i + 1) * SEG > p.x - p.half - 5);
+  /* what stands on the camera's side, a piece of 100 m each: by a town more than fields (the user, 2026-12-22) —
+     streets of low houses, industry, car parks and a filling station; the bigger the town and the nearer its station,
+     the less land is left. Two pieces are mostly of one kind, so that a street runs on; a village at the line has a few
+     houses too. All of it lives by the road along the line: where there is none, none of it. From a seed of its own:
+     a stretch asks what its neighbours have */
+  function builtOver(s, fr) {
+    const what = ['', '', '', ''],
+      rnd = seeded(hash(s.seed, 611));
+    if (s.sea || !roadAt(s.k)) return what;
+    for (let i = 0; i < 4; i++) {
+      const p = fr[i] ? null : placeAt(s, i),
+        u = rnd(),
+        keep = i % 2 === 1 && rnd() < 0.75;
+      if (p) {
+        const far = Math.abs(s.x0 + (i + 0.5) * SEG - p.x) / p.half,
+          mix =
+            p.size === 'village'
+              ? { homes: 5, '': 5 }
+              : p.size === 'town'
+                ? { homes: 5, works: 2, shops: 1.3, '': 1 + far * 2 }
+                : { homes: 3.6, works: 3, shops: 2.4, '': far * 2.4 };
+        let v = u * Object.values(mix).reduce((a, b) => a + b, 0);
+        what[i] = keep && !fr[i - 1] ? what[i - 1] : Object.keys(mix).find(q => (v -= mix[q]) < 0) || '';
+      } else if (s.kind === 'village' && !s.back) what[i] = keep ? what[i - 1] : u < 0.4 ? 'homes' : '';
+      // (where the road turns away at the stretch's end there is no room)
+      if ((i === 0 && corner(s.k, -1)) || (i === 3 && corner(s.k, 1))) what[i] = '';
+    }
+    return what;
+  }
+  /* does the farmland, and its earth road, go on beyond this stretch's end (d: −1, 1) */
+  const farmsOn = (s, d) => {
+    const q = stretches.get(s.k + d);
+    return !!q && (q.kind === 'farm' || q.kind === 'wind') && free(q)[d < 0 ? 3 : 0];
+  };
   /* The road beside the line: where the stretch wants one, and by a town. It never just stops: the stretch after its
      last one carries it away from the line in a wide bend, under the camera and out of the frame (`bends`; the user,
      2026-12-22: it broke off, the cars turned on the spot). So a stretch by a river has none unless a town makes it —
@@ -237,6 +274,8 @@ const COUNTRY = (() => {
           const u = d / l,
             x = xa + (xb - xa) * u,
             z = za + (zb - za) * u;
+          // (none on a road)
+          if (legs.some(l => Math.abs(x - l) < 3.6) || (cross && Math.abs(x - cross) < 5.5)) continue;
           if (rnd() < thick) tree(wood(), x + rnd(), z + rnd());
           else if (rnd() < 0.6) shrub(x, z);
         }
@@ -252,6 +291,15 @@ const COUNTRY = (() => {
             up: 0.1,
           });
       };
+    /* the earth road between the fields runs on from farm to farm; where that ends it turns back between two fields, to
+       the wood behind them: where along the stretch (`legs`) */
+    const legs = [];
+    if (s.kind === 'farm' || s.kind === 'wind')
+      for (let i = 0; i < 4; i++) {
+        if (!fr[i]) continue;
+        if (i ? !fr[i - 1] : !farmsOn(s, -1)) legs.push(i * SEG + 0.9);
+        if (i < 3 ? !fr[i + 1] : !farmsOn(s, 1)) legs.push((i + 1) * SEG - 0.9);
+      }
     /* a farmstead between xa and xb, its yard's front at z: a house, a barn, garden, fence, a tractor, trees */
     const farmstead = (xa, xb, z) => {
       const T = 'town-' + s.style,
@@ -306,6 +354,16 @@ const COUNTRY = (() => {
       if (deep > 1) {
         // between the first fields and the second: an earth road; behind the second a hedgerow; a wood at the back
         earth(0, LEN, -(NEAR + 111));
+        for (const x of legs)
+          for (let i = 0; i < 4; i++)
+            put('road-country', 'earth', '', x, -(NEAR + 109.5 + (i + 0.5) * 57), {
+              ry: Math.PI / 2,
+              sx: 0.57,
+              sz: 0.7,
+              w: 0.4,
+              fit: [2, 28.5],
+              up: 0.1,
+            });
         hedge(0, -(NEAR + 220), LEN, -(NEAR + 220), 0.45);
         hedge(0, -(NEAR + 335), LEN, -(NEAR + 335), 0.8);
       }
@@ -489,7 +547,7 @@ const COUNTRY = (() => {
       const [name, variant] = F.cross.split(':'),
         kind = name === 'cross-open' ? 'earth' : 'asphalt',
         // (to the village's street; past the first fields; on the camera's side out of the frame)
-        end = s.kind === 'village' ? CITY.FIRST - CITY.ROAD + 2.4 : NEAR + 335;
+        end = s.kind === 'village' && fr.every(Boolean) ? CITY.FIRST - CITY.ROAD + 2.4 : NEAR + 335;
       singles.push({ name, variant, x: cross, z: 0, cross: true });
       const leg = (za, zb) => {
         const n = Math.max(1, Math.round(Math.abs(zb - za) / 60));
@@ -511,39 +569,21 @@ const COUNTRY = (() => {
     /* ----- the camera's side: nothing tall ----- */
     const town = i => i >= 0 && i < 4 && !fr[i],
       // (so far behind the road that a crop does not hide the cars' wheels)
-      zf = road ? ROAD_Z + 11 : NEAR + 3;
-    /* what stands there: by a town more than fields (the user, 2026-12-22) — streets of low houses, industry, car
-       parks and a filling station; the bigger the town and the nearer its station, the less land is left. Two
-       pieces are mostly of one kind, so that a street runs on; a village at the line has a few houses too */
-    const what = [0, 1, 2, 3].map(() => ''),
-      placeOf = i =>
-        LINE.places.find(
-          p => !p.border && s.x0 + i * SEG < p.x + p.half + 5 && s.x0 + (i + 1) * SEG > p.x - p.half - 5
-        );
-    let kindWas = '';
-    for (let i = 0; i < 4; i++) {
-      const p = town(i) ? placeOf(i) : null,
-        u = rnd(),
-        keep = i % 2 === 1 && rnd() < 0.75;
-      if (p) {
-        const far = Math.abs(s.x0 + (i + 0.5) * SEG - p.x) / p.half,
-          mix =
-            p.size === 'village'
-              ? { homes: 5, '': 5 }
-              : p.size === 'town'
-                ? { homes: 5, works: 2, shops: 1.3, '': 1 + far * 2 }
-                : { homes: 3.6, works: 3, shops: 2.4, '': far * 2.4 };
-        let v = u * Object.values(mix).reduce((a, b) => a + b, 0);
-        what[i] = keep && town(i - 1) ? kindWas : Object.keys(mix).find(q => (v -= mix[q]) < 0) || '';
-      } else if (s.kind === 'village' && !s.back) what[i] = keep ? kindWas : u < 0.4 ? 'homes' : '';
-      kindWas = what[i];
-    }
+      zf = road ? ROAD_Z + 11 : NEAR + 3,
+      placeOf = i => placeAt(s, i),
+      what = builtOver(s, fr),
+      // (what stands on either side of piece i, in the next stretch too)
+      beside = i => {
+        if (i >= 0 && i < 4) return what[i];
+        const q = stretches.get(s.k + (i < 0 ? -1 : 1));
+        return q ? builtOver(q, free(q))[i < 0 ? 3 : 0] : '';
+      };
     /* one piece built over. Everything goes in at the distance its height asks for (`HEAD`) */
     const fleet = [];
     for (let n = 0; n < 4; n++) {
       // (few makes a stretch: each is a draw of its own)
       const mix = Object.keys(ROADS.FLEET[s.style] || ROADS.FLEET.russian).filter(
-          c => !['bus', 'truck', 'tractor', 'rickshaw'].includes(c)
+          c => !['bus', 'truck', 'tractor', 'rickshaw', 'police', 'police-us', 'ambulance'].includes(c)
         ),
         c = 'car-' + any(mix);
       fleet.push([c, any(liveries(c))]);
@@ -575,28 +615,59 @@ const COUNTRY = (() => {
           const c = any(fleet);
           put1(c[0], '', c[1], x, z, { ry, up: 0.09 });
         };
+      // a yard's way in from the road
+      const gateway = x => {
+        const [za, zb] = [ROAD_Z + 4.4, zf + 1];
+        put1('town-cross', '', '', x, (za + zb) / 2, { ry: Math.PI / 2, sx: (zb - za) / 10, up: 0.03 });
+        put1('town-mouth', 'verge', '', x, za, { ry: Math.PI / 2, up: 0.03 });
+      };
       if (kind === 'homes') {
         const H = lowHouses(style),
           lv = H.map(h => liveries(h.name)),
           front = Math.max(...H.map(h => back(h.name, h.variant))) + 1,
           st = front + 5.5, // the street before the houses, its middle
-          side = i % 2 === 0,
-          x0 = side ? CITY.CROSS : 1;
-        put1('town-street', style, '', 50, st, { fit: [50, 5.5], up: 0.03 });
-        if (side) {
-          const za = ROAD_Z + 4.4,
-            zb = st - 5.4;
-          put1('town-cross', '', '', x0 / 2, (za + zb) / 2, { ry: Math.PI / 2, sx: (zb - za) / 10, up: 0.02 });
-          put1('town-mouth', 'verge', '', x0 / 2, za, { ry: Math.PI / 2, up: 0.03 });
-          put1('town-mouth', 'kerb', '', x0 / 2, zb, { ry: -Math.PI / 2, up: 0.04 });
-        }
+          // (the crossing's own road leads to it; else a way of its own: at every other piece, and at the street's ends)
+          at = cross ? cross - xa : -99,
+          side = (i % 2 === 0 || beside(i - 1) !== 'homes') && !(at > -4 && at < CITY.CROSS + 4),
+          tail = beside(i + 1) !== 'homes' && !(at > SEG - CITY.CROSS - 4 && at < SEG + 8),
+          x0 = side || (at > -4 && at < CITY.CROSS + 4) ? CITY.CROSS : 1,
+          x1 = tail ? SEG - CITY.CROSS : SEG,
+          za = ROAD_Z + 4.4,
+          zb = st - 5.4;
+        // the street, as far as the road over the line and on beyond it
+        for (const [a, b] of at > 0 && at < SEG
+          ? [
+              [0, at - 3.4],
+              [at + 3.4, SEG],
+            ]
+          : [[0, at >= SEG && at < SEG + 8 ? at - 3.4 : SEG]])
+          if (b - a > 3)
+            items.push({
+              name: 'town-street',
+              variant: style,
+              livery: '',
+              x: xa + (a + b) / 2,
+              z: st,
+              ry: 0,
+              sx: (b - a) / SEG,
+              sz: 1,
+              s: 1,
+              fit: [(b - a) / 2, 5.5],
+              up: 0.03,
+            });
+        for (const x of [side && CITY.CROSS / 2, tail && SEG - CITY.CROSS / 2])
+          if (x) {
+            put1('town-cross', '', '', x, (za + zb) / 2, { ry: Math.PI / 2, sx: (zb - za) / 10, up: 0.02 });
+            put1('town-mouth', 'verge', '', x, za, { ry: Math.PI / 2, up: 0.03 });
+            put1('town-mouth', 'kerb', '', x, zb, { ry: -Math.PI / 2, up: 0.04 });
+          }
         for (const row of [front, st + 5.5 + 11]) {
           let x = x0 + 2 + rnd() * 3;
           for (let n = 0; n < 12; n++) {
             const h = Math.floor(rnd() * H.length),
               t = INFRA.template(H[h].name, H[h].variant),
               w = t.max[0] - t.min[0];
-            if (x + w > SEG - 2) break;
+            if (x + w > x1 - 2) break;
             if (rnd() < 0.88) {
               put1(H[h].name, H[h].variant, any(lv[h].slice(0, 3)), x - t.min[0], row);
               if (rnd() < 0.4) car(x + w + 1.7, row - 2.5, Math.PI / 2);
@@ -605,15 +676,15 @@ const COUNTRY = (() => {
           }
         }
         // the gardens behind them, toward the line: beds, young trees; a fence along the road
-        for (let x = x0 + 6; x < SEG - 5; x += 9.5) {
+        for (let x = x0 + 6; x < x1 - 5; x += 9.5) {
           const u = rnd();
           if (u < 0.35 && front - 12 > zf + 6)
             put1('town-garden', rnd() < 0.7 ? 'beds' : 'crop', '', x, (zf + front - 9) / 2, { up: 0 });
           else if (u < 0.75) sapling(x + rnd() * 3, zf + 2 + rnd() * 3);
           else bush(xa + x, zf + 1 + rnd() * 3);
         }
-        for (let x = x0 + 2; x < SEG; x += 4) if (rnd() < 0.93) low('town-fence', G.fence, '', xa + x, zf - 1.6);
-        for (let x = x0 + 4; x < SEG; x += 14) if (rnd() < 0.6) sapling(x, st + 5);
+        for (let x = x0 + 2; x < x1; x += 4) if (rnd() < 0.93) low('town-fence', G.fence, '', xa + x, zf - 1.6);
+        for (let x = x0 + 4; x < x1; x += 14) if (rnd() < 0.6) sapling(x, st + 5);
       } else if (kind === 'works') {
         const y = rnd() < 0.5 ? 'concrete' : rnd() < 0.5 ? 'asphalt' : 'gravel';
         for (const x of [25, 75]) put1('front-yard', y, '', x, zf + 40, { fit: [25, 20], up: 0.02 });
@@ -641,9 +712,13 @@ const COUNTRY = (() => {
           }
         }
         for (const x of [25, 75]) put1('front-yard', y, '', x, zf + 60, { sz: 0.5, fit: [25, 10], up: 0.02 });
-        for (let n = 0; n < 5; n++) car(8 + n * 2.8 + (i % 2) * 30, zf + 4, Math.PI / 2);
-        if (rnd() < 0.7) put1('car-truck', '', any(liveries('car-truck')), 60 + rnd() * 25, zf + 4.5, { up: 0.09 });
-        for (const x of [12.5, 37.5, 62.5, 87.5]) put1('side-fence', 'mesh', '', x, zf - 1.8);
+        for (let n = 0; n < 5; n++) car(8 + n * 2.8 + (i % 2) * 22, zf + 4, Math.PI / 2);
+        // (a lorry on its yard, or a long one)
+        const lorry = rnd() < 0.5 ? 'car-truck' : 'car-semi';
+        if (rnd() < 0.8) put1(lorry, '', any(liveries(lorry)), 68 + rnd() * 18, zf + 4.5, { up: 0.09 });
+        // (its fence, open where one drives in)
+        for (const x of [11, 33, 67, 89]) put1('side-fence', 'mesh', '', x, zf - 1.8, { sx: 0.88 });
+        gateway(50);
       } else {
         // shops: a car park with its cars, a flat store behind it, a filling station by the road
         const fuel = rnd() < 0.55,
@@ -662,7 +737,8 @@ const COUNTRY = (() => {
             for (let b = 0; b < 18; b++)
               if (rnd() < 0.42) car(x - 22.1 + b * 2.6, z, rnd() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
         }
-        for (let x = x0 + 6; x < SEG; x += 12) if (rnd() < 0.7) sapling(x, zf - 2);
+        for (const x of [25, 75]) gateway(x);
+        for (let x = x0 + 6; x < SEG; x += 12) if (rnd() < 0.7 && Math.abs((x % 50) - 25) > 8) sapling(x, zf - 2);
       }
     }
     for (let i = 0; i < 4; i++) {
@@ -874,7 +950,7 @@ const COUNTRY = (() => {
           shut: null,
           held: false,
           style: s.style,
-          village: s.kind === 'village' ? CITY.FIRST : 0,
+          village: s.kind === 'village' && fr.every(Boolean) ? CITY.FIRST : 0,
           end: NEAR + 330,
           road: roadAt(s.k),
           lane: q.name === 'cross-open' ? 1.15 : 1.7,
@@ -942,18 +1018,53 @@ const COUNTRY = (() => {
         'hatch',
         'minibus',
         'suv',
+        'semi',
+        'semi',
+        'help',
       ],
       rnd = seeded(CFG.seed * 977 + 5);
     cars = [];
     for (let i = 0; i < CARS; i++) {
-      const lv = Object.keys(INFRA.DEFS['car-' + fleet[i]].liveries),
-        u = INFRA.make('car-' + fleet[i], { livery: lv[Math.floor(rnd() * lv.length)], seed: rnd() });
+      // (the last one comes with a blue light: `help`)
+      const name = fleet[i] === 'help' ? 'police' : fleet[i],
+        lv = Object.keys(INFRA.DEFS['car-' + name].liveries),
+        u = INFRA.make('car-' + name, { livery: lv[Math.floor(rnd() * lv.length)], seed: rnd() });
       SKY.moving(u.mesh);
       u.mesh.visible = false;
       scene.add(u.mesh);
-      cars.push({ u, dir: i % 2 ? 1 : -1, x: 0, z: 0, off: null, on: false, wait: i * 1.7 });
+      cars.push({
+        u,
+        dir: i % 2 ? 1 : -1,
+        x: 0,
+        z: 0,
+        off: null,
+        on: false,
+        wait: i * 1.7,
+        help: name !== fleet[i],
+        st: {},
+      });
     }
     cars.rnd = rnd;
+  }
+  /* the one with the blue light: seldom, a police car (the country's own) or an ambulance, called out or not. Another
+     mesh each time, let go of the last; → is it to come */
+  function helper(c) {
+    if (cars.rnd() < 0.6) return ((c.wait = 20 + cars.rnd() * 40), false);
+    const kind = cars.rnd() < 0.4 ? 'ambulance' : style() === 'american' ? 'police-us' : 'police';
+    if (c.u.name !== 'car-' + kind) {
+      const lv = Object.keys(INFRA.DEFS['car-' + kind].liveries),
+        u = INFRA.staged(() =>
+          INFRA.make('car-' + kind, { livery: lv[Math.floor(cars.rnd() * lv.length)], seed: cars.rnd() })
+        );
+      if (!u) return ((c.wait = 0), false);
+      scene.remove(c.u.mesh);
+      forget(c.u.mesh);
+      SKY.moving(u.mesh);
+      scene.add(u.mesh);
+      c.u = u;
+    }
+    c.st.call = cars.rnd() < 0.65;
+    return true;
   }
   const V = { 1: 21, '-1': 18 }; // m/s with the train and against it: a lane runs at one speed
   function drive(dt, cx, vx, half) {
@@ -968,7 +1079,8 @@ const COUNTRY = (() => {
           x = cx + (rel > 0 ? -edge : edge);
         c.wait = 1.5 + cars.rnd() * 5;
         if (!roadAt(Math.floor(x / LEN))) continue;
-        if (cars.some(q => q.on && q.dir === c.dir && Math.abs(q.x - x) < 22)) continue;
+        if (cars.some(q => q.on && q.dir === c.dir && Math.abs(q.x - x) < 14 + (q.u.len + c.u.len) / 2)) continue;
+        if (c.help && !helper(c)) continue;
         Object.assign(c, { on: true, x, off: null });
       }
       if (c.off == null) {
@@ -996,6 +1108,7 @@ const COUNTRY = (() => {
         continue;
       }
       m.visible = true;
+      if (c.help) c.u.tick(dt, Object.assign(c.st, { t: T }));
       m.position.set(c.x - ORIGIN.x, 0.1, z);
       m.rotation.y = (c.dir > 0 ? 0 : Math.PI) - c.dir * turn;
     }
@@ -1023,6 +1136,12 @@ const COUNTRY = (() => {
           corner(k, -1),
           corner(k, 1),
           !!s.cross && LOOP.near(s.x0 + s.cross, 15),
+          // (how its streets and its earth road end hangs on what is beside it)
+          farmsOn(s, -1),
+          farmsOn(s, 1),
+          ...[-1, 1].map(d =>
+            stretches.has(k + d) ? builtOver(stretches.get(k + d), free(stretches.get(k + d)))[d < 0 ? 3 : 0] : ''
+          ),
         ].join();
         if (!s.made || s.sig !== sig) {
           unmake(s);
