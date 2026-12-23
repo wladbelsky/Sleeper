@@ -748,6 +748,25 @@ what was done, and what comes next — and wait for their word before the next s
     **It begins with a plan of the interface's structure** (the user, 2026-12-23): what panels, tabs and windows there
     are, what is where and how one gets there — agreed with the user before anything is built.
     **The depot as the user sees it** (2026-12-23): the train takes 20–30 % of the screen, the panel all the rest.
+    **The structure, agreed on sketches** (the user, 2026-12-23: "the sketches are simply super … you may begin"):
+    - *always there*: one bar of split flaps along the top — next stop and when, the line of the route, local time,
+      weather with degrees —; the mini map under it at the right with an icon to open it; two icon buttons under that:
+      the depot, the log. (A browser has the settings' gear as well.) What slides in: a medal, a postcard;
+    - *one large screen at a time*, shut by its cross; nothing scrolls, what is long has pages:
+      - **the map**: zoom + and − and "to the train" as buttons, East / West, a card of the city asked for (country,
+        people, km, borders, stops, how long, "Go there");
+      - **the depot**: the live train in the upper quarter, a paper book under it with four tabs —
+        **Train** (the train as a row; left page: the vehicle chosen and what may be done with it, its paint from a
+        list, its cargo; right page: the catalogue by themes), **Whole trains** (a train by a click, shown as it is;
+        **Locomotive change**: the country's own at the border, or always one's own; trains of one's own kept),
+        **Paints** (shown as they are; for the whole train, the locomotive, the vehicle chosen; those not earned yet
+        greyed, with what for), **Ornaments** (what hangs on it, the special cars);
+      - **the log**: Journey, Map, Postcards, Atlas, Awards, in the same paper;
+    - *small windows* with a list: a name for the plate, a flag, a paint;
+    - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
+    The wording is to be gone over with the user later. Built in parts: (1) the bar, the buttons, the weather's degrees;
+    (2) the map; (3) the depot, a paint a vehicle; (4) the journey: a new destination at once, the next one not by
+    itself; (5) phones; (6) the ground's gaps, the zoom at 50 %, biomes at high speeds.
     The user's list (2026-12-22):
     - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
       strip, the mini map and the panels laid out for a narrow screen, targets large enough for a finger, pan and pinch
