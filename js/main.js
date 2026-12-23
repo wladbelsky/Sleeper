@@ -87,6 +87,7 @@ function setHemi(h) {
     COUNTRY.reset();
     DRESS.reset();
     TRAFFIC.reset();
+    LOOP.reset();
     SMOKE.reset();
     MAP.rebuild();
   }
@@ -115,7 +116,10 @@ const HUD = (() => {
       phase = {
         run: GAUGE.now()
           ? bogies(GAUGE.now())
-          : STRAIT.text() || JUNCTION.text() || (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way'),
+          : STRAIT.text() ||
+            LOOP.text() ||
+            JUNCTION.text() ||
+            (WATER.crossing() ? `Crossing the ${WATER.crossing()}` : 'Under way'),
         dwell: TRAIN.exchanging
           ? wagons
           : JOURNEY.gauge
@@ -367,6 +371,7 @@ function anew(towns) {
   COUNTRY.reset();
   DRESS.reset();
   TRAFFIC.reset();
+  LOOP.reset();
   SMOKE.reset();
 }
 /* a gap made up at once: `sec` seconds of the journey. When it has gone further than the scene is laid, nothing of
@@ -464,6 +469,7 @@ function init() {
   WATER.init(scene);
   WEATHER.init(scene);
   TRAIN.init(scene);
+  LOOP.init(scene);
   TRAFFIC.init(scene);
   BORDER.init(scene);
   WIRES.init(scene);

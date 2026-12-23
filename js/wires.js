@@ -115,7 +115,8 @@ const WIRES = (() => {
     return out;
   }
   function stands(x, all) {
-    const o = { near: true, far: true, beam: true };
+    // (a passing loop lies where the mast would stand)
+    const o = { near: !LOOP.near(x, 2, 1), far: !LOOP.near(x, 2, -1), beam: true };
     for (const q of all) {
       const d = x - q.x,
         t = taken(q.t, q.group, q.tracks);

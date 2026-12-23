@@ -26,6 +26,7 @@ test('each kind of train does what it is there for', async ({ wp }) => {
           stood: S.v === 0,
           length: Math.abs(b - a - TRAFFIC.length()) < 1e-6,
           gauge: TRAFFIC.theme(),
+          z: TRAFFIC.train.group.position.z + TRAFFIC.train.vehicles[0].mesh.position.z,
         };
       let last = null,
         shut = 0;
@@ -48,8 +49,109 @@ test('each kind of train does what it is there for', async ({ wp }) => {
   const ok = { hidden: true, length: true, gauge: 'soviet', gone: true, open: 0 };
   expect(r.meet).toMatchObject({ ...ok, kind: 'meet', dir: -1, before: true, stood: false, behind: true });
   expect(r.over).toMatchObject({ ...ok, kind: 'over', dir: 1, before: false, behind: false });
-  expect(r.slow).toMatchObject({ ...ok, kind: 'slow', dir: 1, before: true, behind: true });
+  expect(r.over.z).toBe(2.05);
+  expect(r.slow).toMatchObject({ ...ok, kind: 'slow', dir: 1, before: true, stood: true, behind: true });
+  expect(r.slow.z).toBeCloseTo(-6.15, 3);
   expect(r.held).toMatchObject({ ...ok, kind: 'held', dir: -1, stood: true, behind: true });
+});
+
+test('a faster train goes by while ours stands in a loop, wholly off the line', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'hour=13&ts=1&from=Tver,RU&train=soviet:mixed:16' });
+  const r = await wp.eval(to => {
+    const S = TRAFFIC.st,
+      out = { bad: [], beside: 0, held: 0 },
+      zs = () => TRAIN.vehicles().map(v => TRAIN.st && LAND.TRACKS.ours + v.mesh.position.z);
+    JOURNEY.go(WORLD.byName(...to).id);
+    __t.sim(120);
+    TRAFFIC.ask('over');
+    let l = null,
+      last = zs();
+    for (let k = 0; k < 6000; k++) {
+      __t.sim(0.1);
+      l = l || LOOP.own;
+      if (!l) continue;
+      const now = zs(),
+        nose = TRAIN.st.x;
+      // (no vehicle jumps aside)
+      now.forEach((z, i) => Math.abs(z - last[i]) > 0.15 && out.bad.push(['a jump', i, z - last[i]]));
+      last = now;
+      if (nose > l.x0 && nose - TRAIN.length() < l.x1 && TRAIN.st.v > 11.4) out.bad.push(['too fast', TRAIN.st.v]);
+      if (S.on && S.kind === 'over') {
+        const [a, b] = TRAFFIC.span();
+        if (b > nose - TRAIN.length() && a < nose) {
+          out.beside++;
+          if (now.some(z => Math.abs(z - LOOP.ZS) > 1e-3)) out.bad.push(['on the line']);
+          if (TRAIN.st.v > 0) out.bad.push(['moves']);
+        }
+      }
+      if (TRAIN.st.v === 0) out.held = Math.max(out.held, 1 - JOURNEY.pace);
+      if ([...COUNTRY.stretches.values()].some(s => s.made && s.made.cross && LOOP.near(s.made.cross.x)))
+        out.bad.push(['a crossing']);
+      if (WATER.over(l.x0, l.x1)) out.bad.push(['water']);
+      if (!LOOP.list.length) break;
+    }
+    __t.sim(20);
+    return {
+      ...out,
+      n: out.bad.length,
+      bad: out.bad.slice(0, 5),
+      laid: !!l,
+      left: LOOP.list.length,
+      units: l.units.filter(u => u.mesh.parent).length,
+      z: Math.max(...zs().map(z => Math.abs(z - LAND.TRACKS.ours))),
+      pace: JOURNEY.pace,
+      v: TRAIN.st.v,
+    };
+  }, TO.tver);
+  expect(r).toMatchObject({ n: 0, bad: [], laid: true, held: 1, left: 0, units: 0, z: 0, pace: 1 });
+  expect(r.beside).toBeGreaterThan(20);
+  expect(r.v).toBeGreaterThan(10);
+});
+
+test('a train made longer than its loop, a journey begun anew: ours waits for nobody', async ({ wp }) => {
+  test.setTimeout(180000);
+  await wp.boot({ query: 'hour=13&ts=1&from=Tver,RU&train=soviet:mixed:6' });
+  const r = await wp.eval(to => {
+    JOURNEY.go(WORLD.byName(...to).id);
+    __t.sim(120);
+    TRAFFIC.ask('over');
+    for (let k = 0; k < 600 && !(LOOP.own && TRAIN.st.v < 0.01); k++) __t.sim(0.5);
+    const stood = !!LOOP.own;
+    TRAIN.set({ cars: 24 });
+    __t.sim(30);
+    const on = [TRAFFIC.st.on, TRAIN.st.v];
+    LOOP.reset();
+    TRAFFIC.reset();
+    __t.sim(20);
+    return { stood, on, own: !!LOOP.own, v: TRAIN.st.v, pace: JOURNEY.pace };
+  }, TO.tver);
+  expect(r.stood).toBe(true);
+  expect(r.on[0]).toBe(false);
+  expect(r.on[1]).toBeGreaterThan(1);
+  expect(r).toMatchObject({ own: false, pace: 1 });
+  expect(r.v).toBeGreaterThan(5);
+});
+
+test('what comes by itself: mostly the other way; nobody runs our way on the far track', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'hour=13&ts=1&from=Tver,RU&train=soviet:mixed:12' });
+  const r = await wp.eval(to => {
+    JOURNEY.go(WORLD.byName(...to).id);
+    const S = TRAFFIC.st;
+    let wrong = 0;
+    for (let k = 0; k < 9000; k++) {
+      __t.sim(0.5);
+      if (S.on && S.dir > 0 && S.kind !== 'over' && !S.loop) wrong++;
+    }
+    return { count: TRAFFIC.count, wrong };
+  }, TO.tver);
+  console.log(JSON.stringify(r.count));
+  expect(r.wrong).toBe(0);
+  const all = Object.values(r.count).reduce((a, b) => a + b, 0);
+  expect(all).toBeGreaterThan(15);
+  expect((r.count.meet || 0) + (r.count.held || 0) + (r.count.call || 0)).toBeGreaterThan(all / 2);
+  expect((r.count.over || 0) + (r.count.slow || 0)).toBeGreaterThan(0);
 });
 
 test('a train that calls at a town stands at its platform, with its doors open', async ({ wp }) => {
@@ -219,9 +321,25 @@ test('hours of trains and cars leave nothing behind', async ({ wp }) => {
       },
       a = go(6),
       b = go(8);
-    return { a, b, off: !S.on };
+    // (loops laid and let go)
+    TRAFFIC.st.wait = 1e9;
+    TRAIN.st.v = 0;
+    const loops = () => {
+      LOOP.plan(-1, 300);
+      const n = LOOP.list.length;
+      __t.sim(4);
+      LOOP.reset();
+      return n;
+    };
+    let laid = 0;
+    for (let i = 0; i < 3; i++) laid += loops();
+    const c = scene.children.length;
+    for (let i = 0; i < 5; i++) laid += loops();
+    return { a, b, off: !S.on, laid, loops: scene.children.length - c };
   }, TO.tver);
   expect(r.off).toBe(true);
+  expect(r.laid).toBeGreaterThan(4);
+  expect(r.loops).toBeLessThan(8);
   expect(r.b[0]).toBeLessThan(r.a[0] + 12);
   expect(r.b[1]).toBeLessThan(r.a[1] * 1.35 + 40);
 });

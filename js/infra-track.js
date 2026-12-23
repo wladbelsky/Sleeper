@@ -144,10 +144,13 @@
     group: 'track',
     title: 'Crossover between the main tracks',
     place: 'line',
+    // (as x grows: from our track to the other, or back to ours)
+    variants: ['out', 'back'],
     len: 62,
     budget: 3000,
-    build(K) {
-      return { len: 62, pose: join(K, TZ, -TZ, 62) };
+    build(K, o) {
+      const s = o.variant === 'back' ? -1 : 1;
+      return { len: 62, pose: join(K, s * TZ, -s * TZ, 62) };
     },
   });
   INFRA.def('track-turnout', {

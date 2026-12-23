@@ -1834,7 +1834,9 @@ for (const [name, q, b, kind] of [
 for (const [name, q, to, kind, at] of [
   ['traffic-meet', 'hour=15&ts=1&from=Lyon,FR&train=european:express:8', 'Paris,FR', 'meet', -30],
   ['traffic-over', 'hour=11&ts=1&from=Nagoya,JP&train=asian:mixed:16', 'Tokyo,JP', 'over', 40],
-  ['traffic-slow', 'hour=17&ts=1&from=Wichita,US&hemi=W&train=american:express:9', 'Denver,US', 'slow', 60],
+  ['traffic-slow', 'hour=17&ts=1&from=Wichita,US&hemi=W&train=american:express:9', 'Denver,US', 'slow', 40],
+  ['traffic-loop-night', 'hour=22&ts=1&from=Lyon,FR&train=european:mixed:12', 'Paris,FR', 'over', 45],
+  ['traffic-loop-in', 'hour=10&ts=1&from=Tver,RU&train=soviet:mixed:10', 'Saint Petersburg,RU', 'loop', 0],
   ['traffic-held', 'hour=13&ts=1&from=Tver,RU&train=soviet:express:8', 'Saint Petersburg,RU', 'held', -25],
   ['traffic-held-night', 'hour=23&ts=1&from=Tver,RU&train=soviet:express:8', 'Saint Petersburg,RU', 'held', -25],
   ['traffic-signal', 'hour=20&ts=1&from=Lyon,FR&train=european:express:5', 'Paris,FR', 'meet', 0],
@@ -1854,8 +1856,13 @@ for (const [name, q, to, kind, at] of [
           __t.sim(5);
           JOURNEY.st.wait = 1e9;
         }
-        TRAFFIC.ask(kind);
-        for (let k = 0; k < 900 && !(S.on && S.kind === kind); k++) __t.sim(0.5);
+        TRAFFIC.ask(kind === 'loop' ? 'over' : kind);
+        for (
+          let k = 0;
+          k < 900 && !(kind === 'loop' ? LOOP.own && TRAIN.st.x > LOOP.own.a + 45 : S.on && S.kind === kind);
+          k++
+        )
+          __t.sim(0.5);
         if (name === 'traffic-signal') {
           // (behind our train: the signal it has passed)
           CAM.focus(TRAIN.vehicles().length - 1);

@@ -422,6 +422,8 @@ const TRAIN = (() => {
     }
     return JOURNEY.st.phase === 'run' ? cruise : 0;
   }
+  /* … no faster than a passing loop allows (js/loop.js) */
+  const allowed = () => Math.min(want(), LOOP.limit(BRAKE[kind] * 0.7));
 
   const stand = () => {
     train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.ours);
@@ -442,7 +444,7 @@ const TRAIN = (() => {
     if (!sh.stage && st.gauge !== rails() && !due() && !GAUGE.changer()) st.gauge = rails();
     // (aboard a ferry it stands, and goes where the ship goes)
     const carried = STRAIT.ride(dt),
-      w = sh.stage || tl.stage || carried !== null ? 0 : want(),
+      w = sh.stage || tl.stage || carried !== null ? 0 : allowed(),
       v0 = st.v;
     st.v = st.v < w ? Math.min(w, st.v + ACC[kind] * dt) : Math.max(w, st.v - BRAKE[kind] * dt);
     st.x += st.v * dt + (carried || 0);
@@ -476,6 +478,7 @@ const TRAIN = (() => {
       });
     }
     // a passenger train's doors open once it stands at a station, and close before it leaves
+    LOOP.lay(train.vehicles, st.x, LAND.TRACKS.ours, LOOP.own);
     const open =
       kind === 'pass' &&
       JOURNEY.st.phase === 'dwell' &&

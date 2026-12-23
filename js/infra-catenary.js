@@ -236,6 +236,57 @@
       }
     }
   });
+  /* over a passing loop (js/loop.js), one track's: 50 m with a mast on its outer side (+Z), or the wires alone over the
+     points that lead to it from the main track on that side */
+  INFRA.def('cat-loop', {
+    group: 'catenary',
+    title: 'Overhead line over a passing loop',
+    place: 'track',
+    variants: ['mid', 'near', 'far'],
+    len: 50,
+    budget: 700,
+    build(K, o) {
+      if (o.variant === 'mid') {
+        hmast(K, 0, 3.3, 9.4, STEEL);
+        bracket(K, 0, 3.16, 0);
+        const y = x => MM + (MS - MM) * (1 - Math.abs(x) / 25) ** 2,
+          xs = [...Array(9).keys()].map(i => -25 + i * 6.25);
+        wire(
+          K,
+          xs.map(x => [x, y(x), 0]),
+          0.018,
+          0x4a4038
+        );
+        wire(
+          K,
+          [
+            [-25, CW, 0],
+            [25, CW, 0],
+          ],
+          0.022,
+          0x5a4634
+        );
+        for (const x of xs)
+          if (x)
+            wire(
+              K,
+              [
+                [x, y(x), 0],
+                [x, CW, 0],
+              ],
+              0.012,
+              0x4a4038
+            );
+        return { len: 50 };
+      }
+      const s = o.variant === 'far' ? -1 : 1,
+        way = h =>
+          [...Array(11).keys()].map(i => [-31 + i * 6.2, h, s * (TZ + 4.1 * smoothstep(-31, 31, -31 + i * 6.2))]);
+      wire(K, way(MM), 0.018, 0x4a4038);
+      wire(K, way(CW), 0.022, 0x5a4634);
+      return { len: 62 };
+    },
+  });
   /* where the overhead line ends (at its west edge it takes the wires over; turned round: where one begins): a portal
      the wires of both tracks are tied to, and the board that tells the driver to lower the pantograph */
   INFRA.def('cat-end', {

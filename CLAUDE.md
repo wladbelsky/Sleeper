@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → crossing → traffic → smoke → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -88,7 +88,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/dress.js` | `DRESS`: what only some countries have — the models `dress-*` (rice terraces, mesa, reeds, yurt, termites' mound, an oasis' pool) and where each belongs: `kindOf` (a stretch's own kind: terraces, oasis, camp), `trees` (eucalyptus, baobab, olive, date in place of a biome's), `mesas` (far off, instanced, over cells of the line) |
 | `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
 | `js/crossing.js` | `CROSSING`: level crossings at work — `bar` (the barriers, for trains on either track), a pool of 12 cars at the crossing nearest the frame: `way` (its two ways), `free` (none goes onto the rails or the road without room for all of it beyond) |
-| `js/traffic.js` | `TRAFFIC`: what else runs on the line — one train at a time on the far track, each another, by `KINDS` (meet / call / over / slow / held); `span()` where it is, `ask(kind)` (tests, previews); the block signals of both tracks (`sigs`) |
+| `js/loop.js` | `LOOP`: passing loops — a third track beside the line where ours waits for a faster train, or a freight for ours: `plan`, `near`, `z(l, x)` the way through it, `lay` a train on it, `limit`, `own` |
+| `js/traffic.js` | `TRAFFIC`: what else runs on the line — one train at a time, each another, by `KINDS` (meet / call / over / slow / held); `span()` where it is, `ask(kind)` (tests, previews); the block signals of both tracks (`sigs`) |
 | `js/smoke.js` | `SMOKE`: smoke and steam — read off the models (`K.smoke`, `meta.smoke`), one pool of puffs moved by the shader; `KIND`, `exhaust(v, load)`; `step` last in main.js's step, `rebase`, `reset` |
 | `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
@@ -118,7 +119,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=69`.
+  (WE's CEF caches aggressively). Current: `v=70`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -609,15 +610,23 @@ what was done, and what comes next — and wait for their word before the next s
    Both together about 1 ms at 1920×1080 on an Intel gen 12 (WebGPU).
    **Traffic** ✅ (`js/traffic.js`, `js/crossing.js`): on the far track one train at a time, of the country's own railway,
    made while nobody sees it (its templates one a step), a new one every time. `chances` says what fits the moment:
-   **meet** (the other way), **call** (a passenger train at a town's platform, doors open), **over** (faster than us, our
-   way), **slow** (a freight we draw past), **held** (a freight at a red signal that sets off when we have come up). Our
-   way only where 4.5 km of the same railway lie ahead (`open`); none at a border post, a gauge change or a ferry
+   **meet** (the other way), **call** (a passenger train at a town's platform, doors open), **held** (a freight at a red
+   signal that sets off when we have come up), and the two that need a passing loop. None at a border post, a gauge
+   change or a ferry
    (`barred`). The wait: 45–140 s × how busy the line is (the cities at the ends of the leg). By night three passenger
    trains in four are sleepers. **Signals** every 1200 m (`BLOCK`): red behind a train, yellow a block on, then green;
    yellow before a stop; none in a town, over water, at a junction or a border. **Whoever must know of a train on the
    far track asks `TRAFFIC.span()`.** Crossings shut 14 s before a train; cars come from the fields or out of the village's
    street, queue, give way to the road beside the line. Mended on the way: fields lay over the bends of that road, its cars
    drove through the crops (`blocks`, js/country.js).
+   **Passing loops** ✅ (`js/loop.js`; the user, 2026-12-23: nobody overtakes on the track of those who come the other way;
+   the slower goes aside and waits, anywhere on the line): a third track with its points, wires and signals, laid out of
+   sight ahead when it is wanted (`plan(side, len)`, `find`: clear of rivers, seas, places; at a town's edge too), let go
+   behind. **over**: ours runs in at 40 km/h, stands, a faster train passes on the track it has left, it goes on;
+   **slow**: a freight stands in a loop beyond the far track — on the camera's side it would hide our train — till we are
+   past. A vehicle stands on the way by two points of it (`lay`); `JOURNEY.pace` slows the journey's clock meanwhile, `LOOP.limit`
+   the train. Whatever is laid beside the track asks `LOOP.near(x, m, side)`: crossings are left out over one, masts and
+   telegraph poles make room, rivers keep off (`LINE.towns`).
    **Headlights** (the user, 2026-12-23: the light hung a metre under the lens): the white lamps of a front are one
    light, but it shines from the strongest of them and each has a halo of its own (`lenses`, js/lamps.js).
    **Traction** (the user, 2026-12-22: after the lights, or when it suits — not in the middle of a stage): how fast the

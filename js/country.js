@@ -213,7 +213,8 @@ const COUNTRY = (() => {
       // (planted by the houses, grown by itself further off)
       wood = () => (wilds.length && rnd() < 0.6 ? any(wilds) : any(G.garden)),
       shrub = (x, z) => tree('shrub', x, z, 1.1),
-      cross = s.cross && open(s.cross - 14, s.cross + 14) ? s.cross : 0,
+      // (none over a passing loop: js/loop.js)
+      cross = s.cross && open(s.cross - 14, s.cross + 14) && !LOOP.near(s.x0 + s.cross, 15) ? s.cross : 0,
       road = roadAt(s.k),
       // the fields between xa and xb, zf … zf + 50·rows from the line, of one crop
       field = (crop, xa, xb, zf, rows, side = -1) => {
@@ -1013,7 +1014,14 @@ const COUNTRY = (() => {
     for (let k = a; k <= b; k++) {
       const s = stretches.get(k);
       if (budget > 0) {
-        const sig = [free(s), roadAt(k), bends(k), corner(k, -1), corner(k, 1)].join();
+        const sig = [
+          free(s),
+          roadAt(k),
+          bends(k),
+          corner(k, -1),
+          corner(k, 1),
+          !!s.cross && LOOP.near(s.x0 + s.cross, 15),
+        ].join();
         if (!s.made || s.sig !== sig) {
           unmake(s);
           s.sig = sig;

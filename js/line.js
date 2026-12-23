@@ -631,7 +631,11 @@ const LINE = (() => {
     idOf = ev => (ev.kind === 'city' ? ev.city : kindOf(ev).idOf(ev));
   /* the towns there are and will be within `m` metres ahead: [{ x, half }] (js/water.js keeps clear of them) */
   function towns(m) {
-    const out = places.map(p => ({ x: p.x, half: p.half, id: p.id })),
+    // (and the passing loops: js/loop.js)
+    const out = [
+        ...places.map(p => ({ x: p.x, half: p.half, id: p.id })),
+        ...LOOP.list.map(l => ({ x: (l.x0 + l.x1) / 2, half: (l.x1 - l.x0) / 2, id: 'loop', loop: true })),
+      ],
       r = JOURNEY.route;
     if (!r) return out;
     for (const ev of r.events) {
@@ -646,7 +650,7 @@ const LINE = (() => {
         continue;
       }
       let h = CITY.HALF[sizeOf(WORLD.cities[ev.city].pop)];
-      for (const q of out) h = Math.min(h, Math.abs(x - q.x) * 0.45);
+      for (const q of out) if (!q.loop) h = Math.min(h, Math.abs(x - q.x) * 0.45);
       out.push({ x, half: Math.max(h, 600), id });
     }
     return out;

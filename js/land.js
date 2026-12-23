@@ -631,6 +631,7 @@ const LAND = (() => {
       s.poles.visible =
         !zones.some(q => !q.soft && !q.poles && mx > q.x0 - 100 && mx < q.x1 + 100) &&
         !WATER.over(x0 + 20, x0 + b.len - 20) &&
+        !(typeof LOOP !== 'undefined' && LOOP.near(mx, 50, -1)) &&
         !(typeof STRAIT !== 'undefined' && STRAIT.over(x0 + 20, x0 + b.len - 20));
     }
     s.seg = seg;

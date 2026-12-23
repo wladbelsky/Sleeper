@@ -15,6 +15,7 @@ const JOURNEY = (() => {
   const SWAP = 8; // … where its locomotive is changed
   const PORT = 8; // … on to a ferry, and off it (js/strait.js)
   const BOGIES = 10; // … where it is lifted off its bogies (js/gauge.js)
+  let pace = 1; // how fast its clock runs: slower while the train goes into a passing loop and waits there (js/loop.js)
   const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
   let route = null,
     stopSet = new Set(),
@@ -144,7 +145,7 @@ const JOURNEY = (() => {
     }
     if (st.phase !== 'run') return;
     const target = nextStop ? nextStop.km : route.length;
-    st.km = Math.min(target, st.km + (speed() * dt) / 3600);
+    st.km = Math.min(target, st.km + (speed() * pace * dt) / 3600);
     if (st.km >= target - 1e-9 && nextStop && nextStop.kind !== 'city') {
       st.phase = 'dwell';
       st.wait = waitAt(nextStop);
@@ -165,6 +166,7 @@ const JOURNEY = (() => {
 
   /* make up a long gap (closed, hidden, asleep) in coarse steps */
   function advance(sec) {
+    pace = 1;
     for (let t = 0; t < sec; t += 10) step(Math.min(10, sec - t));
   }
 
@@ -267,6 +269,12 @@ const JOURNEY = (() => {
     },
     get port() {
       return heldBy('shore');
+    },
+    get pace() {
+      return pace;
+    },
+    set pace(k) {
+      pace = k;
     },
     KMH,
     halts,

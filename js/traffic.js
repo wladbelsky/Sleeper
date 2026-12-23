@@ -8,11 +8,11 @@
    - meet: it comes the other way and is gone;
    - call: a passenger train that stops at the platform of a town — its doors open, it stands, it goes on —, met there
      or run past;
-   - over: it runs our way on the far track and is faster: it draws past us;
-   - slow: a freight running our way that we draw past;
-   - held: a freight that waits at a red signal, the other way; the signal clears, it sets off.
-   Those that run our way are beside us for a minute or two: none where the line comes to a sea, to a border or to rails
-   of another gauge before that (`open`).
+   - held: a freight that waits at a red signal, the other way; the signal clears, it sets off;
+   - over: it runs our way and is faster: ours goes into a passing loop (js/loop.js) and it passes on our track;
+   - slow: a freight that runs our way stands in a loop till we are past.
+   (The user, 2026-12-23: nobody overtakes on the track of those who come the other way.) The last two not where the line
+   comes to a sea, to a border or to rails of another gauge (`open`).
    It is made while nobody sees it: its models one a step, then the train at once (a few ms).
 
    `st`: on, kind, dir (1: our way, −1 the other), x: its nose (world m), v ≥ 0; `span()` → [its rear end or nose with
@@ -25,7 +25,6 @@ const TRAFFIC = (() => {
   const EVERY = [45, 140], // s between trains, where the line is neither busy nor empty
     IN = 120, // m beyond the frame's edge a train is set down
     OUT = 220, // … and taken away
-    OPEN = 4500, // m a train running our way needs
     ACC = { pass: 0.5, freight: 0.24 },
     BRAKE = { pass: 0.65, freight: 0.4 },
     DWELL = [28, 55],
@@ -45,6 +44,7 @@ const TRAFFIC = (() => {
     doors: 0,
     pass: false,
     lost: 0,
+    loop: null, // the passing loop it stands in
   };
   let scene,
     rnd = null,
@@ -135,12 +135,16 @@ const TRAFFIC = (() => {
     const v = TRAIN.st.v,
       stop = LINE.stopX(),
       runs = v > 15 && (stop == null || stop - TRAIN.st.x > 2600),
-      ahead = open(OPEN);
+      freight = TRAIN.kind() === 'freight',
+      room = (side, len) => {
+        const at = runs && LOOP.find(side, len);
+        return !!at && open(at[1] + 1000 - TRAIN.st.x);
+      };
     return {
       meet: 5,
       call: stationAt(cx, half) ? 7 : 0,
-      over: ahead ? 2.2 : 0,
-      slow: ahead && runs ? 2 : 0,
+      over: !LOOP.list.length && room(1, TRAIN.length()) ? (freight ? 1.4 : 0.6) : 0,
+      slow: !LOOP.list.length && room(-1, 450) ? 1.3 : 0,
       held: runs && heldAt(cx, half, 420) !== null ? 1.6 : 0,
     };
   }
@@ -168,8 +172,9 @@ const TRAFFIC = (() => {
       ours = TRAIN.st.v,
       own = pass ? (hs ? 50 + rnd() * 8 : 27 + rnd() * 11) : 16 + rnd() * 8,
       v = {
-        over: Math.max(own, ours + 8 + rnd() * 4),
-        slow: Math.min(own, ours - 6 - rnd() * 3),
+        // (faster than ours is under way)
+        over: Math.max(own, ours + 5),
+        slow: 11,
       }[kind];
     return { list, pass, seed, gauge: R.gauge, theme: R.theme, v: v ?? own };
   }
@@ -199,12 +204,31 @@ const TRAFFIC = (() => {
   /* cx: the frame's middle, half: half its width at the far track */
   function place(j, cx, half) {
     const L = j.train.length,
-      dir = j.kind === 'over' || j.kind === 'slow' || j.back ? 1 : -1,
+      dir = j.kind === 'over' || j.kind === 'slow' ? 1 : -1,
       right = cx + half + IN,
       left = cx - half - IN,
-      s = { on: true, kind: j.kind, dir, v: j.v, to: j.v, stop: null, t: 0, doors: 0, pass: j.pass, lost: 0 };
+      s = {
+        on: true,
+        kind: j.kind,
+        dir,
+        signal: null,
+        v: j.v,
+        to: j.v,
+        stop: null,
+        t: 0,
+        doors: 0,
+        pass: j.pass,
+        lost: 0,
+        loop: null,
+      };
     s.x = dir < 0 ? right : left;
-    if (j.kind === 'slow') s.x = right + L;
+    if (j.kind === 'slow') {
+      const l = LOOP.plan(-1, L);
+      if (!l) return false;
+      if (!open(l.x1 + 700 - TRAIN.st.x)) return false;
+      l.used = true;
+      Object.assign(s, { x: l.stop, v: 0, loop: l, t: 3 + rnd() * 5 });
+    }
     if (j.kind === 'call') {
       const q = stationAt(cx, half);
       if (!q) return false;
@@ -220,7 +244,6 @@ const TRAFFIC = (() => {
       if (x === null) return false;
       Object.assign(s, { x: x + 9, v: 0, signal: x, t: 3 + rnd() * 14 });
     }
-    if (dir > 0 && !open(OPEN)) return false;
     Object.assign(st, s);
     train = j.train;
     train.group.rotation.y = dir < 0 ? Math.PI : 0;
@@ -229,7 +252,11 @@ const TRAFFIC = (() => {
     count[j.kind] = (count[j.kind] || 0) + 1;
     return true;
   }
-  const stand = () => train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.other);
+  function stand() {
+    const z = st.kind === 'over' ? LAND.TRACKS.ours : LAND.TRACKS.other;
+    train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, z);
+    if (st.loop) LOOP.lay(train.vehicles, st.x, z, st.loop);
+  }
   function drop() {
     if (train) {
       scene.remove(train.group);
@@ -237,6 +264,8 @@ const TRAFFIC = (() => {
     }
     train = null;
     st.on = false;
+    if (st.loop) st.loop.used = false;
+    st.loop = null;
   }
   /* none passes a train that is being looked at at a border; nor comes through where the gauge changes (its bogies
      would be the wrong ones on one side of it), or where the line goes aboard a ship */
@@ -252,15 +281,22 @@ const TRAFFIC = (() => {
       const c = force ? { [force]: 1 } : chances(cx, half);
       let v = rnd() * Object.values(c).reduce((a, b) => a + b, 0);
       const kind = Object.keys(c).find(k => (v -= c[k]) < 0) || 'meet',
-        station = kind === 'call' ? stationAt(cx, half) : null;
-      if ((kind === 'call' && !station) || (kind === 'over' && !open(OPEN))) return void (st.wait = 5);
-      job = { kind, ...draw(kind, station) };
-      // (now and then one that stops at a town runs our way: it comes in from behind and leaves before us)
-      job.back = kind === 'call' && LINE.standing() && rnd() < 0.35 && open(OPEN);
+        station = kind === 'call' ? stationAt(cx, half) : null,
+        loop = kind === 'over' ? LOOP.plan(1, TRAIN.length()) : null;
+      if ((kind === 'call' && !station) || (kind === 'over' && !loop)) return void (st.wait = 5);
+      job = { kind, ...draw(kind, station), loop };
       return;
     }
-    if (!make(job)) return;
-    if (st.wait > 0) return;
+    if (!job.train && !make(job)) return;
+    if (job.loop) {
+      // (ours is to stand in the loop first; it has changed its mind: nobody comes)
+      if (LOOP.own !== job.loop || !job.loop.hold) {
+        job.train.dispose();
+        job = null;
+        return void (st.wait = 10);
+      }
+      if (LOOP.stood() < 10) return;
+    } else if (st.wait > 0) return;
     const j = job;
     job = null;
     if (barred(cx, half) || !place(j, cx, half)) {
@@ -274,6 +310,7 @@ const TRAFFIC = (() => {
     const tanH = Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect,
       half = (cam.position.z - LAND.TRACKS.other) * tanH,
       cx = cam.position.x + ORIGIN.x;
+    LOOP.update(dt, cx, half);
     if (!st.on) call(dt, cx, half);
     if (st.on) run(dt, cx, half);
     if ((seen -= dt) < 0) {
@@ -303,8 +340,14 @@ const TRAFFIC = (() => {
         st.doors = clamp(st.doors + (out ? dt : -dt) * 0.6, 0, 1);
         if (!out && !st.doors) st.stop = null;
       } else to = Math.max(to, 0.35);
-    } else if (st.kind === 'over') to = Math.max(to, ours + 7);
-    else if (st.kind === 'slow' && ours > 15) to = Math.min(to, ours - 6);
+    } else if (st.kind === 'over') {
+      // (it is by: ours may go on)
+      if (LOOP.own && st.x - train.length > LOOP.own.x1 + 150) LOOP.own.hold = false;
+    } else if (st.loop && st.loop.hold) {
+      to = 0;
+      if (TRAIN.st.x - TRAIN.length() > st.x + 40) st.t -= dt;
+      if (st.t < 0) st.loop.hold = false;
+    }
     st.v = to > st.v ? Math.min(to, st.v + ACC[k] * dt) : Math.max(to, st.v - BRAKE[k] * 1.5 * dt);
     st.x += st.dir * st.v * dt;
     stand();
@@ -318,8 +361,10 @@ const TRAFFIC = (() => {
     const [a, b, v] = span(),
       rel = v - ours,
       off = b < cx - half - OUT ? -1 : a > cx + half + OUT ? 1 : 0;
-    st.lost = off && (rel * off > 0 || (Math.abs(rel) < 0.5 && st.stop === null && !st.signal)) ? st.lost + dt : 0;
+    st.lost =
+      off && (rel * off > 0 || (Math.abs(rel) < 0.5 && st.stop === null && !st.signal && !st.loop)) ? st.lost + dt : 0;
     if (st.lost > 2) {
+      if (st.kind === 'over' && LOOP.own) LOOP.own.hold = false;
       drop();
       st.wait = pause();
     }
@@ -329,7 +374,7 @@ const TRAFFIC = (() => {
   const sigs = new Map(); // block → { x, ours, theirs }
   /* is there room for a signal at x */
   function clear(x) {
-    if (WATER.over(x - 8, x + 8) || STRAIT.over(x - 40, x + 40)) return false;
+    if (WATER.over(x - 8, x + 8) || STRAIT.over(x - 40, x + 40) || LOOP.near(x, 90)) return false;
     return !LINE.places.some(p => {
       const d = x - p.x;
       if (Math.abs(d) > p.half + 25) return false;
@@ -380,14 +425,13 @@ const TRAFFIC = (() => {
       SKY.fresh();
     }
     const o = span(),
-      T0 = TRAIN.st;
+      T0 = TRAIN.st,
+      other = o && st.dir < 0 ? [[o[0], o[1]]] : [],
+      mine = [[T0.x - TRAIN.length(), T0.x], ...(o && st.kind === 'over' ? [[o[0], o[1]]] : [])];
     for (const s of sigs.values()) {
       s.ours.mesh.position.x = s.theirs.mesh.position.x = s.x - ORIGIN.x;
-      show(s.ours, aspect(s.x, 1, [[T0.x - TRAIN.length(), T0.x]], LINE.stopX()));
-      show(
-        s.theirs,
-        o && (st.dir > 0 || st.signal === s.x) ? 'stop' : aspect(s.x, -1, o ? [[o[0], o[1]]] : [], o ? st.stop : null)
-      );
+      show(s.ours, aspect(s.x, 1, mine, LINE.stopX()));
+      show(s.theirs, o && st.signal === s.x ? 'stop' : aspect(s.x, -1, other, other.length ? st.stop : null));
     }
   }
   function show(u, k) {
@@ -408,7 +452,8 @@ const TRAFFIC = (() => {
     drop();
     if (job && job.train) job.train.dispose();
     job = null;
-    st.wait = Math.min(st.wait, 20);
+    force = '';
+    st.wait = clamp(st.wait, 5, 20);
   }
 
   return {
@@ -424,6 +469,7 @@ const TRAFFIC = (() => {
     /* the next one, now, of a kind (tests, previews) */
     ask(kind) {
       force = kind;
+      drop();
       if (job && job.train) job.train.dispose();
       job = null;
       st.wait = 0;
