@@ -596,6 +596,55 @@ const STATION = (() => {
       K.ink(0x6a6e72, KIND.metal).cyl([-15, -Y, -5], [-15, 5.2, -5], 0.06, 0.06, 5, false);
       return [-16.8, 18];
     },
+    // pale plaster under a strip of tiles: a portal with a pointed niche, a ribbed dome behind it, windows framed in
+    // blue; along one wing a gallery on carved wooden posts
+    turan(K, S, Y) {
+      const b = [-11.5, 11.5, -7.5, 0],
+        BLUE = 0x2f7fb0,
+        WOOD = 0x8a5a34,
+        w = { arch: 'pointed', frame: BLUE, fw: 0.12, bars: [2, 3], barCol: WHITE };
+      base(K, [-11.5, 11.5, -7.5, 1.3], Y, 0xa89a80);
+      walls(K, b, 0, 4.3, S.wall);
+      band(K, b, 0, 0.5, 0xa89a80, 0.06);
+      B.parapet(K, b, 4.3, 0.5, S.wall, S.trim);
+      for (const sd of ['f', 'l', 'r'])
+        face(K, b, sd, wd => {
+          B.frieze(K, -wd / 2, wd / 2, 3.72, 4.2);
+          if (sd !== 'f') row(-wd / 2 + 0.6, wd / 2 - 0.6, 2, x => win(K, x, 0.95, 1.1, 2.2, w));
+        });
+      face(K, b, 'f', () => {
+        for (const s of [-1, 1])
+          row(s * 3.7, s * 11.2, 3, (x, i) =>
+            s < 0 && i === 1
+              ? door(K, x, 0, 1.3, 2.5, { arch: 'pointed', col: WOOD, frame: BLUE })
+              : win(K, x, 0.95, 1.1, 2.2, w)
+          );
+      });
+      B.portal(K, 1.3, { w: 6.6, h: 7.2, ow: 3.3, oh: 4.9, d: 1.2, wall: S.wall, sign: S.sign, door: [1.6, 2.5] });
+      for (const s of [-1, 1]) B.turret(K, s * 3.75, 0.7, 0, 7.6, 0.42, S.wall);
+      B.ribbed(K, 0, -4, 4.4, 2.7, 1.9, S.roof, { wall: S.trim, n: 12, wins: true });
+      // the gallery
+      K.ribs(0x4f8fa8, 0.5, RIB.x, 0.5).prism(
+        [
+          [3.55, 0.02],
+          [3.65, 0.02],
+          [3.2, 2.7],
+          [3.1, 2.7],
+        ],
+        -11.6,
+        -4.3
+      );
+      K.ink(WOOD).slab(-11.5, -4.4, 2.96, 3.14, 2.28, 2.46);
+      for (const x of [-11.2, -8.95, -6.7, -4.6]) {
+        K.ink(WOOD).cyl([x, 0.4, 2.37], [x, 2.8, 2.37], 0.09, 0.12, 6, false);
+        K.slab(x - 0.17, x + 0.17, 0, 0.4, 2.2, 2.54, { skip: '-y' });
+        K.slab(x - 0.45, x + 0.45, 2.78, 2.96, 2.27, 2.47);
+      }
+      B.bench(K, -7.8, 0.5, 0, BLUE);
+      B.fence(K, -24.8, -11.8, -0.2, -Y, Y + 1.2, 0xe6e0d0, 0.3);
+      B.fence(K, 11.8, 24.8, -0.2, -Y, Y + 1.2, 0xe6e0d0, 0.3);
+      return [-11.7, 11.5];
+    },
   };
 
   /* what stands on the platforms of a station's 50 m: lamps, the name, benches — clear of the building, whose ends

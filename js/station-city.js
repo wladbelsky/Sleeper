@@ -606,6 +606,33 @@
       K.ink(0x6a6e72).slab(R[1] + 1.6, R[1] + 5.4, 6.4, 6.56, -6.9, -3.1);
       B.tank(K, R[1] + 3.5, -5, 6.56, 1.75, 2.4, 0xa9adaf);
     },
+    // pale plaster with strips of tiles: a deep portal between two turrets, a ribbed turquoise dome on a high drum,
+    // pointed arches along the wings, a clock tower under a small dome
+    turan(K, S, Y) {
+      const Rl = S.rule,
+        { C, L, R, yc, yw } = body(K, S, Y, { cx: 9, wx: 14, D: 11, nc: 2, nw: 2, fwd: 0, doors: 0, attic: 1.2 });
+      for (const [q, y] of [
+        [L, yw],
+        [R, yw],
+        [C, yc],
+      ])
+        face(K, q, 'f', wd => B.frieze(K, -wd / 2, wd / 2, y - 0.95, y - 0.3));
+      for (const [x0, x1] of [
+        [L[0], -7.4],
+        [7.4, R[1]],
+      ]) {
+        B.arcade(K, x0, x1, 2.7, 0, 4.4, 5, Rl.wall, { arch: 'pointed', pw: 0.55, ya: 3.8, th: 0.5 });
+        K.ink(Rl.wall).slab(x0, x1, 4.0, 4.4, 0, 2.2);
+        balusters(K, x0, x1, 2.6, 4.4, Rl.trim);
+      }
+      B.portal(K, 3, { w: 12, h: 13.4, ow: 6.4, oh: 9.4, d: 2.9, wall: Rl.wall, sign: S.sign });
+      for (const s of [-1, 1]) B.turret(K, s * 6.7, 2, 0, 14.6, 0.75, Rl.wall);
+      B.ribbed(K, 0, -5.4, yc + 0.5, 4.6, 3.8, S.roof, { wall: Rl.trim, wins: true, n: 16, m: 16 });
+      const b = [R[1] + 0.3, R[1] + 4.3, -5.2, -1.2];
+      base(K, b, Y, 0xa89a80);
+      tower(K, S, b, 0, 16.5, { clock: 12.4, arch: 'pointed', belfry: 2.2, head: { kind: 'none' } });
+      B.ribbed(K, R[1] + 2.3, -3.2, 16.6, 1.75, 0.7, S.roof, { wall: Rl.trim, n: 10 });
+    },
   };
 
   /* ---------- people ---------- */
