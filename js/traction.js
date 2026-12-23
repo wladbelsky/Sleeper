@@ -32,6 +32,11 @@ const TRACTION = (() => {
     'asia-hs-end': [50, 45, 1200],
     'asia-hs-car': [48, 45, 1200],
     'asia-hs-panto': [49, 45, 1200],
+    'sov-emu-end': [41, 0, 0],
+    'sov-emu-motor': [55, 90, 800],
+    'eur-hs-end': [54, 55, 1300],
+    'eur-hs-car': [48, 45, 1100],
+    'eur-hs-panto': [50, 45, 1100],
     'asia-commuter-end': [32, 32, 400],
     'asia-commuter-car': [30, 32, 400],
   };
@@ -70,7 +75,7 @@ const TRACTION = (() => {
       share = c === 'none' ? 0 : cars ? SHARE.cars : c ? (SHARE[c] ?? SHARE.box) : SHARE.inside;
     return s[1] + (cars ? 8 : 0) + s[2] * share * (v.load ?? 1);
   }
-  const isPass = name => defOf(name).kind === 'pass' || /hs-|commuter/.test(name);
+  const isPass = name => defOf(name).kind === 'pass' || /hs-|commuter|emu-/.test(name);
 
   /* a list as js/consist.js makes them (a locomotive of two sections one entry) → { t, kN, kW, length? } */
   function sum(list) {

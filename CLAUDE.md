@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
+  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -135,7 +135,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=93`.
+  (WE's CEF caches aggressively). Current: `v=94`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -825,9 +825,10 @@ what was done, and what comes next — and wait for their word before the next s
        vehicles: an articulated lorry, the tractor out on the roads of the country, an ambulance, a police car (by the
        style's own manner). **No road ends in nothing**: every road beside the line, in a town and behind it leads
        somewhere — into another, round a bend out of sight, to a yard, a turning place.
-    2. **The Soviet electric multiple unit after the ER2**: a set that drives itself (as `asia-commuter`), for the 1520
+    2. ✅ (js/stock-soviet-emu.js: `sov-emu-end`, `-motor`, `-car`; the preset `local`, "Suburban train", in every theme: js/consist.js;
+       met on the line and at stations, js/traffic.js) **The Soviet electric multiple unit after the ER2**: a set that drives itself (as `asia-commuter`), for the 1520
        lands' suburban lines; a row in `TRACTION.LOCO`, a preset, the commuter trains one meets.
-    3. **A European high-speed set**: the European theme's fast train; the push-pull stays as a train one meets.
+    3. ✅ (js/stock-european-hs.js: `eur-hs-end`, `-car`, `-panto`, `-bistro`; the push-pull is the theme's `local`) **A European high-speed set**: the European theme's fast train; the push-pull stays as a train one meets.
     4. **South-East Asia**: a town style of its own (Vietnam, Thailand, Indonesia, the Philippines and their
        neighbours, ~480 cities now `chinese`): tube houses, shops under awnings, pagoda roofs. With it **rice**: paddies and
        terraces, and the **karst hills** of southern China and northern Vietnam.

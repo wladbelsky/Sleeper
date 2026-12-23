@@ -226,7 +226,7 @@ test('the depot’s book: a paint for one vehicle from a list, replaced, its car
   await page.click('#depot .paints [data-arg="aurora"]');
   expect(new Set((await state()).coats)).toEqual(new Set(['aurora']));
   await click('target', 'loco');
-  await page.click('#depot .paints [data-arg=""]');
+  await page.click('#depot .paints [data-arg="own:green"]');
   const b = await state();
   expect(b.coats[0]).toBe('');
   expect(b.coats[1]).toBe('aurora');

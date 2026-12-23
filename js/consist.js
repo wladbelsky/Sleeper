@@ -5,19 +5,20 @@
 
    A consist is a list for `STOCK.consist`: [{ name, cargo?, livery?, flip? }, …], the head of the train first.
    `CONSIST.list({ theme, preset, cars }, seed)` makes one: `cars` vehicles behind whatever pulls them (a set that
-   drives itself — a high-speed train — counts its own cars). Presets are the same seven keys in every theme
-   (Wallpaper Engine's combo is one list for all); a theme that has no such train gives its nearest:
+   drives itself — a high-speed train — counts its own cars). Presets are the same eight keys in every theme; a theme that has no such train gives its nearest:
      express  a long-distance day train          mixed  whatever the yard had, in twos and threes
      night    a sleeper train                    bulk   one cargo in open wagons: coal, ore
      fast     the theme's fastest: a high-speed  tank   a train of tank wagons
-              set, a push-pull, a streamliner    box    containers, or covered vans
+              set, a streamliner                 box    containers, or covered vans
+     local    a suburban one: a set of doors and benches, a push-pull
    `CONSIST.custom(list)` checks a list made by hand in the depot panel (stage 3, part 2). */
 const CONSIST = (() => {
-  const PRESETS = ['express', 'night', 'fast', 'mixed', 'bulk', 'tank', 'box'],
+  const PRESETS = ['express', 'night', 'fast', 'local', 'mixed', 'bulk', 'tank', 'box'],
     TITLES = {
       express: 'Express',
       night: 'Night train',
       fast: 'Fast train',
+      local: 'Suburban train',
       mixed: 'Mixed freight',
       bulk: 'Coal and ore',
       tank: 'Tank train',
@@ -42,6 +43,12 @@ const CONSIST = (() => {
         van: 'sov-baggage',
       },
       wagon: { open: 'sov-gondola', tank: 'sov-tank', box: 'sov-flat', boxCargo: ['c20x2', 'c40'] },
+      // the suburban electric: every other car a motor car, from the first behind the cab on
+      local: n => [
+        { name: 'sov-emu-end' },
+        ...Array.from({ length: Math.max(1, n - 2) }, (_, i) => ({ name: i % 2 ? 'sov-emu-car' : 'sov-emu-motor' })),
+        { name: 'sov-emu-end', flip: true },
+      ],
     },
     european: {
       title: 'European',
@@ -51,8 +58,19 @@ const CONSIST = (() => {
       diesel: ['eur-diesel'],
       coach: { seat: 'eur-coach', sleep: 'eur-couchette', first: 'eur-coach', diner: 'eur-bistro' },
       wagon: { open: 'eur-open', tank: 'eur-tank', box: 'eur-flat', boxCargo: ['c20x3', 'c40c20', 'swap'] },
+      // the high-speed set: a pantograph over one car in four, a bistro in the middle of a long one
+      fast: n => {
+        const m = Math.max(2, n - 2);
+        return [
+          { name: 'eur-hs-end' },
+          ...Array.from({ length: m }, (_, i) => ({
+            name: i % 4 === 1 ? 'eur-hs-panto' : m > 4 && i === m >> 1 ? 'eur-hs-bistro' : 'eur-hs-car',
+          })),
+          { name: 'eur-hs-end', flip: true },
+        ];
+      },
       // a push-pull: the locomotive pushes double-deck coaches, a driving trailer leads the other way
-      fast: (n, rnd) => [
+      local: n => [
         { name: 'eur-electric' },
         ...Array.from({ length: Math.max(1, n - 1) }, () => ({ name: 'eur-double' })),
         { name: 'eur-control', flip: true },
@@ -67,6 +85,7 @@ const CONSIST = (() => {
       coach: { seat: 'am-coach', sleep: 'am-sleeper', first: 'am-lounge', diner: 'am-diner', van: 'am-baggage' },
       wagon: { open: 'am-hopper', tank: 'am-tank', box: 'am-well', boxCargo: ['c40c53', 'c53x2', 'c40x2'] },
       tail: 'am-caboose',
+      local: n => [{ name: 'am-streamliner' }, ...Array.from({ length: n }, () => ({ name: 'am-coach' }))],
     },
     asian: {
       title: 'East Asian',
@@ -85,6 +104,11 @@ const CONSIST = (() => {
           { name: 'asia-hs-end', flip: true },
         ];
       },
+      local: n => [
+        { name: 'asia-commuter-end' },
+        ...Array.from({ length: Math.max(1, n - 2) }, () => ({ name: 'asia-commuter-car' })),
+        { name: 'asia-commuter-end', flip: true },
+      ],
     },
     indian: {
       title: 'Indian',
@@ -95,6 +119,10 @@ const CONSIST = (() => {
       wagon: { open: 'ind-open', tank: 'ind-tank', box: 'ind-flat', boxCargo: ['c40', 'c20x2'] },
       tail: 'ind-brake',
       guard: true,
+      local: (n, rnd) => [
+        { name: rnd() < 0.5 ? 'ind-electric' : 'ind-diesel' },
+        ...Array.from({ length: n }, () => ({ name: 'ind-general' })),
+      ],
     },
   };
   const D = () => STOCK.DEFS,
@@ -181,7 +209,7 @@ const CONSIST = (() => {
       n = clampCars(state.cars ?? 9),
       rnd = seeded((seed >>> 0) * 131 + PRESETS.indexOf(preset) * 17 + n);
     let out;
-    if (preset === 'fast' && T.fast) out = T.fast(n, rnd);
+    if (T[preset]) out = T[preset](n, rnd);
     else if (preset === 'express' || preset === 'night' || preset === 'fast')
       out = passenger(T, n, rnd, preset === 'night');
     else out = freight(T, n, rnd, preset);

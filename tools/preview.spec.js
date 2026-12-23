@@ -1594,6 +1594,26 @@ const MODELS = [
       'm=none&i=car-semi@white,car-ambulance@white,car-police@white,car-police-us@black,car-ambulance@yellow,car-bus@white&az=62&el=12&d=36&look=0,1,0' +
       q,
   })),
+  ...[
+    ['sov-emu', 'm=sov-emu-end,sov-emu-motor,sov-emu-car,sov-emu-end~&az=62&el=9&d=120&look=14,2.6,2&hour=10&doors=1'],
+    ['sov-emu-nose', 'm=sov-emu-end@green,sov-emu-motor@green&az=34&el=8&d=30&look=22,2.8,2&hour=10'],
+    [
+      'sov-emu-night',
+      'm=sov-emu-end@red,sov-emu-motor@red,sov-emu-car@red&az=60&el=8&d=80&look=14,2.8,2&hour=22.6&doors=1',
+    ],
+    [
+      'sov-emu-liveries',
+      'm=sov-emu-end@green,sov-emu-end@red~,sov-emu-end@blue,sov-emu-end@grey~&az=70&el=8&d=130&look=0,2.8,2&hour=13',
+    ],
+    ['eur-hs', 'm=eur-hs-end,eur-hs-panto,eur-hs-bistro,eur-hs-car,eur-hs-end~&az=72&el=9&d=190&look=30,3,2&hour=11'],
+    ['eur-hs-nose', 'm=eur-hs-end,eur-hs-panto&az=38&el=9&d=40&look=24,2.4,2&hour=10'],
+    ['eur-hs-side', 'm=eur-hs-end@navy&az=86&el=4&d=46&look=3,2.4,2&hour=14'],
+    ['eur-hs-night', 'm=eur-hs-end@red,eur-hs-bistro@red,eur-hs-car@red&az=62&el=8&d=110&look=20,2.8,2&hour=22.6'],
+    [
+      'eur-hs-liveries',
+      'm=eur-hs-end@silver,eur-hs-end@navy~,eur-hs-end@cream,eur-hs-end@red~,eur-hs-end@graphite&az=74&el=8&d=210&look=0,2.8,2&hour=13',
+    ],
+  ].map(([name, q]) => ({ name, q })),
   {
     name: 'eur-liveries',
     q: 'm=eur-electric@red,eur-coach@white,eur-coach@blue,eur-coach@red,eur-coach@green,eur-coach@two&az=76&el=9&d=230&look=0,3,2&hour=13',

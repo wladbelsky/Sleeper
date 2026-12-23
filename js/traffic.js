@@ -163,7 +163,10 @@ const TRAFFIC = (() => {
           ? 'night'
           : quick && rnd() < (kind === 'over' ? 0.6 : 0.4)
             ? 'fast'
-            : 'express'
+            : // (a suburban one stops and is met, but overtakes nobody; an electric set only where there are wires)
+              kind !== 'over' && rnd() < 0.4 && (R.wire || !['soviet', 'asian'].includes(R.theme))
+              ? 'local'
+              : 'express'
         : ['mixed', 'mixed', 'bulk', 'tank', 'box', 'box'][Math.floor(rnd() * 6)],
       // (no longer than the platform)
       room = station ? Math.max(3, Math.floor(station.len / 27) - 2) : 30,
@@ -172,7 +175,7 @@ const TRAFFIC = (() => {
       list = RAILS.dress(CONSIST.list({ theme: R.theme, preset, cars }, seed), R, { seed }),
       hs = list.some(q => /-hs-/.test(q.name)),
       ours = TRAIN.st.v,
-      own = pass ? (hs ? 50 + rnd() * 8 : 27 + rnd() * 11) : 16 + rnd() * 8,
+      own = pass ? (hs ? 50 + rnd() * 8 : preset === 'local' ? 22 + rnd() * 7 : 27 + rnd() * 11) : 16 + rnd() * 8,
       v = {
         // (faster than ours is under way)
         over: Math.max(own, ours + 5),
