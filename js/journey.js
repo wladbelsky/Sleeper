@@ -17,6 +17,7 @@ const JOURNEY = (() => {
   const BOGIES = 10; // … where it is lifted off its bogies (js/gauge.js)
   let pace = 1; // how fast its clock runs: slower while the train goes into a passing loop and waits there (js/loop.js)
   const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
+  let back = 0; // s: how long ago what is reckoned now was (a gap being made up)
   let route = null,
     stopSet = new Set(),
     nextStop = null;
@@ -130,6 +131,22 @@ const JOURNEY = (() => {
     return KMH[s ? s.kind : 'land'] * CFG.timeScale;
   };
 
+  /* the train has stopped in a city: into the log (js/log.js), with what the scene shows, where a setting makes that
+     another hour or another weather than there really is */
+  const now = () => Date.now() - back * 1000;
+  function noted(city, last) {
+    const c = WORLD.cities[city],
+      kind = WEATHER.kind();
+    LOG.stop(city, last, st.km, now(), TRAIN.list(), {
+      w: kind === 'auto' ? '' : kind,
+      h:
+        CFG.timeMode === 'pc' || URLQ.has('hour')
+          ? (((skyMs(c.lon) / 3600e3 + c.lon / 15 - back / 3600) % 24) + 24) % 24
+          : -1,
+    });
+    if (last) LOG.trip(route.from, city, st.km);
+  }
+
   /* dt seconds of visible time */
   function step(dt) {
     if (!route) return;
@@ -145,7 +162,9 @@ const JOURNEY = (() => {
     }
     if (st.phase !== 'run') return;
     const target = nextStop ? nextStop.km : route.length;
+    const km0 = st.km;
     st.km = Math.min(target, st.km + (speed() * pace * dt) / 3600);
+    LOG.run(route, km0, st.km, dt, now());
     if (st.km >= target - 1e-9 && nextStop && nextStop.kind !== 'city') {
       st.phase = 'dwell';
       st.wait = waitAt(nextStop);
@@ -153,6 +172,8 @@ const JOURNEY = (() => {
     } else if (st.km >= target - 1e-9) {
       const city = nextStop ? nextStop.city : st.to;
       if (!st.visited.includes(city)) st.visited.push(city);
+      // (a city it only ran on to before it goes another way is no trip's end)
+      noted(city, city === st.to && st.pendingTo === undefined);
       if (city === st.to) {
         st.phase = 'arrived';
         st.wait = AUTO_WAIT;
@@ -167,7 +188,11 @@ const JOURNEY = (() => {
   /* make up a long gap (closed, hidden, asleep) in coarse steps */
   function advance(sec) {
     pace = 1;
-    for (let t = 0; t < sec; t += 10) step(Math.min(10, sec - t));
+    for (let t = 0; t < sec; t += 10) {
+      back = sec - t;
+      step(Math.min(10, sec - t));
+    }
+    back = 0;
   }
 
   /* the city a new trip starts from: where the train stands, or mid-route the next city on its way */
@@ -206,6 +231,7 @@ const JOURNEY = (() => {
 
   function save() {
     STORE.set('journey.' + CFG.hemi, { v: 1, ...st, savedAt: Date.now() });
+    LOG.save();
   }
 
   function load(defaultFrom) {
@@ -220,6 +246,8 @@ const JOURNEY = (() => {
     }
     Object.assign(st, { km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0, pendingTo: undefined });
     begin(defaultFrom, defaultFrom);
+    // (where it all begins: the first postcard)
+    noted(defaultFrom, true);
     return 0;
   }
 

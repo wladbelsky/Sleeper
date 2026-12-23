@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -34,6 +34,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/world.js` | **pure** `WORLD`: cities, edges (decoded polylines), `nearest`, `path` (Dijkstra on hours), `route` (polyline + km + events: city / border / bridge / ferry / gauge: `breaks` / shore) and `seas` (`seaAt(r, km)`), `gauge(country)`, `gaugeAt(r, km)`, `pickStops`, `along`, `countryAt`, `borderKind` (`open` — Schengen and other free borders —, `post`, `gate`: guarded; a border event's `check`: the train stops there, `land`: not at sea) |
 | `js/sun.js` | **pure** `SUN.at(ms, lat, lon)` → elevation / azimuth; `SUN.dir(s, heading)` → the sun in the scene's axes |
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
+| `js/log.js` | `LOG` (pure but for STORE): what the train has seen — `run` (km, by night, at sea, by country, borders, lines and cities passed, extremes), `stop` (a city's record: all a postcard is drawn from), `S`, `cities`, `line`, `passed`; read back it is checked, never trusted |
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, `halts(ev)` (a stop, a border that is checked), `border` (the one it is held at), `swap(ev)` (the locomotive is changed there; `refresh()` when the train is another), save / load per hemisphere, `advance` (time away) |
 | `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
 | `js/biome.js` | **pure** `BIOME`: the rows of the 15 biomes, Köppen class → biome, the sample at a km of a route (`at`), the season of a climate on a day (`season`), what the scene is made by there (`mix`) |
@@ -93,6 +94,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/traffic.js` | `TRAFFIC`: what else runs on the line — one train at a time, each another, by `KINDS` (meet / call / over / slow / held); `span()` where it is, `ask(kind)` (tests, previews); the block signals of both tracks (`sigs`) |
 | `js/smoke.js` | `SMOKE`: smoke and steam — read off the models (`K.smoke`, `meta.smoke`), one pool of puffs moved by the shader; `KIND`, `exhaust(v, load)`; `step` last in main.js's step, `rebase`, `reset` |
 | `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
+| `js/card.js` | `CARD`: postcards, drawn on a canvas from the log's record of a city (`facts`: its sun, weather, season then) and cut-outs (js/data/cards.js, fetched when the first card is drawn) |
+| `js/book.js` | `BOOK`: the log's panel (Journey, Map, Postcards, Atlas; clicks only, paged), the card that slides in on arrival (`update`; property `postcards`) |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf`, `head(theme, kind, wire)` (what pulls) |
 | `js/traction.js` | `TRACTION` (pure but for reading `STOCK.DEFS`): what a train weighs and what pulls it — `mass(v)` (by its cargo and how full it is), `LOCO` (t, kN, kW of every locomotive and of the cars of a set), `sum(list)`, `of(vehicles, live)` (an electric without current is dead weight), `pull(q, v)` / `brake(q)` (m/s²), `work(q, v, a)` (how hard it works: the exhaust) |
@@ -124,7 +127,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=79`.
+  (WE's CEF caches aggressively). Current: `v=80`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -683,7 +686,25 @@ what was done, and what comes next — and wait for their word before the next s
    the other track as well. A diesel smokes by how hard it works (`unit.work`): a heavy train's is dark till it is at
    speed, a light one's clears soon. Only what is seen: the journey's clock knows nothing of it. A new locomotive needs a
    row in `LOCO` (tests/traction.spec.js finds one without). The depot shows the train's mass and power.
-8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
+8. **Log & awards**, in parts, a stop after each: **1** ✅ the log, postcards on arrival, the atlas; **2** awards →
+   liveries, the save code.
+   **The log** (`js/log.js`, `js/book.js`): one record a city (the last stop there: the hour, the train, the weather),
+   counters, the lines run over (a bit an edge, thrown away when the graph's `STAMP` changes), kept under the city's
+   name, not its index: the data may be baked anew. A log read back is checked field by field. Time made up while the
+   wallpaper was closed counts as well, each stop at the hour the train was there (`JOURNEY.now`).
+   **Postcards** (`js/card.js`) are not kept as pictures but drawn again from the record; their cut-outs —
+   `js/data/cards.js`, some 5 MB, fetched by the first card — are baked by `tools/test.ps1 -c tools/cards.config.js`
+   (6 minutes; **again when a landmark, a town's style or a vehicle is new or changed**). A landmark stands *in* its
+   town (the user, 2026-12-23: not in a field before it): the town behind it paler, a row of houses before its foot;
+   one on a hill looks over the roofs.
+   **The sun goes round a bend** (`EASE.heading`, js/main.js; the user, 2026-12-23: the light leapt at 20×): a route is
+   straight pieces, the scene's sun is turned by their heading, and at a vertex it leapt by up to tens of degrees.
+   Never hand `WORLD.along().heading` to anything seen without easing it.
+   **Shadows while the train stands**: the still map is drawn again every `SHADOW.STOOD` s then, not once a second
+   (the user, 2026-12-23: the trees swayed, their shadows lagged behind).
+   **Doors** are open at every station the train stands at, the end of its journey too (`TRAIN.update`); it does not
+   leave before they are shut; a goods train's vans open theirs at the goods terminal while it works (`LINE.job`).
+   A goods train is not on the departure board (the user, 2026-12-23).
 9. **Landmarks ✅** (2026-12-22, built by the helper session, merged) — see "A city's own landmark" in stage 4. Not yet
    checked: their cost and shimmer on a real GPU, most of the 280 in their place.
 10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the
@@ -710,6 +731,9 @@ what was done, and what comes next — and wait for their word before the next s
       (`AUTO_WAIT`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
     - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js).
+    After it, before stage 11: **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all
+    on the way to a stop). 240× goes from the settings before the release; at 60×, 20× and 5× it is to be measured and
+    looked at that the land goes over gradually on the screen, whatever the kilometres run (`CLIME`, js/clime.js).
 11. **More content** (the user, 2026-12-23; to be thought over first: a list of what is worth it goes to the user, who
     picks, before anything is built):
     - more **biomes** (`BIOME.ROWS`) and more **architectural styles** (`STYLE`, `LINE.styleOf`): where the ones there
@@ -717,6 +741,11 @@ what was done, and what comes next — and wait for their word before the next s
       from Ireland to Slovenia);
     - perhaps more **trains**. Certain: **the Soviet electric multiple unit after the ER2** — a set that drives itself
       (as `asia-commuter`), for the 1520 lands' suburban lines, with a row in `TRACTION.LOCO`.
+    - **more kinds of border crossing** (the user, 2026-12-23): the posts (`js/place-border.js`, `js/border.js`) told
+      apart by country and by architectural style, by how strict the border is and by the land it lies in — so that two
+      borders in a row do not look the same;
+    - a few more **kinds of road vehicle** (the user, 2026-12-23), and **the bus's windows**: its glass cannot be told
+      from its roof, it seems to have none — a band of glass clearly darker than the body and the roof, with pillars.
 12. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
     built yet).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how

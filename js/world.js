@@ -375,14 +375,15 @@ const WORLD = (() => {
     return stops;
   }
 
-  /* where the train is, km along a route: position, heading (degrees, 0 = north) and the leg */
+  /* where the train is, km along a route: position, heading (degrees, 0 = north; null: the route goes nowhere) and
+     the leg */
   function along(r, k) {
     const km = r.km,
       pts = r.pts;
-    if (k <= 0 || pts.length < 2) return { lat: pts[0][0], lon: pts[0][1], heading: 0, i: 0 };
+    if (pts.length < 2) return { lat: pts[0][0], lon: pts[0][1], heading: null, i: 0 };
     let lo = 0,
       hi = km.length - 1;
-    if (k >= km[hi]) return { lat: pts[hi][0], lon: pts[hi][1], heading: 0, i: hi - 1 };
+    k = Math.min(km[hi], Math.max(0, k));
     while (hi - lo > 1) {
       const m = (lo + hi) >> 1;
       if (km[m] <= k) lo = m;

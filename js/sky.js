@@ -37,6 +37,9 @@ const SKY = (() => {
     STILL: 2560, // the maps' sizes: a texel of 7 cm in both
     MOVING: 2048,
     EVERY: 1, // s
+    STOOD: 0.04, // s: … while the train stands or crawls (`SLOW` m/s): one sees the trees sway, and their shadows lagged a
+    // second behind them (the user, 2026-12-23); under way nobody does
+    SLOW: 6,
     JUMP: Math.cos(0.005), // rad
     MOVE: 1, // the layer
     FADE: 0.9, // of the box: from here to its edge the shadows of what stands fade out
@@ -99,6 +102,7 @@ const SKY = (() => {
     L.shadow.updateMatrices(L);
     L.shadow.needsUpdate = true;
   }
+  const every = () => (typeof TRAIN !== 'undefined' && TRAIN.st.v > SHADOW.SLOW ? SHADOW.EVERY : SHADOW.STOOD);
   function shadows(target) {
     const K = CAST.still,
       M = SHADOW.MARGIN;
@@ -112,7 +116,7 @@ const SKY = (() => {
     if (!(
       stands ||
       CAST.fresh ||
-      T - CAST.at >= SHADOW.EVERY ||
+      T - CAST.at >= every() - 1e-6 ||
       T < CAST.at ||
       Math.abs(off.x) > M ||
       Math.abs(off.y) > M ||

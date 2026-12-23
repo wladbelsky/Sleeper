@@ -47,6 +47,7 @@ const CFG = {
   zoom: 100, // % (the camera's distance)
   dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
+  postcards: true, // one slides in when the train stops somewhere (js/book.js)
   strip: true, // the line strip over the scene (js/strip.js)
   // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js)
   train: { theme: 'soviet', preset: 'express', cars: 9, custom: null, auto: true },

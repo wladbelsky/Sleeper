@@ -1030,6 +1030,11 @@ const LINE = (() => {
     /* the train stands at its stop; its cars are being loaded there; its nose is `d` metres further on (another
        locomotive: its cars have not moved) */
     standing: () => !!stop && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - stop.x) < 1.5,
+    /* what kind of terminal is at work on the train that stands here, or null */
+    job: () => {
+      const p = places.find(q => q.job);
+      return p ? p.lay.term.kind : null;
+    },
     working: () => places.some(p => p.job) || !!TRAIN.exchanging,
     moved: d => void (stop && (stop.x += d)),
     metres,

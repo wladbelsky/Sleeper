@@ -2195,3 +2195,122 @@ for (const [name, q, a, b, stage] of [
     console.log(name, JSON.stringify(at));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });
+
+/* the postcards: cities of every kind, at hours and seasons of every kind */
+test('cards', async ({ wp }) => {
+  test.setTimeout(600000);
+  await wp.page.setViewportSize({ width: 1500, height: 1340 });
+  await wp.boot({ query: 'hour=12' });
+  await wp.eval(async () => {
+    const LIST = [
+        ['Paris,FR', '2026-05-12T17:10Z', 'eur-electric,eur-coach'],
+        ['Moscow,RU', '2026-01-15T11:00Z', 'sov-electric,sov-sleeper'],
+        ['Istanbul,TR', '2026-09-02T16:20Z', 'eur-electric,eur-coach'],
+        ['Cairo,EG', '2026-07-02T05:00Z', 'eur-diesel,eur-van'],
+        ['Rio de Janeiro,BR', '2026-02-02T15:00Z', 'am-road,am-boxcar'],
+        ['Kyoto,JP', '2026-11-20T21:30Z', 'asia-electric,asia-sleeper'],
+        ['Almaty,KZ', '2026-10-20T04:00Z', 'sov-freight-diesel,sov-boxcar,sov-tank'],
+        ['Lhasa,CN', '2026-06-20T06:00Z', 'asia-diesel,asia-sleeper'],
+        ['New York City,US', '2026-12-20T02:00Z', 'am-streamliner,am-coach'],
+        ['Tver,RU', '2026-06-20T20:30Z', 'sov-shunter,sov-hopper'],
+        ['Jaipur,IN', '2026-03-20T07:00Z', 'ind-electric,ind-sleeper'],
+        ['Norilsk,RU', '2026-01-10T06:00Z', 'sov-freight-diesel,sov-tank'],
+        ['Valencia,ES', '2026-08-10T12:00Z', 'eur-electric,eur-coach'],
+        ['Kano,NG', '2026-04-10T12:00Z', 'ind-diesel,ind-van'],
+        ['Samarkand,UZ', '2026-04-10T03:00Z', 'sov-electric,sov-sleeper'],
+      ],
+      box = document.createElement('div');
+    box.style.cssText =
+      'position:fixed;inset:0;z-index:99;background:#456;display:flex;flex-wrap:wrap;gap:10px;padding:10px';
+    document.body.append(box);
+    for (const [n, t, tr] of LIST) {
+      const id = WORLD.byName(...n.split(','));
+      if (!id) {
+        console.log('no such city', n);
+        continue;
+      }
+      const c = document.createElement('canvas');
+      c.style.cssText = 'width:480px;height:320px;flex:none';
+      if (LIST.length > 12) c.style.cssText = 'width:362px;height:241px;flex:none';
+      box.append(c);
+      await CARD.draw(c, id.id, { n: 1, t: Date.parse(t), no: 37, at: 12480, tr, w: '', h: -1 }, 480);
+    }
+  });
+  await wp.page.screenshot({ path: 'review/cards.png' });
+});
+
+/* the log's pages, after some journeys */
+test('book', async ({ wp }) => {
+  test.setTimeout(600000);
+  await wp.boot({ query: 'hour=15&ts=240&from=Lisbon,PT' });
+  await wp.eval(() => {
+    const go = n => {
+      JOURNEY.go(WORLD.byName(...n.split(',')).id);
+      const r = JOURNEY.route;
+      for (let i = 0; i < 20000 && JOURNEY.route === r && JOURNEY.st.phase !== 'arrived'; i++) JOURNEY.advance(10);
+    };
+    for (const n of [
+      'Vienna,AT',
+      'Moscow,RU',
+      'Tokyo,JP',
+      'Bangkok,TH',
+      'Mumbai,IN',
+      'Istanbul,TR',
+      'Cape Town,ZA',
+      'Cairo,EG',
+    ])
+      go(n);
+    skip(1);
+    __t.sim(2);
+    __t.render();
+  });
+  const shot = async n => {
+    await wp.page.waitForTimeout(1500);
+    await wp.page.screenshot({ path: `review/book-${n}.png` });
+  };
+  await wp.eval(() => {
+    BOOK.arrive(JOURNEY.route.to);
+    __t.sim(4);
+  });
+  await shot('arrival');
+  await wp.eval(() => BOOK.open(true));
+  for (const t of ['journey', 'map', 'cards', 'atlas']) {
+    await wp.page.click(`#book button[data-arg="${t}"]`);
+    await shot(t);
+  }
+  await wp.page.locator('#book button[data-act="land"].been').first().click();
+  await shot('country');
+  await wp.page.click('#book button[data-arg="cards"]');
+  await wp.page.locator('#book button[data-act="card"]').first().click();
+  await shot('card');
+});
+
+/* the doors: a passenger train at a platform, vans at the goods terminal; as the frame is there, and near */
+test('doors', async ({ wp }) => {
+  test.setTimeout(600000);
+  for (const [n, from, to, train] of [
+    ['eur', 'Vienna,AT', 'Budapest,HU', 'european:express:7'],
+    ['sov', 'Tver,RU', 'Moscow,RU', 'soviet:night:8'],
+    ['box', 'Vienna,AT', 'Budapest,HU', 'european:box:10'],
+    ['coal', 'Tver,RU', 'Saint Petersburg,RU', 'soviet:bulk:12'],
+  ]) {
+    await wp.boot({ query: `hour=12&ts=240&from=${from}&train=${train}` });
+    await wp.eval(
+      ([to, n]) => {
+        if (n === 'box') TRAIN.set({ custom: ['eur-electric', ...Array(9).fill('eur-van')].map(name => ({ name })) });
+        JOURNEY.go(WORLD.byName(...to.split(',')).id);
+        for (let i = 0; i < 6000 && !(JOURNEY.st.phase === 'arrived' && LINE.standing()); i++) __t.sim(0.5);
+        __t.sim(14);
+        __t.render();
+      },
+      [to, n]
+    );
+    await wp.page.screenshot({ path: `review/doors-${n}.png` });
+    await wp.eval(() => {
+      CAM.focus(3);
+      __t.sim(5);
+      __t.render();
+    });
+    await wp.page.screenshot({ path: `review/doors-${n}-near.png` });
+  }
+});

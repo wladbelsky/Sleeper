@@ -360,7 +360,10 @@ const MAP = (() => {
         JOURNEY.save();
         dirty = true;
         // the destination is set: back to the scene
-        if (act === 'go') HUD.mapView('back');
+        if (act === 'go') {
+          HUD.mapView('back');
+          BOOK.open(false);
+        }
       }
     });
     new ResizeObserver(resize).observe(cv);
@@ -369,6 +372,7 @@ const MAP = (() => {
 
   return {
     init,
+    ask: showAsk,
     draw,
     rebuild: () => resize(),
     toScreen,

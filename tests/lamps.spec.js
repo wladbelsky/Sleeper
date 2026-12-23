@@ -215,3 +215,31 @@ test('no street lamp shines for a moment where no street is: the towns behind ar
   expect(r.lamps).toBeGreaterThan(300);
   expect(r.brief).toEqual([]);
 });
+
+test('where the line turns the sun goes round with it, it does not leap', async ({ wp }) => {
+  await wp.boot({ query: 'ts=20&from=Bolu,TR' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Ankara', 'TR').id);
+    const deg = (a, b) => (Math.acos(Math.min(1, a.dot(b))) * 180) / Math.PI,
+      turn = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180),
+      out = { bend: 0, leap: 0, off: 0 };
+    let sun = SKY.U.dir.value.clone(),
+      h = JOURNEY.where().heading;
+    for (let i = 0; i < 6000 && JOURNEY.st.phase === 'run'; i++) {
+      step(0.05);
+      const s = SKY.U.dir.value.clone(),
+        p = JOURNEY.where().heading;
+      out.bend = Math.max(out.bend, turn(p, h));
+      out.leap = Math.max(out.leap, deg(s, sun));
+      [sun, h] = [s, p];
+    }
+    // (and it gets there)
+    paused = true;
+    for (let i = 0; i < 1200; i++) ((T += 0.05), EASE.heading(100));
+    out.end = turn(EASE.h, 100);
+    return out;
+  });
+  expect(r.bend).toBeGreaterThan(8);
+  expect(r.leap).toBeLessThan(0.7);
+  expect(r.end).toBeLessThan(0.1);
+});

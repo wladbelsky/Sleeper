@@ -115,6 +115,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "postcards": {
+  "order": 32,
+  "text": "Postcard on arrival",
+  "type": "bool",
+  "value": true
+ },
  "timemode": {
   "order": 5,
   "text": "Time of day",

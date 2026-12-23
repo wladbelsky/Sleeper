@@ -206,8 +206,9 @@ button:hover {
   font: inherit;
   max-width: 150px;
 }
+/* (over the log as well: a city of the atlas may be asked for) */
 #ask {
-  z-index: 4;
+  z-index: 6;
 }
 
 /* the depot: the train as a row of vehicles, what a selected one may be done with, the catalogue to add from */
@@ -333,4 +334,281 @@ button:hover {
   width: 104px;
   padding: 2px;
   vertical-align: top;
+}
+
+/* the log book: paper over the scene (js/book.js) */
+#book {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(1120px, 96vw);
+  height: min(740px, 92vh);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 12px 18px;
+  color: #22303f;
+  background: #f5eddb;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px #cbbd9c,
+    0 18px 60px #000a;
+}
+#book[hidden] {
+  display: none;
+}
+#book button {
+  color: #22303f;
+  background: transparent;
+  border: 1px solid #b9aa88;
+}
+#book button:hover {
+  background: #eadfc4;
+}
+#book button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+#book .h {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #22303f;
+}
+#book .h button {
+  border-color: transparent;
+  font-weight: 600;
+}
+#book .h button.on,
+#book .sub button.on {
+  color: #f5eddb;
+  background: #22303f;
+}
+#book .gap {
+  flex: 1;
+}
+#book .page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+}
+#book i {
+  font-style: normal;
+  color: #6d7480;
+}
+#book .none {
+  margin: auto;
+  color: #6d7480;
+  font-size: 18px;
+}
+#book .sum {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+#book .sum b {
+  font-size: 42px;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#book .sum span {
+  color: #6d7480;
+  font-size: 16px;
+  flex: 1;
+}
+#book .sum.small {
+  align-items: center;
+}
+#book .sum.small b {
+  font-size: 26px;
+}
+#book .nums {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 0 22px;
+}
+#book .n {
+  border-top: 1px solid #d8cbab;
+  padding: 8px 0;
+  min-width: 0;
+}
+#book .n span,
+#book .n i {
+  display: block;
+  font-size: 13px;
+  color: #6d7480;
+}
+#book .n b {
+  display: block;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+#book .world {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border-radius: 4px;
+}
+#book .grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+#book .grid .pc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+}
+#book .grid .pc:hover {
+  background: transparent;
+}
+#book canvas[data-card] {
+  aspect-ratio: 3 / 2;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 3px;
+  box-shadow: 0 2px 9px #0006;
+}
+#book .grid canvas {
+  /* (six on a page, by the height there is as well) */
+  width: min(100%, calc((min(740px, 92vh) - 190px) / 2 * 1.5));
+}
+#book .grid .pc:hover canvas {
+  box-shadow: 0 4px 16px #0009;
+}
+#book .one {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#book .one canvas {
+  width: min(100%, calc((min(740px, 92vh) - 170px) * 1.5));
+}
+#book .pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  min-height: 36px;
+  padding-top: 10px;
+  color: #6d7480;
+}
+#book .sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#book .sub button.on i {
+  color: #cbbd9c;
+}
+#book .flag {
+  width: 36px;
+  height: 24px;
+  border: 1px solid #0003;
+  flex: none;
+}
+#book .lands {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+#book .lands button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 4px 10px;
+  opacity: 0.55;
+}
+#book .lands button.been {
+  opacity: 1;
+}
+#book .lands span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#book .lands i {
+  display: block;
+  font-size: 12px;
+}
+#book .lands u {
+  display: block;
+  height: 3px;
+  background: #d8cbab;
+}
+#book .lands s {
+  display: block;
+  height: 3px;
+  background: #c8371f;
+}
+#book .towns {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-content: flex-start;
+  overflow: hidden;
+}
+#book .towns button {
+  padding: 5px 11px;
+  color: #6d7480;
+}
+#book .towns button.seen {
+  border-color: #c8371f;
+}
+#book .towns button.been {
+  color: #fffaf0;
+  background: #c8371f;
+  border-color: #c8371f;
+}
+/* the postcard that slides in on arrival */
+#card {
+  position: fixed;
+  z-index: 3;
+  right: 22px;
+  bottom: 26px;
+  width: min(400px, 40vw);
+  aspect-ratio: 3 / 2;
+  cursor: pointer;
+  transform: translateY(130%) rotate(5deg);
+  transition: transform 0.9s cubic-bezier(0.2, 0.9, 0.25, 1);
+  pointer-events: none;
+}
+#card.on {
+  transform: rotate(-1.6deg);
+  pointer-events: auto;
+}
+#card canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  box-shadow: 0 8px 30px #0009;
 }

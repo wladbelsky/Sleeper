@@ -84,6 +84,7 @@ test('a town round the station the train starts at; it runs to the next, brakes 
   expect(r.away.v).toBeGreaterThan(5);
   // at the other end: stopped with its nose on the mark, the camera up, the doors open; Moscow let go
   expect(r.end.phase).toBe('arrived');
+  expect(r.end.doors).toBe(1);
   expect(r.end.v).toBe(0);
   expect(Math.abs(r.end.off)).toBeLessThan(0.5);
   expect(r.end.inPlatform).toBeLessThan(1);
@@ -132,6 +133,8 @@ test('a goods train stops at the terminal of its cargo, and the cargo changes th
         r.units.map(u => u.name + ':' + u.variant),
       ]),
       job: !!p.job,
+      doors: TRAIN.st.doors,
+      board: BOARD.text(),
       ops: p.job ? p.job.ops.length : 0,
       loads: wag.map(v => v.load),
       // the middle of the wagons against the middle of the terminal
@@ -171,6 +174,9 @@ test('a goods train stops at the terminal of its cargo, and the cargo changes th
   expect(r.at.term.cargo).toBe(r.start.cargo.find(Boolean));
   expect(r.at.off).toBeLessThan(2);
   expect(r.at.job).toBe(true);
+  expect(r.at.doors, 'coal is not loaded through doors').toBe(0);
+  // (a goods train is not on the passengers' board)
+  expect(r.at.board.join()).not.toMatch(/ARR/);
   expect(r.at.ops).toBe(12);
   // (a throat clears in steps)
   expect(r.at.clear).toBeGreaterThanOrEqual(r.at.rows.length);
@@ -330,3 +336,36 @@ for (const c of ['Moscow,RU', 'Tver,RU', 'Lyon,FR', 'Samara,RU'])
       for (const e of [g.west, g.east]) if (e !== 'throat') expect(e).toBe(2 * g.pairs);
     }
   );
+
+test('the doors: open while the train stands at a station, shut before it moves; a van’s while it is loaded', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&ts=60&from=Vienna,AT&train=european:express:7' });
+  const r = await wp.eval(() => {
+    const out = { ajar: 0 };
+    __t.sim(4);
+    out.start = TRAIN.st.doors;
+    JOURNEY.go(WORLD.byName('Budapest', 'HU').id);
+    for (let i = 0; i < 400; i++) {
+      __t.sim(0.1);
+      if (TRAIN.st.v > 0) out.ajar = Math.max(out.ajar, TRAIN.st.doors);
+    }
+    out.away = [TRAIN.st.v > 1, TRAIN.st.doors];
+    return out;
+  });
+  expect(r).toEqual({ start: 1, ajar: 0, away: [true, 0] });
+  await wp.boot({ query: 'hour=12&ts=240&from=Vienna,AT&train=european:box:10' });
+  const g = await wp.eval(() => {
+    TRAIN.set({ custom: ['eur-electric', ...Array(9).fill('eur-van')].map(name => ({ name })) });
+    const out = { most: 0, kind: null, start: (__t.sim(4), TRAIN.st.doors) };
+    JOURNEY.go(WORLD.byName('Budapest', 'HU').id);
+    for (let i = 0; i < 3000 && !(JOURNEY.st.phase === 'arrived' && LINE.standing()); i++) __t.sim(0.25);
+    for (let i = 0; i < 40; i++) {
+      __t.sim(0.25);
+      out.kind = LINE.job() || out.kind;
+      out.most = Math.max(out.most, TRAIN.st.doors);
+    }
+    return out;
+  });
+  expect(g).toEqual({ start: 0, kind: 'goods', most: 1 });
+});

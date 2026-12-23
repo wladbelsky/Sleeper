@@ -489,7 +489,8 @@ const TRAIN = (() => {
     if (!sh.stage && st.gauge !== rails() && !due() && !GAUGE.changer()) st.gauge = rails();
     // (aboard a ferry it stands, and goes where the ship goes)
     const carried = STRAIT.ride(dt),
-      w = sh.stage || tl.stage || carried !== null ? 0 : allowed(),
+      // (nor does it leave with a door open)
+      w = sh.stage || tl.stage || carried !== null || (st.v === 0 && st.doors > 0) ? 0 : allowed(),
       v0 = st.v;
     st.v = st.v < w ? Math.min(w, st.v + TRACTION.pull(traction(), st.v) * dt) : Math.max(w, st.v - brake() * dt);
     st.x += st.v * dt + (carried || 0);
@@ -526,20 +527,20 @@ const TRAIN = (() => {
         v.mesh.rotation.z = (v.flip ? -1 : 1) * Math.max(-0.004, Math.min(0.004, -a * 0.006));
       });
     }
-    // a passenger train's doors open once it stands at a station, and close before it leaves
     LOOP.lay(train.vehicles, st.x, LAND.TRACKS.ours, LOOP.own);
     // (the locomotives that leave the hall: into its siding)
     if (sh.stage === 'off' && sh.to && GAUGE.siding())
       LOOP.lay(train.vehicles.slice(0, sh.n), st.x, LAND.TRACKS.ours, GAUGE.siding());
-    const open =
-      kind === 'pass' &&
-      JOURNEY.st.phase === 'dwell' &&
-      st.v < 0.01 &&
-      LINE.stopX() != null &&
-      !LINE.border() &&
-      !sh.all
-        ? 1
-        : 0;
+    /* a passenger train's doors open once it stands at a station — at the end of its journey as well (the user,
+       2026-12-23: never saw one open; they did at the stops on the way only) — and close before it leaves; a goods
+       train's vans, while they are loaded */
+    const js = JOURNEY.st,
+      open =
+        st.v < 0.01 &&
+        LINE.standing() &&
+        !LINE.border() &&
+        !sh.all &&
+        (kind === 'pass' ? js.phase !== 'run' && !(js.wait > 0 && js.wait < 1.2 / DOORS) : LINE.job() === 'goods');
     wheels();
     st.doors = open ? Math.min(1, st.doors + DOORS * dt) : Math.max(0, st.doors - DOORS * dt);
     train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors });

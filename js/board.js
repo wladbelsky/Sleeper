@@ -5,7 +5,8 @@
    user, 2026-12-22: the hub's at a small one looked comical), so with fewer rows, and shorter ones, at a small one.
 
    What it says is true as far as the world goes: the station's name — by turns in Latin letters and in the
-   country's own —, the hour there; then the departures: one's own train, in yellow, to where it goes, and trains to
+   country's own —, the hour there; then the departures: one's own train, if it carries passengers, in yellow, to
+   where it goes, and trains to
    the cities the line's graph really joins to this one (their hours from a stream of the city's own, so that a
    train is there till it has left).
 
@@ -254,7 +255,9 @@ const BOARD = (() => {
       js = JOURNEY.st,
       r = JOURNEY.route,
       list = departures(p.city, now, size.rows - 1, size.tracks);
-    // one's own train: from here to where it goes, when its stop is over
+    // one's own train: from here to where it goes, when its stop is over (a goods train is not for those who wait on
+    // the platforms: the user, 2026-12-23)
+    if (TRAIN.kind() !== 'pass') return { city: C[p.city], list };
     if (r && p.stops && js.to !== p.city) {
       const ev = r.events.find(e => e.kind === 'city' && e.city === p.city),
         ms = js.phase === 'dwell' ? now + Math.max(0, js.wait) * 1000 : now + (ev ? JOURNEY.eta(ev.km) : 0) * 3600e3;

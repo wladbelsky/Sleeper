@@ -190,6 +190,7 @@ const DEPOT = (() => {
 
   function open(on) {
     if (on) {
+      BOOK.open(false);
       list = current();
       sel = -1;
       page = 0;

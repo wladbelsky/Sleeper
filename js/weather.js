@@ -555,6 +555,7 @@ const WEATHER = (() => {
   }
   return {
     KINDS,
+    kind,
     climate,
     wander,
     sky,

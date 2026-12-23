@@ -43,6 +43,10 @@ const PROP = {
     WEATHER.reset();
     sunAt = -1;
   },
+  postcards: v => {
+    CFG.postcards = !!v;
+    if (!v && ready) BOOK.hide();
+  },
   linestrip: v => {
     CFG.strip = !!v;
   },
@@ -178,6 +182,7 @@ const HUD = (() => {
       .addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     mapView(CFG.mapView);
     DEPOT.init();
+    BOOK.init();
     // a click on a vehicle of one's own train: the camera goes to it (again on it: it stays there — the user,
     // 2026-12-22); on the locomotive: back to it — not to the middle of the terminal it stands at (the user, 2026-12-23)
     document.getElementById('c').addEventListener('click', e => {
@@ -382,6 +387,26 @@ const EASE = {
   off: 0,
   from: 0,
   at: 0,
+  /* nor when the line turns (the user, 2026-12-23): the route is a line of straight pieces, and where two of them meet
+     its heading — and with it the sun's place over the scene — leapt; the train goes round a bend in half a minute */
+  BEND: 0.11, // 1/s
+  h: null, // the heading shown, how fast it turns (degrees), when it was looked at
+  v: 0,
+  t: 0,
+  heading(to) {
+    const dt = Math.min(1, Math.max(0, T - this.t));
+    this.t = T;
+    if (to === null) to = this.h ?? 90;
+    if (this.h === null) this.h = to;
+    const d = ((((to - this.h) % 360) + 540) % 360) - 180;
+    this.v += (d * this.BEND * this.BEND - 2 * this.BEND * this.v) * dt;
+    this.h += this.v * dt;
+    if (Math.abs(d) < 0.05 && Math.abs(this.v) < 0.01) [this.h, this.v] = [to, 0];
+    return this.h;
+  },
+  get busy() {
+    return !!this.off || this.v !== 0;
+  },
   hour(ms, lon) {
     const s = ms / 3600e3 + lon / 15;
     if (this.s === null) this.from = 0;
@@ -397,14 +422,15 @@ const EASE = {
   },
   /* the journey itself jumped: the sky with it */
   reset() {
-    Object.assign(this, { s: null, off: 0, from: 0 });
+    Object.assign(this, { s: null, off: 0, from: 0, h: null, v: 0 });
   },
 };
 /* the hour where the train is → the sky, and the models' lamps and windows by it */
 function setSky(p) {
-  const ms = EASE.hour(skyMs(p.lon), p.lon);
-  SKY.update(ms, p.lat, p.lon, p.heading);
-  WONDER.sky(ms, p.lat, p.lon, p.heading);
+  const ms = EASE.hour(skyMs(p.lon), p.lon),
+    heading = EASE.heading(p.heading);
+  SKY.update(ms, p.lat, p.lon, heading);
+  WONDER.sky(ms, p.lat, p.lon, heading);
   KIT.light(1 - smoothstep(-5, 3, SKY.state.el), SKY.P.zen, SKY.P.hor, SKY.sun);
 }
 /* the scene laid anew where the train is; `towns`: its places too (the town it was in is far behind) */
@@ -459,6 +485,7 @@ function step(dt) {
   DRESS.update(CAM.view);
   WIRES.update(dt, CAM.view);
   BOARD.update(dt);
+  BOOK.update();
   TRAFFIC.update(dt, CAM.view);
   HERD.update(dt, CAM.view);
   ALOFT.update(dt, CAM.view);
@@ -466,7 +493,7 @@ function step(dt) {
   SMOKE.step(dt, CAM.view);
   LAND.update(CAM.view, 1);
   LAND.regauge();
-  if (T - sunAt >= SUN_EVERY || sunAt < 0 || EASE.off) {
+  if (T - sunAt >= SUN_EVERY || sunAt < 0 || EASE.busy) {
     sunAt = T;
     const p = JOURNEY.where();
     if (p) setSky(p);
@@ -516,6 +543,7 @@ function init() {
     CFG.train.auto = kept.auto ?? !kept.custom;
     CFG.train.kept = true;
   }
+  LOG.load();
   const away = JOURNEY.load(startCity());
   initRenderer();
   SKY.init(scene);
