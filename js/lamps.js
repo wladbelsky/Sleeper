@@ -72,6 +72,8 @@ const LAMPS = (() => {
   function of(t) {
     let r = CACHE.get(t);
     if (!r) CACHE.set(t, (r = read(t)));
+    // (a string of small bulbs — js/flair.js —: they glow, but light nothing; there may be hundreds)
+    if (t.dim && r.length && r[0].I) for (const l of r) Object.assign(l, { I: 0, halo: [0.55, 0.42] });
     return r;
   }
   function read(t) {

@@ -6,13 +6,15 @@
    - Cards: the postcards (js/card.js), the newest first; a click enlarges one;
    - Atlas: continents → countries with how many of their cities the train has stopped in → their cities; one it has
      been to shows its card, any other of this half of the world may be asked for as the next destination.
+   - Awards: the medals (js/awards.js), what for, how far, what each opens.
    And the card that slides in when the train stops somewhere for the first time, or at the end of a trip
    (`update`; property `postcards`). */
 const BOOK = (() => {
-  const TABS = { journey: 'Journey', map: 'Map', cards: 'Postcards', atlas: 'Atlas' },
+  const TABS = { journey: 'Journey', map: 'Map', cards: 'Postcards', atlas: 'Atlas', awards: 'Awards' },
     GRID = [3, 2], // postcards on a page
     NATIONS = 24, // countries on a page
     CITIES = 60, // cities on a page
+    MEDALS = 12, // awards on a page
     SHOWN = 16; // s: a card after an arrival
   let el,
     pop,
@@ -61,7 +63,7 @@ const BOOK = (() => {
       rivers = Object.entries(S.rivers).sort((a, b) => b[1] - a[1]),
       days = S.since ? Math.floor((Date.now() - S.since) / 864e5) + 1 : 0;
     return (
-      `<div class="sum"><b>${big(S.km)} km</b><span>${(S.km / 40075).toFixed(2)} times round the Earth${days > 0 ? ` · day ${big(days)}` : ''}</span></div>` +
+      `<div class="sum"><b>${big(S.km)} km</b><span>${(S.km / 40075).toFixed(2)} times round the Earth · ${big(S.road)} km run before your eyes${days > 0 ? ` · day ${big(days)}` : ''}</span></div>` +
       '<div class="nums">' +
       row('Cities stopped in', big(LOG.cities.size), `of ${big(C.length)}`) +
       row('Countries', big(lands), `of ${LANDS.length}`) +
@@ -87,7 +89,8 @@ const BOOK = (() => {
       row('Equator', big(S.equator), S.equator === 1 ? 'time crossed' : 'times crossed') +
       row('Passengers', big(S.people), 'carried') +
       row('Freight', big(S.tonnes) + ' t', 'delivered') +
-      '</div>'
+      '</div>' +
+      `<div class="pager take">${btn('save', '', 'Copy save code')}<span id="took">All that is in the log, and the train, as one line of text: put it into the settings on another computer</span></div>`
     );
   }
   function pager(n, per, what) {
@@ -181,6 +184,77 @@ const BOOK = (() => {
       '</div>' +
       foot
     );
+  }
+
+  /* ----- the awards ----- */
+  const ICON = {
+    flag: 'M9 5v22M9 6h14l-4 5 4 5H9',
+    rail: 'M11 5L7 27M21 5l4 22M10 10h12M9 16h14M8 22h16',
+    globe: 'M16 5a11 11 0 100 22 11 11 0 000-22M5 16h22M16 5c-7 7-7 15 0 22M16 5c7 7 7 15 0 22',
+    moon: 'M20 5a11 11 0 107 16A9 9 0 0120 5',
+    arrow: 'M4 16h22M19 9l7 7-7 7',
+    city: 'M5 27V14h7v13M12 27V6h8v21M20 27V11h7v16M4 27h24M15 10h2M15 15h2M15 20h2',
+    gate: 'M7 27V9M4 27h6M7 11l21-4M12 10v3M17 9v3M22 8v3',
+    sun: 'M16 11a5 5 0 100 10 5 5 0 000-10M16 4v4M16 24v4M4 16h4M24 16h4M8 8l3 3M21 21l3 3M8 24l3-3M21 11l3-3',
+    snow: 'M16 4v24M6 10l20 12M26 10L6 22M13 6l3 3 3-3M13 26l3-3 3 3',
+    peak: 'M3 26L13 8l6 10 3-5 7 13zM10 13l3 3 3-3',
+    wave: 'M4 12c4-5 8 5 12 0s8 5 12 0M4 20c4-5 8 5 12 0s8 5 12 0',
+    seat: 'M10 5v13h11v9M10 18v9M14 12h7',
+    weight: 'M9 12h14l4 15H5zM16 12a3.5 3.5 0 100-7 3.5 3.5 0 000 7',
+    eye: 'M3 16c7-10 19-10 26 0-7 10-19 10-26 0M16 12a4 4 0 100 8 4 4 0 000-8',
+    star: 'M16 4l3.6 8 8.4 1-6.3 5.8 1.7 8.7L16 23l-7.4 4.5 1.7-8.7L4 13l8.4-1z',
+  };
+  const METAL = ['', '#b87333', '#8f9aa5', '#d8a62a'];
+  const medal = (a, won) =>
+    '<svg viewBox="0 0 48 48">' +
+    `<circle cx="24" cy="24" r="22" fill="${won ? METAL[a.tier] : '#d9ceb2'}"/>` +
+    '<circle cx="24" cy="24" r="18.5" fill="none" stroke="#fff8" stroke-width="1.5"/>' +
+    `<path transform="translate(8 8)" d="${ICON[a.pic]}" fill="none" stroke="${won ? '#fffaf0' : '#a89a76'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  function awards() {
+    const all = AWARDS.LIST,
+      n = all.filter(a => AWARDS.has(a.id)).length,
+      foot = pager(all.length, MEDALS),
+      one = a => {
+        const won = AWARDS.has(a.id),
+          got = AWARDS.got(a),
+          gift = esc(AWARDS.gift(a));
+        if (a.hidden && !won)
+          return `<div class="m">${medal({ ...a, pic: 'star' }, false)}<div><b>A secret</b><i>Keep an eye on the window</i></div></div>`;
+        const far = a.of > 1 ? `${big(Math.floor(got))} of ${big(a.of)}${a.unit ? ' ' + a.unit : ''} · ` : '';
+        return `<div class="m${won ? ' won' : ''}">${medal(a, won)}<div><b>${esc(a.name)}</b><i>${esc(a.how)}</i>${
+          won
+            ? `<em>${gift}</em>`
+            : `<u><s style="width:${((100 * got) / a.of).toFixed(1)}%"></s></u><i>${far}${gift}</i>`
+        }</div></div>`;
+      };
+    return (
+      `<div class="medals">${all
+        .slice(page * MEDALS, page * MEDALS + MEDALS)
+        .map(one)
+        .join('')}</div>` +
+      foot.replace('<div class="pager">', `<div class="pager"><span class="left">${n} of ${all.length} earned</span>`)
+    );
+  }
+  /* those just earned: one after another at the left, for a while each */
+  const queue = [];
+  let pin,
+    pinTill = -1,
+    pinNext = 0;
+  function won(list) {
+    queue.push(...list);
+    if (!el.hidden && tab === 'awards') draw();
+  }
+  function pins() {
+    if (pinTill >= 0 && T > pinTill) {
+      pin.classList.remove('on');
+      pinTill = -1;
+      pinNext = T + 1.2;
+    }
+    if (pinTill >= 0 || !queue.length || T < pinNext || document.body.dataset.map === 'full') return;
+    const a = queue.shift();
+    pin.innerHTML = `${medal(a, true)}<div><span>Award</span><b>${esc(a.name)}</b><i>${esc(AWARDS.gift(a))}</i></div>`;
+    pin.classList.add('on');
+    pinTill = T + 9;
   }
 
   /* the world on paper, the lines run in red: Kavrayskiy VII round 11° E (its seam runs through the Bering strait) */
@@ -287,7 +361,7 @@ const BOOK = (() => {
       `<div class="h">${Object.entries(TABS)
         .map(([k, t]) => btn('tab', k, t, false, k === tab ? 'on' : ''))
         .join('')}<span class="gap"></span>${btn('close', '', 'Close')}</div><div class="page ${tab}">` +
-      { journey, map: () => '<canvas class="world"></canvas>', cards: postcards, atlas }[tab]() +
+      { journey, map: () => '<canvas class="world"></canvas>', cards: postcards, atlas, awards }[tab]() +
       '</div>';
     if (tab === 'map') world(el.querySelector('.world'));
     if (tab === 'cards') {
@@ -308,6 +382,12 @@ const BOOK = (() => {
   const ACT = {
     close: () => open(false),
     tab: k => ([tab, page, card, land] = [k, 0, -1, -1]),
+    save: () =>
+      SAVE.copy().then(ok => {
+        const s = document.getElementById('took');
+        if (s)
+          s.textContent = ok ? 'Copied: put it into the settings on another computer' : 'No way to the clipboard here';
+      }),
     prev: () => page--,
     next: () => page++,
     card: id => ([tab, card, page] = ['cards', +id, 0]),
@@ -323,11 +403,13 @@ const BOOK = (() => {
     // (asked for in the map's own box: js/map.js)
     go: id => MAP.ask(+id),
   };
-  function open(on, at) {
+  /* at: a city, its card; to: a tab */
+  function open(on, at, to) {
     if (on) {
       if (!document.getElementById('depot').hidden) DEPOT.open(false);
       hide();
-      if (at !== undefined) ACT.card(at);
+      if (at !== undefined && at !== null) ACT.card(at);
+      if (to) ACT.tab(to);
     }
     el.hidden = !on;
     if (on) draw();
@@ -353,6 +435,7 @@ const BOOK = (() => {
     due = { id, at: T, ready: false };
   }
   function update() {
+    pins();
     if (until >= 0 && T > until) hide();
     if (!due || due.busy) return;
     const covered = !el.hidden || !document.getElementById('depot').hidden || document.body.dataset.map === 'full';
@@ -373,13 +456,15 @@ const BOOK = (() => {
   function init() {
     el = document.getElementById('book');
     pop = document.getElementById('card');
+    pin = document.getElementById('medal');
+    pin.addEventListener('click', () => pin.classList.contains('on') && open(true, null, 'awards'));
     known = +STORE.get('log.known') || 0;
     document.getElementById('bookbtn').addEventListener('click', () => open(el.hidden));
     el.addEventListener('click', e => {
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled) return;
       ACT[b.dataset.act](b.dataset.arg);
-      if (b.dataset.act !== 'close' && b.dataset.act !== 'go') draw();
+      if (!['close', 'go', 'save'].includes(b.dataset.act)) draw();
     });
     pop.addEventListener('click', () => pop.classList.contains('on') && open(true, +pop.dataset.city));
     LOG.onStop = arrived;
@@ -390,6 +475,7 @@ const BOOK = (() => {
     /* show a city's card as if the train had just stopped there (review sheets) */
     arrive: id => arrived(id, { last: true, ms: Date.now() }),
     open,
+    won,
     update,
     hide,
     badge,

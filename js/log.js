@@ -57,6 +57,8 @@ const LOG = (() => {
   /* ---------- what is kept ---------- */
   const COUNT = [
       'km', // all of it
+      'road', // … really run before one's eyes: at a high time scale the way between two cities is compressed
+      'roadNight',
       'sea', // … aboard a ferry
       'night', // … by night
       'hours', // under way
@@ -72,10 +74,11 @@ const LOG = (() => {
       'tonnes',
     ],
     // [how much, where]: the longest of a kind, the outermost places
+    MET = ['aurora', 'rocket', 'meteor', 'newyear'], // what was seen on the way, how often
     MOST = ['trip', 'ferryKm', 'bridgeKm', 'tunnelKm', 'north', 'south', 'high'];
   let S, cities, lines, seen;
   function blank() {
-    S = { since: 0, countries: {}, rivers: {} };
+    S = { since: 0, countries: {}, rivers: {}, sights: new Set(), met: {}, awards: {} };
     for (const k of COUNT) S[k] = 0;
     for (const k of MOST) S[k] = null;
     cities = new Map();
@@ -96,6 +99,10 @@ const LOG = (() => {
     for (const [k, q] of Object.entries(o.countries || {}))
       if (iso.has(k) && Array.isArray(q)) S.countries[k] = [num(q[0]), num(q[1])];
     for (const [k, q] of Object.entries(o.rivers || {})) if (num(q)) S.rivers[text(k)] = num(q);
+    for (const k of Array.isArray(o.sights) ? o.sights.slice(0, 2000) : [])
+      if (/^[\w-]{1,60}$/.test(k)) S.sights.add(k);
+    for (const k of MET) if (o.met && num(o.met[k])) S.met[k] = num(o.met[k]);
+    for (const [k, q] of Object.entries(o.awards || {})) if (/^\w{1,30}$/.test(k) && num(q)) S.awards[k] = num(q);
     if (o.stamp === STAMP) {
       lines = unpack(o.lines, WORLD.edges.length);
       seen = unpack(o.seen, C.length);
@@ -123,6 +130,9 @@ const LOG = (() => {
       since: S.since,
       countries: {},
       rivers: S.rivers,
+      sights: [...S.sights],
+      met: S.met,
+      awards: S.awards,
       stamp: STAMP,
       lines: pack(lines),
       seen: pack(seen),
@@ -242,12 +252,10 @@ const LOG = (() => {
       had = cities.get(id);
     S.since = S.since || ms;
     S.stops++;
-    // (at a stop on the way a third of them get off, and others on)
+    // (at a stop on the way a third of them get off, and others on; so with the freight)
     S.people += Math.round(l.people * (last ? 1 : 1 / 3));
-    if (last) {
-      S.tonnes += l.tonnes;
-      if (km > 0) S.trips++;
-    }
+    S.tonnes += l.tonnes * (last ? 1 : 1 / 3);
+    if (last && km > 0) S.trips++;
     const c = had || {
       n: 0,
       t: ms,
@@ -270,6 +278,23 @@ const LOG = (() => {
   /* a trip's end: how long it was, from where */
   function trip(from, to, km) {
     if (km > 0) most('trip', km, `${C[from].name} – ${C[to].name}`);
+  }
+
+  /* km really run (by night or by day) */
+  function road(km, night) {
+    if (!(km > 0)) return;
+    S.road += km;
+    if (night) S.roadNight += km;
+  }
+  /* a landmark was in the picture; something rare was seen */
+  const sight = name => void S.sights.add(name.replace(/^landmark-/, ''));
+  const met = k => void (MET.includes(k) && (S.met[k] = (S.met[k] || 0) + 1));
+  /* the year by the sun where the train is: does it turn while it is under way? */
+  let year = 0;
+  function clock(ms, lon, runs) {
+    const y = new Date(ms + lon * 240e3).getUTCFullYear();
+    if (year && y === year + 1 && runs) met('newyear');
+    year = y;
   }
 
   function save() {
@@ -298,6 +323,10 @@ const LOG = (() => {
     run,
     stop,
     trip,
+    road,
+    sight,
+    met,
+    clock,
     flush,
     save,
     load: load_,

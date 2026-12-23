@@ -123,7 +123,7 @@ const TRAIN = (() => {
       list = dress(state).map(q => ({ ...q, n: q.eng ? 0 : q.item + 1 }));
     kind = CONSIST.kindOf(list);
     key = RAILS.headKey(list);
-    train = STOCK.consist(list, { seed: CFG.seed });
+    train = STOCK.consist(FLAIR.painted(list), { seed: CFG.seed });
     gen++;
     // every coupling stretched: a train that stands was brought to a stand under power
     slack = train.vehicles.map(() => 1);
@@ -133,6 +133,7 @@ const TRAIN = (() => {
       v.panto = v.electric && state.wire ? 1 : 0;
     }
     scene.add(train.group);
+    FLAIR.dress(train);
   }
   /* the vehicles where they are, from the play of their couplings */
   function place() {
@@ -204,8 +205,8 @@ const TRAIN = (() => {
 
   /* kept over a restart: what it is made of, and whether it is the country's */
   function keep() {
-    const { theme, preset, cars, custom, auto, made } = CFG.train;
-    STORE.set('train', { theme, preset, cars, custom, auto, made });
+    const { theme, preset, cars, custom, auto, made, paint, deco } = CFG.train;
+    STORE.set('train', { theme, preset, cars, custom, auto, made, paint, deco });
   }
 
   /* ---------- the change of locomotives ---------- */

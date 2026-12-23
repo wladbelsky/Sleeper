@@ -13,9 +13,9 @@ borders, as within the Schengen area, are only a sign it runs past.
 The main lines of the world are under wires about as they really are. Where the wires end, or another country's railways
 begin, the locomotive is changed while the coaches wait.
 
-**Status: stage 7, light and life** (the light of lamps, smoke, wet ground and the line's traffic are in) — trains of five themes, cities with their stations and landmarks, the land,
+**Status: stage 8, the log and the awards** — trains of five themes, cities with their stations and landmarks, the land,
 its rivers and its weather are there, at a break of gauge the cars get other bogies, and the train crosses the sea by a long bridge or aboard a ferry (with passport control on both quays when the other shore is another country);
-marshalling yards are at work, other lines branch off and join. Lights, life and sound come next (see `CLAUDE.md`, "Plan").
+marshalling yards are at work, other lines branch off and join; lamps, traffic, animals and aircraft are in. A review of the interface, more content and sound come next (see `CLAUDE.md`, "Plan").
 
 ## Properties
 
@@ -27,9 +27,15 @@ marshalling yards are at work, other lines branch off and join. Lights, life and
 | Weather | *By the climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
 | Zoom | The camera's distance |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
+| Postcard on arrival | A card of the city slides in when the train stops there for the first time, or at a trip's end |
+| Load a save code | The code copied from the log on another computer: it replaces the log, the train and the journeys here |
 | Runs while closed, up to | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
 
 **Your train.** The **Train** button opens the depot: the train as a row of vehicles, a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian), and whole trains by a click (express, night train, fast train, mixed freight, coal and ore, tank train, containers). Add, take out, reorder, turn round, change the cargo or the paint — the train changes at once, under way too. **Follow the country** (on by default): the locomotive is always the country's, and a trip that begins in another part of the world begins with its train; putting a train together by hand turns this off — then a locomotive is replaced only where nothing in the train can pull (electrics without wires). With a diesel in the train as well there is no change: the electric lowers its pantograph and runs along. The trains you meet are those of the country you are in.
+
+**The log.** The **Log** button opens it: the numbers of the journey, a map of every line the train has run on, a postcard of each city it has stopped in, an atlas of countries and cities (a click on a city sends the train there), and the awards. **Copy save code** puts all of it on the clipboard as one line of text.
+
+**Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train or an ornament (depot, *Paint & ornaments*). Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
 
 In a browser: the ⚙ drawer, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?seed=N`.
 

@@ -50,7 +50,7 @@ const CFG = {
   postcards: true, // one slides in when the train stops somewhere (js/book.js)
   strip: true, // the line strip over the scene (js/strip.js)
   // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js)
-  train: { theme: 'soviet', preset: 'express', cars: 9, custom: null, auto: true },
+  train: { theme: 'soviet', preset: 'express', cars: 9, custom: null, auto: true, paint: '', deco: {} },
 };
 if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';
 if (URLQ.has('ts')) CFG.timeScale = Math.max(0.1, +URLQ.get('ts') || 1);
@@ -73,7 +73,9 @@ const STORE = {
       return null;
     }
   },
+  shut: false, // (another log has just been written: nothing more, the page starts again)
   set(k, v) {
+    if (this.shut) return;
     try {
       localStorage.setItem('sleeper.' + k, JSON.stringify(v));
     } catch (e) {

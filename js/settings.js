@@ -61,6 +61,15 @@ const SETTINGS = (() => {
         el = Object.assign(document.createElement('input'), { type: 'checkbox' });
         el.checked = !!value(k, d);
         el.onchange = () => set(k, el.checked);
+      } else if (d.type === 'textinput') {
+        // (a save code: read when the field is left or Enter pressed; a good one starts the page again)
+        el = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'paste it here' });
+        el.onchange = () =>
+          SAVE.load(el.value).then(ok => {
+            if (ok) return;
+            el.value = '';
+            el.placeholder = 'that is no save code';
+          });
       } else continue;
       el.id = 'set-' + k;
       row.append(el);

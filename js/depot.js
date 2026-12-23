@@ -7,7 +7,8 @@
    - what the selected one may be done with: moved toward the head or the tail, turned round, given its next cargo
      or paint, taken out;
    - the catalogue: a tab a theme, three sections — what pulls, coaches, wagons; a click adds one behind the
-     selected vehicle (or at the tail); a row of presets fills the whole train at once.
+     selected vehicle (or at the tail); a row of presets fills the whole train at once;
+   - a tab of what the awards gave (js/awards.js, js/flair.js): a paint for the whole train, ornaments.
    Every change goes to the train at once, under way too (`TRAIN.set`) — unless nothing would pull it: then the
    panel says so and the train stays as it was. The list is kept (`STORE` 'train'). */
 const DEPOT = (() => {
@@ -64,6 +65,11 @@ const DEPOT = (() => {
       page = Math.floor(at / PAGE);
       return true;
     },
+    wear: k => void FLAIR.wear(k),
+    colour: k => void FLAIR.colour(k),
+    rename: () => void FLAIR.rename(),
+    reflag: () => void FLAIR.reflag(),
+    awards: () => void BOOK.open(true, null, 'awards'),
     remove: () => {
       if (sel < 0) return;
       list.splice(sel, 1);
@@ -125,6 +131,36 @@ const DEPOT = (() => {
     return ` · pulled here by: ${v.def.title}${wire ? '' : ' (no overhead line)'}`;
   }
 
+  /* what the awards gave: a paint for the train as a whole, what hangs on it */
+  function flair(btn) {
+    const hex = c => '#' + c.toString(16).padStart(6, '0'),
+      P = AWARDS.PAINTS,
+      paints = AWARDS.paints(),
+      extras = AWARDS.extras(),
+      more = AWARDS.LIST.filter(a => !AWARDS.has(a.id)).length,
+      land = WORLD.countries.find(c => c.iso === FLAIR.flag()),
+      chip = k =>
+        `<button class="paint${FLAIR.paint() === k ? ' on' : ''}" data-act="colour" data-arg="${k}"><i>${[
+          P[k].roof,
+          P[k].belt ?? P[k].body,
+          P[k].band,
+          P[k].body,
+        ]
+          .map(c => `<s style="background:${hex(c)}"></s>`)
+          .join('')}</i>${esc(P[k].name)}</button>`,
+      worn = [
+        btn('colour', '', 'Its own colours', false, FLAIR.paint() ? '' : 'on') + paints.map(chip).join(''),
+        extras.map(k => btn('wear', k, AWARDS.EXTRAS[k], false, FLAIR.on(k) ? 'on' : '')).join('') +
+          (FLAIR.on('plate') ? btn('rename', '', `Name: ${FLAIR.name()} ›`) : '') +
+          (FLAIR.on('flag') && land ? btn('reflag', '', `Flag: ${land.name} ›`) : ''),
+      ];
+    return `<div class="cat flair"><div><div class="t">Paint for the whole train</div>${
+      worn[0]
+    }</div><div><div class="t">Ornaments</div>${worn[1]}</div><div><div class="t">${
+      paints.length + extras.length ? '' : 'Nothing yet: they come with the awards. '
+    }${more} to be earned</div>${btn('awards', '', 'See the awards')}</div></div>`;
+  }
+
   function draw() {
     const v = sel >= 0 ? list[sel] : null,
       d = v && D()[v.name],
@@ -176,16 +212,20 @@ const DEPOT = (() => {
       )}${btn('remove', '', 'Take out', !v)}</div>` +
       `<div class="row tabs">${Object.keys(CONSIST.THEMES)
         .map(k => btn('tab', k, CONSIST.THEMES[k].title, false, k === tab ? 'on' : ''))
-        .join('')}<span class="gap"></span>${btn(
+        .join(
+          ''
+        )}${btn('tab', 'flair', 'Paint & ornaments', false, tab === 'flair' ? 'on' : '')}<span class="gap"></span>${btn(
         'auto',
         '',
         'Follow the country: ' + (CFG.train.auto ? 'on' : 'off'),
         false,
         CFG.train.auto ? 'on' : ''
-      )}<span class="t">A whole train:</span>${CONSIST.PRESETS.map(k => btn('preset', k, CONSIST.TITLES[k])).join(
-        ''
-      )}</div>` +
-      `<div class="cat">${section('Locomotives and sets', S.locos)}${section('Coaches', S.pass)}${section('Wagons', S.freight)}</div>`;
+      )}<span class="t">A whole train:</span>${CONSIST.PRESETS.map(k =>
+        btn('preset', k, CONSIST.TITLES[k], tab === 'flair')
+      ).join('')}</div>` +
+      (tab === 'flair'
+        ? flair(btn)
+        : `<div class="cat">${section('Locomotives and sets', S.locos)}${section('Coaches', S.pass)}${section('Wagons', S.freight)}</div>`);
   }
 
   function open(on) {

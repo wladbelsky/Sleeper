@@ -121,6 +121,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "savecode": {
+  "order": 90,
+  "text": "Load a save code (the log's “Copy save code”)",
+  "type": "textinput",
+  "value": ""
+ },
  "timemode": {
   "order": 5,
   "text": "Time of day",

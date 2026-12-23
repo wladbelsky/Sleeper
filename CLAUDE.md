@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → flair → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -35,6 +35,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/sun.js` | **pure** `SUN.at(ms, lat, lon)` → elevation / azimuth; `SUN.dir(s, heading)` → the sun in the scene's axes |
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
 | `js/log.js` | `LOG` (pure but for STORE): what the train has seen — `run` (km, by night, at sea, by country, borders, lines and cities passed, extremes), `stop` (a city's record: all a postcard is drawn from), `S`, `cities`, `line`, `passed`; read back it is checked, never trusted |
+| `js/awards.js` | `AWARDS` (pure: reads `LOG`): `LIST` — a row an award: what for, how much, its medal, the paint or the ornament it opens —, `PAINTS`, `EXTRAS`; `check(ms)` → those just earned |
+| `js/save.js` | `SAVE`: all that is kept as one line of text (`code`, `copy`), read back checked (`read`, `load`; Wallpaper Engine's property `savecode`: `offer`) |
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, `halts(ev)` (a stop, a border that is checked), `border` (the one it is held at), `swap(ev)` (the locomotive is changed there; `refresh()` when the train is another), save / load per hemisphere, `advance` (time away) |
 | `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
 | `js/biome.js` | **pure** `BIOME`: the rows of the 15 biomes, Köppen class → biome, the sample at a km of a route (`at`), the season of a climate on a day (`season`), what the scene is made by there (`mix`) |
@@ -100,6 +102,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf`, `head(theme, kind, wire)` (what pulls) |
 | `js/traction.js` | `TRACTION` (pure but for reading `STOCK.DEFS`): what a train weighs and what pulls it — `mass(v)` (by its cargo and how full it is), `LOCO` (t, kN, kW of every locomotive and of the cars of a set), `sum(list)`, `of(vehicles, live)` (an electric without current is dead weight), `pull(q, v)` / `brake(q)` (m/s²), `work(q, v, a)` (how hard it works: the exhaust) |
 | `js/rails.js` | `RAILS`: the railways of the world — which lines are under wires (`WIRED`: % of a country's; `wired(e, country)`), a route's marks (`along`: where wires or theme change, always a city or a border post), what pulls a train there (`dress(list, state)`) |
+| `js/flair.js` | `FLAIR`: what the awards give the train — a paint for all of it (`painted`), ornaments on its head and its coaches (`dress`), the places felt for with rays (`shape`), what is written on them on one canvas |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop; `shunting`: its locomotive, or all of it, being changed) |
 | `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of 4 / 8 / 12 / 16 tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower; on the yard's first two tracks), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
 | `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
@@ -127,7 +130,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=80`.
+  (WE's CEF caches aggressively). Current: `v=81`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -686,8 +689,8 @@ what was done, and what comes next — and wait for their word before the next s
    the other track as well. A diesel smokes by how hard it works (`unit.work`): a heavy train's is dark till it is at
    speed, a light one's clears soon. Only what is seen: the journey's clock knows nothing of it. A new locomotive needs a
    row in `LOCO` (tests/traction.spec.js finds one without). The depot shows the train's mass and power.
-8. **Log & awards**, in parts, a stop after each: **1** ✅ the log, postcards on arrival, the atlas; **2** awards →
-   liveries, the save code.
+8. **Log & awards**, in parts, a stop after each: **1** ✅ the log, postcards on arrival, the atlas; **2** ✅ awards,
+   what they open, the save code.
    **The log** (`js/log.js`, `js/book.js`): one record a city (the last stop there: the hour, the train, the weather),
    counters, the lines run over (a bit an edge, thrown away when the graph's `STAMP` changes), kept under the city's
    name, not its index: the data may be baked anew. A log read back is checked field by field. Time made up while the
@@ -705,6 +708,16 @@ what was done, and what comes next — and wait for their word before the next s
    **Doors** are open at every station the train stands at, the end of its journey too (`TRAIN.update`); it does not
    leave before they are shut; a goods train's vans open theirs at the goods terminal while it works (`LINE.job`).
    A goods train is not on the departure board (the user, 2026-12-23).
+   **Awards** (`js/awards.js`; the list is the user's, 2026-12-23): 33, four of them secret; each opens a paint for the
+   whole train or an ornament. What could be had before is free as ever. **Kilometres are those really run before one's
+   eyes** (`LOG.road`, `S.road`: "so that the speed-up has no effect"), but a trip's length is its route's. An id is in
+   people's logs: never changed or used again; a new award is a row (an ornament also a builder in `FLAIR.PIECES`).
+   `notice` (js/main.js) writes what is seen — landmarks, wonders, the turn of the year — into the log twice a second.
+   **Paint and ornaments** belong to the train, not to a vehicle (`CFG.train.paint`, `deco`): the next locomotive wears
+   them too. An ornament's place is found by rays on the model, so a new locomotive needs nothing; `tests/awards.spec.js`
+   tries all on every head, both ways round, and `review/sheet-flair.png` shows them.
+   **The save code** (`js/save.js`): log, cities, train, both journeys. It comes from outside: whatever is read from it
+   is checked, it is never taken from the URL, and what it replaces is kept (STORE 'before').
    **The scene is not laid anew under way** (the user, 2026-12-23: the picture jerked, the cars on the road were gone).
    `CLIME` found out only under the train that the land was laid for another pace — some minutes after the time scale
    was changed, at 20× after any slow start — and `anew()` did all of it at once. Now the land from `HIDDEN` (6 km) on is
@@ -719,6 +732,8 @@ what was done, and what comes next — and wait for their word before the next s
     - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
       strip, the mini map and the panels laid out for a narrow screen, targets large enough for a finger, pan and pinch
       on the map, the frame's width (an upright screen shows little of the train), safe areas; with the `low` preset;
+    - **the zoom at 50 %** (seen 2026-12-23 on a review sheet): the ground ends before the frame's lower edge — a band of
+      sky or sea under the fields; the near band longer there, or the property's least value higher;
     - the map: zoom and pan — in a browser by dragging and the wheel, in Wallpaper Engine by buttons;
     - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
     - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a

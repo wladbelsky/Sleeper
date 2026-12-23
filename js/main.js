@@ -22,6 +22,7 @@ function startCity() {
 }
 
 /* ---------- Wallpaper Engine properties ---------- */
+let codeGiven = '';
 const PROP = {
   schemecolor: () => {},
   hemisphere: v => setHemi(v === 'W' ? 'W' : 'E'),
@@ -50,6 +51,11 @@ const PROP = {
   linestrip: v => {
     CFG.strip = !!v;
   },
+  /* another computer's log (js/save.js): the listener is called before the page is ready, a code waits for it */
+  savecode: v => {
+    if (ready) SAVE.offer(v);
+    else codeGiven = v;
+  },
   mapview: v => {
     CFG.mapView = v === 'hidden' ? 'hidden' : 'mini';
     if (ready && document.body.dataset.map !== 'full') HUD.mapView(CFG.mapView);
@@ -63,7 +69,8 @@ function applyUserProperties(p) {
 window.wallpaperPropertyListener = {
   applyUserProperties(p) {
     const keep = STORE.get('we') || {};
-    for (const k in p) if (p[k] && 'value' in p[k]) keep[k] = { value: p[k].value };
+    // (a save code is loaded once and not kept here as well)
+    for (const k in p) if (p[k] && 'value' in p[k] && k !== 'savecode') keep[k] = { value: p[k].value };
     STORE.set('we', keep);
     applyUserProperties(p);
   },
@@ -466,6 +473,26 @@ function skip(sec) {
 }
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;
+/* what is seen on the way goes into the log (js/log.js), and what that earns (js/awards.js); twice a second */
+const NOTE = { at: -1, km: 0, seen: {} };
+function notice(dt) {
+  NOTE.km += (TRAIN.st.v * dt) / 1000;
+  if (T - NOTE.at < 0.5 && T >= NOTE.at) return;
+  NOTE.at = T;
+  LOG.road(NOTE.km, SKY.state.el < -4);
+  NOTE.km = 0;
+  const p = JOURNEY.where();
+  if (p) LOG.clock(Date.now(), p.lon, JOURNEY.st.phase === 'run');
+  for (const n of LINE.sights(CAM.view.position.x + ORIGIN.x)) LOG.sight(n);
+  // (each once as it appears)
+  const now = WONDER.seen();
+  for (const k in now) {
+    if (now[k] && !NOTE.seen[k]) LOG.met(k);
+    NOTE.seen[k] = now[k];
+  }
+  const won = AWARDS.check(Date.now());
+  if (won.length) BOOK.won(won);
+}
 function step(dt) {
   T += dt;
   KIT.U.time.value = T;
@@ -486,6 +513,8 @@ function step(dt) {
   WIRES.update(dt, CAM.view);
   BOARD.update(dt);
   BOOK.update();
+  FLAIR.update();
+  notice(dt);
   TRAFFIC.update(dt, CAM.view);
   HERD.update(dt, CAM.view);
   ALOFT.update(dt, CAM.view);
@@ -541,6 +570,8 @@ function init() {
     CFG.train.made = !!kept.custom && (kept.made ?? !kept.auto);
     // (one kept from before there was such a choice was made by hand)
     CFG.train.auto = kept.auto ?? !kept.custom;
+    if (typeof kept.paint === 'string') CFG.train.paint = kept.paint;
+    if (kept.deco && typeof kept.deco === 'object') CFG.train.deco = kept.deco;
     CFG.train.kept = true;
   }
   LOG.load();
@@ -561,6 +592,7 @@ function init() {
   COUNTRY.init(scene);
   DRESS.init(scene);
   BOARD.init(scene);
+  FLAIR.init(scene);
   SMOKE.init(scene);
   HERD.init(scene);
   ALOFT.init(scene);
@@ -591,6 +623,7 @@ function init() {
   addEventListener('resize', resize);
   addEventListener('pagehide', () => JOURNEY.save());
   document.addEventListener('visibilitychange', () => document.hidden && JOURNEY.save());
+  SAVE.offer(codeGiven);
   if (away > 30) console.info('made up', Math.round(away), 's away');
   renderer
     .init()

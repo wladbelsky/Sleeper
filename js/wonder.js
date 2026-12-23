@@ -607,6 +607,8 @@ const WONDER = (() => {
       if (kind === 'meteor') M.wait = 0;
     },
     text: () => text,
+    /* what of them is to be seen now (js/main.js: into the log) */
+    seen: () => ({ aurora: glow > 0.3, rocket: F.on && F.t > 3 && F.t < 60, meteor: M.on && M.t > 0.2 }),
     get clear() {
       return clear;
     },

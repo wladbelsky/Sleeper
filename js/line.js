@@ -1056,6 +1056,11 @@ const LINE = (() => {
     working: () => places.some(p => p.job) || !!TRAIN.exchanging,
     moved: d => void (stop && (stop.x += d)),
     metres,
+    /* the landmarks before the camera at world x, built, and not hidden by a tunnel: their names */
+    sights: cx =>
+      TUBE.dark > 0.5
+        ? []
+        : places.filter(p => p.mark && Math.abs(p.x + p.mark.mesh.position.x - cx) < 300).map(p => p.landmark),
     kmAt,
     towns,
     places,
