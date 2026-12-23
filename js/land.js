@@ -650,16 +650,24 @@ const LAND = (() => {
       tree: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
       track: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
     };
-    // (darker while it is wet: js/weather.js)
-    mats.ground.colorNode = THREE.TSL.vec3(1).mul(KIT.U.wet.mul(-0.28).add(1));
+    // (darker while it is wet: js/weather.js; puddles where it lies level: js/kit.js)
+    const pool = THREE.TSL.property('float', 'vPool');
+    mats.ground.colorNode = THREE.TSL.Fn(() => {
+      const { vec3, positionWorld, normalWorldGeometry } = THREE.TSL;
+      pool.assign(KIT.pools(positionWorld, normalWorldGeometry, 0.3));
+      return vec3(1).mul(KIT.U.wet.mul(-0.28).add(1)).mul(pool.mul(-0.5).add(1));
+    })();
     // (the light of lamps: js/lamps.js)
     {
       const { Fn, positionWorld, normalWorld, diffuseColor, cameraPosition, normalize } = THREE.TSL;
       for (const k in mats)
         mats[k].emissiveNode = Fn(() => {
           const wet = k === 'tree' ? 0 : k === 'track' ? 0.6 : 0.25,
-            l = LAMPS.shine(positionWorld, normalWorld, normalize(cameraPosition.sub(positionWorld)));
-          return diffuseColor.rgb.mul(l.d).add(l.s.mul(KIT.U.wet.mul(wet)));
+            V = normalize(cameraPosition.sub(positionWorld)),
+            l = LAMPS.shine(positionWorld, normalWorld, V),
+            e = diffuseColor.rgb.mul(l.d);
+          if (k !== 'ground') return e.add(l.s.mul(KIT.U.wet.mul(wet)));
+          return e.add(l.s.mul(KIT.U.wet.mul(pool.mul(1.2).add(wet)))).add(KIT.mirror(normalWorld, V, pool).mul(pool));
         })();
     }
     TRACK_GEO.set(1520, trackGeometry(100));

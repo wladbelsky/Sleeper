@@ -174,6 +174,7 @@
     K.ink(0x3a3a3a);
     K.cyl([x, y, z], [x, y + h, z], r, r, 6, false);
     K.cyl([x, y + h, z], [x, y + h + 0.1, z], r * 1.7, 0.02, 6, true);
+    K.smoke(x, y + h + 0.1, z, 'coach', r * 3);
   }
   /* an air conditioner's low housing, louvred along its sides */
   function cooler(K, x) {

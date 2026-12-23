@@ -86,6 +86,7 @@ function setHemi(h) {
     LINE.reset();
     COUNTRY.reset();
     DRESS.reset();
+    SMOKE.reset();
     MAP.rebuild();
   }
 }
@@ -291,6 +292,7 @@ function rebase() {
   TRAIN.rebase();
   CAM.rebase(dx);
   ONCOMING.rebase();
+  SMOKE.rebase(dx);
 }
 
 /* ---------- simulation ---------- */
@@ -363,6 +365,7 @@ function anew(towns) {
   if (towns) LINE.reset();
   COUNTRY.reset();
   DRESS.reset();
+  SMOKE.reset();
 }
 /* a gap made up at once: `sec` seconds of the journey. When it has gone further than the scene is laid, nothing of
    the scene is true any more */
@@ -398,6 +401,7 @@ function step(dt) {
   WIRES.update(dt, CAM.view);
   BOARD.update(dt);
   ONCOMING.update(dt, CAM.view);
+  SMOKE.step(dt, CAM.view);
   LAND.update(CAM.view, 1);
   LAND.regauge();
   if (T - sunAt >= SUN_EVERY || sunAt < 0 || EASE.off) {
@@ -466,6 +470,7 @@ function init() {
   COUNTRY.init(scene);
   DRESS.init(scene);
   BOARD.init(scene);
+  SMOKE.init(scene);
   CAM.init();
   MAP.init();
   HUD.init();

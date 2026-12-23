@@ -59,6 +59,7 @@ const WORKS = (() => {
       }
     }
     K.ink(0x1c1d1f, KIND.dark).cyl([x, y + h, z], [x, y + h + 0.05, z], r * 0.4, r * 0.4, 8, true);
+    K.smoke(x, y + h, z, 'stack', r * 1.1);
   }
   /* a cooling tower: the waist of a hyperboloid, its rim on a ring of legs */
   function cooling(K, x, z, r, h) {
@@ -97,6 +98,7 @@ const WORKS = (() => {
       { caps: 'none' }
     );
     K.ink(0x55585a, KIND.dark).cyl([x, h - 0.4, z], [x, h - 0.3, z], r * 0.66, r * 0.66, n, true);
+    K.smoke(x, h - 2, z, 'steam', r * 1.1);
   }
 
   works('works-factory', {
@@ -156,6 +158,7 @@ const WORKS = (() => {
         gallery(K, [23.5, 9, -10], [26.5, 9, -10], 1.2, 1, STEEL, { step: 0 });
         K.ink(STEEL, KIND.metal).cyl([-28, 14, -18], [-28, 36, -18], 0.9, 0.8, 8, false);
         K.ink(RED).cyl([-28, 33, -18], [-28, 36, -18], 0.84, 0.8, 8, false);
+        K.smoke(-28, 36, -18, 'stack', 1.5);
         return { len: 80 };
       }
       if (v === 'power') {
@@ -402,6 +405,7 @@ const WORKS = (() => {
         });
         K.ink(DARK).cyl([-2.6, 3.8, 0], [-2.6, 7, 0], 0.5, 0.45, 8, true);
         K.ink(RED).cyl([-2.6, 6, 0], [-2.6, 6.6, 0], 0.52, 0.5, 8, false);
+        K.smoke(-2.6, 7, 0, 'funnel', 0.7);
         return { len: 19 };
       }
       hull(K, 64, 4.8, 1.6, v === 'empty' ? 2.2 : 0.9, 0x3a3f46, 0.08, 0.05);
@@ -515,6 +519,7 @@ const WORKS = (() => {
       }
       K.ink('hull').cyl([-33, 12.6, 0], [-33, 17, 0], 1.5, 1.3, 8, true);
       K.ink(WHITE).cyl([-33, 15.2, 0], [-33, 16, 0], 1.48, 1.44, 8, false);
+      K.smoke(-33, 17, 0, 'funnel', 1.6);
       return { len: 86 };
     },
   });

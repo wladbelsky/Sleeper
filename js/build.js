@@ -386,7 +386,9 @@ const BUILD = (() => {
   }
   const chimney = (K, x, z, y0, y1, w, col, cap = 0x4a4541) => {
     ink(K, col).slab(x - w / 2, x + w / 2, y0, y1, z - w / 2, z + w / 2, { skip: '-y' });
-    return K.ink(cap).slab(x - w / 2 - 0.06, x + w / 2 + 0.06, y1, y1 + 0.12, z - w / 2 - 0.06, z + w / 2 + 0.06);
+    return K.smoke(x, y1 + 0.12, z, 'hearth', w * 0.6)
+      .ink(cap)
+      .slab(x - w / 2 - 0.06, x + w / 2 + 0.06, y1, y1 + 0.12, z - w / 2 - 0.06, z + w / 2 + 0.06);
   };
   /* a tank of water: on a roof, or on its own stand */
   function tank(K, x, z, y, r, h, col) {

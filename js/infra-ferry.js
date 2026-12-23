@@ -297,14 +297,11 @@
         column(K, p, 10.4, p, 11.3, 40);
         K.ink(0x1c1d1f);
         column(K, p, 11.3, p, 12.0, 40);
+        K.smoke(e * 10.5, 12, -6.6, 'funnel', 1.7);
       }
       for (const x of [-12.5, 12.5]) flood(K, x, HZ1 + 0.15, Y2 + 0.08, 2.4);
       return {
         len: 30,
-        smoke: [
-          [-10.5, 12, -6.6],
-          [10.5, 12, -6.6],
-        ],
         pose(bones, st) {
           bones[radar].ry = (st.t || 0) * 2.4;
         },

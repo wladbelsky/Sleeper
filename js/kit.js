@@ -83,6 +83,7 @@ const KIT = (() => {
       flip: false,
       stack: [],
       slots: [''],
+      smokes: [],
       bones: [{ name: 'root', pivot: [0, 0, 0], parent: -1 }],
       bone: 0,
       col: { slot: 0, rgb: [255, 255, 255], shade: 1 },
@@ -173,6 +174,11 @@ const KIT = (() => {
   function wheelInk(col, cx, cy, r, spokes = 0) {
     _a.set(cx, cy, 0).applyMatrix4(W.m);
     return ink(col, KIND.wheel, _a.x, _a.y, r + 16 * spokes);
+  }
+  /* smoke comes out here (in the frame on top): `kind` of js/smoke.js, w: how wide the opening is (m) */
+  function smoke(x, y, z, kind = 'hearth', w = 0.4) {
+    W.smokes.push({ p: _a.set(x, y, z).applyMatrix4(W.m).toArray(), kind, w });
+    return API;
   }
   /* the model's height of a height in the frame on top (a window's sill, for the shader) */
   function wy(y) {
@@ -638,6 +644,7 @@ const KIT = (() => {
       slots: W.slots,
       bones: W.bones,
       cut: W.cut,
+      smokes: W.smokes,
       tris: n / 3,
       verts: m,
       min,
@@ -817,6 +824,46 @@ const KIT = (() => {
     U.cut = uniform(0.25);
   }
   uniforms();
+  /* Wet ground. `pools(P, N)` (inside a `Fn`): how much of a puddle there is at P (the scene's metres) on a face that
+     looks along N, 0 … 1 — patches of some metres on what lies level, more and larger the wetter it is, the last to
+     dry. (The noise repeats in whole numbers over ORIGIN.STEP: nothing jumps when the origin moves.) `share`: how much
+     of level ground they take when it pours. `mirror(N, V, p)`: what of the sky wet ground sends back — a film
+     everywhere, a mirror in a puddle; the lower one looks at it the more */
+  function pools(P, N, share = 1) {
+    const { If, float, texture, smoothstep: ss, mix } = THREE.TSL,
+      p = float(0).toVar();
+    If(U.wet.greaterThan(0.01), () => {
+      const T = (NOISE ||= noise()),
+        n = texture(T, P.xz.mul(0.004))
+          .r.mul(0.68)
+          .add(texture(T, P.xz.mul(0.0135)).g.mul(0.32)),
+        edge = mix(float(1), float(0.78 - 0.12 * share), U.wet);
+      p.assign(
+        ss(edge, edge.add(0.08), n)
+          .mul(ss(0.985, 0.997, N.y))
+          .mul(ss(0.02, 0.25, U.wet))
+          .mul(float(1).sub(U.snow))
+      );
+    });
+    return p;
+  }
+  function mirror(N, V, p) {
+    const { float, dot, max, mix, reflect, smoothstep: ss } = THREE.TSL,
+      R = reflect(V.negate(), N),
+      f = float(1)
+        .sub(max(dot(N, V), 0))
+        .pow(4);
+    return mix(U.skyLow, U.skyUp, ss(-0.05, 0.5, R.y)).mul(
+      mix(
+        f
+          .mul(0.2)
+          .mul(U.wet)
+          .mul(ss(0.6, 0.98, N.y)),
+        f.mul(0.6).add(0.03),
+        p
+      )
+    );
+  }
   /* o.dust: [y0, y1] — below y0 a model is as dusty as it gets, above y1 clean (vehicles: the running gear);
      o.cut: the material of a model with open ironwork (KIND.lattice) — the same, but a pixel between the bars is not
      drawn: alpha to coverage, so that far away, where a pixel holds many bars, the ironwork thins out into a veil
@@ -1093,8 +1140,14 @@ const KIT = (() => {
       });
     };
 
+    // (how deep a puddle stands at this pixel: worked out with the colour, asked for by the rest)
+    const pool = THREE.TSL.property('float', 'vPool');
     m.colorNode = Fn(() => {
       const c = vec3(C).toVar();
+      // (nothing that rolls, no roof)
+      pool.assign(
+        pools(positionWorld, normalWorldGeometry).mul(isPaint).mul(step(0.2, A.z)).mul(step(positionWorld.y, 2.6))
+      );
       const n1 = texture(NOISE, vec2(P.x.mul(0.083).add(P.z.mul(0.05)), P.y.mul(0.11).add(P.z.mul(0.071)))),
         streak = texture(NOISE, vec2(P.x.mul(0.61).add(P.z.mul(0.31)), P.y.mul(0.028))).g,
         upright = one(ss(0.3, 0.6, abs(G.y))),
@@ -1155,6 +1208,7 @@ const KIT = (() => {
             .mul(isPaint)
         )
       );
+      c.mulAssign(one(pool.mul(0.55)));
       // snow: on roofs, on the ground, on a tree's boughs, on a train's and a car's roof (a little less of it on
       // what moves)
       c.assign(
@@ -1194,7 +1248,13 @@ const KIT = (() => {
       .add(isGlass.mul(-0.48))
       .add(isLamp.mul(-0.3))
       .add(isDark.mul(0.4))
-      .add(isWheel.mul(-0.1).mul(ss(0.86, 0.9, wl)));
+      .add(isWheel.mul(-0.1).mul(ss(0.86, 0.9, wl)))
+      .sub(
+        U.wet
+          .mul(ss(0.5, 0.95, G.y))
+          .mul(dull)
+          .mul(pool.mul(0.55).add(0.2))
+      );
     m.metalnessNode = isMetal.mul(0.35).add(isWheel.mul(0.3).mul(ss(0.86, 0.9, wl)));
     m.emissiveNode = Fn(() => {
       const e = vec3(0).toVar();
@@ -1244,13 +1304,15 @@ const KIT = (() => {
       e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(max(A.y, 0)));
       // lamps
       e.addAssign(C.mul(lampLevel()).mul(K.w).mul(5).mul(isLamp));
+      // the sky on wet ground
+      e.addAssign(mirror(normalWorldGeometry, V, pool).mul(isPaint));
       // the light of the lamps about it (js/lamps.js); on wet ground they are seen again
       const near = LAMPS.shine(positionWorld, normalWorld, V);
       e.addAssign(diffuseColor.rgb.mul(near.d).mul(one(isLamp)));
       e.addAssign(
         near.s.mul(
           U.wet
-            .mul(0.8)
+            .mul(pool.mul(0.9).add(0.8))
             .mul(ss(0.5, 0.9, G.y))
             .add(isGlass.mul(0.5))
             .add(isMetal.mul(0.25))
@@ -1336,8 +1398,11 @@ const KIT = (() => {
     ink,
     shade,
     kind,
+    pools,
+    mirror,
     ribs,
     ties,
+    smoke,
     road,
     crop,
     lattice,

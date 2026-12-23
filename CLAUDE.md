@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → smoke → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -87,6 +87,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/board.js` | `BOARD`: a station's departure board of split flaps (`station-flap` + a canvas): the name in two scripts by turns, one's own train, trains to cities the graph joins; as large as the station (`SIZES`) |
 | `js/dress.js` | `DRESS`: what only some countries have — the models `dress-*` (rice terraces, mesa, reeds, yurt, termites' mound, an oasis' pool) and where each belongs: `kindOf` (a stretch's own kind: terraces, oasis, camp), `trees` (eucalyptus, baobab, olive, date in place of a biome's), `mesas` (far off, instanced, over cells of the line) |
 | `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
+| `js/smoke.js` | `SMOKE`: smoke and steam — read off the models (`K.smoke`, `meta.smoke`), one pool of puffs moved by the shader; `KIND`, `exhaust(v, load)`; `step` last in main.js's step, `rebase`, `reset` |
 | `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf`, `head(theme, kind, wire)` (what pulls) |
@@ -115,7 +116,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=66`.
+  (WE's CEF caches aggressively). Current: `v=67`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -572,7 +573,7 @@ what was done, and what comes next — and wait for their word before the next s
      route's own 'border' event stays in mid-sea). The train is looked at there (5 min / √scale) before it goes aboard and
      after it has come ashore; the port's stand goes on meanwhile (`check`: the journey's clock waits, `LINE.restop` moves
      the point it stops at). The land one leaves by is the one country's till the sea, the other's after it.
-     Rails aboard are 1520 whatever the gauge; the funnels' smoke waits for stage 7. Mended on the way: a
+     Rails aboard are 1520 whatever the gauge; the funnels smoke (js/smoke.js). Mended on the way: a
      town moved on by what lies before it was laid again and again; the train was drawn 2 km off for a frame when the
      origin moved (`TRAIN.rebase`).
    - **part 4**: **marshalling yards** ✅ (`js/yard.js`): wagons stand on their tracks; the hump works — a diesel pushes a
@@ -587,14 +588,22 @@ what was done, and what comes next — and wait for their word before the next s
      is `PLACE.ways.fork`), wired where that line is, with signals. Lines to the right of the way would cross the houses
      before the camera: not shown. The camera rises for it (from 4° the fan is one flat strip), the display names the line.
 7. **Light and life** (sound and music: stage 11), in parts, a stop after each: **1** ✅ the light of lamps, moonlight,
-   the hour eased; **2** smoke, wet ground; **3** traffic: oncoming and overtaking trains, level crossings that close;
+   the hour eased; **2** ✅ smoke, wet ground; **3** traffic: oncoming and overtaking trains, level crossings that close;
    **4** animals, aircraft, rare wonders; **5** traction.
    **Clear nights lighter** ✅ (moonlight; the user, 2026-12-22: a clear night is nearly black — together with the lights
    of cars, streets and the train's headlamp, here).
-   **Smoke from the diesels' exhausts** (the user, 2026-12-22) — ours and the oncoming trains': the models already say
-   where (`meta.smoke`, a point on the roof), nothing is drawn yet; a wisp under way, a darker puff on starting and
-   accelerating, blown back by the speed and by `WEATHER`'s wind; one pool of instanced puffs, made at start. The train
-   ferry's funnels, works' chimneys and the yurts' stoves could use the same pool.
+   **Smoke** ✅ (`js/smoke.js`; the user, 2026-12-22: the diesels' exhausts) — a pool of 1600 puffs, one draw call, made at
+   the start. A puff is written once, at its birth; the shader moves it by its age (`U.now`: the pool's own clock, put
+   back every 4096 s by `shift`). Sources are **read off the models**, as lamps are: `K.smoke(x, y, z, kind, width)` where a
+   chimney is written (`B.chimney` does it: every house's is a `hearth`), `meta.smoke` a diesel's exhaust. Kinds and their
+   strengths: `KIND`. A diesel's load follows from how its mesh gathers way (`exhaust`): thick and dark on setting off, a
+   wisp under way, next to nothing at a stand; off in a hall and aboard a ship (`unit.lit`, `unit.cold`). Hearths and the
+   Soviet coaches' stoves by the season (`cold`), 22 houses at a time; stacks, cooling towers, funnels always. **Yurts do
+   not smoke** (the user, 2026-12-23). What comes into the frame has its plume already (`next` lies in the past).
+   **Wet ground** ✅ (`KIT.pools`, `KIT.mirror`): a film of the sky on whatever looks up, puddles on level ground — on
+   paving more than on grass, growing as `U.wet` rises, the last to dry (ten minutes); lamps shine in them. Not on what
+   rolls, nor on roofs; snow hides them. The whole of a street under puddles looked like thaw: they are few.
+   Both together about 1 ms at 1920×1080 on an Intel gen 12 (WebGPU).
    **Traction** (the user, 2026-12-22: after the lights, or when it suits — not in the middle of a stage): how fast the
    train gathers way by what it is made of — vehicles have a mass (with their load), locomotives a tractive force and a
    power (less pull the faster it runs); an electric without wires is dead weight; the brake by the mass too, less so.

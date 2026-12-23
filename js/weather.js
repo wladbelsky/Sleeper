@@ -186,7 +186,11 @@ const WEATHER = (() => {
       U.lit.value.lerp(_w.copy(_g).multiplyScalar(1.12), c);
       U.shade.value.lerp(_w.copy(_g).multiplyScalar(0.8), c);
       U.drop.value.copy(P.sky).multiplyScalar(lerp(0.14, 0.85, d));
-      U.flake.value.copy(P.sky).multiplyScalar(lerp(0.22, 1.5, d));
+      // (by night lighter than the snow that lies: flakes against it were dark dots)
+      U.flake.value
+        .copy(P.sky)
+        .lerp(_w.setScalar(lum(P.sky)), 0.6 * (1 - d))
+        .multiplyScalar(lerp(2, 1.5, d));
     }
     if (c > 0) {
       _g.setRGB(L * 0.97, L, L * 1.05);
@@ -233,6 +237,8 @@ const WEATHER = (() => {
     };
     return U;
   }
+  /* what a cloud is lit by, and its shaded side (nodes: smoke is lit so too, js/smoke.js) */
+  const light = () => uniforms() && { lit: U.lit, shade: U.shade };
   /* the dome's colour c along v (TSL): the sheet of cloud over it, and lightning in it */
   function dome(c, v) {
     uniforms();
@@ -559,6 +565,7 @@ const WEATHER = (() => {
     reset,
     paint,
     dome,
+    light,
     DROPS,
     get want() {
       return want;

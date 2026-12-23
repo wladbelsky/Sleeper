@@ -1761,3 +1761,72 @@ for (const [name, q, a, b, c, way, at] of [
     console.log(name, JSON.stringify(o));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });
+/* smoke and wet ground (js/smoke.js, `KIT.pools`): on from a (to b), `run` s of it; `leave`: till the train has set out,
+   then `run` s: -g smoke-, -g wet- */
+for (const [name, q, b, run, leave] of [
+  ['smoke-start', 'hour=13&ts=1&from=Tver,RU&train=soviet:mixed:16', 'Moscow,RU', 7, true],
+  ['smoke-start-us', 'hour=15&ts=1&from=Wichita,US&hemi=W&train=american:mixed:16', 'Chicago,US', 9, true],
+  ['smoke-run', 'hour=13&ts=1&from=Wichita,US&hemi=W&train=american:mixed:16', 'Chicago,US', 110, true],
+  ['smoke-winter', 'hour=11&ts=1&from=Tver,RU&month=1', 'Moscow,RU', 95, false],
+  ['smoke-village', 'hour=9&ts=1&from=Krasnodar,RU&month=1', 'Tbilisi,GE', 75, false],
+  ['smoke-night', 'hour=22&ts=1&from=Wichita,US&hemi=W&train=american:mixed:16', 'Chicago,US', 9, true],
+  ['wet-town', 'hour=13&ts=1&weather=rain&from=Berlin,DE', 'Hamburg,DE', 30, false],
+  ['wet-night', 'hour=22&ts=1&weather=rain&from=Chicago,US&hemi=W', 'Detroit,US', 34, false],
+  ['wet-country', 'hour=14&ts=1&weather=rain&from=Krasnodar,RU', 'Tbilisi,GE', 75, false],
+  ['wet-after', 'hour=17&ts=1&weather=fair&from=Berlin,DE', 'Hamburg,DE', 30, false],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q });
+    const at = await wp.eval(
+      ([b, run, leave, after]) => {
+        JOURNEY.go(WORLD.byName(...b.split(',')).id);
+        if (leave) for (let k = 0; k < 4000 && !(JOURNEY.st.phase === 'run' && TRAIN.st.v > 0.05); k++) __t.sim(0.25);
+        __t.sim(run);
+        // (the rain is over, the ground is not dry)
+        if (after) {
+          WEATHER.cur.wet = 0.8;
+          __t.sim(0.1);
+        }
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        return { v: TRAIN.st.v, wet: KIT.U.wet.value, ...SMOKE.stats, eng: TRAIN.vehicles()[0].name };
+      },
+      [b, run, leave, name === 'wet-after']
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
+/* works and houses that smoke, on the line: the nearest of them brought into the frame's middle: -g smokes- */
+for (const [name, q, b, kind] of [
+  ['smokes-works', 'hour=16&ts=1&from=Tver,RU&train=soviet:mixed:16', 'Moscow,RU', 'stack'],
+  ['smokes-hearths', 'hour=10&ts=1&from=Tver,RU&month=1', 'Moscow,RU', 'hearth'],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(300000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q });
+    const at = await wp.eval(
+      ([b, kind]) => {
+        JOURNEY.go(WORLD.byName(...b.split(',')).id);
+        let k = 0;
+        const near = () => {
+          const cx = CAM.view.position.x + ORIGIN.x;
+          return SMOKE.list.filter(s => s.q.kind === kind && !s.out && !s.unit && Math.abs(s.x - cx) < 45 && s.z > -500)
+            .length;
+        };
+        while (k++ < 5000 && near() < (kind === 'hearth' ? 5 : 1)) __t.sim(0.5);
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        return { k, n: near(), ...SMOKE.stats };
+      },
+      [b, kind]
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });

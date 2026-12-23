@@ -87,6 +87,7 @@ const TRAIN = (() => {
       v.mesh.position.y = y;
       // (its bogies may be far from it)
       v.mesh.frustumCulled = !rolls;
+      v.cold = STRAIT.aboard(); // (its engine is off)
       v.lit = Math.max(GAUGE.lit(st.x + v.mesh.position.x), STRAIT.lit(st.x + v.mesh.position.x));
       v.wheels.forEach((w, k) => {
         const x = st.x + v.mesh.position.x + (v.flip ? -w.x : w.x);

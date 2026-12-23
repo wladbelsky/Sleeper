@@ -944,6 +944,8 @@ const STOCK = (() => {
         v.set(st);
       },
     };
+    // (what is asked of a mesh in the scene: js/smoke.js)
+    mesh.userData.unit = v;
     v.set({});
     return v;
   }

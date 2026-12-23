@@ -409,8 +409,8 @@ so that thousands of unique buildings need not be modelled. What was found:
    - **part 3** ✅ — `js/works.js`: factories in four kinds (an old brick hall under a saw-tooth roof, a modern
      plant with tanks, a power station, a mill with silos), a warehouse, chimneys, a cooling tower, a wind
      turbine, a pumpjack and a harbour crane that move; a barge and its tug, small boats, a fishing boat, a
-     coaster, a quay. A works stands on the edge of a town in every third segment. Left: smoke and steam
-     (stage 6, with the weather), water itself — rivers, the sea, a harbour's basin are the land's (stage 4 / 5);
+     coaster, a quay. A works stands on the edge of a town in every third segment. Smoke and steam: stage 7
+     (js/smoke.js). Left: water itself — rivers, the sea, a harbour's basin are the land's (stage 4 / 5);
      boats do not move yet;
    - **part 4** ✅ — `js/fauna.js`: nine animals (two stances, coats, legs and head on bones: a herd that
      stands is instanced, one that walks is a mesh an animal), a skein of birds whose wings beat; an airliner, a
