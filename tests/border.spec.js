@@ -306,3 +306,73 @@ test('setting out from its terminal: the frame goes along the train to the locom
   expect(r.most).toBeLessThan(75);
   expect(Math.abs(r.end + 1 / 3)).toBeLessThan(0.1);
 });
+
+test('at its terminal a click on the locomotive leads to it, not to the cranes; it stays so till the train is away', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=1&hemi=W&from=Baltimore,US&train=american:mixed:24' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Philadelphia', 'US').id);
+    const d = JOURNEY.route.length - 3,
+      nose = () => {
+        CAM.view.updateMatrixWorld();
+        return new THREE.Vector3(TRAIN.head(), 2, LAND.TRACKS.ours).project(CAM.view).x;
+      },
+      out = {};
+    while (JOURNEY.st.km < d) skip(Math.max(1, Math.min(600, ((d - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+    for (let i = 0; i < 9000 && !(LINE.standing() && JOURNEY.st.phase !== 'run'); i++) __t.sim(0.05);
+    __t.sim(20);
+    out.usual = nose();
+    // (what a click on it does)
+    CAM.focus(0);
+    __t.sim(8);
+    out.clicked = nose();
+    __t.sim(4);
+    out.stays = nose();
+    for (let i = 0; i < 9000 && CAM.focused != null; i++) __t.sim(0.25);
+    out.away = CAM.focused;
+    return out;
+  });
+  expect(r.usual).toBeGreaterThan(1);
+  expect(Math.abs(r.clicked + 1 / 3)).toBeLessThan(0.05);
+  expect(Math.abs(r.stays + 1 / 3)).toBeLessThan(0.05);
+  expect(r.away).toBe(null);
+});
+
+test('a gap made up that ends just before a border, at full speed: the train still stops at the barrier', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'hour=13&ts=20&from=Burgas,BG&train=european:mixed:20' });
+  const r = await wp.eval(() => {
+    STORE.get = () => null;
+    const out = [];
+    for (const left of [3, 12, 25]) {
+      JOURNEY.load(WORLD.byName('Burgas', 'BG').id);
+      CLIME.reset();
+      anew(true);
+      JOURNEY.go(WORLD.byName('Istanbul', 'TR').id);
+      const ev = JOURNEY.route.events.find(e => e.kind === 'border' && e.check),
+        o = { v: 0, over: -Infinity, cam: 0, stood: false };
+      for (let i = 0; i < 400 && TRAIN.st.v < 30 && JOURNEY.st.km < ev.km - 27; i++) __t.sim(0.5);
+      o.v = TRAIN.st.v;
+      skip(((ev.km - left - JOURNEY.st.km) / JOURNEY.speed()) * 3600);
+      for (let i = 0; i < 1600 && !o.stood; i++) {
+        __t.sim(0.25);
+        o.stood = LINE.standing() && JOURNEY.st.phase === 'dwell' && !!LINE.border();
+        if (LINE.stopX() == null) continue;
+        o.over = Math.max(o.over, TRAIN.st.x - LINE.stopX());
+        o.cam = Math.max(o.cam, Math.abs(CAM.target.x + ORIGIN.x - TRAIN.st.x));
+      }
+      out.push(o);
+    }
+    return out;
+  });
+  for (const o of r) {
+    expect(o.v).toBeGreaterThan(25);
+    expect(o.stood).toBe(true);
+    expect(o.over).toBeLessThan(1);
+    expect(o.cam).toBeLessThan(60);
+  }
+});

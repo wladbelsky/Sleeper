@@ -213,6 +213,7 @@ const STRAIT = (() => {
   }
   function cut(x, z, h) {
     const f = Math.abs(z);
+    if (f < 700 || z > 0) for (const L of TUBE.hills) if (x > L.x0 - 500 && x < L.x1 + 500) h = TUBE.cut(L, x, z, h);
     for (const L of list) {
       if (L.kind === 'tunnel') {
         h = TUBE.cut(L, x, z, h);
@@ -249,7 +250,9 @@ const STRAIT = (() => {
     return h;
   }
   /* a sea between xa and xb, or null */
-  const over = (xa, xb) => list.find(L => xa < L.x1 && xb > L.x0) || null,
+  const sea = (xa, xb) => list.find(L => xa < L.x1 && xb > L.x0) || null,
+    /* … or a hill with a tunnel through it (js/tube.js): nothing stands there either */
+    over = (xa, xb) => sea(xa, xb) || TUBE.hill(xa, xb),
     /* … that all of xa … xb lies in */
     within = (xa, xb) => list.some(L => xa > L.x0 && xb < L.x1),
     /* … that a ferry crosses: no track there, no wires */
@@ -699,7 +702,8 @@ const STRAIT = (() => {
       ev = JOURNEY.port,
       s = JOURNEY.route && js.phase === 'run' ? WORLD.seaAt(JOURNEY.route, js.km) : null;
     // (the train is behind the journey now and then: as it is seen)
-    if (TUBE.inside(TRAIN.st.x)) return 'In the tunnel under the sea';
+    const t = TUBE.text();
+    if (t) return t;
     if (s && s.kind === 'tunnel') return '';
     if (checking()) {
       const name = c => WORLD.countries[c].name;
@@ -764,6 +768,7 @@ const STRAIT = (() => {
     step,
     reset,
     cut,
+    sea,
     over,
     within,
     ferry,

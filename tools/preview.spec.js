@@ -2152,3 +2152,46 @@ for (const [name, q, to, what, before, after, month] of [
     console.log(name, JSON.stringify(r));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });
+
+/* The tunnels through the hills (js/tube.js). */
+for (const [name, q, a, b, stage] of [
+  ['hill-alps-in', 'hour=13', 'Innsbruck,AT', 'Bolzano,IT', 'in'],
+  ['hill-alps', 'hour=13', 'Innsbruck,AT', 'Bolzano,IT', 'mid'],
+  ['hill-alps-out', 'hour=16', 'Innsbruck,AT', 'Bolzano,IT', 'out'],
+  ['hill-alps-night', 'hour=22', 'Innsbruck,AT', 'Bolzano,IT', 'mid'],
+  ['hill-alps-winter', 'hour=12&month=1', 'Innsbruck,AT', 'Bolzano,IT', 'in'],
+  ['hill-alps-snow', 'hour=12&month=1', 'Innsbruck,AT', 'Bolzano,IT', 'mid'],
+  ['hill-japan', 'hour=11', 'Nagano,JP', 'Takasaki,JP', 'in'],
+  ['hill-andes', 'hour=15&hemi=W', 'Cusco,PE', 'Arequipa,PE', 'mid'],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q + '&ts=1&from=' + a });
+    const at = await wp.eval(
+      ([b, stage]) => {
+        JOURNEY.go(WORLD.byName(...b.split(',')).id);
+        const x = () => TRAIN.st.x;
+        let L = null;
+        for (let n = 0; n < 60 && !L; n++) {
+          skip(240);
+          for (let i = 0; i < 200 && !L; i++) {
+            __t.sim(1);
+            L = TUBE.hills.find(h => h.x0 > x() + 300 && h.L > (stage === 'mid' ? 380 : 0));
+          }
+        }
+        if (!L) return null;
+        const to = stage === 'mid' ? L.x : stage === 'out' ? L.x1 + 70 : L.x0 - 40;
+        for (let i = 0; i < 4000 && x() < to; i++) __t.sim(0.25);
+        __t.sim(0.5);
+        HUD.update(true);
+        MAP.draw();
+        STRIP.draw(true);
+        __t.render();
+        return { x: x() - L.x0, L: L.L, shape: L.shape, built: L.built, near: CLIME.at(L.x).near };
+      },
+      [b, stage]
+    );
+    console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });

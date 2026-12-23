@@ -188,7 +188,7 @@ train at night. Lit windows at night: houses, the train's own carriages (passeng
 
 ## 8. Music & sound
 
-(Settled 2026-12-23, and where they differ the list in CLAUDE.md, stage 11, holds.)
+(Settled 2026-12-23, and where they differ the list in CLAUDE.md, stage 12, holds.)
 
 - **Wallpaper Engine audio** (Fishy `MOOD`: every parameter `floor + (1 − floor) · music`, fast attack 0.1, slow
   release 0.55, soft knee): bass → carriage sway and rumble, mid → exhaust plume, highs → pantograph

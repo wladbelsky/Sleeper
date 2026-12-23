@@ -81,6 +81,7 @@ function setHemi(h) {
     TRAIN.set(CFG.train.auto ? { theme: RAILS.at(JOURNEY.route, JOURNEY.st.km).theme, custom: null } : {});
     CLIME.reset();
     WEATHER.reset();
+    TUBE.reset();
     WATER.reset();
     LAND.renew();
     LINE.reset();
@@ -178,11 +179,11 @@ const HUD = (() => {
     mapView(CFG.mapView);
     DEPOT.init();
     // a click on a vehicle of one's own train: the camera goes to it (again on it: it stays there — the user,
-    // 2026-12-22); on the locomotive: back to its usual place
+    // 2026-12-22); on the locomotive: back to it — not to the middle of the terminal it stands at (the user, 2026-12-23)
     document.getElementById('c').addEventListener('click', e => {
       const i = CAM.pick(e.clientX, e.clientY);
       // (a click beside the train does nothing — the user, 2026-12-22)
-      if (i >= 0) CAM.focus(i === 0 ? null : i);
+      if (i >= 0) CAM.focus(i);
     });
   }
   return { init, update, mapView };
@@ -408,6 +409,7 @@ function setSky(p) {
 }
 /* the scene laid anew where the train is; `towns`: its places too (the town it was in is far behind) */
 function anew(towns) {
+  TUBE.reset();
   WATER.reset();
   WEATHER.reset();
   LAND.renew();

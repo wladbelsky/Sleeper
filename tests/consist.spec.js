@@ -178,7 +178,7 @@ test('the depot: a vehicle added from the catalogue, moved, turned, taken out; a
     return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
   });
   await page.mouse.click(nose.x, nose.y);
-  expect(await wp.eval(() => CAM.focused)).toBe(null);
+  expect(await wp.eval(() => CAM.focused)).toBeFalsy();
   // kept: the page loaded again starts with the same train
   await wp.boot({});
   expect((await state()).train).toEqual(f.train);

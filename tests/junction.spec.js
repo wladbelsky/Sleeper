@@ -70,6 +70,8 @@ for (const [name, a, b, c, way] of [
         // (what the plan of the town has in the branch's bed)
         for (let i = Math.floor(q.x0 / 100); i <= Math.floor(q.x1 / 100); i++) {
           const s = CITY.plan(p.o, i);
+          // (the town ends here: it gave way to a river, a hill)
+          if (!s) continue;
           for (const d of s.dress)
             if (!d.name.startsWith('town-far') && !d.name.startsWith('works-') && JUNCTION.near(p.o.cuts, d.x, d.z, 2))
               foul.push(d.name + ' ' + Math.round(d.x) + ' ' + Math.round(d.z));

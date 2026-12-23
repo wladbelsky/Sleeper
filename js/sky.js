@@ -223,9 +223,10 @@ const SKY = (() => {
     // by night the same light is the moon's: weak and blue, from where the sun is not (a sky to see the land by)
     const day = smoothstep(-1, 6, state.el);
     // (in a tunnel there is little of it, and of the sky's: js/tube.js)
-    const under = typeof TUBE === 'undefined' ? 0 : TUBE.dark;
+    const under = typeof TUBE === 'undefined' ? 0 : TUBE.dark,
+      deep = under && TUBE.deep;
     sunLight.intensity =
-      (LIGHT.SUN * day + LIGHT.MOON * (1 - smoothstep(-6, -1, state.el))) * WEATHER.cur.sun * (1 - 0.94 * under);
+      (LIGHT.SUN * day + LIGHT.MOON * (1 - smoothstep(-6, -1, state.el))) * WEATHER.cur.sun * (1 - 0.94 * deep);
     if (state.el < -1)
       sunLight.position.set(-dir.x, Math.max(-dir.y, 0.3), -dir.z).normalize().multiplyScalar(SHADOW.far).add(target);
     shadows(target);
@@ -236,12 +237,12 @@ const SKY = (() => {
     hemi.intensity =
       lerp(LIGHT.NIGHT_SKY, LIGHT.SKY, state.day) * lerp(lerp(2.2, 1.45, state.day), 1, WEATHER.cur.sun) +
       3.2 * WEATHER.flash * WEATHER.flash;
-    hemi.intensity *= 1 - 0.45 * under;
+    hemi.intensity *= 1 - 0.45 * lerp(0.5 * under, under, deep);
     // the fill: the bright sky behind the camera, lighting the side of the train it sees
     fill.target.position.copy(target);
     fill.position.set(0, 0.6, 1).multiplyScalar(100).add(target);
-    fill.color.copy(P.sky).lerp(LAMPLIGHT, 0.85 * under);
-    fill.intensity = lerp(LIGHT.FILL * (1.6 - 0.6 * state.day), 1.5, under);
+    fill.color.copy(P.sky).lerp(LAMPLIGHT, 0.85 * lerp(0.6 * under, under, deep));
+    fill.intensity = lerp(LIGHT.FILL * (1.6 - 0.6 * state.day), 1.5, lerp(0.6 * under, under, deep));
   }
 
   /* the still map drawn again at the next frame (something that stands was changed) */

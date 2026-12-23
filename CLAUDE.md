@@ -77,7 +77,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/flags.js` | `FLAGS`: the flag of every country with a city, a line of short commands each (its head comment), `paint(g, iso, x, y, w, h)`, `trio(iso)` — `tests/border.spec.js` finds a country without one |
 | `js/border.js` | `BORDER`: a border as a place of the line — the open one (a sign, run past), the post (`NOSE`: where the train stands, the guards' walk, the barrier's lift, `countryAt(x)`), the painted mesh of flags, posts and board (`hoist` / `strike`, four `SETS` made at start) |
 | `js/gauge.js` | `GAUGE`: where the gauge changes, as a place of the line — the hall (`jacks`: as many units as the cars are long, on the hundreds, no wires in it; its `siding` and `tug`; `way(x, l)`: where a thing stands on the way into the siding) or the changer an open border has; `at(x)`: the rails' width there (js/land.js `regauge`), `limit` (how fast the train may run), `frameX`, `lit` (the hall's light on the cars by night) |
-| `js/tube.js` | `TUBE`: the tunnel under a sea (a strait of the kind `tunnel`: the Channel), the scene cut open along it — portals, lining, the rock and the water in section (`rock`, one material by the metres from the portal), ships on the surface; `dark`, `lit(x)`, `inside(x)` |
+| `js/tube.js` | `TUBE`: the tunnels, the scene cut open along them — under a sea (a strait of the kind `tunnel`: the Channel) and through the hills (`hills`: planned here ahead of the train where the land stands high, `often`) —: portals, lining, the rock, its soil and the water in section (`rock`, one material by the metres from the portal), ships on the surface; `cut` (the land), `dark`, `deep`, `lit(x)`, `inside(x)`, `hill(xa, xb)` |
 | `js/strait.js` | `STRAIT`: the seas a line crosses, `list` of those laid — their two shores are places of the line —: `cut` (the land ends across the whole scene), the bridge (abutments, spans streamed round the camera), the slips and harbours, the ship: `ride` (how far it carries the train), `aboard`, `tilt` (the swell), `limit`, its wake |
 | `js/yard.js` | `YARD`: the marshalling yards at work — `waysOf(row)` (a yard's way as a function of x: z, y; the models' own, `PLACE.ways`), wagons standing on its tracks (the country's own on the nearest and in the cuts for the hump, `yard-wagon` outlines on the others; one instanced mesh a kind), the hump (`work`: push / back / wait / fetch / rest; `moving`: what rolls), a diesel drawing wagons up and down where there is none. A place's: `p.yard`; `prepare` (its templates, one a step), `build`, `update`, `drop` |
 | `js/junction.js` | `JUNCTION`: another line of the graph leaves ours at a town's end, or joins it — `of(route, city)` (which edges: only those to the left of the way, the one to the largest city), a place's `p.forks` { out, in } and `p.o.cuts` (what js/city.js keeps clear, through `near`), `plan` (when a place is laid or a trip begins at it), `trim` (the town gave way), `update` / `drop` (the unit `junction-throat` and two signals), `text` (the display), `shown` (the camera's pose 'high') |
@@ -124,7 +124,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=78`.
+  (WE's CEF caches aggressively). Current: `v=79`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -600,7 +600,7 @@ what was done, and what comes next — and wait for their word before the next s
      ours on the far side, or to join it: a double line through a fan of points (`junction-throat`, js/place.js; its shape
      is `PLACE.ways.fork`), wired where that line is, with signals. Lines to the right of the way would cross the houses
      before the camera: not shown. The camera rises for it (from 4° the fan is one flat strip), the display names the line.
-7. **Light and life** (sound and music: stage 11), in parts, a stop after each: **1** ✅ the light of lamps, moonlight,
+7. **Light and life** (sound and music: stage 12), in parts, a stop after each: **1** ✅ the light of lamps, moonlight,
    the hour eased; **2** ✅ smoke, wet ground; **3** traffic: oncoming and overtaking trains, level crossings that close;
    **4** animals, aircraft, rare wonders ✅; **5** traction ✅.
    **Clear nights lighter** ✅ (moonlight; the user, 2026-12-22: a clear night is nearly black — together with the lights
@@ -659,8 +659,19 @@ what was done, and what comes next — and wait for their word before the next s
    (js/main.js) through `KIT.U.clock`. A new clock is `BUILD.clock` or `K.dial`, never hands of its own.
    **The tunnel under the Channel** ✅ (the user, 2026-12-23; `js/tube.js`): an edge of the kind `tunnel` instead of the
    ferry Lille – Saint Peters; the train stays, the land comes up over it (`over`), the sea `SURFACE` m over the rails. The
-   border post stands where the train comes out. Wires all through it (`RAILS`: `under`). Mountains have no tunnels yet:
-   `TUBE` is written so that they can (a hillside instead of the cliff and the sea).
+   border post stands where the train comes out. Wires all through it (`RAILS`: `under`).
+   **Tunnels through hills** ✅ (the user, 2026-12-23): one in some of the stretches of `STEP` m by how high the land
+   stands by the line (`often`: none under 260 m, 13 % from 900 m), 200 m – 2 km long, clear of towns, rivers, loops and
+   seas (`room`; what a town has no other place for goes: `LINE` `inTheWay`). `STRAIT.over` counts a hill as well,
+   `STRAIT.sea` does not. The hill's back is kept in the frame (≤ 33 m over the rails: rock alone is dull), the sun shines
+   on it (`TUBE.deep` 0: only a sea dims it) and is kept out of the tunnel by a wall that is not drawn (`shade`).
+   No snow on the line in a tunnel but at its portals (`KIT.U.dry`: x from … to).
+   **A click on the locomotive** leads to the locomotive (the user, 2026-12-23): `CAM.focus(0)` holds it where a place
+   has a frame of its own (`LINE.frameX`: a terminal, a border, a shunt); `null` is the usual frame, and 0 becomes it
+   again once the train is on its way.
+   **A stop is never laid nearer than the train can brake** (`TRAIN.needs`; the user, 2026-12-23: after a gap made up
+   that ended just before a border the train ran through the barrier at full speed, the camera stayed at the post): the
+   journey's clock waits for the train.
    **The camera goes along the train** no faster than `CAM` `PAN` (from a terminal's crane to the locomotive it flew).
    **Snow** (the user, 2026-12-23): thin snow lies in patches (`KIT.cover`, the land's and the kit's alike; the land's vertices
    carry how much there is, `snow`), on what stands only; every track is under it the same (`KIT.trackSnow`: beds are
@@ -699,7 +710,14 @@ what was done, and what comes next — and wait for their word before the next s
       (`AUTO_WAIT`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
     - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js).
-11. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
+11. **More content** (the user, 2026-12-23; to be thought over first: a list of what is worth it goes to the user, who
+    picks, before anything is built):
+    - more **biomes** (`BIOME.ROWS`) and more **architectural styles** (`STYLE`, `LINE.styleOf`): where the ones there
+      are stand for places that look nothing like each other (one `chinese` from Vietnam to Indonesia, one `northern`
+      from Ireland to Slovenia);
+    - perhaps more **trains**. Certain: **the Soviet electric multiple unit after the ER2** — a set that drives itself
+      (as `asia-commuter`), for the 1520 lands' suburban lines, with a row in `TRACTION.LOCO`.
+12. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
     built yet).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
       much; everything stays believable; with no music it all goes at its own pace.
@@ -724,7 +742,7 @@ what was done, and what comes next — and wait for their word before the next s
       Mediterranean, North America, Latin America, Middle East, Africa, India and South-East Asia, East Asia (near the
       ten town styles: `styleOf` may pick). Weather is no matter of tracks: rain is heard as rain, fog muffles the music.
       The tracks are made by the helper session, the user picks; they do not go into the Workshop package.
-12. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
+13. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
     - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
       auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.

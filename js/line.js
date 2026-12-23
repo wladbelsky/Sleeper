@@ -664,6 +664,9 @@ const LINE = (() => {
   const noseAt = (ev, p) =>
       ev.kind === 'border' ? BORDER.NOSE - (JOURNEY.swap(ev) ? 17 : 0) : kindOf(ev).noseAt(ev, p),
     snap = (ev, x) => (ev.kind === 'border' ? x : kindOf(ev).snap(ev, x));
+  /* the rivers and the hills with a tunnel that are laid: { x, L } */
+  const inTheWay = () => [...WATER.rivers, ...TUBE.hills],
+    clear = q => (q.kind === 'hill' ? TUBE : WATER).drop(q);
   function planBorder(ev, d, here) {
     const id = idOf(ev),
       h = kindOf(ev).halfOf(ev);
@@ -693,9 +696,9 @@ const LINE = (() => {
           again = true;
         }
       }
-      for (const q of [...WATER.rivers]) {
+      for (const q of inTheWay()) {
         if (Math.abs(x - q.x) >= q.L / 2 + h + 30) continue;
-        if (here) WATER.drop(q);
+        if (here) clear(q);
         else {
           if (!must(ev)) return undefined;
           x = snap(ev, q.x + q.L / 2 + h + 35);
@@ -749,7 +752,9 @@ const LINE = (() => {
       if (!halt && places.some(q => q.of === r && q.km > ev.km + 1e-6) && !places.some(q => q.id === id)) continue;
       // the metres to it: at the speed shown, for as long as the journey takes; a stop: less what braking saves
       let d = here ? 0 : late ? 1500 : metres(dk);
-      if (!here && stops) d = Math.max(0, d - (w * w) / (2 * TRAIN.brake()));
+      // (never nearer than the train can brake: a gap made up may end a kilometre before a border, at full speed, and
+      // it ran past the barrier — the user, 2026-12-23. The journey's clock waits for it)
+      if (!here && stops) d = Math.max(TRAIN.needs() + 20, d - (w * w) / (2 * TRAIN.brake()));
       if (ev.kind !== 'city') {
         // (as far ahead as any town is laid: the places are laid in the order of the route)
         if (d > CITY.HALF.metropolis + MARGIN) break;
@@ -792,9 +797,9 @@ const LINE = (() => {
         // (where the train stops there is a town to stop in: 600 m each way at the least)
         const least = halt ? 600 : 250;
         // (a river laid before it: the town ends at its bank — or, where it has no room, there is no river)
-        for (const q of [...WATER.rivers]) {
+        for (const q of inTheWay()) {
           const gap = Math.abs(x - q.x) - q.L / 2 - 130;
-          if (gap < least) WATER.drop(q);
+          if (gap < least) clear(q);
           else h = Math.min(h, gap);
         }
         h = Math.max(h, least);

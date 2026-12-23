@@ -452,6 +452,8 @@ const TRAIN = (() => {
   /* the most there is to be seen of a speed: slower where the journey is (over a sea: js/strait.js), so that a
      kilometre of the route is as many metres everywhere */
   const cap = () => (VMAX * (JOURNEY.speed() || JOURNEY.KMH.land * CFG.timeScale)) / (JOURNEY.KMH.land * CFG.timeScale);
+  /* m it takes to come to a stand from the speed it has, as it brakes for a station (`want`) */
+  const needs = () => (st.v * st.v) / (2 * brake() * 0.7);
   /* the speed the journey asks for, in m/s on screen */
   function want() {
     const cruise = Math.min(cap(), JOURNEY.speed() / 3.6, GAUGE.limit(brake() * 0.7), STRAIT.limit(brake() * 0.7)),
@@ -584,5 +586,6 @@ const TRAIN = (() => {
     VMAX,
     cap,
     brake: () => brake() * 0.7,
+    needs,
   };
 })();

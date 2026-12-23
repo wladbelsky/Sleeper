@@ -91,7 +91,8 @@ const CAM = (() => {
     return JUNCTION.shown() ? 'high' : 'cruise';
   }
 
-  /* a vehicle to look at (its number in the train; null: the locomotive at its usual place) — by a click on it in
+  /* a vehicle to look at (its number in the train; null: the usual frame — the locomotive a third in from the left,
+     at some stops the place's own middle; 0: the locomotive, wherever the train stands) — by a click on it in
      the scene or in the depot's row; and the frame lowered while the depot panel is open, so that the train stands
      clear above it (the user, 2026-12-22) */
   let focused = null,
@@ -135,19 +136,23 @@ const CAM = (() => {
     const stopX = LINE.stopX(),
       off = stopX == null ? 0 : stopX - TRAIN.st.x,
       half0 = POSE[mode].dist * z * tanH,
-      place = off < 450 ? LINE.frameX() : null,
+      // (nor does it stay behind with the place when the train is past it)
+      place = off < 450 && off > -60 ? LINE.frameX() : null,
       most = off > 3 ? TRAIN.st.x + half0 * (1 - 2 * NOSE + AHEAD) : Infinity,
       fx = mode === 'sea' ? TRAIN.st.x - ABOARD : mode !== 'cruise' && place != null ? Math.min(place, most) : null,
       cx = TRAIN.couplingX(),
       // (what is looked at runs off, another comes: the frame stays by the train, it does not go along)
-      gone = TRAIN.shunting && focused < TRAIN.shunting.n,
-      shift =
-        focused && !gone
-          ? vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE)
+      gone = focused != null && TRAIN.shunting && focused < TRAIN.shunting.n,
+      // (on the locomotive the frame is the usual one, but for the places that have one of their own)
+      shift = gone
+        ? cx || 0
+        : focused != null
+          ? focused && vs[focused].mesh.position.x - p.dist * z * tanH * (1 - 2 * NOSE)
           : fx != null
             ? fx - TRAIN.st.x - p.dist * z * tanH * (1 - 2 * NOSE)
             : cx || through(p.dist * z * tanH),
       low = lowered ? 0.047 * p.dist * z : 0;
+    if (focused === 0 && fx == null && !cx && !TRAIN.shunting) focused = null;
     if (snap)
       Object.assign(cur, {
         pitch: p.pitch,
@@ -167,7 +172,7 @@ const CAM = (() => {
       spring('dist', p.dist * z, dt);
       spring('y', p.y, dt);
       // (to a vehicle that was clicked at once)
-      cur.aim = focused ? shift : cur.aim + clamp(shift - cur.aim, -PAN * dt, PAN * dt);
+      cur.aim = focused != null ? shift : cur.aim + clamp(shift - cur.aim, -PAN * dt, PAN * dt);
       spring('shift', cur.aim, dt);
       spring('low', low, dt);
     }

@@ -20,6 +20,7 @@ const WATER = (() => {
     SEEN = 1900, // … and never nearer to the camera than this: the land there is built
     TOWN = 260, // m between a town's edge and a river's bank
     APART = 700, // m between two rivers
+    HILL = 330, // … and from a hill with a tunnel through it (js/tube.js)
     STEP = 400; // m: a stream or none in each (js/country.js's stretches)
   const rivers = [],
     boats = [],
@@ -231,9 +232,11 @@ const WATER = (() => {
         x = a > min && x - a < b - x ? a : b;
         continue;
       }
-      const r = rivers.find(r => Math.abs(x - r.x) < half + r.L / 2 + APART);
+      const r =
+        rivers.find(r => Math.abs(x - r.x) < half + r.L / 2 + APART) ||
+        TUBE.hills.find(r => Math.abs(x - r.x) < half + r.L / 2 + HILL);
       if (!r) return x;
-      x = r.x + half + r.L / 2 + APART + 5;
+      x = r.x + half + r.L / 2 + (r.kind === 'hill' ? HILL : APART) + 5;
     }
     return null;
   }
@@ -265,7 +268,7 @@ const WATER = (() => {
         const w = DATA_WATER.width[q.river],
           at = Math.max(min + w, x0 + d);
         // (none in a strait; beyond one whose far shore is not laid yet: later)
-        const sea = STRAIT.over(at - w - TOWN, at + w + TOWN);
+        const sea = STRAIT.sea(at - w - TOWN, at + w + TOWN);
         if (sea && sea.x1 === Infinity) continue;
         const x = sea ? null : room(at, w / 2 + 40, towns, min);
         if (x === null) {
@@ -330,7 +333,7 @@ const WATER = (() => {
     cell++;
     const x = cell * 260,
       P = CLIME.at(x);
-    const strait = STRAIT.over(x - 500, x + 500);
+    const strait = STRAIT.sea(x - 500, x + 500);
     if ((P.wet < 0.3 && !strait) || !free(P) || boats.length >= AFLOAT) return;
     const rnd = seeded(hash(cell, 1213));
     if (rnd() > 0.5) return;
@@ -460,7 +463,7 @@ const WATER = (() => {
   let frozen = -1,
     flat = false; // is there any near water
   function light(P, dt) {
-    const strait = STRAIT.over(TRAIN.st.x - 400, TRAIN.st.x + 700),
+    const strait = STRAIT.sea(TRAIN.st.x - 400, TRAIN.st.x + 700),
       sea = strait ? 1 : smoothstep(0.1, 0.4, P.wet),
       shut = strait ? 0 : P.shut,
       day = lerp(0.05, 1, SKY.state.day),

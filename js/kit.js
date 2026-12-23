@@ -832,6 +832,7 @@ const KIT = (() => {
     U.dust = uniform(new THREE.Color('#8c7b66')); // the colour of the line's dust on whatever runs low
     U.wear = uniform(1); // how worn and dirty (0: out of the paint shop)
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
+    U.dry = uniform(new THREE.Vector2(1e9, 1e9)); // x from … to: a tunnel (js/tube.js), no snow on the line in it
     U.clock = uniform(new THREE.Vector2(5.32, 1.05)); // what the clocks show: the hour hand's angle, the minute hand's
     U.time = uniform(0); // s: what sways, sways by it
     U.wind = uniform(1); // how hard it blows (0: nothing sways)
@@ -884,8 +885,13 @@ const KIT = (() => {
      blow it off — snow between the sleepers, in patches, little on them, the ballast showing through. n: the noise
      there, `sleeper` 0 … 1 */
   function trackSnow(n, sleeper) {
-    const { mix, float } = THREE.TSL;
-    return U.snow.mul(mix(float(0.62), float(0.2), sleeper)).mul(n.mul(0.9).add(0.55));
+    const { mix, float, min, positionWorld, smoothstep: ss } = THREE.TSL,
+      // (some is blown in at the portals)
+      deep = ss(2, 26, min(positionWorld.x.sub(U.dry.x), U.dry.y.sub(positionWorld.x)));
+    return U.snow
+      .mul(mix(float(0.62), float(0.2), sleeper))
+      .mul(n.mul(0.9).add(0.55))
+      .mul(deep.oneMinus());
   }
   function mirror(N, V, p) {
     const { float, dot, max, mix, reflect, smoothstep: ss } = THREE.TSL,
