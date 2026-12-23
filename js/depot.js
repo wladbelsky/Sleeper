@@ -66,7 +66,7 @@ const DEPOT = (() => {
     prev: () => void (page = Math.max(0, page - 1)),
     next: () => void page++,
     pick: i => void choose(+i),
-    tab: k => void ((tab = k), (swap = false), (win = null)),
+    tab: k => void ((tab = k), (swap = false), (win = null), (target = k === 'paints' && sel >= 0 ? 'car' : 'all')),
     theme: k => void (theme = k),
     whole: k => void (whole = k),
     cars: d => void (cars = clamp(cars + +d, CONSIST.MIN, CONSIST.MAX)),
@@ -121,9 +121,26 @@ const DEPOT = (() => {
       } else v.paint = k;
       return 'paint';
     },
-    /* a paint from the page of paints, for what is chosen there */
+    /* a paint from the page of paints, for what is chosen there: one of the awards', or `own:key` — the colours it was
+       built in: each vehicle that comes in them wears them (the others stay in what they have of their own) */
     paint: k => {
-      if (k && !AWARDS.paint(k)) return;
+      if (k.startsWith('own:')) {
+        const key = k.slice(4);
+        if (target === 'all') CFG.train.paint = '';
+        for (const v of target === 'all'
+          ? list
+          : target === 'loco'
+            ? list.filter(pulls)
+            : sel >= 0
+              ? [list[sel]]
+              : []) {
+          if (target === 'all') delete v.paint;
+          else v.paint = '';
+          if (key in D()[v.name].liveries) v.livery = key;
+        }
+        return 'paint';
+      }
+      if (!AWARDS.paint(k)) return;
       if (target === 'all') {
         const own = list.some(v => v.paint !== undefined);
         for (const v of list) delete v.paint;
@@ -184,6 +201,8 @@ const DEPOT = (() => {
     sel = again ? -1 : i;
     swap = false;
     if (!again) CAM.focus(TRAIN.vehicles().findIndex(v => v.item === sel));
+    // (whoever picks a vehicle on the page of paints means to paint that one — the user, 2026-12-24)
+    if (tab === 'paints') target = again ? 'all' : 'car';
   }
   function move(d) {
     const to = sel + d;
@@ -365,25 +384,26 @@ const DEPOT = (() => {
     const v = (target === 'car' && sel >= 0 && list[sel]) || list.find(pulls) || list[0];
     if (!v) return '';
     const now = target === 'all' ? FLAIR.paint() : FLAIR.coat(v),
+      bare = target === 'all' ? !now : !FLAIR.wears(v.name, now),
       all = Object.keys(AWARDS.PAINTS),
-      to = (k, t, off) => btn('target', k, t, off, target === k ? 'on' : '');
+      // the colours it was built in: this vehicle's; for the whole train those its locomotive and its coaches come in
+      own = new Map();
+    for (const q of target === 'all' ? [v, ...list.filter(q => D()[q.name].kind === 'pass')] : [v])
+      for (const k in D()[q.name].liveries) if (!own.has(k)) own.set(k, q);
+    const to = (k, t, off) => btn('target', k, t, off, target === k ? 'on' : '');
     return (
       `<div class="line top"><b>Paint</b>${to('all', 'The whole train')}${to('loco', 'The locomotive')}` +
       `${to('car', sel >= 0 ? `The chosen vehicle: ${esc(title(list[sel].name).toLowerCase())}` : 'A vehicle chosen in the row', sel < 0)}` +
       `<span class="gap"></span><i>${AWARDS.paints().length} of ${all.length} paints</i></div><div class="paints">${[
-        '',
-        ...all,
+        ...own,
       ]
+        .map(([k, q]) =>
+          swatch('paint', 'own:' + k, pic({ name: q.name, livery: k, paint: '' }), cap(k), bare && liveryOf(v) === k)
+        )
+        .join('')}${all
         .map(k => {
-          const lock = !k || AWARDS.paint(k) ? '' : secret(k) ? 'Not told yet' : how(k);
-          return swatch(
-            'paint',
-            k,
-            shown(v, k),
-            !k ? 'Its own colours' : secret(k) ? 'A secret' : AWARDS.PAINTS[k].name,
-            now === k,
-            lock
-          );
+          const lock = AWARDS.paint(k) ? '' : secret(k) ? 'Not told yet' : how(k);
+          return swatch('paint', k, shown(v, k), secret(k) ? 'A secret' : AWARDS.PAINTS[k].name, now === k, lock);
         })
         .join('')}</div>`
     );

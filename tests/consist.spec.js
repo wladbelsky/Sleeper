@@ -220,7 +220,9 @@ test('the depot’s book: a paint for one vehicle from a list, replaced, its car
   expect(a.coats.filter(Boolean)).toEqual(['tropics']);
   expect(a.coats[2]).toBe('tropics');
   // the whole train: every one of them, that one too
+  // (a vehicle is chosen still: the page is about that one until the whole train is asked for)
   await click('tab', 'paints');
+  await click('target', 'all');
   await page.click('#depot .paints [data-arg="aurora"]');
   expect(new Set((await state()).coats)).toEqual(new Set(['aurora']));
   await click('target', 'loco');
@@ -267,4 +269,38 @@ test('the depot’s book: a paint for one vehicle from a list, replaced, its car
   expect(d.empty).toBe(0);
   expect(d.sheets).toEqual(['aurora']);
   expect(d.target).toBe(null);
+});
+
+test('the page of paints: the colours each vehicle was built in, for it alone or for the whole train; picking a vehicle there is to paint it', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&train=soviet:express:9' });
+  const page = wp.page,
+    click = (act, arg) => page.click(`#depot [data-act="${act}"]${arg === undefined ? '' : `[data-arg="${arg}"]`}`),
+    on = () => page.getAttribute('#depot [data-act="target"].on', 'data-arg'),
+    own = () =>
+      page.$$eval('#depot .paints [data-act="paint"]', l =>
+        l.map(b => b.dataset.arg).filter(k => k.startsWith('own:'))
+      ),
+    liveries = () => wp.eval(() => TRAIN.vehicles().map(v => v.livery));
+  await wp.eval(() => (__t.sim(2), DEPOT.open(true)));
+  await click('tab', 'paints');
+  expect(await on()).toBe('all');
+  // (the locomotive's and the coaches': maroon is the coaches' alone, red the locomotive's)
+  expect(await own()).toEqual(['own:green', 'own:blue', 'own:red', 'own:grey', 'own:maroon']);
+  await click('paint', 'own:blue');
+  expect(new Set(await liveries())).toEqual(new Set(['blue']));
+  await click('paint', 'own:maroon');
+  const l = await liveries();
+  expect([l[0], new Set(l.slice(1))]).toEqual(['blue', new Set(['maroon'])]);
+  // a vehicle picked there: the paint is for it, its own colours are offered
+  await click('pick', 2);
+  expect(await on()).toBe('car');
+  expect(await own()).toEqual(['own:green', 'own:blue', 'own:maroon', 'own:grey']);
+  await click('paint', 'own:grey');
+  expect((await liveries()).map((k, i) => (k === 'grey' ? i : -1)).filter(i => i >= 0)).toEqual([2]);
+  expect(await page.$$eval('#depot .paints .sel', l => l.map(b => b.dataset.arg))).toEqual(['own:grey']);
+  // (picked again it is let go: the whole train once more)
+  await click('pick', 2);
+  expect(await on()).toBe('all');
 });

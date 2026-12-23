@@ -208,22 +208,29 @@ const ROADS = (() => {
     return called;
   });
   // an ambulance: a cab and a tall body, a band down its sides
-  vehicle('ambulance', 'Ambulance', 6.2, { white: 0xf2f2ee, yellow: 0xe6d430 }, K => {
-    K.ink('body').slab(-3, 1.25, 0.45, 2.7, -1.05, 1.05, { t: [0.04, 0.06] });
-    K.ink('body').slab(1.25, 3, 0.45, 1.2, -0.98, 0.98, { t: [0.06, 0.05] });
-    cabin(K, 0.95, 2.95, 1.2, 2.15, 0.94, 0.55);
-    for (const z of [-1, 1]) {
-      K.ink(0xc8322a).slab(-2.95, 1.2, 1.1, 1.4, z * 1.052 - 0.008, z * 1.052 + 0.008);
-      for (let x = -2.8; x < 1; x += 0.8)
-        K.ink(0x2c6a45).slab(x, x + 0.4, 0.8, 1.02, z * 1.056 - 0.006, z * 1.056 + 0.006);
-      K.glass(GLASS.dark, 1.6).slab(-1.6, -0.5, 1.65, 2.25, z * 1.04 - 0.012, z * 1.04 + 0.012);
-    }
-    K.ink(DARK).slab(-3.06, 3.06, 0.45, 0.62, -0.96, 0.96);
-    beacons(K, 0.7, 2.7, 0.85);
-    wheels(K, [2.05, -1.8], 1.05, 0.38);
-    lamps(K, -3, 3, 0.86, 0.9);
-    return called;
-  });
+  vehicle(
+    'ambulance',
+    'Ambulance',
+    6.2,
+    { white: 0xf2f2ee, yellow: 0xe6d430 },
+    K => {
+      K.ink('body').slab(-3, 1.25, 0.45, 2.7, -1.05, 1.05, { t: [0.04, 0.06] });
+      K.ink('body').slab(1.25, 3, 0.45, 1.2, -0.98, 0.98, { t: [0.06, 0.05] });
+      cabin(K, 0.95, 2.95, 1.2, 2.15, 0.94, 0.55);
+      for (const z of [-1, 1]) {
+        K.ink(0xc8322a).slab(-2.95, 1.2, 1.1, 1.4, z * 1.052 - 0.008, z * 1.052 + 0.008);
+        for (let x = -2.8; x < 1; x += 0.8)
+          K.ink(0x2c6a45).slab(x, x + 0.4, 0.8, 1.02, z * 1.056 - 0.006, z * 1.056 + 0.006);
+        K.glass(GLASS.dark, 1.6).slab(-1.6, -0.5, 1.65, 2.25, z * 1.04 - 0.012, z * 1.04 + 0.012);
+      }
+      K.ink(DARK).slab(-3.06, 3.06, 0.45, 0.62, -0.96, 0.96);
+      beacons(K, 0.7, 2.7, 0.85);
+      wheels(K, [2.05, -1.8], 1.05, 0.38);
+      lamps(K, -3, 3, 0.86, 0.9);
+      return called;
+    },
+    500
+  );
   // a tractor: big wheels behind, a narrow bonnet, a cab of glass
   vehicle('tractor', 'Tractor', 4.2, { red: 0xb23026, green: 0x3f7a3a, blue: 0x2f6aa8, yellow: 0xe0a82a }, K => {
     K.ink('body').slab(0.1, 1.9, 0.9, 1.55, -0.36, 0.36, { t: [0.05, 0.04] });
