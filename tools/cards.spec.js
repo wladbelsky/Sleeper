@@ -134,7 +134,7 @@ test('cards', async ({ wp }) => {
       for (const size of ['town', 'city', 'big', 'row']) {
         const k = `town:${style}:${size}${season === 'winter' ? ':snow' : ''}`;
         // (where it never snows there is no winter to be drawn)
-        if (!want(k) || (season === 'winter' && ['african', 'indian'].includes(style))) continue;
+        if (!want(k) || (season === 'winter' && ['african', 'indian', 'tropical'].includes(style))) continue;
         add(
           k,
           await wp.eval(
