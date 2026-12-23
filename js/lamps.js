@@ -32,6 +32,7 @@ const LAMPS = (() => {
     low: { E: 0.2, reach: 6, halo: [0.7, 0.4] },
     sign: { E: 0.12, reach: 6, halo: [1.2, 0.15] },
     beacon: { E: 0, reach: 0, halo: [2.4, 0.9] },
+    search: { E: 220, reach: 95, halo: [3.6, 1.5] },
     window: { E: 0.3, reach: 9, halo: null },
     room: { E: 0.22, reach: 9, halo: null },
   };
@@ -152,6 +153,8 @@ const LAMPS = (() => {
         ch: g.ch,
         col: g.col,
         win: g.win,
+        // (a bone named so carries a searchlight: js/place-border.js)
+        search: /^search/.test(t.bones[g.bone] ? t.bones[g.bone].name : ''),
         ...(g.sub ? lenses(g) : null),
       }))
       .sort((a, b) => b.A - a.A)
@@ -169,6 +172,7 @@ const LAMPS = (() => {
       red = !white || cool;
     let k;
     if (g.win) k = g.win;
+    else if (g.search) k = 'search';
     // (a vehicle's white lamps look out of its own end; a signal looks toward −X whatever it shows)
     else if (g.ch) {
       // (a raked nose looks up more than ahead: by which way along the line it looks)
@@ -203,6 +207,12 @@ const LAMPS = (() => {
       d.normalize();
       cone = k === 'head' ? 0.94 : 0.86;
       wrap = 0.55;
+    } else if (k === 'search') {
+      // (a narrow beam the way it looks: the pool of its light wanders over the ground)
+      I = S.E * 9;
+      d.normalize();
+      cone = 0.955;
+      wrap = 0.35;
     } else if (g.win) {
       I = S.E * 5 * Math.min(1.4, 0.3 + g.A / 5);
       d.y -= 0.35;

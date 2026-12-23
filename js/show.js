@@ -181,19 +181,17 @@ const SHOW = (() => {
       if (!d) continue;
       const lvs = Object.keys(d.liveries || {});
       for (const v of variant === '*' ? d.variants || [''] : [variant]) {
+        // (`@DE-FR.south-ochre`: whose border it is, how it is painted — or the first of its family's paints)
+        const [pair, paint] = (d.group === 'border' && livery ? livery : '').split('.'),
+          own = d.group === 'border' && lvs.filter(k => (v || '').split('-')[1] === k.split('-')[0]);
         const t = INFRA.make(name, {
           variant: v,
-          livery: livery || lvs[S.livery % (lvs.length || 1)],
+          livery: paint || (own && own[0]) || livery || lvs[S.livery % (lvs.length || 1)],
           seed: list.length * 0.37,
         });
-        // (`@DE-FR`: whose border it is)
         if (t.dress) {
           const names = new Intl.DisplayNames(['en'], { type: 'region' });
-          t.flags = BORDER.hoist(
-            name + '|' + v,
-            t.dress,
-            ...(livery || 'DE-FR').split('-').map(iso => ({ iso, name: names.of(iso) }))
-          );
+          t.flags = BORDER.hoist(t.dress, ...(pair || 'DE-FR').split('-').map(iso => ({ iso, name: names.of(iso) })));
         }
         t.flip = flip;
         t.st = {};
