@@ -58,6 +58,12 @@ const COUNTRY = (() => {
       cross: 'cross-manned:plates',
     },
     tropical: { crops: 'paddy paddy paddy green maize', herd: ['buffalo', 'cow'], cross: 'cross-manned:gates' },
+    // (cane, coffee in rows, red earth, zebu)
+    brazilian: {
+      crops: 'maize maize green ploughed vineyard hay',
+      herd: ['cow', 'cow', 'horse'],
+      cross: 'cross-open:cross',
+    },
   };
   const hash = (a, b) => {
     let h = (Math.imul(a ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(b + 0x7f4a, 0x85ebca6b)) >>> 0;

@@ -58,7 +58,7 @@ test('a town round the station the train starts at; it runs to the next, brakes 
       LINE.styleOf('DE', 'Europe'),
       LINE.styleOf('IT', 'Europe'),
       LINE.styleOf('US', 'North America'),
-      LINE.styleOf('BR', 'South America'),
+      LINE.styleOf('PE', 'South America'),
       LINE.styleOf('CN', 'Asia'),
       LINE.styleOf('JP', 'Asia'),
       LINE.styleOf('IN', 'Asia'),
@@ -67,6 +67,8 @@ test('a town round the station the train starts at; it runs to the next, brakes 
       LINE.styleOf('KZ', 'Asia'),
       LINE.styleOf('AZ', 'Asia'),
       LINE.styleOf('VN', 'Asia'),
+      LINE.styleOf('BR', 'South America'),
+      LINE.styleOf('MX', 'North America'),
     ];
     // (which side a road keeps to is the country's, where a style is of both)
     out.left = ['VN', 'TH', 'PH', 'SG', 'JP', 'CN'].filter(c => ROADS.left(LINE.styleOf(c, 'Asia'), c));
@@ -113,6 +115,8 @@ test('a town round the station the train starts at; it runs to the next, brakes 
     'turan',
     'russian',
     'tropical',
+    'brazilian',
+    'latin',
   ]);
   expect(r.left).toEqual(['TH', 'SG', 'JP']);
   expect(r.sizes).toEqual(['town', 'city', 'big', 'metropolis']);

@@ -576,6 +576,47 @@
         );
       },
     },
+    // three great shells of concrete over the hall on columns that lean apart, tiles under them, sun-breakers along
+    // the wings, a tower of offices behind fins with the clock at its head
+    brazilian: {
+      d: { cx: 17, wx: 25, D: 16, nc: 3, nw: 2, fwd: 0, croof: false },
+      feat(K, S, Y, o, k) {
+        const [x0, x1] = [o.C[0] - 2, o.C[1] + 2],
+          conc = 0xeceae0;
+        B.shells(K, x0, x1, 3, o.C[2] + 0.6, 4.6, o.yc + 0.6, 6.2 * k, { post: 'vee', zg: 0.02, th: 0.45 });
+        K.ink(S.rule.trim).slab(o.C[0], o.C[1], o.yc, o.yc + 0.4, o.C[2], 0.1);
+        face(K, o.C, 'f', wd => {
+          B.azulejo(K, -wd / 2 + 0.5, wd / 2 - 0.5, 3.6, o.yc - 0.5, 0.12, { s: 1.25 });
+          B.board(K, 0, 6.6, 13, 1.5, S.sign[0], S.sign[1], 0.16);
+        });
+        for (const q of [o.L, o.R]) STATION.breakers(K, q, 0.5, o.yw - 0.7, 0.8, 1.25);
+        // (the tower: it stands on the right wing's far end)
+        const t = [o.R[1] - 10, o.R[1] - 1, -13, -3.5],
+          y0 = o.yw + 0.3,
+          n = Math.round(8 * k),
+          y1 = y0 + n * 3.5;
+        walls(K, t, y0, y1 + 5, conc);
+        for (const f of 'flr')
+          face(K, t, f, wd => {
+            for (let l = 0; l < n; l++) {
+              const y = y0 + 1 + l * 3.5;
+              for (const s of [-1, 1])
+                K.pane(s < 0 ? -wd / 2 + 0.7 : 0.1, y, s < 0 ? -0.1 : wd / 2 - 0.7, y + 2.2, {
+                  mode: GLASS.room,
+                  off: 0.03,
+                });
+            }
+            K.ink(conc);
+            const m = Math.round(wd / 1.5);
+            for (let i = 0; i <= m; i++) {
+              const x = -wd / 2 + 0.35 + ((wd - 0.7) * i) / m;
+              K.slab(x - 0.12, x + 0.12, y0, y1, 0, 0.7, { skip: '-z-y' });
+            }
+          });
+        band(K, t, y1, 0.4, S.rule.trim, 0.8);
+        face(K, t, 'f', () => B.clock(K, 0, y1 + 2.7, 1.75, 0.05, { gap: 0.04 }));
+      },
+    },
   };
 
   /* ---------- the units ---------- */

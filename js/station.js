@@ -725,6 +725,90 @@ const STATION = (() => {
       }
       return [-12.6, 12.6];
     },
+    // of the coffee railways: plaster in salmon with white round every opening, two storeys in the middle under a hip
+    // of tile, a roof of iron on brackets all along the platform with a fringe of boards, a tall palm at each end
+    brazilian(K, S, Y) {
+      const c = [-4.6, 4.6, -7.6, 0.4],
+        W = S.trim,
+        col = S.wall,
+        low = KIT.shade(col, 0.72),
+        tile = [S.roof, 0.3, RIB.x, 0.75],
+        iron = 0x2f5a4a,
+        w = { arch: 'round', frame: W, fw: 0.16, bars: [2, 3], barCol: W, sill: W };
+      base(K, [-12.5, 12.5, -7.6, 0.4], Y, 0x8f887c);
+      for (const s of [-1, 1]) {
+        const b = s < 0 ? [-12.5, -4.6, -7, 0] : [4.6, 12.5, -7, 0];
+        walls(K, b, 0, 4.5, col);
+        band(K, b, 0, 0.8, low, 0.05);
+        corners(K, b, 0.8, 4.4, W, 0.3, 0.05);
+        band(K, b, 4.25, 0.28, W, 0.16);
+        roof(K, b, 4.5, P.gable(1.9), tile, { ov: 0.45, ridge: 'x' });
+        face(K, b, 'f', wd =>
+          row(-wd / 2 + 0.4, wd / 2 - 0.4, 3, (x, i) =>
+            i === 1
+              ? door(K, x, 0, 1.4, 3, { arch: 'round', col: iron, frame: W, fw: 0.16, fan: 0.8 })
+              : win(K, x, 1.05, 1.1, 1.9, w)
+          )
+        );
+        face(K, b, s < 0 ? 'l' : 'r', wd => row(-wd / 2 + 0.6, wd / 2 - 0.6, 2, x => win(K, x, 1.05, 1.1, 2.1, w)));
+      }
+      walls(K, c, 0, 8.3, col);
+      band(K, c, 0, 0.8, low, 0.05);
+      corners(K, c, 0.8, 8.1, W, 0.4, 0.06);
+      band(K, c, 4.7, 0.22, W, 0.1);
+      band(K, c, 8, 0.34, W, 0.24);
+      roof(K, c, 8.3, P.bell(2.7, 0.3), tile, { ov: 0.7, ridge: 'x' });
+      face(K, c, 'f', () => {
+        door(K, 0, 0, 1.8, 3.2, { arch: 'round', col: iron, frame: W, fw: 0.2, fan: 1 });
+        for (const s of [-1, 1]) {
+          win(K, s * 2.9, 1.05, 1.1, 2.1, w);
+          win(K, s * 2.9, 5.6, 1, 1.9, w);
+        }
+        B.board(K, 0, 5.35, 3.4, 0.52, S.sign[0], S.sign[1]);
+        B.clock(K, 0, 6.75, 0.72, 0.05);
+      });
+      for (const s of ['l', 'r']) face(K, c, s, () => win(K, 0, 6.1, 1, 1.5, w));
+      B.canopy(K, [-14.4, 14.4, 0, 3], 0, 3.65, {
+        col: [0x8a9a94, 0.3, RIB.x, 0.7],
+        post: iron,
+        slope: 0.55,
+        n: 9,
+        pr: 0.06,
+        ov: 0.25,
+        brackets: true,
+      });
+      // (the fringe: boards cut to points)
+      K.ink(W);
+      for (let i = 0; i < 48; i++) {
+        const x = -14.6 + i * 0.609;
+        K.at([x, 0, 3.27], () =>
+          K.poly(
+            [
+              [0, 3.44],
+              [0.3, 3.18],
+              [0.609, 3.44],
+              [0.609, 3.72],
+              [0, 3.72],
+            ],
+            0
+          )
+        );
+      }
+      for (const s of [-1, 1]) {
+        const [x, z, h] = [s * 17.6, -3.4, 11];
+        K.ink(0xa39a86).cyl([x, -Y + 0.02, z], [x, h, z], 0.3, 0.17, 7, false);
+        K.ink(0x5f8a3a).cyl([x, h, z], [x, h + 1.1, z], 0.18, 0.12, 6, false);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2,
+            [p, q] = [Math.cos(a), Math.sin(a)],
+            m = [x + p * 1.6, h + (i % 3 ? 1.6 : 2.4), z + q * 1.6];
+          K.ink(i % 2 ? 0x3f7a32 : 0x4f8a3a);
+          bar(K, [x, h + 1, z], m, 0.62, 0.07);
+          bar(K, m, [x + p * 2.7, h + (i % 3 ? 0.6 : 1.3), z + q * 2.7], 0.42, 0.06);
+        }
+      }
+      return [-14.6, 14.6];
+    },
   };
 
   /* what stands on the platforms of a station's 50 m: lamps, the name, benches — clear of the building, whose ends

@@ -272,6 +272,327 @@ const TOWN = (() => {
   }
 
   /* ---------- the landmarks: (K, S) → width ---------- */
+  /* a palm that belongs to a building's plot: its trunk, a ring of fronds that bend down */
+  function royal(K, x, z, h, r = 3) {
+    K.ink(0xa39a86).cyl([x, 0.05, z], [x, h, z], 0.3, 0.17, 6, false);
+    K.ink(0x5f8a3a).cyl([x, h, z], [x, h + 1.1, z], 0.18, 0.12, 6, false);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU,
+        [c, s] = [Math.cos(a), Math.sin(a)],
+        up = i % 3 ? 0.5 : 1.3,
+        m = [x + c * r * 0.6, h + 1.1 + up, z + s * r * 0.6];
+      K.ink(i % 2 ? 0x3f7a32 : 0x4f8a3a);
+      bar(K, [x, h + 1, z], m, 0.8, 0.07);
+      bar(K, m, [x + c * r, h + 0.3 + up * 0.7, z + s * r], 0.42, 0.06);
+    }
+  }
+  /* a balcony of iron before a wall whose front is z = 0, x0 … x1 at y: its floor, a rail, thin bars */
+  function iron(K, x0, x1, y, out = 0.8, floor = WHITE) {
+    K.ink(floor).slab(x0, x1, y - 0.14, y, 0, out, { skip: '-z' });
+    K.ink(0x2f3a38).slab(x0, x1, y + 0.92, y + 0.98, out - 0.06, out);
+    for (const x of [x0, x1 - 0.05]) K.slab(x, x + 0.05, y + 0.92, y + 0.98, 0, out - 0.06, { skip: '-z+z' });
+    const n = Math.max(3, Math.round((x1 - x0) / 0.22));
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + ((x1 - x0 - 0.045) * i) / n;
+      K.rect(x, y, x + 0.045, y + 0.92, out - 0.02);
+    }
+  }
+  /* a bare pane of a room */
+  const pane = (K, x0, y0, x1, y1, off = 0.03, tint) => K.pane(x0, y0, x1, y1, { mode: GLASS.room, off, tint });
+  /* the blue tank of water that stands on every roof of Brazil's */
+  const caixa = (K, x, y, z, s = 1) =>
+    B.turned(
+      K,
+      x,
+      z,
+      y,
+      [
+        [0.5 * s, 0],
+        [0.62 * s, 0.75 * s],
+        [0.6 * s, 0.85 * s],
+        [0.15 * s, 1.02 * s],
+      ],
+      7,
+      0x2f6fb0
+    );
+  /* A house of flats whose front is its balconies (Brazil's): it stands on columns before a glazed hall, stacks of
+     balconies with solid white parapets up its front, small windows between them, a strip of coloured tiles from
+     foot to top, a flat on the roof and the water's box over it.
+     o: { w, d, n: storeys, body, stacks: [[x0, x1], …], strips: [[x0, x1], …] in the palette's colour, small: the
+     x of the small windows, g: the open ground floor's height, top: 'house' | tanks } */
+  function verandas(K, o) {
+    const { w, d, n } = o,
+      fh = 2.9,
+      b = [-w / 2, w / 2, -d, 0],
+      y0 = Y0 + (o.g ?? 3.6),
+      yt = y0 + n * fh,
+      out = 1.4,
+      par = 0xf4f2ec,
+      body = o.body ?? 0xefece4;
+    foot(K, [b[0], b[1], b[2], out], 0.6);
+    const h = [b[0] + 1.6, b[1] - 1.6, b[2], -2.4];
+    walls(K, h, Y0, y0, 0xb9b4a8);
+    face(K, h, 'f', wd => {
+      pane(K, -wd / 2 + 0.8, Y0 + 0.3, -0.2, y0 - 0.6);
+      pane(K, 0.2, Y0 + 0.3, wd / 2 - 0.8, y0 - 0.6);
+    });
+    K.ink(par);
+    row(b[0], b[1], Math.max(3, Math.round(w / 5)), x =>
+      K.slab(x - 0.3, x + 0.3, Y0, y0, -0.9, -0.2, { skip: '-y+y' })
+    );
+    walls(K, b, y0, yt, body, '');
+    for (const [x0, x1] of o.strips ?? []) K.ribs('wall', 0.26, RIB.y, 0.12).rect(x0, y0 + 0.02, x1, yt, 0.02);
+    for (const [x0, x1] of o.stacks) {
+      const m = (x0 + x1) / 2;
+      for (let l = 0; l < n; l++) {
+        const y = y0 + l * fh;
+        K.ink(par).slab(x0, x1, y - 0.16, y + 0.95, 0, out, { skip: '-z' });
+        pane(K, x0 + 0.3, y + 0.96, m - 0.1, y + 2.45);
+        pane(K, m + 0.1, y + 0.96, x1 - 0.3, y + 2.45);
+      }
+      K.ink(par).slab(x0, x1, yt - 0.16, yt + 0.12, 0, out, { skip: '-z' });
+      for (const x of [x0, x1]) K.slab(x - 0.11, x + 0.11, y0 - 0.16, yt + 0.12, 0, out + 0.06, { skip: '-z' });
+    }
+    for (const x of o.small ?? [])
+      for (let l = 0; l < n; l++) pane(K, x - 0.42, y0 + l * fh + 1.1, x + 0.42, y0 + l * fh + 2.2, 0.04);
+    for (const f of 'lr')
+      face(K, b, f, wd => {
+        if (o.strips) K.ribs('wall', 0.26, RIB.y, 0.12).rect(-1, y0 + 0.02, 1, yt, 0.02);
+        for (let l = 0; l < n; l++)
+          for (const s of [-1, 1]) {
+            const x = s * (wd / 2 - 2.4);
+            pane(K, x - 1.2, y0 + l * fh + 1, x + 1.2, y0 + l * fh + 2.3);
+          }
+      });
+    B.parapet(K, b, yt, 0.9, body, par);
+    if (o.top === 'house') {
+      const p = [b[0] + 2.4, b[1] - 2.4, b[2] + 1, -3],
+        q = [-3, 3, -d / 2 - 2.6, -d / 2 + 2];
+      walls(K, p, yt, yt + 3, body);
+      K.ink(par).slab(p[0] - 0.5, p[1] + 0.5, yt + 3, yt + 3.25, p[2], p[3] + 1);
+      face(K, p, 'f', wd => row(-wd / 2, wd / 2, 3, x => pane(K, x - 1.7, yt + 0.4, x + 1.7, yt + 2.6)));
+      walls(K, q, yt + 3.2, yt + 7.4, body);
+      band(K, q, yt + 5.9, 0.6, 'wall', 0.06);
+      K.ink(0x8f9396, KIND.metal).cyl([1.6, yt + 7.4, -d / 2], [1.6, yt + 12, -d / 2], 0.09, 0.03, 4, false);
+    } else {
+      walls(K, [-2.2, 2.2, -d / 2 - 2, -d / 2 + 1], yt, yt + 2.4, body);
+      for (const x of [-w / 3, w / 3]) caixa(K, x, yt + 0.1, -d / 2, 1.6);
+    }
+    return w + 5;
+  }
+  /* A long block behind its sun-breakers: on columns, a ledge at every floor and fins from foot to top stand out
+     before the glass and keep it in shade; the ends blank, in coloured tiles. o: { w, d, n: storeys } */
+  function brise(K, o) {
+    const { w, d, n } = o,
+      fh = 3,
+      b = [-w / 2, w / 2, -d, 0],
+      y0 = Y0 + 3.6,
+      yt = y0 + n * fh,
+      nb = Math.round(w / 2.7),
+      out = 1,
+      conc = 0xf2f0e8,
+      h = [b[0] + 3, b[1] - 3, b[2], -3];
+    foot(K, [b[0], b[1], b[2], out], 0.6);
+    walls(K, h, Y0, y0, 'wall*0.85');
+    face(K, h, 'f', wd => row(-wd / 2 + 0.6, wd / 2 - 0.6, 5, x => pane(K, x - 1.9, Y0 + 0.4, x + 1.9, y0 - 0.7)));
+    K.ink(conc);
+    row(b[0], b[1], Math.round(w / 5.2), x =>
+      K.slab(x - 0.6, x + 0.6, Y0, y0, -1.2, -0.5, { skip: '-y+y', t: [-0.35, 0] })
+    );
+    walls(K, b, y0, yt, conc, '');
+    for (let l = 0; l < n; l++) {
+      const y = y0 + l * fh;
+      // (under the windows a panel in the palette's colour; here and there a shutter let down)
+      K.ink('wall').rect(b[0] + 0.3, y + 0.1, b[1] - 0.3, y + 1.05, 0.02);
+      K.ink(conc).slab(b[0], b[1], y - 0.12, y + 0.14, 0, out, { skip: '-z' });
+      row(b[0] + 0.2, b[1] - 0.2, nb, (x, i) => {
+        const hw = (w - 0.4) / nb / 2 - 0.12;
+        if ((i * 7 + l * 5) % 11 === 0) K.ribs(0xd6d2c4, 0.14, RIB.y, 0.7).rect(x - hw, y + 1.1, x + hw, y + 2.7, 0.03);
+        else pane(K, x - hw, y + 1.1, x + hw, y + 2.7, 0.022);
+      });
+    }
+    K.ink(conc).slab(b[0], b[1], yt - 0.12, yt + 0.3, 0, out, { skip: '-z' });
+    for (let i = 0; i <= nb; i++) {
+      const x = b[0] + 0.2 + ((w - 0.4) * i) / nb;
+      K.slab(x - 0.09, x + 0.09, y0, yt, 0, out - 0.06, { skip: '-z-y+y' });
+    }
+    for (const f of 'lr')
+      face(K, b, f, wd => {
+        K.ribs('wall', 0.26, RIB.y, 0.12).rect(-wd / 2 + 0.7, y0 + 0.5, wd / 2 - 0.7, yt - 0.4, 0.02);
+        for (let l = 0; l < n; l++) pane(K, -0.6, y0 + l * fh + 0.9, 0.6, y0 + l * fh + 2.5, 0.04);
+      });
+    B.parapet(K, b, yt, 0.7, conc, conc);
+    for (const x of [-w / 3.4, w / 3.4]) walls(K, [x - 2, x + 2, -d + 2.5, -d + 6.5], yt, yt + 3.4, conc);
+    K.ink('wall').slab(-w / 3.4 - 2.05, -w / 3.4 + 2.05, yt + 2.2, yt + 2.8, -d + 2.45, -d + 6.55);
+    return w + 6;
+  }
+  /* An office tower of bare concrete: fins the whole height before tinted glass, a blank shaft of lifts beside it
+     that rises over its roof, a landing place for helicopters on top. o: { w, d, n: storeys } */
+  function finned(K, o) {
+    const { w, d, n } = o,
+      fh = 3.5,
+      yb = Y0 + 6,
+      yt = yb + n * fh,
+      b = [-w / 2, w / 2, -d, 0],
+      conc = 0xe9e6dc,
+      hall = [b[0] + 2, b[1] - 2, b[2] + 2, -2.4],
+      s = [b[0] - 5, b[0], -d + 3, -5];
+    foot(K, [b[0] - 6, b[1] + 2, b[2] - 1, 2.6]);
+    walls(K, hall, Y0, yb, 0x55606a);
+    face(K, hall, 'f', wd => row(-wd / 2, wd / 2, 4, x => pane(K, x - 1.9, Y0 + 0.4, x + 1.9, yb - 0.8)));
+    K.ink(conc);
+    for (const x of [b[0] + 1.2, b[0] + w / 3, b[1] - w / 3, b[1] - 1.2])
+      K.slab(x - 0.75, x + 0.75, Y0, yb, -1.3, -0.1, { skip: '-y+y', t: [-0.4, 0] });
+    walls(K, b, yb, yt, 0x59636a, '');
+    for (const f of 'flr')
+      face(K, b, f, wd => {
+        const np = Math.max(3, Math.round(wd / 3.6)),
+          hw = wd / np / 2 - 0.1;
+        for (let l = 0; l < n; l++) {
+          const y = yb + l * fh;
+          row(-wd / 2 + 0.2, wd / 2 - 0.2, np, x => pane(K, x - hw, y + 0.95, x + hw, y + fh - 0.15, 0.03, 0x1c3a3c));
+          K.ink(conc).rect(-wd / 2, y - 0.1, wd / 2, y + 0.9, 0.05);
+        }
+        for (let i = 0; i <= np * 2; i++) {
+          const x = -wd / 2 + 0.12 + ((wd - 0.24) * i) / (np * 2);
+          K.slab(x - 0.12, x + 0.12, yb - 0.3, yt + 0.6, 0, 0.75, { skip: '-z' });
+        }
+      });
+    B.parapet(K, b, yt, 1, conc, conc);
+    K.ink('wall').slab(b[0] - 0.8, b[1] + 0.8, yt + 0.6, yt + 1.7, 0.2, 0.8);
+    // the shaft
+    walls(K, s, Y0, yt + 8, conc);
+    face(K, s, 'f', wd => {
+      K.ribs('wall', 0.6, RIB.y, 0.2).rect(-wd / 2 + 0.5, yt + 2, wd / 2 - 0.5, yt + 7, 0.02);
+      K.glass(GLASS.frosted, 0, 0x24363c).rect(-0.35, yb, 0.35, yt, 0.03);
+    });
+    // the landing place
+    const [cx, cz, yh] = [2, -d / 2, yt + 4.4];
+    K.ink(0x9a9890).slab(cx - 3, cx + 3, yt, yh, cz - 3, cz + 3, { skip: '-y+y' });
+    B.turned(
+      K,
+      cx,
+      cz,
+      yh,
+      [
+        [6.6, 0],
+        [7.2, 0.5],
+      ],
+      8,
+      conc,
+      { facet: true, caps: 'both' }
+    );
+    K.ink(0xe6c84a);
+    for (const e of [-1, 1]) K.slab(cx + e * 1.6 - 0.3, cx + e * 1.6 + 0.3, yh + 0.5, yh + 0.54, cz - 2.6, cz + 2.6);
+    K.slab(cx - 1.3, cx + 1.3, yh + 0.5, yh + 0.54, cz - 0.3, cz + 0.3);
+    K.ink(0x8f9396, KIND.metal).cyl([s[0] + 2, yt + 8, -d + 6], [s[0] + 2, yt + 19, -d + 6], 0.16, 0.04, 5, false);
+    return w + 14;
+  }
+  /* A quarter on a slope: steps of ground, on each a row of small houses their people built, of bare brick or
+     painted, one to three storeys, no two at one height; a stair up between them, a blue tank on every other roof.
+     It brings its own slope — a town's ground is level —, so that several side by side are a hillside.
+     o: { w, d, tiers, rise: m a step, at: where along it the stair is, seed } */
+  function morro(K, o) {
+    const { w, d, tiers: nt, rise } = o,
+      dz = d / nt,
+      sh = 2.6,
+      rnd = seeded(o.seed ?? 31),
+      INKS = [
+        'brick',
+        'wall',
+        'brick',
+        0xd9d2c0,
+        'brick',
+        0xb8b0a2,
+        0x8fb4c0,
+        'brick',
+        'wall*1.1',
+        0xd8a08a,
+        0xe6d6a0,
+        0x9cc0a4,
+      ],
+      xs = w * (o.at ?? 0.14), // the stair's middle
+      gap = [xs - 0.85, xs + 0.85];
+    for (let t = 0; t < nt; t++) {
+      const y = t * rise,
+        z1 = -t * dz;
+      // (the ground of a step: a wall of earth and stone, green where nothing stands)
+      if (t) K.ink(t % 2 ? 0x8f7a5c : 0x7f8a54).slab(-w / 2, w / 2, 0, y, z1 - dz, z1, { skip: '-y-z' });
+      for (const [xa, xb] of [
+        [-w / 2 + 0.1, gap[0]],
+        [gap[1], w / 2 - 0.1],
+      ]) {
+        // (as many as the row takes, each as wide as it will)
+        const m = Math.round((xb - xa) / 4),
+          ws = Array.from({ length: m }, () => 0.75 + rnd() * 0.5),
+          sum = ws.reduce((a, v) => a + v, 0);
+        let x = xa;
+        for (const q of ws) {
+          const bw = (q / sum) * (xb - xa),
+            u = rnd(),
+            n = u < 0.34 ? 1 : u < 0.8 ? 2 : 3,
+            col = INKS[Math.floor(rnd() * INKS.length)],
+            raw = col === 'brick',
+            z = z1 - 0.1 - rnd() * 1.1,
+            yb = y + (t ? 0 : Y0),
+            yh = yb + n * sh + rnd() * 0.5,
+            bx = [x + 0.05, x + bw - 0.05, z1 - dz, z];
+          if (raw) K.ribs(rnd() < 0.5 ? 0xa86a4c : 0x96604a, 0.24, RIB.y, 0.22);
+          else K.ink(col);
+          K.slab(bx[0], bx[1], yb, yh, bx[2], bx[3], { skip: '-y+y-z' });
+          // its roof: a slab of concrete with a lip, or a sheet that leans
+          const tin = rnd();
+          if (tin < 0.3)
+            K.ribs(tin < 0.12 ? 0xb5653f : 0x9aa0a2, 0.3, RIB.x, 0.6).prism(
+              [
+                [yh - 0.05, bx[3] + 0.4],
+                [yh + 0.03, bx[3] + 0.4],
+                [yh + 0.6, bx[2]],
+                [yh - 0.05, bx[2]],
+              ],
+              bx[0] - 0.1,
+              bx[1] + 0.1
+            );
+          else {
+            K.ink(0xa9a59a).slab(bx[0] - 0.1, bx[1] + 0.1, yh, yh + 0.16, bx[2], bx[3] + 0.2, { skip: '-y-z' });
+            if (rnd() < 0.62) caixa(K, (bx[0] + bx[1]) / 2 + rnd() - 0.5, yh + 0.16, bx[3] - 1.2 - rnd() * 0.6);
+          }
+          face(K, bx, 'f', wd => {
+            const two = wd > 3.6;
+            if (!t) K.ink(0x4a5a52).rect(-wd / 2 + 0.4, yb, -wd / 2 + 1.25, yb + 2, 0.02);
+            for (let l = 0; l < n; l++) {
+              const yf = yb + l * sh;
+              // (a floor's slab shows in a wall of bare brick)
+              if (raw && l) K.ink(0xb0aca0).rect(-wd / 2, yf - 0.12, wd / 2, yf + 0.06, 0.012);
+              for (const s of two ? [-1, 1] : [1]) {
+                if (!l && !t && s < 0) continue;
+                const xw = two ? s * wd * 0.23 : wd * 0.14;
+                if (!raw) K.ink(WHITE).rect(xw - 0.56, yf + 0.92, xw + 0.56, yf + 2.08, 0.015);
+                pane(K, xw - 0.46, yf + 1, xw + 0.46, yf + 2, 0.02);
+              }
+            }
+          });
+          x += bw;
+        }
+      }
+    }
+    // the stair, straight up between the houses, a rail beside it
+    const zt = -(nt - 0.4) * dz,
+      yt = (nt - 1) * rise + 0.3;
+    K.ribs(0xc2beb2, 0.5, RIB.z, 1).prism(
+      [
+        [0.02, 0.9],
+        [yt, zt],
+        [yt - 0.7, zt],
+        [0, 0],
+      ],
+      xs - 0.75,
+      xs + 0.75
+    );
+    K.ink(0xe0b45a);
+    bar(K, [xs + 0.7, 1, 0.7], [xs + 0.7, yt + 0.9, zt], 0.06, 0.06);
+    return w + 1;
+  }
   const finial = (K, x, y, z, h = 1.2, col = 0xd8b23a) =>
     K.ink(col, KIND.metal).cyl([x, y, z], [x, y + h, z], 0.07, 0.01, 4, false);
   /* a cross on a point */
@@ -676,6 +997,82 @@ const TOWN = (() => {
         );
       }
       return 24;
+    },
+    // a church of the old gold towns: white walls, all that frames them in ochre; two towers under bulbs, a gable of
+    // scrolls between them, two tall palms before it
+    brazilian(K, S) {
+      const O = 0xdcb05e,
+        R = { ...S, rule: { ...S.rule, wall: WHITE, trim: O } },
+        b = [-6, 6, -4.4, 0],
+        yt = 12.6,
+        w = { arch: 'segment', frame: O, fw: 0.2, bars: [2, 4], barCol: 0x8fa9a4, sill: O };
+      nave(K, [-5.6, 5.6, -29, -4.4], 10.6, WHITE, tiles(0xb5563a, 'z'), { rh: 3, arch: 'segment', trim: O, bays: 5 });
+      foot(K, [-11, 11, -5.4, 0.3], 0.5);
+      walls(K, b, Y0, yt, WHITE);
+      band(K, b, Y0, 0.9, O, 0.08);
+      band(K, b, 6.9, 0.3, O, 0.14);
+      band(K, b, yt - 0.35, 0.5, O, 0.3);
+      K.ink(O);
+      for (const x of [-5.6, -2.5, 2.5, 5.6]) K.slab(x - 0.28, x + 0.28, Y0, yt - 0.3, 0, 0.16, { skip: '-y-z' });
+      door(K, 0, Y0 + 0.2, 2.4, 4.2, { arch: 'round', col: 0x2f5a48, frame: O, fw: 0.36 });
+      for (const s of [-1, 1]) {
+        door(K, s * 4.05, Y0, 1.5, 3.3, { arch: 'segment', col: 0x2f5a48, frame: O, fw: 0.2 });
+        win(K, s * 4.05, 8, 1.2, 2.5, w);
+      }
+      win(K, 0, 7.9, 1.6, 3, { ...w, pediment: O });
+      // the gable: an outline of scrolls, its edge in ochre, a round window, the cross
+      const side = [
+          [6.1, yt + 0.1],
+          [5.9, yt + 1],
+          [4.9, yt + 1.3],
+          [4, yt + 2.3],
+          [3.6, yt + 3.5],
+          [2.6, yt + 3.8],
+          [1.9, yt + 4.9],
+          [0.9, yt + 5.6],
+        ],
+        rim = [...side, ...side.map(([x, y]) => [-x, y]).reverse()];
+      K.ink(WHITE).plate(rim, -1.4, -0.1);
+      K.ink(O);
+      for (let i = 0; i < rim.length - 1; i++) bar(K, [...rim[i], -0.4], [...rim[i + 1], -0.4], 0.34, 0.8);
+      K.circ(0, yt + 2.4, 1.15, -0.06, 14);
+      K.glass(GLASS.room, yt + 1.6).circ(0, yt + 2.4, 0.85, -0.04, 14);
+      cross(K, 0, yt + 5.7, -0.7, 2);
+      for (const s of [-1, 1]) {
+        const t = [s * 8.4 - 2.4, s * 8.4 + 2.4, -5.2, -0.4],
+          [cx, cz] = [s * 8.4, -2.8];
+        B.tower(K, R, t, Y0, 18.4, { wall: WHITE, belfry: 3, clock: s < 0 ? 11 : 0, head: { kind: 'slab', ink: O } });
+        corners(K, t, Y0, 18.2, O, 0.42, 0.08);
+        band(K, t, Y0, 0.9, O, 0.06);
+        band(K, t, 6.9, 0.3, O, 0.12);
+        face(K, t, 'f', () => win(K, 0, 3, 1, 2.2, w));
+        B.turned(
+          K,
+          cx,
+          cz,
+          18.6,
+          [
+            [2.5, 0],
+            [2.45, 0.7],
+            [2.05, 1.7],
+            [1.25, 2.6],
+            [0.8, 3.3],
+            [0.86, 3.8],
+            [0.55, 4.5],
+            [0, 5.3],
+          ],
+          10,
+          0xf4f0e6
+        );
+        K.ink(O);
+        for (const a of [-1, 1])
+          for (const c of [-1, 1])
+            K.cyl([cx + a * 2.2, 18.6, cz + c * 2.2], [cx + a * 2.2, 20.3, cz + c * 2.2], 0.26, 0.02, 4, false);
+        cross(K, cx, 23.8, cz, 1.5);
+        royal(K, s * 13, 0.6, 13.5);
+      }
+      B.steps(K, -5.5, 5.5, 0.3, 0, Y0 + 0.02, 0xb4aea0);
+      return 34;
     },
   };
 
@@ -2371,7 +2768,145 @@ const TOWN = (() => {
         },
       };
     },
+    brazilian: () => {
+      const w = { arch: 'segment', frame: WHITE, fw: 0.14, bars: [2, 3], barCol: WHITE, sill: WHITE },
+        tile = (h, ov = 0.5, o = {}) => ({ prof: P.gable(h), ink: tiles(0xb5563a, 'x', 0.32, 0.75), ov, ...o }),
+        GREEN = 0x2f6a52,
+        // the rule of the old streets (what is public there is modern: `STYLE.brazilian.rule`)
+        old = {
+          storey: 3.4,
+          ground: 3.6,
+          bay: 2.6,
+          wall: 'wall',
+          trim: WHITE,
+          cornice: 0.2,
+          win: { w: 1.05, h: 2.1, y: 0.35, o: { ...w, sill: undefined } },
+        };
+      return {
+        // a low house of the old towns: tall windows and a door in white frames, straight on the street, under tile
+        'house-a': K =>
+          house(K, {
+            w: 8,
+            d: 8.5,
+            storey: 3.4,
+            wall: 'wall',
+            plinth: 'wall*0.62',
+            corner: true,
+            win: w,
+            ww: 0.95,
+            wh: 1.7,
+            bays: 3,
+            doorAt: 0,
+            door: 0x2c5d8a,
+            roof: tile(2, 0.45, { gable: true, ridge: 'x' }),
+            extra: (K2, b, yt) => band(K2, b, yt - 0.28, 0.3, WHITE, 0.14),
+          }),
+        // two storeys, a balcony of iron before every window of the upper one
+        'house-b': K =>
+          house(K, {
+            w: 8.5,
+            d: 8.5,
+            n: 2,
+            storey: 3.4,
+            wall: 'wall',
+            plinth: 'wall*0.62',
+            corner: true,
+            win: { ...w, sill: undefined },
+            ww: 1.05,
+            wh: 1.95,
+            bays: 3,
+            door: GREEN,
+            roof: tile(2.1, 0.6),
+            extra: (K2, b, yt) => {
+              band(K2, b, yt - 0.28, 0.3, WHITE, 0.16);
+              row(b[0] + 0.3, b[1] - 0.3, 3, x => iron(K2, x - 0.95, x + 0.95, Y0 + 4.3, 0.7));
+            },
+          }),
+        // a long white house behind its veranda, doors and shutters in colour; what flowers climbs a post of it
+        'house-c': K =>
+          house(K, {
+            w: 13,
+            d: 7.5,
+            storey: 3.1,
+            wall: WHITE,
+            plinth: 'wall',
+            win: { frame: 'wall', fw: 0.14, shutters: 'wall' },
+            wh: 1.4,
+            bays: 5,
+            door: 'wall*0.8',
+            roof: { prof: P.bell(2.6, 0.35), ink: tiles(0xb5563a, 'x', 0.32, 0.75), ov: 0.4 },
+            porch: { d: 2.6, col: tiles(0xa94f35, 'x', 0.32, 0.75), post: 'wall*0.8', n: 6 },
+            extra: K2 => {
+              K2.ink(0x5a4a36).slab(5.95, 6.1, Y0, 2.5, 2.75, 2.9, { skip: '-y+y' });
+              K2.leaf(0x3f7a38).slab(4.1, 6.9, 2.2, 2.85, 2.1, 3.2, { t: [0.35, 0.3] });
+              K2.leaf(0xc23a86).slab(3.6, 6.5, 2.6, 3.4, 1.1, 2.9, { t: [0.6, 0.6] });
+            },
+          }),
+        // flats of four storeys in coloured tiles, on columns, with white balconies
+        'block-low': K =>
+          verandas(K, {
+            w: 21,
+            d: 11,
+            n: 4,
+            g: 2.9,
+            body: ['wall', 0.26, RIB.y, 0.12],
+            stacks: [
+              [-9.4, -4.2],
+              [4.2, 9.4],
+            ],
+            small: [-2.7, 0, 2.7],
+          }),
+        // a slab of ten storeys behind its sun-breakers
+        'block-mid': K => brise(K, { w: 30, d: 11, n: 10 }),
+        // a white point of twenty
+        'block-high': K =>
+          verandas(K, {
+            w: 18,
+            d: 15,
+            n: 19,
+            stacks: [
+              [-8.6, -2.2],
+              [2.2, 8.6],
+            ],
+            strips: [[-0.75, 0.75]],
+            small: [-1.4, 1.4],
+            top: 'house',
+          }),
+        // the old main street: three fronts in three colours under tile, iron balconies over the awnings
+        shop: K => {
+          const over = { roof: tile(1.9, 0.3) },
+            len = shops(K, { rule: old }, { n: [2, 2, 2], walls: ['wall', WHITE, 'wall*0.8'], over });
+          for (const x of [-7, 0, 7]) iron(K, x - 2.9, x + 2.9, Y0 + 3.8, 0.7);
+          return len;
+        },
+        tower: K => finned(K, { w: 22, d: 20, n: 25 }),
+        // two more, so that no row of them ends at one height: a broad one of thirteen in cream, a slim one of
+        // twenty-four with its balconies the width of the front
+        'point-b': K =>
+          verandas(K, {
+            w: 21,
+            d: 14,
+            n: 13,
+            body: 0xe9dfca,
+            stacks: [[-4.4, 4.4]],
+            strips: [
+              [-10.2, -8.9],
+              [8.9, 10.2],
+            ],
+            small: [-7.6, -5.8, 5.8, 7.6],
+            top: 'house',
+          }),
+        'point-c': K => verandas(K, { w: 14, d: 14, n: 24, g: 4.2, stacks: [[-6.6, 6.6]], strips: [], top: 'house' }),
+        // a quarter that climbs a slope, twice: no two pieces of a hillside alike
+        hill: K => morro(K, { w: 25, d: 17, tiers: 5, rise: 2.5 }),
+        'hill-b': K => morro(K, { w: 21, d: 17, tiers: 5, rise: 2.3, seed: 12, at: -0.2 }),
+      };
+    },
   };
+  /* what the high houses of a style are walled with, far off, where that is not its palette, and their flat roofs */
+  const FLATS = { brazilian: { walls: [0xf2efe6, 0xe3e0d6, 0xeeeae0, 0xd6dad8], top: 0xaaa69a } };
+  /* the kinds a style has over the nine: js/city.js lays them where its table `OWN` says */
+  const MORE = { brazilian: ['hill', 'hill-b', 'point-b', 'point-c'] };
   const PALETTE = {
     russian: [0x5f8f72, 0x4f7396, 0xc79a4a, 0x8a5a3a],
     northern: [0xe6dcc0, 0xc9a070, 0xb9c0b4, 0xd9b48a],
@@ -2385,10 +2920,11 @@ const TOWN = (() => {
     african: [0xe6dcc0, 0xc9905a, 0x8fb0b8, 0xd9c08a],
     turan: [0xf0e9da, 0xd4b588, 0xa9cad4, 0xcf9468],
     tropical: [0xead09a, 0xb6d2bf, 0xe6bcae, 0xb3cbd9],
+    brazilian: [0xe8b23a, 0x3f94b4, 0xd96a5a, 0x5fae8c],
   };
   /* a second colour of a style's liveries: the metal of its towers' heads — gold, steel, blue */
   const CROWN = { turan: [0xdcae42, 0xc4cdd2, 0x2a6fa0, 0xdcae42] };
-  const BUDGET = { house: 1500, block: 6500, shop: 2500, landmark: 3000, tower: 3500 };
+  const BUDGET = { house: 1500, block: 6500, shop: 2500, landmark: 3000, tower: 3500, hill: 2000, point: 2000 };
   for (const k of STYLES) {
     const S = STYLE[k],
       kinds = { ...TABLE[k](S), landmark: K => LANDMARK[k](K, S) };
@@ -2397,7 +2933,7 @@ const TOWN = (() => {
       title: S.title + ' town',
       place: 'side',
       z: 16,
-      variants: KINDS,
+      variants: [...KINDS, ...(MORE[k] || [])],
       liveries: Object.fromEntries(
         PALETTE[k].map((c, i) => ['abcd'[i], { wall: c, ...(CROWN[k] && { crown: CROWN[k][i] }) }])
       ),
@@ -2424,18 +2960,25 @@ const TOWN = (() => {
     african: 0x9a5a3c,
     turan: 0xa3adb1,
     tropical: 0x96695a,
+    brazilian: 0xb8643e,
   };
   INFRA.def('town-far', {
     group: 'town',
     title: 'A building far off',
     place: 'side',
     z: 30,
-    variants: ['house', 'house-b', 'block', 'tall', 'lane', 'track'],
+    variants: ['house', 'house-b', 'block', 'tall', 'lane', 'track', 'hill', 'point'],
+    // (`high`, `top`: the walls and the roof of a block or a tower)
     liveries: Object.fromEntries(
-      STYLES.flatMap(k => PALETTE[k].map((c, i) => [k + '-' + 'abcd'[i], { wall: c, roof: ROOFS[k] }]))
+      STYLES.flatMap(k =>
+        PALETTE[k].map((c, i) => [
+          k + '-' + 'abcd'[i],
+          { wall: c, roof: ROOFS[k], high: FLATS[k]?.walls[i] ?? c, top: FLATS[k]?.top ?? ROOFS[k] },
+        ])
+      )
     ),
     len: 30,
-    budget: 80,
+    budget: 180, // (a hill of houses, a point; the others under 80)
     clean: 1,
     build(K, o) {
       const v = o.variant;
@@ -2469,9 +3012,41 @@ const TOWN = (() => {
         }
         return { len: 12 };
       }
+      // (a quarter on a slope, `morro` in little: four steps of houses)
+      if (v === 'hill') {
+        const rnd = seeded(77);
+        for (let t = 0; t < 4; t++)
+          for (let i = 0; i < 4; i++) {
+            const x = -11 + i * 5.5,
+              y = t * 2.7 + 2.8 + rnd() * 3.4,
+              z = -t * 4.6 - rnd() * 1.2;
+            K.ink(['wall', 0xa8603f, 0xd2cabb, 0xb57a58][(i + t * 3) % 4]);
+            K.slab(x, x + 5.3, 0, y, z - 4.6, z, { skip: '-y-z' });
+            if ((i + t) % 2)
+              K.glass(GLASS.room, y - 1.8).at([x + 2.6, 0, z], () => K.rect(-0.9, y - 1.8, 0.9, y - 0.7, 0.03));
+            if (rnd() < 0.4) K.ink(0x2f6fb0).slab(x + 1, x + 2, y, y + 0.9, z - 2, z - 1, { skip: '-y-z-x+x' });
+          }
+        return { len: 22 };
+      }
+      // (a white point of twenty storeys, a strip in the palette's colour up its middle)
+      if (v === 'point') {
+        const [w, d, h] = [18, 15, 58];
+        K.ink('high').slab(-w / 2, w / 2, 0, h, -d, 0, { skip: '-y-z' });
+        K.slab(-w / 2 + 2.4, w / 2 - 2.4, h, h + 3, -d + 1, -3, { skip: '-y-z' });
+        K.slab(-3, 3, h + 3, h + 7, -d + 3, -5, { skip: '-y-z' });
+        K.ink('wall').rect(-0.8, 3.6, 0.8, h, 0.03);
+        for (const s of [-1, 1])
+          K.at(K.frame((s * w) / 2, 0, -d / 2, (s * Math.PI) / 2), () => K.rect(-1, 3.6, 1, h, 0.03));
+        for (let f = 0; f < 19; f++)
+          for (const s of [-1, 1]) {
+            const y = 4.6 + f * 2.8;
+            K.glass(GLASS.room, y).rect(s < 0 ? -w / 2 + 0.6 : 1.8, y, s < 0 ? -1.8 : w / 2 - 0.6, y + 1.5, 0.03);
+          }
+        return { len: 20 };
+      }
       const [w, d, n] = v === 'block' ? [34, 12, 5] : [20, 18, 14];
-      K.ribs('wall', 3, RIB.y, 0.5).slab(-w / 2, w / 2, 0, n * 3, -d, 0, { skip: '-y+y' });
-      K.ink('roof').slab(-w / 2 - 0.2, w / 2 + 0.2, n * 3, n * 3 + 0.5, -d - 0.2, 0.2);
+      K.ribs('high', 3, RIB.y, 0.5).slab(-w / 2, w / 2, 0, n * 3, -d, 0, { skip: '-y+y' });
+      K.ink('top').slab(-w / 2 - 0.2, w / 2 + 0.2, n * 3, n * 3 + 0.5, -d - 0.2, 0.2);
       for (let f = 0; f < n; f++) {
         K.glass(GLASS.room, f * 3 + 1.2);
         for (const s of [-1, 1]) K.rect(s < 0 ? -w / 2 + 1 : 1, f * 3 + 1.2, s < 0 ? -1 : w / 2 - 1, f * 3 + 2.4, 0.02);
@@ -2481,7 +3056,8 @@ const TOWN = (() => {
   });
   /* A quarter of a town a long way off, 100 m by 100 (its middle at the origin) — always seen out of focus: a dozen
      boxes with a front, two ends and a roof, a few trees of four faces, windows as whole bands of light.
-     <style>-low: houses, -mid: blocks of flats, -high: towers among them, each in two layouts; `green`: a boulevard
+     <style>-low: houses, -mid: blocks of flats, -high: towers among them, each in two layouts; -hill
+     (a style that has it, `MORE`): houses up a slope of its own, under 420 triangles; `green`: a boulevard
      (what leads on to a landmark), `lawn`: what one stands on. js/city.js `far` lays thousands */
   INFRA.def('town-quarter', {
     group: 'town',
@@ -2489,12 +3065,17 @@ const TOWN = (() => {
     place: 'side',
     z: 80,
     variants: [
-      ...STYLES.flatMap(k => ['low', 'mid', 'high'].flatMap(q => [k + '-' + q + '-a', k + '-' + q + '-b'])),
+      ...STYLES.flatMap(k =>
+        ['low', 'mid', 'high', ...(MORE[k]?.includes('hill') ? ['hill'] : [])].flatMap(q => [
+          k + '-' + q + '-a',
+          k + '-' + q + '-b',
+        ])
+      ),
       'green',
       'lawn',
     ],
     len: 100,
-    budget: 240,
+    budget: 420,
     clean: 1,
     build(K, o) {
       const [style, kind, lay] = o.variant.split('-'),
@@ -2519,8 +3100,33 @@ const TOWN = (() => {
         }
         return { len: 100 };
       }
-      const wall = PALETTE[style],
-        roof = ROOFS[style],
+      if (kind === 'hill') {
+        const col = [...PALETTE[style], 0xa8603f, 0xb57a58, 0xd2cabb, 0xa8603f];
+        for (let t = 0; t < 6; t++) {
+          const z = 46 - t * 16,
+            y = 0.9 + t * 4.6;
+          K.ink(t % 2 ? 0x6f8a48 : 0x8a7a54).slab(-50, 50, 0.9, y + 0.6, z - 16, z, { skip: '-y-z' });
+          for (let i = 0; i < 6; i++) {
+            const x = -49 + i * 16.4 + rnd() * 2,
+              zf = z - 1 - rnd() * 5,
+              h = y + 3 + rnd() * 6;
+            K.ink(col[Math.floor(rnd() * 8)]).slab(x, x + 10.5 + rnd() * 4.5, y, h, zf - 9, zf, { skip: '-y-z' });
+            if ((i + t) % 3 === 0)
+              K.glass(GLASS.room, h - 2.6).at([x, 0, zf], () => K.rect(1, h - 2.6, 9, h - 1.2, 0.2));
+          }
+        }
+        // (trees on the steps, between the houses)
+        for (let i = 0; i < 5; i++) {
+          const x = -40 + i * 19 + rnd() * 6,
+            y = 0.9 + (i + 1) * 4.6;
+          K.ink(i % 2 ? 0x4c7a36 : 0x5d8a3c);
+          K.slab(x - 3, x + 3, y, y + 9, 25 - i * 16, 31 - i * 16, { skip: '-y-z', t: [1.6, 1.6] });
+        }
+        return { len: 100 };
+      }
+      const flat = kind !== 'low' && FLATS[style],
+        wall = flat ? flat.walls : PALETTE[style],
+        roof = flat ? flat.top : ROOFS[style],
         // (z: its front) a body of three faces and a roof; `bands`: rows of windows lit by night
         body = (x, z, w, d, h, col, bands, pitch) => {
           K.ink(wall[col % 4]).slab(x - w / 2, x + w / 2, 0.9, h, z - d, z, { skip: '-y-z' + (pitch ? '+y' : '') });
@@ -2577,6 +3183,8 @@ const TOWN = (() => {
       return { len: 100 };
     },
   });
+  /* a pavement laid in a pattern: the two stones of the waves along it; the others' are plain */
+  const PAVES = { brazilian: [0xcbc7ba, 0x4a4a48] };
   /* 100 m of a street along the line (z = 0 its middle): the roadway, a kerb and a pavement each side as high as
      the buildings' floors, the style's lamps along the far pavement. The generator (js/city.js) lays one before
      every row of buildings */
@@ -2611,11 +3219,22 @@ const TOWN = (() => {
           for (const x of [-37.5, -12.5, 12.5, 37.5])
             K.slab(x - 1.1, x + 1.1, 0.12, Y0 + 0.06, 3.4, 4.4, { skip: '-y' });
         }
-        K.ink(0x9a988f).slab(-50, 50, 0, Y0, s < 0 ? -5.5 : aryk ? 4.36 : 3.4, s < 0 ? -3.4 : 5.5, { skip: '-y-x+x' });
+        const z0 = s < 0 ? -5.5 : 3.4,
+          pv = PAVES[o.variant],
+          y = Y0 + 0.01;
+        K.ink(pv ? pv[0] : 0x9a988f).slab(-50, 50, 0, Y0, s < 0 ? -5.5 : aryk ? 4.36 : 3.4, s < 0 ? -3.4 : 5.5, {
+          skip: '-y-x+x',
+        });
+        if (pv) K.ink(pv[1]);
+        for (let i = 0; pv && i < 80; i++) {
+          const x = -50 + i * 1.25,
+            [za, zb] = i % 2 ? [z0 + 1.1, z0 + 0.35] : [z0 + 0.35, z0 + 1.1];
+          K.quadO([x, y, za], [x + 1.25, y, zb], [x + 1.25, y, zb + 0.6], [x, y, za + 0.6], [0, 1, 0]);
+        }
       }
       for (const x of [-37.5, -12.5, 12.5, 37.5]) B.lamp(K, x, -4.1, Y0, STYLE[o.variant].lamp);
       return { len: 100 };
     },
   });
-  return { KINDS, PALETTE, BUDGET, house, flats, shops, tower, kind: n => n.split('-')[0] };
+  return { KINDS, MORE, PALETTE, BUDGET, house, flats, shops, tower, kind: n => n.split('-')[0] };
 })();

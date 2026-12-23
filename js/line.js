@@ -41,6 +41,7 @@ const LINE = (() => {
     arabian: 'SA AE QA KW BH OM YE IQ SY JO LB IL PS IR AF EG LY TN DZ MA SD',
     turan: 'KZ UZ TM KG TJ',
     tropical: 'VN LA KH TH MM MY SG ID PH BN TL',
+    brazilian: 'BR VE GY SR GF',
   };
   function styleOf(iso, cont) {
     for (const k in STYLE_OF) if (STYLE_OF[k].split(' ').includes(iso)) return k;

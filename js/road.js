@@ -409,6 +409,7 @@ const ROADS = (() => {
         police: 0.12,
         ambulance: 0.1,
       },
+      brazilian: { ...COMMON, hatch: 7, pickup: 2, minibus: 0.6, bus: 1.6, truck: 1 },
     },
     LEFT = { japanese: true, indian: true },
     // … and countries that do, of styles that do not

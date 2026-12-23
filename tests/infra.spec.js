@@ -562,7 +562,7 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   expect(r.over.table).toBe(0);
 });
 
-test('what a town is built of: nine kinds in each of the styles, each within its kind’s budget, lit windows', async ({
+test('what a town is built of: nine kinds in every style, a style’s own over them, each within its budget, lit windows', async ({
   wp,
 }) => {
   await wp.boot({ page: 'models.html', query: 'm=none&i=town-russian:house-a' });
@@ -571,7 +571,8 @@ test('what a town is built of: nine kinds in each of the styles, each within its
       const d = INFRA.DEFS['town-' + k];
       return {
         k,
-        variants: d.variants,
+        variants: d.variants.filter(v => !(TOWN.MORE[k] || []).includes(v)),
+        more: d.variants.length - TOWN.KINDS.length - (TOWN.MORE[k] || []).length,
         liveries: Object.keys(d.liveries).length,
         kinds: d.variants.map(v => {
           const t = INFRA.template('town-' + k, v),
@@ -586,6 +587,7 @@ test('what a town is built of: nine kinds in each of the styles, each within its
   );
   expect(r.length).toBeGreaterThan(10);
   for (const s of r) {
+    expect(s.more).toBe(0);
     expect(s.variants).toEqual([
       'house-a',
       'house-b',
