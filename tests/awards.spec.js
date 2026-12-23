@@ -245,7 +245,7 @@ test('the pictures of a paint lie on every vehicle: on its walls, no window unde
   expect(r.off).toBe(0);
 });
 
-test('the plate and the boards take the colours of what they hang on, and can be read; the postcard names the city last stopped in', async ({
+test('the plate and the boards take the colours of what they hang on, and can be read; the postcard names the city the route begins in', async ({
   wp,
 }) => {
   await wp.boot({ query: 'hour=12&from=Tver,RU' });
@@ -282,9 +282,10 @@ test('the plate and the boards take the colours of what they hang on, and can be
     FLAIR.colour('postcard');
     __t.sim(2);
     out.first = ART.says();
+    JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
     LOG.stop(WORLD.byName('Paris', 'FR').id, true, 100, Date.now() + 1e6, TRAIN.list());
     __t.sim(2);
-    out.then = ART.says();
+    out.then = [ART.says(), JOURNEY.route.from === WORLD.byName('Tver', 'RU').id];
     return out;
   });
   expect(r.dull).toEqual([]);
@@ -292,7 +293,7 @@ test('the plate and the boards take the colours of what they hang on, and can be
   expect(r.said.boards.length).toBe(2);
   expect(r.said.plate).not.toEqual(r.said.boards[0]);
   expect(r.first).toBe('Tver');
-  expect(r.then).toBe('Paris');
+  expect(r.then).toEqual(['Tver', true]);
 });
 
 test('special cars: the plough goes ahead of whatever pulls and throws snow where there is any; the crane is folded under way; no terminal, no yard touches them', async ({

@@ -735,7 +735,7 @@ const FLAIR = (() => {
     at = T;
     if (!worn.length) return;
     write();
-    // (Postcard says where the train has been)
+    // (Postcard says where the journey began)
     ART.use(paint());
   }
   function init(sc) {

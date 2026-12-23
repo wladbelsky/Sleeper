@@ -132,7 +132,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=84`.
+  (WE's CEF caches aggressively). Current: `v=85`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -724,7 +724,7 @@ what was done, and what comes next — and wait for their word before the next s
    fixed plough, a camera and a star on the roof.
    The nameplate and the route boards take their colours from the vehicle's own paint (`FLAIR.tint`; the user, same day).
    **Pictures on a paint** (`js/art.js`; the user, 2026-12-23: Moon, Express, Tropics, Sea
-   Breeze, Retro, Night Mail, Aurora, Midnight, Atlas, Postcard — which names the city last stopped in —, River): `ART.SETS` —
+   Breeze, Retro, Night Mail, Aurora, Midnight, Atlas, Postcard — which names the city the route begins in —, River): `ART.SETS` —
    what is drawn (metres, y up) and where it goes on a vehicle. They lie on the vehicle's own painted triangles, cut to
    the picture, so windows and grilles stay free and a door takes its part along; `spot` looks for room. A new one is a
    row there and nothing else; look at it with the previews "art", then "art sheet".

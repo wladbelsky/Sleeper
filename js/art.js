@@ -716,19 +716,8 @@ const ART = (() => {
     g.fillStyle = '#e4532f';
     text(g, c, x + a + 0.15, 0.08, l, h * 0.86);
   }
-  /* the city the train has last stopped in */
-  let stops = -1,
-    where = '';
-  function city() {
-    if (stops !== LOG.S.stops) {
-      stops = LOG.S.stops;
-      let t = -1,
-        id = JOURNEY.route ? JOURNEY.route.from : -1;
-      for (const [k, q] of LOG.cities) if (q.l > t) ((t = q.l), (id = k));
-      where = WORLD.cities[id] ? WORLD.cities[id].name : 'Far Away';
-    }
-    return where;
-  }
+  /* the city the route begins in (the user, 2026-12-23: not the one it has last stopped in) */
+  const city = () => (JOURNEY.route ? WORLD.cities[JOURNEY.route.from].name : 'Far Away');
   /* ---- a river ---- */
   const BEND = (x, w) => 0.62 + 0.2 * Math.sin((x / w) * TAU * 2) + 0.07 * Math.sin((x / w) * TAU * 5 + 1);
   function stream(g, w, h) {
