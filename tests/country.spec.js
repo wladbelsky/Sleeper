@@ -105,6 +105,8 @@ test('the road beside the line never breaks off: it bends away out of the frame,
   await wp.boot({ query: 'hour=12&ts=1&from=Yazd,IR' });
   const r = await wp.eval(() => {
     JOURNEY.go(WORLD.byName('Kāshmar', 'IR').id);
+    // (no other trains: ours is not to stand in a loop meanwhile — it has a way to go)
+    TRAFFIC.st.wait = 1e9;
     const out = { bends: 0, broken: [], gaps: [], off: 0, astray: [], jumps: [], onRoad: [] },
       seen = new Set(),
       M = new THREE.Matrix4(),

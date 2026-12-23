@@ -144,13 +144,10 @@
     group: 'track',
     title: 'Crossover between the main tracks',
     place: 'line',
-    // (as x grows: from our track to the other, or back to ours)
-    variants: ['out', 'back'],
     len: 62,
     budget: 3000,
-    build(K, o) {
-      const s = o.variant === 'back' ? -1 : 1;
-      return { len: 62, pose: join(K, s * TZ, -s * TZ, 62) };
+    build(K) {
+      return { len: 62, pose: join(K, TZ, -TZ, 62) };
     },
   });
   INFRA.def('track-turnout', {
@@ -165,10 +162,26 @@
       const s = o.variant === 'far' ? -1 : 1,
         zS = s * (TZ + 4.1),
         pose = join(K, s * TZ, zS, 62, false);
-      K.ink(BALLAST).slab(-14, 31, 0, BT - 0.004, Math.min(s * 3.2, zS + s * 2.4), Math.max(s * 3.2, zS + s * 2.4), {
-        t: [0.9, 0.5],
-        skip: '-y',
-      });
+      // (its edge follows the track: out of the main line's ballast into the siding's own)
+      const N = 10,
+        y = BT - 0.004,
+        inn = s * 2.6,
+        z = x => s * TZ + (zS - s * TZ) * smoothstep(-31, 31, x);
+      for (let i = 0; i < N; i++) {
+        const a = -31 + (62 * i) / N,
+          b = -31 + (62 * (i + 1)) / N,
+          za = z(a),
+          zb = z(b);
+        K.ink(BALLAST).quadO([a, y, inn], [b, y, inn], [b, y, zb + s * 1.9], [a, y, za + s * 1.9], [0, 1, 0]);
+        K.ink(SHOULDER).quadO(
+          [a, y, za + s * 1.9],
+          [b, y, zb + s * 1.9],
+          [b, 0, zb + s * 3.3],
+          [a, 0, za + s * 3.3],
+          [0, 0.7, s]
+        );
+      }
+      K.quadO([31, y, inn], [31, y, zS + s * 1.9], [31, 0, zS + s * 3.3], [31, 0, inn], [1, 0, 0]);
       return { len: 62, pose };
     },
   });

@@ -10,7 +10,8 @@
      or run past;
    - held: a freight that waits at a red signal, the other way; the signal clears, it sets off;
    - over: it runs our way and is faster: ours goes into a passing loop (js/loop.js) and it passes on our track;
-   - slow: a freight that runs our way stands in a loop till we are past.
+   - slow: a freight that runs our way stands in a loop till we are past;
+   - aside: a freight the other way stands in a loop of its own side, a faster train the other way passes it while we do.
    (The user, 2026-12-23: nobody overtakes on the track of those who come the other way.) The last two not where the line
    comes to a sea, to a border or to rails of another gauge (`open`).
    It is made while nobody sees it: its models one a step, then the train at once (a few ms).
@@ -136,25 +137,26 @@ const TRAFFIC = (() => {
       stop = LINE.stopX(),
       runs = v > 15 && (stop == null || stop - TRAIN.st.x > 2600),
       freight = TRAIN.kind() === 'freight',
-      room = (side, len) => {
-        const at = runs && LOOP.find(side, len);
+      room = (len, ours, side) => {
+        const at = runs && LOOP.find(len, ours, side);
         return !!at && open(at[1] + 1000 - TRAIN.st.x);
       };
     return {
       meet: 5,
       call: stationAt(cx, half) ? 7 : 0,
-      over: !LOOP.list.length && room(1, TRAIN.length()) ? (freight ? 1.4 : 0.6) : 0,
-      slow: !LOOP.list.length && room(-1, 450) ? 1.3 : 0,
-      held: runs && heldAt(cx, half, 420) !== null ? 1.6 : 0,
+      over: !LOOP.list.length && room(TRAIN.length(), true) ? (freight ? 1.4 : 0.6) : 0,
+      slow: !LOOP.list.length && room(450) ? 1.3 : 0,
+      aside: !LOOP.list.length && room(450, false, -1) ? 1.5 : 0,
+      held: runs && heldAt(cx, half, 420) !== null ? 1 : 0,
     };
   }
   /* a train of the country for a kind of duty: { list, pass, v: m/s } */
-  function draw(kind, station) {
+  function draw(kind, station, by) {
     const R = rail(),
       h = hour(),
       night = h > 21.5 || h < 5.5,
       share = { american: 0.22, soviet: 0.45, european: 0.62, asian: 0.6, indian: 0.6 }[R.theme] ?? 0.5,
-      pass = kind === 'call' || (kind === 'over' && rnd() < 0.85) || (kind === 'meet' && rnd() < share),
+      pass = by || kind === 'call' || (kind === 'over' && rnd() < 0.85) || (kind === 'meet' && rnd() < share),
       quick = R.theme === 'asian' || R.theme === 'european',
       preset = pass
         ? night && rnd() < 0.75
@@ -222,8 +224,17 @@ const TRAFFIC = (() => {
         loop: null,
       };
     s.x = dir < 0 ? right : left;
+    if (j.kind === 'aside') {
+      // (it only stands there; who passes it comes next, when we are beside it)
+      const l = LOOP.plan(L, false, -1);
+      if (!l) return false;
+      LOOP.host(l, j.train);
+      count.aside = (count.aside || 0) + 1;
+      job = { kind: 'meet', ...draw('meet', null, true), by: l };
+      return true;
+    }
     if (j.kind === 'slow') {
-      const l = LOOP.plan(-1, L);
+      const l = LOOP.plan(L);
       if (!l) return false;
       if (!open(l.x1 + 700 - TRAIN.st.x)) return false;
       l.used = true;
@@ -253,7 +264,7 @@ const TRAFFIC = (() => {
     return true;
   }
   function stand() {
-    const z = st.kind === 'over' ? LAND.TRACKS.ours : LAND.TRACKS.other;
+    const z = st.dir > 0 ? LAND.TRACKS.ours : LAND.TRACKS.other;
     train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, z);
     if (st.loop) LOOP.lay(train.vehicles, st.x, z, st.loop);
   }
@@ -282,7 +293,7 @@ const TRAFFIC = (() => {
       let v = rnd() * Object.values(c).reduce((a, b) => a + b, 0);
       const kind = Object.keys(c).find(k => (v -= c[k]) < 0) || 'meet',
         station = kind === 'call' ? stationAt(cx, half) : null,
-        loop = kind === 'over' ? LOOP.plan(1, TRAIN.length()) : null;
+        loop = kind === 'over' ? LOOP.plan(TRAIN.length(), true) : null;
       if ((kind === 'call' && !station) || (kind === 'over' && !loop)) return void (st.wait = 5);
       job = { kind, ...draw(kind, station), loop };
       return;
@@ -296,6 +307,8 @@ const TRAFFIC = (() => {
         return void (st.wait = 10);
       }
       if (LOOP.stood() < 10) return;
+    } else if (job.by) {
+      if (LOOP.list.includes(job.by) && TRAIN.st.x < job.by.a + 60) return;
     } else if (st.wait > 0) return;
     const j = job;
     job = null;
@@ -457,7 +470,7 @@ const TRAFFIC = (() => {
   }
 
   return {
-    KINDS: ['meet', 'call', 'over', 'slow', 'held'],
+    KINDS: ['meet', 'call', 'over', 'slow', 'aside', 'held'],
     init,
     update,
     rebase,

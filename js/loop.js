@@ -2,20 +2,22 @@
 /* Passing loops (the user, 2026-12-23: nobody overtakes on the other line's track — the slower one goes into a loop
    and waits): a third track beside the line that leaves it by points and comes back to it, laid far ahead when it is
    wanted — anywhere on the open line, or at the edge of a town —, let go behind.
-   - `near` (side 1, the camera's): ours. The train slows down to `SLOW`, runs in, stands before the signal at its end;
-     a faster one passes on the track it has left (js/traffic.js `over`); the signal clears, it goes on. Meanwhile the
-     journey's clock runs as fast as the train does (`JOURNEY.pace`).
-   - `far` (side −1, beyond the other track: a train on the camera's side would hide ours): a freight stands in it and
-     lets us pass (`slow`), then follows; crossovers beyond its ends lead there from our track.
+   - ours goes in: it slows down to `SLOW`, runs in, stands before the signal at its end; a faster one passes on the
+     track it has left (js/traffic.js `over`); the signal clears, it goes on. Meanwhile the journey's clock runs as fast
+     as the train does (`JOURNEY.pace`);
+   - a freight stands in it and lets us pass (`slow`), then follows.
+   Each way has its loops on its own right hand (the user, 2026-12-23: nobody who runs our way is sent to the other
+   side): ours lie on the camera's side (side 1) — what stands in one hides our train while it goes by: let it —, those
+   beyond the far track (side −1) are for who comes the other way: a freight stands there (`guest`), a faster one passes
+   it (js/traffic.js `aside`).
    A loop: { side, a, b: where it lies beside the line, x0, x1: with its points, stop: where a nose stands,
-   hold: its signal is red }. `z(l, x)` is the way into it, over it and out of it.
+   hold: its signal is red, guest }. `z(l, x)` is the way into it, over it and out of it.
    Who keeps clear of it: the country's crossings (js/country.js), rivers (`LINE.towns`), block signals, the masts of
    the overhead line (js/wires.js), the telegraph poles (js/land.js). */
 const LOOP = (() => {
   const TZ = LAND.TRACKS.ours,
     ZS = TZ + 4.1, // the loop's middle
-    P = 62, // m of points (`track-turnout`, `track-crossover`)
-    GAP = 8, // between a crossover and the points beyond it
+    P = 62, // m of points (`track-turnout`)
     SLOW = 40 / 3.6,
     NOSE = 25, // m from its end a nose stands
     SPARE = 40, // m it is longer than the train, at the least
@@ -29,7 +31,6 @@ const LOOP = (() => {
   const init = sc => void (scene = sc);
 
   /* ---------- where there is room for one ---------- */
-  const ends = (side, a, b) => (side > 0 ? [a - P, b + P] : [a - 2 * P - GAP, b + 2 * P + GAP]);
   const near = (x, m = 0, side = 0) => list.some(l => (!side || l.side === side) && x > l.x0 - m && x < l.x1 + m);
   /* is nothing in the way between x0 and x1: no other place, water or loop; by a town only where it is known what
      stands along the line, and on the camera's side */
@@ -47,39 +48,35 @@ const LOOP = (() => {
       );
     });
   }
-  /* the nearest room ahead for a loop that holds a train `len` long → [a, b] or null */
-  function find(side, len) {
+  /* the nearest room ahead for a loop that holds a train `len` long, ours or another → [a, b] or null */
+  function find(len, ours, side = 1) {
     if (!JOURNEY.route || CFG.timeScale > 60) return null;
     const cam = CAM.view,
       half = (cam.position.z + TZ) * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect,
       nose = TRAIN.st.x,
       body = Math.ceil((len + SPARE) / 50) * 50,
-      [e0, e1] = ends(side, 0, body),
       towns = LINE.towns(REACH + 2000).filter(q => !q.loop),
       stop = LINE.stopX(),
       // (out of the frame by a stretch of the country; ours: with the way it takes to slow down)
-      brake = side > 0 ? Math.max(0, (TRAIN.VMAX ** 2 - SLOW ** 2) / (2 * TRAIN.brake())) + 200 : 0,
-      from = Math.max(cam.position.x + ORIGIN.x + half + AWAY, nose + brake) - e0;
+      brake = ours ? Math.max(0, (TRAIN.VMAX ** 2 - SLOW ** 2) / (2 * TRAIN.brake())) + 200 : 0,
+      from = Math.max(cam.position.x + ORIGIN.x + half + AWAY, nose + brake) + P;
     if (body > 900) return null;
     for (let a = Math.ceil(from / 50) * 50; a < nose + REACH; a += 50) {
-      if (stop != null && a + e1 > stop - 900) return null;
-      if (fits(side, a + e0, a + e1, towns)) return [a, a + body];
+      if (stop != null && a + body + P > stop - 900) return null;
+      if (fits(side, a - P, a + body + P, towns)) return [a, a + body];
     }
     return null;
   }
   const _specs = l => {
     const out = [],
-      theme = RAILS.themeOf(BORDER.countryAt(l.a)),
       s = l.side,
+      theme = RAILS.themeOf(BORDER.countryAt(l.a)),
+      [into, back] = s > 0 ? ['near', 'far'] : ['far', 'near'],
       turn = s > 0 ? 0 : Math.PI,
       put = (name, variant, x, z = 0, ry = 0) => out.push({ name, variant, x, z, ry }),
-      [into, back] = s > 0 ? ['near', 'far'] : ['far', 'near'],
       wire = WIRES.at(l.a) && WIRES.at(l.b);
-    if (s < 0) {
-      put('track-crossover', 'out', l.x0 + P / 2);
-      put('track-crossover', 'back', l.x1 - P / 2);
-    }
     put('track-turnout', into, l.a - P / 2);
+    // (turned round, the points of the other side)
     put('track-turnout', back, l.b + P / 2, 0, Math.PI);
     for (let x = l.a + 25; x < l.b; x += 50) {
       put('track-panel', theme === 'european' || theme === 'asian' ? 'concrete' : 'wood', x, s * ZS);
@@ -90,21 +87,33 @@ const LOOP = (() => {
       put('cat-loop', back, l.b + P / 2, 0, Math.PI);
     }
     const sig = JUNCTION.SIGNAL[theme] || JUNCTION.SIGNAL.european;
-    put(sig, '', l.stop + 13, s * (ZS + 3.4));
-    if (s > 0) put(sig, '', l.x0 - 50, TZ + 3.4);
+    // (at its end, and before its points, for whoever runs that way)
+    put(sig, '', l.stop + s * 13, s * (ZS + 3.4), turn);
+    put(sig, '', s > 0 ? l.x0 - 50 : l.x1 + 50, s * (TZ + 3.4), turn);
     return out;
   };
   /* one is laid; ours: the train goes into it. → it, or null */
-  function plan(side, len) {
-    const at = find(side, len);
-    if (!at || (side > 0 && own)) return null;
+  function plan(len, ours, side = 1) {
+    const at = find(len, ours, side);
+    if (!at || (ours && own)) return null;
     const [a, b] = at,
-      [x0, x1] = ends(side, a, b),
-      l = { side, a, b, x0, x1, stop: b - NOSE, hold: true, used: false, units: [], todo: null };
+      l = {
+        side,
+        a,
+        b,
+        x0: a - P,
+        x1: b + P,
+        stop: side > 0 ? b - NOSE : a + NOSE,
+        hold: true,
+        used: false,
+        units: [],
+        todo: null,
+        guest: null,
+      };
     list.push(l);
+    if (side < 0) LAND.relay(l.x0, l.x1);
     l.todo = _specs(l);
-    LAND.relay(x0, x1);
-    if (side > 0) {
+    if (ours) {
       own = l;
       t = 0;
     }
@@ -116,21 +125,24 @@ const LOOP = (() => {
       scene.remove(u.mesh);
       forget(u.mesh);
     }
+    if (l.guest) {
+      scene.remove(l.guest.group);
+      l.guest.dispose();
+    }
     if (own === l) own = null;
-    LAND.relay(l.x0, l.x1);
+    if (l.side < 0) LAND.relay(l.x0, l.x1);
+  }
+  /* a train is set down in one beyond the far track, its nose the other way, and stands there till it is out of sight */
+  function host(l, train) {
+    l.guest = train;
+    train.group.rotation.y = Math.PI;
+    train.group.position.set(l.stop - ORIGIN.x, LAND.RAIL_Y, -ZS);
+    scene.add(train.group);
+    SKY.fresh();
   }
 
   /* ---------- the way through it ---------- */
-  function z(l, x) {
-    const s = l.side,
-      to = ZS * s,
-      main = TZ * s,
-      u = smoothstep(l.a - P, l.a, x) * (1 - smoothstep(l.b, l.b + P, x));
-    if (s > 0 || (x > l.x0 + P && x < l.x1 - P)) return main + (to - main) * u;
-    // (over the crossovers: ours at their outer ends)
-    const c = x < l.a ? 1 - smoothstep(l.x0, l.x0 + P, x) : smoothstep(l.x1 - P, l.x1, x);
-    return -TZ + 2 * TZ * c;
-  }
+  const z = (l, x) => l.side * (TZ + (ZS - TZ) * smoothstep(l.x0, l.a, x) * (1 - smoothstep(l.b, l.x1, x)));
   /* a train's vehicles on that way: x its nose, base: the z its group stands at; l null: straight */
   function lay(vehicles, x, base, l) {
     for (const v of vehicles) {
@@ -161,6 +173,10 @@ const LOOP = (() => {
     for (const l of [...list])
       if (l !== own && !l.used && l.x1 < cx - half - 150 && l.x1 < TRAIN.st.x - TRAIN.length() - 20) drop(l);
     for (const l of list) {
+      if (l.guest) {
+        l.guest.group.position.x = l.stop - ORIGIN.x;
+        l.guest.tick(dt, { v: 0, night: KIT.U.night.value, doors: 0 });
+      }
       // (its models first, one a step; then one of them a step is set down)
       if (l.todo && l.todo.length) {
         const q = l.todo[0],
@@ -183,11 +199,23 @@ const LOOP = (() => {
         u.mesh.position.x = u.at - ORIGIN.x;
         // the blades, thrown for whoever goes in or out; the signals
         let s = null;
-        if (/^track-(turnout|crossover)/.test(u.name)) {
-          const open = u.at < l.a ? +(ours && tail < l.a) : +!l.hold;
+        if (u.name === 'track-turnout') {
+          const open = l.side < 0 ? 0 : u.at < l.a ? +(ours && tail < l.a) : +!l.hold;
           if (u.st.open !== open) s = { open };
         } else if (u.def.group === 'signal') {
-          const k = u.at > l.a ? (l.hold ? 'stop' : 'caution') : ours && nose < u.at ? 'caution' : 'stop';
+          // (before the points: is it into the loop, or straight on)
+          const k =
+            l.side < 0
+              ? 'stop'
+              : u.at > l.a
+                ? l.hold
+                  ? 'stop'
+                  : 'caution'
+                : nose > u.at
+                  ? 'stop'
+                  : ours
+                    ? 'caution'
+                    : 'clear';
           if (u.st.aspect !== k) s = { aspect: k };
         }
         if (s) {
@@ -218,6 +246,7 @@ const LOOP = (() => {
     reset,
     find,
     plan,
+    host,
     near,
     z,
     lay,

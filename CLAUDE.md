@@ -119,7 +119,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=70`.
+  (WE's CEF caches aggressively). Current: `v=71`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -611,7 +611,7 @@ what was done, and what comes next — and wait for their word before the next s
    **Traffic** ✅ (`js/traffic.js`, `js/crossing.js`): on the far track one train at a time, of the country's own railway,
    made while nobody sees it (its templates one a step), a new one every time. `chances` says what fits the moment:
    **meet** (the other way), **call** (a passenger train at a town's platform, doors open), **held** (a freight at a red
-   signal that sets off when we have come up), and the two that need a passing loop. None at a border post, a gauge
+   signal that sets off when we have come up), and the three that need a passing loop. None at a border post, a gauge
    change or a ferry
    (`barred`). The wait: 45–140 s × how busy the line is (the cities at the ends of the leg). By night three passenger
    trains in four are sleepers. **Signals** every 1200 m (`BLOCK`): red behind a train, yellow a block on, then green;
@@ -621,10 +621,11 @@ what was done, and what comes next — and wait for their word before the next s
    drove through the crops (`blocks`, js/country.js).
    **Passing loops** ✅ (`js/loop.js`; the user, 2026-12-23: nobody overtakes on the track of those who come the other way;
    the slower goes aside and waits, anywhere on the line): a third track with its points, wires and signals, laid out of
-   sight ahead when it is wanted (`plan(side, len)`, `find`: clear of rivers, seas, places; at a town's edge too), let go
+   sight ahead when it is wanted (`plan(len, ours, side)`, `find`: clear of rivers, seas, places; at a town's edge too), let go
    behind. **over**: ours runs in at 40 km/h, stands, a faster train passes on the track it has left, it goes on;
-   **slow**: a freight stands in a loop beyond the far track — on the camera's side it would hide our train — till we are
-   past. A vehicle stands on the way by two points of it (`lay`); `JOURNEY.pace` slows the journey's clock meanwhile, `LOOP.limit`
+   **slow**: a freight stands in one till we are past — on the camera's side too: it hides our train meanwhile (the user: let it).
+   **aside**: beyond the far track lie the loops of those who come the other way: a freight stands in one (`LOOP.host`), a
+   faster train the other way passes it as we do. A vehicle stands on the way by two points of it (`lay`); `JOURNEY.pace` slows the journey's clock meanwhile, `LOOP.limit`
    the train. Whatever is laid beside the track asks `LOOP.near(x, m, side)`: crossings are left out over one, masts and
    telegraph poles make room, rivers keep off (`LINE.towns`).
    **Headlights** (the user, 2026-12-23: the light hung a metre under the lens): the white lamps of a front are one

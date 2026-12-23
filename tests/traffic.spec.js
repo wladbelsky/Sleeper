@@ -51,7 +51,7 @@ test('each kind of train does what it is there for', async ({ wp }) => {
   expect(r.over).toMatchObject({ ...ok, kind: 'over', dir: 1, before: false, behind: false });
   expect(r.over.z).toBe(2.05);
   expect(r.slow).toMatchObject({ ...ok, kind: 'slow', dir: 1, before: true, stood: true, behind: true });
-  expect(r.slow.z).toBeCloseTo(-6.15, 3);
+  expect(r.slow.z).toBeCloseTo(6.15, 3);
   expect(r.held).toMatchObject({ ...ok, kind: 'held', dir: -1, stood: true, behind: true });
 });
 
@@ -109,6 +109,38 @@ test('a faster train goes by while ours stands in a loop, wholly off the line', 
   expect(r.v).toBeGreaterThan(10);
 });
 
+test('beyond the far track stands who comes the other way, and is passed by one who does', async ({ wp }) => {
+  test.setTimeout(120000);
+  await wp.boot({ query: 'hour=13&ts=1&from=Tver,RU&train=soviet:express:8' });
+  const r = await wp.eval(to => {
+    const S = TRAFFIC.st;
+    JOURNEY.go(WORLD.byName(...to).id);
+    __t.sim(120);
+    TRAFFIC.ask('aside');
+    let l = null,
+      beside = 0,
+      z = null,
+      seen = null;
+    for (let k = 0; k < 1600 && !(l && !LOOP.list.length); k++) {
+      __t.sim(0.25);
+      if (!l && LOOP.list.length) {
+        l = LOOP.list[0];
+        const g = l.guest.group;
+        z = [l.side, +g.position.z.toFixed(3), g.rotation.y, l.stop > l.a && l.stop + l.guest.length < l.b];
+        seen = l.x0 > CAM.view.position.x + ORIGIN.x + 150;
+      }
+      if (l && S.on) {
+        const q = TRAFFIC.span();
+        // (three abreast: ours, the faster one, the one that waits)
+        if (q[1] > l.stop && q[0] < l.stop + l.guest.length && TRAIN.st.x > l.stop && S.dir < 0) beside++;
+      }
+    }
+    return { laid: !!l, beside, z, seen, left: LOOP.list.length, gone: !l.guest.group.parent };
+  }, TO.tver);
+  expect(r).toMatchObject({ laid: true, z: [-1, -6.15, Math.PI, true], seen: true, left: 0, gone: true });
+  expect(r.beside).toBeGreaterThan(8);
+});
+
 test('a train made longer than its loop, a journey begun anew: ours waits for nobody', async ({ wp }) => {
   test.setTimeout(180000);
   await wp.boot({ query: 'hour=13&ts=1&from=Tver,RU&train=soviet:mixed:6' });
@@ -150,7 +182,9 @@ test('what comes by itself: mostly the other way; nobody runs our way on the far
   expect(r.wrong).toBe(0);
   const all = Object.values(r.count).reduce((a, b) => a + b, 0);
   expect(all).toBeGreaterThan(15);
-  expect((r.count.meet || 0) + (r.count.held || 0) + (r.count.call || 0)).toBeGreaterThan(all / 2);
+  expect((r.count.meet || 0) + (r.count.held || 0) + (r.count.call || 0) + (r.count.aside || 0)).toBeGreaterThan(
+    all / 2
+  );
   expect((r.count.over || 0) + (r.count.slow || 0)).toBeGreaterThan(0);
 });
 
@@ -325,7 +359,7 @@ test('hours of trains and cars leave nothing behind', async ({ wp }) => {
     TRAFFIC.st.wait = 1e9;
     TRAIN.st.v = 0;
     const loops = () => {
-      LOOP.plan(-1, 300);
+      LOOP.plan(300);
       const n = LOOP.list.length;
       __t.sim(4);
       LOOP.reset();
