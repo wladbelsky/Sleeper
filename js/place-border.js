@@ -448,6 +448,46 @@
   });
 
   /* ---------- the change of gauge ---------- */
+  /* what moves the bogies: a battery tug, remote-controlled, so low that it passes under a car on the jacks (2 m) */
+  INFRA.def('gauge-tug', {
+    group: 'border',
+    title: 'Bogie tug',
+    place: 'side',
+    z: 0,
+    len: 5,
+    budget: 700,
+    clean: 0.6,
+    build(K) {
+      const y = RT + 0.3;
+      K.ink(0x2a2c2e).slab(-2.1, 2.1, y, y + 0.22, -1.05, 1.05);
+      // (its two boxes of batteries, the lower deck between them, a rail round it)
+      K.ink(YELLOW);
+      for (const s of [-1, 1])
+        K.slab(s * 1.35 - 0.7, s * 1.35 + 0.7, y + 0.22, y + 1.0, -1.05, 1.05, { t: [0.06, 0.06] });
+      K.slab(-0.65, 0.65, y + 0.22, y + 0.5, -1.05, 1.05);
+      K.ink(DARK);
+      for (const s of [-1, 1])
+        for (const k of [-0.36, 0, 0.36]) K.slab(s * 1.35 + k - 0.1, s * 1.35 + k + 0.1, y + 0.4, y + 0.8, 1.03, 1.06);
+      // the ends: striped beams with a pad that meets the bogies' frames
+      for (const s of [-1, 1]) {
+        const x = s * 2.1;
+        for (let k = 0; k < 6; k++)
+          K.ink(k % 2 ? DARK : YELLOW).slab(x - 0.09, x + 0.09, y + 0.05, y + 0.42, -1.05 + k * 0.35, -0.7 + k * 0.35);
+        K.ink(0x17181a, KIND.dark).slab(s > 0 ? x : x - 0.35, s > 0 ? x + 0.35 : x, y + 0.08, y + 0.36, -0.3, 0.3);
+        K.lampInk(GLOW, LAMP.night, 2.4);
+        for (const z of [-0.8, 0.8])
+          K.slab(x + s * 0.02 - 0.05, x + s * 0.02 + 0.05, y + 0.6, y + 0.74, z - 0.1, z + 0.1);
+      }
+      // wheels, and the beacon that flashes while it works
+      for (const x of [-1.15, 1.15])
+        for (const s of [-1, 1])
+          K.ink(0x55595c, KIND.metal).cyl([x, RT + 0.36, s * 0.7], [x, RT + 0.36, s * 0.82], 0.36, 0.36, 10, true);
+      K.ink(DARK).cyl([0, y + 0.5, 0], [0, y + 1.1, 0], 0.05, 0.05, 5, false);
+      K.lampInk(0xffa21c, LAMP.fw, 5).cyl([0, y + 1.1, 0], [0, y + 1.28, 0], 0.1, 0.08, 7, true);
+      return { len: 5, lamps: st => [(st.t || 0) % 0.9 < 0.28 ? 1 : 0.06, 0, 0, 0] };
+    },
+  });
+
   INFRA.def('gauge-shed', {
     group: 'border',
     title: 'Gauge-change shed',
@@ -528,9 +568,23 @@
         ZJ = TZ + 2.05, // a row of jacks
         steel = 0x4f6b5a;
       floor(-L, L, ZN + 0.6, ZF);
-      // the second gauge's rail inside the first's, on both tracks; the track the spare bogies stand on
+      // the rails of both gauges, a pair each, on our track (`st.g`: how wide, mm), dark in the pale floor — the old
+      // ones rusty, and on past the hall's end to the points (`st.on` m) —, the far track's second rail; the track the
+      // spare bogies stand on
+      K.ink(0xb9b6ac).slab(-L, L, FL - 0.02, FL + 0.012, TZ - 1.2, TZ + 1.2, { skip: '-y-x+x' });
+      const pairs = ['railA', 'railB', 'railOn'].map((n, i) => {
+        const b = K.bone(n, [i > 1 ? L : 0, 0, TZ]);
+        K.rig(b, () => {
+          K.ink(i === 1 ? 0x24282c : 0x7a3a1a);
+          for (const s of [-0.5, 0.5])
+            if (i < 2) K.slab(-L, L, FL, RT + 0.012, TZ + s - 0.05, TZ + s + 0.05, { skip: '-y' });
+            // (built inside the hall, turned about its end: a unit is 100 m long)
+            else K.slab(L - 10, L, RT - 0.08, RT + 0.012, TZ + s - 0.05, TZ + s + 0.05, { skip: '-y' });
+        });
+        return b;
+      });
       K.ink(0x7d838a, KIND.metal);
-      for (const z of [-TZ, TZ]) K.slab(-L, L, FL, RT, z - G / 2 + 0.09, z - G / 2 + 0.16);
+      K.slab(-L, L, FL, RT, -TZ - G / 2 + 0.09, -TZ - G / 2 + 0.16);
       for (const s of [-1, 1]) K.slab(-L, L, FL, RT, -7.4 + (s * G) / 2 - 0.04, -7.4 + (s * G) / 2 + 0.04);
       // the far wall with its band of windows, the roof's far half
       const fw = [-L, L, ZF - 0.3, ZF];
@@ -638,7 +692,17 @@
           const lift = st.lift ?? 0,
             inn = smoothstep(0, 0.15, lift),
             up = 1.7 * smoothstep(0.15, 1, lift),
-            e = st.end ?? 'we';
+            e = st.end ?? 'we',
+            [g0, g1] = st.g ?? [1435, 1520],
+            // (4 cm from rail to rail, as they lie in truth, would be one rail to the eye: the pairs are drawn a hand
+            // further apart — the user, 2026-12-23: "it still looks like one gauge")
+            far = Math.max(0, 640 - Math.abs(g0 - g1)) / 2,
+            wide = (g, o) => (g + (g < o ? -far : far)) / 1000;
+          bones[pairs[0]].sz = wide(g0, g1);
+          bones[pairs[1]].sz = wide(g1, g0);
+          bones[pairs[2]].sz = e.includes('e') && st.on ? wide(g0, g1) : 0;
+          bones[pairs[2]].sx = (st.on ?? 0) / 10;
+          bones[pairs[2]].ry = Math.PI;
           for (const b of [near, midb]) {
             bones[b].sz = 1 + 0.8 * inn;
             bones[b].y = up;

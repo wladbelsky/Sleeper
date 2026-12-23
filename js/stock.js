@@ -910,14 +910,17 @@ const STOCK = (() => {
       bogies: meta.bogies,
       tris: t.tris,
       wheels,
-      /* its bogie number i: on rails g metres apart, dx along the vehicle and dy up from its place under it */
-      rail(i, g, dx = 0, dy = 0) {
+      /* its bogie number i: on rails g metres apart, dx along the vehicle, dy up and dz aside from its place under
+         it, turned by ry (on its way through a pair of points) */
+      rail(i, g, dx = 0, dy = 0, dz = 0, ry = 0) {
         const b = wheels[i].bone,
           sz = g / d.gauge;
-        if (b.sz === sz && b.x === dx && b.y === dy) return;
+        if (b.sz === sz && b.x === dx && b.y === dy && b.z === dz && b.ry === ry) return;
         b.sz = sz;
         b.x = dx;
         b.y = dy;
+        b.z = dz;
+        b.ry = ry;
         turned = true;
       },
       /* what it shows: doors, pantograph, load, lamps (a change of pose only when one of them changed) */

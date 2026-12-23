@@ -1,5 +1,6 @@
 // Where the gauge changes (js/world.js `breaks`, js/gauge.js): the events of a route; the hall — the locomotive goes,
-// the cars are lifted, their bogies roll out and others in, a locomotive of the new gauge comes —; the changer
+// the cars are lifted, a tug pushes their bogies out into the siding and brings the others, a locomotive of the new
+// gauge comes —; the changer
 const { test, expect } = require('./support/harness');
 
 test('the borders of every edge lead from the one city’s country to the other’s', async ({ wp }) => {
@@ -106,7 +107,18 @@ test('the hall: the cars are lifted, the old bogies go, the new ones come, the c
     HUD.update(true);
     out.hud = document.getElementById('phase').textContent;
     const x0 = TRAIN.st.x + cars()[0].mesh.position.x,
-      seen = () => cars().flatMap(v => v.wheels.map(w => w.bone.x * (v.flip ? -1 : 1)));
+      // (a bogie: where it is along the line, how far beside our track; what the camera sees of it)
+      seen = () =>
+        cars().flatMap(v => {
+          const f = v.flip ? -1 : 1;
+          return v.wheels.map(w => [TRAIN.st.x + v.mesh.position.x + f * (w.x + w.bone.x), f * w.bone.z]);
+        }),
+      q = new THREE.Vector3(),
+      sees = ([x, z]) => {
+        CAM.view.updateMatrixWorld();
+        return Math.abs(q.set(x - ORIGIN.x, 1, LAND.TRACKS.ours + z).project(CAM.view).x) < 1.02;
+      };
+    Object.assign(out, { hops: 0, widths: [], aside: 0, near: 9, tug: [0, 0], loco: 0 });
     let was = null;
     for (let i = 0; i < 4000 && TRAIN.shunting; i++) {
       const s = TRAIN.shunting.stage;
@@ -120,17 +132,23 @@ test('the hall: the cars are lifted, the old bogies go, the new ones come, the c
       // (a bogie stays on its rails, however high the car)
       for (const v of TRAIN.vehicles())
         for (const w of v.wheels) out.float = Math.max(out.float, Math.abs(w.bone.y + v.mesh.position.y));
-      if (sh.stage === 'roll') {
+      if (sh.stage === 'off') out.loco = Math.max(out.loco, TRAIN.vehicles()[0].mesh.position.z);
+      if (sh.stage === 'out' || sh.stage === 'in' || sh.stage === 'down') {
         const now = seen();
-        // (it rolls: forward, or all the way round — out of the frame)
-        if (was)
-          now.forEach((x, k) => {
-            const d = x - was[k];
-            if (d < -1e-6 && Math.abs(d + sh.len) > 1) out.back = d;
-            if (d > 0.5) out.back = d;
-          });
+        // (what is in the picture moves, it does not vanish or appear there)
+        if (was) now.forEach((b, k) => (out.hops += Math.abs(b[0] - was[k][0]) > 0.4 && (sees(b) || sees(was[k]))));
         was = now;
-        out.mix = [...new Set(cars().flatMap(mm))].length > 1 || out.mix;
+        if (sh.stage === 'down') continue;
+        for (const b of now) out.aside = Math.max(out.aside, b[1]);
+        // the string: nowhere two in one place, nor in the tug
+        const l = sh.list.map(b => b.at).sort((a, b) => a - b);
+        for (let k = 1; k < l.length; k++) out.near = Math.min(out.near, l[k] - l[k - 1]);
+        out.near = Math.min(out.near, ...l.map(x => Math.abs(x - sh.tug)).filter(d => d < 3.4));
+        const m = p.tug.mesh;
+        if (m.visible && sees([sh.tug, m.position.z - LAND.TRACKS.ours])) out.tug[+(sh.stage === 'in')]++;
+        // (the old ones go, the others come)
+        const g = [...new Set(cars().flatMap(mm))].join();
+        if (!out.widths.includes(sh.stage + g)) out.widths.push(sh.stage + g);
       }
     }
     out.gauge = TRAIN.st.gauge;
@@ -148,7 +166,8 @@ test('the hall: the cars are lifted, the old bogies go, the new ones come, the c
         return Math.abs(z - (LAND.TRACKS.ours + 0.76 + 0.0375)) < 0.002;
       });
     for (let i = 0; i < 400 && LINE.places.includes(p); i++) __t.sim(2);
-    out.gone = [!LINE.places.includes(p), !p.units, p.group.children.length];
+    out.gone = [!LINE.places.includes(p), !p.units && !p.siding && !p.tug, p.group.children.length];
+    out.loops = LOOP.list.filter(l => l.dead).length;
     return out;
   }, TO);
   expect(o.at).toBe(true);
@@ -157,13 +176,18 @@ test('the hall: the cars are lifted, the old bogies go, the new ones come, the c
   expect(o.in).toBe(true);
   expect(o.eng).toBe(true);
   expect(o.hud).toContain('Changing gauge: 1435 → 1520 mm');
-  expect(o.stages).toEqual(['wait', 'off', 'gap', 'lift', 'roll', 'down', 'on', 'couple']);
+  expect(o.stages).toEqual(['wait', 'off', 'gap', 'lift', 'out', 'in', 'down', 'on', 'couple']);
   expect(o.jump).toBeLessThan(0.1);
   expect(o.held).toBe(true);
   expect(o.up).toBeCloseTo(1.7, 2);
   expect(o.float).toBeLessThan(1e-6);
-  expect(o.back).toBeUndefined();
-  expect(o.mix).toBe(true);
+  // (the locomotive and the bogies leave by the siding; the tug is seen at its work both ways)
+  expect(o.loco).toBeGreaterThan(3.5);
+  expect(o.aside).toBeGreaterThan(3.5);
+  expect(o.hops).toBe(0);
+  expect(o.near).toBeGreaterThan(2);
+  for (const n of o.tug) expect(n).toBeGreaterThan(100);
+  expect(o.widths).toEqual(['out1435', 'in1520']);
   expect([o.gauge0, o.gauge]).toEqual([1435, 1520]);
   expect(o.all).toEqual([1520]);
   expect(o.home).toBe(true);
@@ -172,6 +196,7 @@ test('the hall: the cars are lifted, the old bogies go, the new ones come, the c
   expect(o.rails).toEqual([1435, 1520]);
   expect(o.geo).toBe(true);
   expect(o.gone).toEqual([true, true, 0]);
+  expect(o.loops).toBe(0);
 });
 
 test('the changer: run through slowly without a stop, bogie after bogie; a train kept to one theme goes on as it is', async ({
@@ -233,7 +258,7 @@ test('at 240× every hall is stopped at, in its own ground, in the order of the 
       for (let i = 0; i < 12000 && JOURNEY.st.phase !== 'arrived'; i++) {
         __t.sim(0.25);
         const q = LINE.border();
-        if (q && q.gauge && TRAIN.shunting && TRAIN.shunting.stage === 'roll') met.add(q.id);
+        if (q && q.gauge && TRAIN.shunting && TRAIN.shunting.stage === 'out') met.add(q.id);
         const l = LINE.places.filter(p => p.of === route).sort((a, b) => a.km - b.km);
         for (let k = 1; k < l.length; k++) {
           if (l[k].x <= l[k - 1].x) bad.add(['order', l[k - 1].id, l[k].id].join(' '));

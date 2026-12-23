@@ -184,8 +184,8 @@ region table: country → theme, gauge, **style**; a few big countries may later
   fuel rack, sand tower), an old water tower, crew buildings.
 - **Border post**: customs building, inspection canopy over the track, barrier, **flags on masts** (a flag texture per
   country drawn in code; the user wants flags), a sign with the country names.
-- **Gauge-change shed**: a long hall with **lifting jacks** (animated: cars rise, bogies roll out and in) and both
-  gauges' rails; a variable-gauge "changer" for passenger sets.
+- **Gauge-change shed**: a long hall with **lifting jacks** (animated: cars rise, a low tug pushes the bogies out and brings
+  the others) and both gauges' rails; a variable-gauge "changer" for passenger sets.
 
 ## 6. The land around the line (per biome and region)
 

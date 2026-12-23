@@ -11,9 +11,10 @@
    leaves, the other draws in from behind. The journey's clock waits for it.
 
    **Its gauge** (`st.gauge`, mm) is that of the rails it is on. In the hall where that changes (js/gauge.js) the
-   locomotive goes, the cars are lifted, their bogies roll out ahead of them and the others in from behind — what is
-   in the frame of them: one that has left it on the right comes in again on the left, of the new gauge —, the cars
-   are let down, the next locomotive comes. In a changer each bogie changes as it passes.
+   locomotive goes into the siding beyond it, the cars are lifted; a tug comes from behind, gathers the bogies one
+   after another and pushes them all out into the siding, out of the frame; it comes back on the line with the others
+   behind it and leaves each under its car (the same meshes, of the new gauge; those behind the frame are changed
+   unseen); the cars are let down, the next locomotive comes. In a changer each bogie changes as it passes.
 
    **Beside a yard** (`tl`, `exchange`: js/line.js decides) a goods train leaves its last wagons and is given others:
    the yard's diesel comes up from behind, draws them away out of the frame, comes back with the new ones. */
@@ -33,10 +34,11 @@ const TRAIN = (() => {
     gen = 0,
     slack = [],
     key = ''; // the locomotives at its head (`RAILS.headKey`)
-  /* the change of locomotives: stage '' | wait | off | gap | (lift | roll | down) | on | couple, `off`: how far what
+  /* the change of locomotives: stage '' | wait | off | gap | (lift | out | in | down) | on | couple, `off`: how far what
      moves is from its place (m, + ahead), its speed, `n`: how many vehicles move, `all`: the whole train changes;
      `to`: the gauge it is given in the hall (0: none), `lift` 0 … 1 of the jacks, `came`: the other locomotive is
-     there; the bogies' way: `s` m of `len`, those from `a` on (world x) */
+     there; `tug`: where the tug is (world x), `from`: where it starts, `list`: the bogies it moves, from behind
+     forward: { v, k: the vehicle and which of its bogies, x: its place, at: where it is } */
   const sh = {
     stage: '',
     off: 0,
@@ -48,16 +50,18 @@ const TRAIN = (() => {
     to: 0,
     lift: 0,
     came: false,
-    s: 0,
-    a: 0,
-    len: 0,
+    tug: 0,
+    from: 0,
+    list: [],
   };
   /* wagons left at a yard, others put on: stage '' | come | tie | off | gap | on | untie | leave; `from`: the first of
      the vehicles that goes, `off`: how far they are from their place (m, never ahead of it), `d`: how far the yard's
      diesel (`sw`, a consist of its own) is behind what it couples to, `to`: the list afterwards, till they are on */
   const tl = { stage: '', from: 0, off: 0, d: 0, v: 0, t: 0, sw: null, to: null };
   const JACK = 9, // s: up, or down
-    ROLL = 7; // m/s: the bogies on their cable
+    ROLL = 6, // m/s: the tug
+    PITCH = 3.5, // m from bogie to bogie in the string it pushes
+    TUG = 4; // m from its middle to that of the first of them
   const PACE = { one: 9, all: 15 }, // m/s
     PULL = 0.55, // m/s²
     PANTO = 0.5; // 1/s: how fast a pantograph goes up or down
@@ -80,7 +84,9 @@ const TRAIN = (() => {
   function wheels() {
     const c = GAUGE.changer(),
       up = GAUGE.up(sh.lift),
-      rolls = sh.stage === 'roll';
+      rolls = sh.stage === 'out' || sh.stage === 'in',
+      side = sh.stage === 'out' ? GAUGE.siding() : null,
+      moved = rolls ? new Map(sh.list.map(q => [q.v.wheels[q.k], q])) : null;
     train.vehicles.forEach((v, i) => {
       const car = i >= sh.n,
         y = car ? up : 0;
@@ -92,17 +98,23 @@ const TRAIN = (() => {
       v.wheels.forEach((w, k) => {
         const x = st.x + v.mesh.position.x + (v.flip ? -w.x : w.x);
         let g = st.gauge,
-          dx = 0;
+          dx = 0,
+          dz = 0,
+          ry = 0;
         if (sh.to) {
           if (!car) g = sh.came ? sh.to : g;
-          else if (sh.stage === 'down') g = sh.to;
-          else if (rolls) {
-            if (x > sh.a && x < sh.a + sh.len) dx = sh.s;
-            if (!dx || x + dx > sh.a + sh.len) g = sh.to;
-            if (x + dx > sh.a + sh.len) dx -= sh.len;
+          else if (sh.stage === 'down' || sh.stage === 'in') g = sh.to;
+          const q = rolls && moved.get(w);
+          if (q) {
+            dx = q.at - x;
+            if (side && dx) {
+              const o = GAUGE.way(q.at, side);
+              dz = o.z - LAND.TRACKS.ours;
+              ry = o.ry;
+            }
           }
         } else if (c && x > c.x) g = c.border.g[1];
-        v.rail(k, g / 1000, v.flip ? -dx : dx, -y);
+        v.rail(k, g / 1000, v.flip ? -dx : dx, -y, v.flip ? -dz : dz, ry);
       });
     });
   }
@@ -181,7 +193,7 @@ const TRAIN = (() => {
     if (o.custom !== undefined && o.made === undefined) CFG.train.made = !!o.custom;
     if (!train) return;
     untail();
-    Object.assign(sh, { stage: '', to: 0, lift: 0, came: false });
+    Object.assign(sh, { stage: '', to: 0, lift: 0, came: false, list: [] });
     scene.remove(train.group);
     train.dispose();
     build();
@@ -213,6 +225,25 @@ const TRAIN = (() => {
     Object.assign(CFG.train, { theme: railway().theme, custom: null, made: false });
     keep();
   }
+  /* the bogies the tug is to move: all that are in the frame or ahead of it, and what it has gathered before it comes
+     into the picture (of a long train the rest are changed behind it) */
+  function gather() {
+    const a = st.x + frame()[0] - 6,
+      all = [];
+    train.vehicles.forEach((v, i) => {
+      if (i >= sh.n)
+        v.wheels.forEach((w, k) => all.push({ v, k, x: st.x + v.mesh.position.x + (v.flip ? -w.x : w.x), at: 0 }));
+    });
+    all.sort((p, q) => p.x - q.x);
+    const first = all.filter(q => q.x < a).length,
+      n = Math.min(first, 14);
+    sh.list = all.slice(first - n);
+    sh.from = a - n * PITCH - TUG;
+  }
+  /* … where the tug has them now: each in its place till it comes to it — the same way back */
+  function string() {
+    sh.list.forEach((q, j) => (q.at = Math.max(q.x, sh.tug + TUG + PITCH * j)));
+  }
   function shunt(dt) {
     const js = JOURNEY.st;
     if (!sh.stage) {
@@ -236,7 +267,7 @@ const TRAIN = (() => {
       js.wait = Math.max(js.wait, 8);
       if (!stands || LINE.working()) return;
       Object.assign(sh, { stage: 'wait', t: 0, off: 0, v: 0, all: other(), need: false });
-      Object.assign(sh, { to: due() ? JOURNEY.gauge.g[1] : 0, lift: 0, came: false, s: 0 });
+      Object.assign(sh, { to: due() ? JOURNEY.gauge.g[1] : 0, lift: 0, came: false, list: [] });
       sh.n = sh.all ? train.vehicles.length : train.vehicles.filter(v => v.eng).length;
     }
     js.wait = Math.max(js.wait, 8);
@@ -250,7 +281,7 @@ const TRAIN = (() => {
       // (nothing at the head of a set that drives itself: nothing goes)
       sh.v = Math.min(top, sh.v + PULL * dt);
       sh.off += sh.v * dt;
-      if (!sh.n || sh.off > Math.max(120, frame()[1]) + len + 15) {
+      if (!sh.n || sh.off > (sh.to ? frame()[1] : Math.max(120, frame()[1])) + len + 15) {
         if (sh.all) becomeLocal();
         rehead();
         sh.came = true;
@@ -269,19 +300,27 @@ const TRAIN = (() => {
     } else if (sh.stage === 'lift') {
       sh.lift = Math.min(1, sh.lift + dt / JACK);
       if (sh.lift === 1 && sh.t > JACK + 1) {
-        // (the stretch of the line that is in the frame, and a bogie's length more each way)
-        const [a, b] = frame();
-        Object.assign(sh, { s: 0, v: 0, a: st.x + a - 6, len: b - a + 12 });
-        go('roll');
+        gather();
+        Object.assign(sh, { v: ROLL * 0.7, tug: sh.from });
+        string();
+        go('out');
       }
-    } else if (sh.stage === 'roll') {
-      const d = sh.len - sh.s;
-      sh.v = Math.min(ROLL, sh.v + 0.8 * dt, Math.sqrt(2 * 0.6 * d) + 0.15);
-      sh.s = Math.min(sh.len, sh.s + sh.v * dt);
-      if (sh.s === sh.len) {
+    } else if (sh.stage === 'out' || sh.stage === 'in') {
+      const out = sh.stage === 'out',
+        right = st.x + frame()[1];
+      sh.v = Math.min(ROLL, sh.v + 0.8 * dt);
+      sh.tug += (out ? 1 : -1) * sh.v * dt;
+      if (out && sh.tug > right + 5) {
+        // (out of the picture it changes over to the line, to the others; they stand ready there)
+        sh.tug = right + 14;
         sh.v = 0;
+        go('in');
+      } else if (!out && sh.tug < sh.from) {
+        sh.v = 0;
+        sh.list = [];
         go('down');
       }
+      if (sh.list.length) string();
     } else if (sh.stage === 'down') {
       sh.lift = Math.max(0, sh.lift - dt / JACK);
       if (!sh.lift) {
@@ -300,10 +339,12 @@ const TRAIN = (() => {
       }
     } else if (sh.t > 3) return done();
     const way = sh.stage === 'on' ? -Math.sign(sh.off) : 1;
-    train.vehicles.forEach((v, i) => (v.run = i < sh.n === (sh.stage !== 'roll') ? way * sh.v : 0));
+    train.vehicles.forEach((v, i) => (v.run = i < sh.n ? way * sh.v : 0));
+    // (of a car on the jacks the wheels turn while the tug has them)
+    for (const q of sh.list) if (q.at > q.x + 1e-3) q.v.run = sh.stage === 'out' ? sh.v : -sh.v;
   }
   function done() {
-    Object.assign(sh, { stage: '', off: 0, v: 0, t: 0, all: false, to: 0, lift: 0, came: false });
+    Object.assign(sh, { stage: '', off: 0, v: 0, t: 0, all: false, to: 0, lift: 0, came: false, list: [] });
     for (const v of train.vehicles) v.run = undefined;
     JOURNEY.refresh();
     LINE.refit(true);
@@ -479,6 +520,9 @@ const TRAIN = (() => {
     }
     // a passenger train's doors open once it stands at a station, and close before it leaves
     LOOP.lay(train.vehicles, st.x, LAND.TRACKS.ours, LOOP.own);
+    // (the locomotives that leave the hall: into its siding)
+    if (sh.stage === 'off' && sh.to && GAUGE.siding())
+      LOOP.lay(train.vehicles.slice(0, sh.n), st.x, LAND.TRACKS.ours, GAUGE.siding());
     const open =
       kind === 'pass' &&
       JOURNEY.st.phase === 'dwell' &&

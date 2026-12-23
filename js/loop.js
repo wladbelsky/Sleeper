@@ -77,15 +77,17 @@ const LOOP = (() => {
       wire = WIRES.at(l.a) && WIRES.at(l.b);
     put('track-turnout', into, l.a - P / 2);
     // (turned round, the points of the other side)
-    put('track-turnout', back, l.b + P / 2, 0, Math.PI);
+    if (l.dead) put('track-buffer', 'striped', l.b, s * ZS);
+    else put('track-turnout', back, l.b + P / 2, 0, Math.PI);
     for (let x = l.a + 25; x < l.b; x += 50) {
       put('track-panel', theme === 'european' || theme === 'asian' ? 'concrete' : 'wood', x, s * ZS);
       if (wire) put('cat-loop', 'mid', x, s * ZS, turn);
     }
     if (wire) {
       put('cat-loop', into, l.a - P / 2);
-      put('cat-loop', back, l.b + P / 2, 0, Math.PI);
+      if (!l.dead) put('cat-loop', back, l.b + P / 2, 0, Math.PI);
     }
+    if (l.dead) return out;
     const sig = JUNCTION.SIGNAL[theme] || JUNCTION.SIGNAL.european;
     // (at its end, and before its points, for whoever runs that way)
     put(sig, '', l.stop + s * 13, s * (ZS + 3.4), turn);
@@ -119,7 +121,30 @@ const LOOP = (() => {
     }
     return l;
   }
+  /* a siding on the camera's side whose points begin at x, `long` m to its buffer stop (the hall where the gauge
+     changes: js/gauge.js). `open`: its points are thrown. Whoever lays it lets it go (`drop`) */
+  function siding(x, long) {
+    const l = {
+      side: 1,
+      dead: true,
+      open: false,
+      a: x + P,
+      b: x + P + long,
+      x0: x,
+      x1: x + P + long + 5,
+      stop: 0,
+      hold: true,
+      used: true,
+      units: [],
+      todo: null,
+      guest: null,
+    };
+    list.push(l);
+    l.todo = _specs(l);
+    return l;
+  }
   function drop(l) {
+    if (!list.includes(l)) return;
     list.splice(list.indexOf(l), 1);
     for (const u of l.units) {
       scene.remove(u.mesh);
@@ -142,7 +167,8 @@ const LOOP = (() => {
   }
 
   /* ---------- the way through it ---------- */
-  const z = (l, x) => l.side * (TZ + (ZS - TZ) * smoothstep(l.x0, l.a, x) * (1 - smoothstep(l.b, l.x1, x)));
+  const z = (l, x) =>
+    l.side * (TZ + (ZS - TZ) * smoothstep(l.x0, l.a, x) * (l.dead ? 1 : 1 - smoothstep(l.b, l.x1, x)));
   /* a train's vehicles on that way: x its nose, base: the z its group stands at; l null: straight */
   function lay(vehicles, x, base, l) {
     for (const v of vehicles) {
@@ -200,7 +226,7 @@ const LOOP = (() => {
         // the blades, thrown for whoever goes in or out; the signals
         let s = null;
         if (u.name === 'track-turnout') {
-          const open = l.side < 0 ? 0 : u.at < l.a ? +(ours && tail < l.a) : +!l.hold;
+          const open = l.dead ? +l.open : l.side < 0 ? 0 : u.at < l.a ? +(ours && tail < l.a) : +!l.hold;
           if (u.st.open !== open) s = { open };
         } else if (u.def.group === 'signal') {
           // (before the points: is it into the loop, or straight on)
@@ -246,6 +272,8 @@ const LOOP = (() => {
     reset,
     find,
     plan,
+    siding,
+    drop,
     host,
     near,
     z,

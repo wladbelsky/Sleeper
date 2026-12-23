@@ -19,8 +19,9 @@ const CAM = (() => {
     // … where the city has a landmark: as far off and nearly as high, but looking further up, over the station's
     // roofs — in the other one the frame ends a degree over the horizon, and the landmark is never in it
     view: { pitch: 4.6, dist: 196, y: 19 },
-    // … at the hall where the gauge changes: near, for what is done under the cars
-    work: { pitch: 7, dist: 122, y: 6.5 },
+    // … at the hall where the gauge changes: near, and from above — the bogies under the cars, the rails of both
+    // gauges, the siding they leave by
+    work: { pitch: 19, dist: 120, y: 7 },
     // … aboard a ferry: the ship from the bridge aft, the sea before it and behind it
     sea: { pitch: 5.5, dist: 215, y: 11 },
   };

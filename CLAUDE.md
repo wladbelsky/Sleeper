@@ -76,7 +76,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/stock-european-freight.js` | its freight wagons: sliding-wall van (two axles), open wagon (heaps), covered hopper, tank wagon, container wagon (containers, tank containers, swap bodies), coil wagon (sliding hood), timber wagon, car carrier (two units, four single axles) |
 | `js/flags.js` | `FLAGS`: the flag of every country with a city, a line of short commands each (its head comment), `paint(g, iso, x, y, w, h)`, `trio(iso)` — `tests/border.spec.js` finds a country without one |
 | `js/border.js` | `BORDER`: a border as a place of the line — the open one (a sign, run past), the post (`NOSE`: where the train stands, the guards' walk, the barrier's lift, `countryAt(x)`), the painted mesh of flags, posts and board (`hoist` / `strike`, four `SETS` made at start) |
-| `js/gauge.js` | `GAUGE`: where the gauge changes, as a place of the line — the hall (`jacks`: as many units as the cars are long, on the hundreds, no wires in it) or the changer an open border has; `at(x)`: the rails' width there (js/land.js `regauge`), `limit` (how fast the train may run), `frameX`, `lit` (the hall's light on the cars by night) |
+| `js/gauge.js` | `GAUGE`: where the gauge changes, as a place of the line — the hall (`jacks`: as many units as the cars are long, on the hundreds, no wires in it; its `siding` and `tug`; `way(x, l)`: where a thing stands on the way into the siding) or the changer an open border has; `at(x)`: the rails' width there (js/land.js `regauge`), `limit` (how fast the train may run), `frameX`, `lit` (the hall's light on the cars by night) |
 | `js/strait.js` | `STRAIT`: the seas a line crosses, `list` of those laid — their two shores are places of the line —: `cut` (the land ends across the whole scene), the bridge (abutments, spans streamed round the camera), the slips and harbours, the ship: `ride` (how far it carries the train), `aboard`, `tilt` (the swell), `limit`, its wake |
 | `js/yard.js` | `YARD`: the marshalling yards at work — `waysOf(row)` (a yard's way as a function of x: z, y; the models' own, `PLACE.ways`), wagons standing on its tracks (the country's own on the nearest and in the cuts for the hump, `yard-wagon` outlines on the others; one instanced mesh a kind), the hump (`work`: push / back / wait / fetch / rest; `moving`: what rolls), a diesel drawing wagons up and down where there is none. A place's: `p.yard`; `prepare` (its templates, one a step), `build`, `update`, `drop` |
 | `js/junction.js` | `JUNCTION`: another line of the graph leaves ours at a town's end, or joins it — `of(route, city)` (which edges: only those to the left of the way, the one to the largest city), a place's `p.forks` { out, in } and `p.o.cuts` (what js/city.js keeps clear, through `near`), `plan` (when a place is laid or a trip begins at it), `trim` (the town gave way), `update` / `drop` (the unit `junction-throat` and two signals), `text` (the display), `shown` (the camera's pose 'high') |
@@ -88,7 +88,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/dress.js` | `DRESS`: what only some countries have — the models `dress-*` (rice terraces, mesa, reeds, yurt, termites' mound, an oasis' pool) and where each belongs: `kindOf` (a stretch's own kind: terraces, oasis, camp), `trees` (eucalyptus, baobab, olive, date in place of a biome's), `mesas` (far off, instanced, over cells of the line) |
 | `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
 | `js/crossing.js` | `CROSSING`: level crossings at work — `bar` (the barriers, for trains on either track), a pool of 12 cars at the crossing nearest the frame: `way` (its two ways), `free` (none goes onto the rails or the road without room for all of it beyond) |
-| `js/loop.js` | `LOOP`: passing loops — a third track beside the line where ours waits for a faster train, or a freight for ours: `plan`, `near`, `z(l, x)` the way through it, `lay` a train on it, `limit`, `own` |
+| `js/loop.js` | `LOOP`: passing loops — a third track beside the line where ours waits for a faster train, or a freight for ours: `plan`, `near`, `z(l, x)` the way through it, `lay` a train on it, `limit`, `own`; `siding(x, long)`: a dead-end track with its points and buffer stop, for whoever lays it (the gauge hall), `drop` |
 | `js/traffic.js` | `TRAFFIC`: what else runs on the line — one train at a time, each another, by `KINDS` (meet / call / over / slow / held); `span()` where it is, `ask(kind)` (tests, previews); the block signals of both tracks (`sigs`) |
 | `js/smoke.js` | `SMOKE`: smoke and steam — read off the models (`K.smoke`, `meta.smoke`), one pool of puffs moved by the shader; `KIND`, `exhaust(v, load)`; `step` last in main.js's step, `rebase`, `reset` |
 | `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
@@ -98,7 +98,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop; `shunting`: its locomotive, or all of it, being changed) |
 | `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of 4 / 8 / 12 / 16 tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower; on the yard's first two tracks), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
 | `js/place-freight.js` | the freight terminals, one a kind of cargo, each a unit of 100 m on the line: `freight-container` (stacks, a gantry crane that carries a container to the train: six bones), `freight-grain` (silo / wood / bins; a spout let down), `freight-coal` (silo / tipple; liveries = the heap's cargo: coal, ore, gravel, sand), `freight-oil` (a rack with loading arms, the tank farm), `freight-timber` (sawmill, log piles, a loader that slews), `freight-cars` (the park, the ramp), `freight-goods` (brick / wood / modern / yard: a shed with its dock, a warehouse, an open yard under a crane) |
-| `js/place-border.js` | `border-post` (three variants — `house`: the customs house with a gantry; `gate`: an arch over the line, barracks, a concrete tower, two fences; `halt`: a hut and a lookout far from anywhere —; the customs house, inspection platforms and gantry, a barrier across both tracks, two masts, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, spare bogies; `changer`: the small shed of variable-gauge trains) |
+| `js/place-border.js` | `border-post` (three variants — `house`: the customs house with a gantry; `gate`: an arch over the line, barracks, a concrete tower, two fences; `halt`: a hut and a lookout far from anywhere —; the customs house, inspection platforms and gantry, a barrier across both tracks, two masts, the boundary's posts, a watchtower) and `gauge-shed` (`jacks`: the hall cut open toward the camera, jacks on bones, a pair of rails for each gauge on bones (`st.g`), spare bogies; `changer`: the small shed of variable-gauge trains), `gauge-tug` (what pushes the bogies) |
 | `js/town.js` | what a town is built of: `town-<style>` for each of the ten styles, its variants the nine **kinds** (`house-a/b/c`, `block-low/mid/high`, `shop`, `landmark`, `tower`), its liveries the style's palette of four (slot `wall`); `town-quarter` (100 m by 100 of the town far off, under 240 triangles: low / mid / high by style, `green`, `lawn`); `TOWN.house` (a house from a table of options), `TOWN.flats` (`BUILD.block` under a rule of its own: `panel(...)`, `plain(R)`), `TOWN.shops`, `TOWN.tower`, the ten landmarks; `TOWN.BUDGET` (triangles a kind) |
 | `js/landmarks.js`, `js/landmark-*.js` | the landmarks of 280 cities, by region (`LMK.def`, `LANDMARKS.of(city)`) |
 | `js/flora.js` | `FLORA`: what grows — `tree-<species>` (spruce, pine, birch, oak = any broad-leaved tree, poplar, cypress, palm, acacia, bamboo, shrub, cactus, baobab, olive, date, eucalyptus: two shapes each, greens as liveries, 60–420 triangles, made to be instanced) — and what a town's plots are dressed with: every species has the livery `snow`, those that turn `autumn` and a variant `bare`; `field` (50 m by 50: nine crops); `town-fence` (picket / board / wall / hedge / rail / panel, 4 m), `town-garden`, `town-park` (walk / basin / lawn: what leads to a landmark), `town-cross` (a side street, stretched between two streets) |
@@ -122,7 +122,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=74`.
+  (WE's CEF caches aggressively). Current: `v=75`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -554,9 +554,12 @@ what was done, and what comes next — and wait for their word before the next s
    - **part 2b** ✅ **gauge breaks**: every country has a gauge (`WORLD.gauge`: 1435 / 1520 / 1668 / 1600 / 1676 / 1067 /
      1000); a route has an event 'gauge' 4 km after a border where it changes (12 km after the first city beyond a sea).
      At a looked-at border a **hall** (`GAUGE`, `gauge-shed` `jacks`): the train stands in it (10 min / √scale, 150 s at the
-     least), the locomotive leaves, the cars go up on the jacks, their bogies roll out ahead and the others in from
-     behind — each one on a bone of its own (`PARTS` → 'bogie', `v.rail(i, g, dx, dy)`), wrapped round the frame —,
-     down again, the next country's locomotive backs on (`TRAIN.shunting`: … gap → lift → roll → down → on …). So the
+     least), the locomotive leaves into a siding beyond the hall (`LOOP.siding`), the cars go up on the jacks, a low
+     battery tug (`gauge-tug`) passes under them, gathers their bogies into a string and pushes it out into the siding,
+     comes back down the line with the others and leaves each under its car — a bogie is on a bone of its own (`PARTS` →
+     'bogie', `v.rail(i, g, dx, dy, dz, ry)`); they are the same meshes, given the other width out of the frame —, down
+     again, the next country's locomotive backs on (`TRAIN.shunting`: … gap → lift → out → in → down → on …). The rails
+     of both gauges lie in the hall and on to the points (the user, 2026-12-23: "the bogies vanish inside the hall"). So the
      locomotive is changed there, not at the post too. At an open border (Spain – France, Lithuania – Poland) a
      **changer**: run through at 20 km/h without a stop, each bogie of the new width as it passes; the frame stays on it.
      The rails of the line and the bogies of every train are of the country's true width. Mended on the way: 75 edges
@@ -674,8 +677,31 @@ what was done, and what comes next — and wait for their word before the next s
       (`AUTO_WAIT`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
     - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js).
-11. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface) — the mood by the music (WE audio);
-    browser-only sound.
+11. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
+    built yet).
+    - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
+      much; everything stays believable; with no music it all goes at its own pace.
+      - sparks from the pantograph on the high notes, best seen by night and in frost;
+      - the town's windows going on and off to the beat, a few at a time;
+      - a diesel's exhaust in puffs on the bass;
+      - wind by the loudness: trees, grass, drifting snow, slanting rain;
+      - lightning on a strong beat, only in a thunderstorm, at least 8 s apart;
+      - fireworks over a town on holidays (which holidays: open);
+      - the track's title on the station's departure board, a line among the trains;
+      - the album's cover on a billboard by the road (the user's favourite);
+      - on trial, out again if it does not work: the cover's colour tinting the shop signs.
+      Not wanted: signs "breathing" with the music, sway by the bass, rail clicks on the beat; not chosen: the northern
+      lights, ripples on the water, birds, fireflies. Title and cover come from WE's media integration
+      (`wallpaperRegisterMediaPropertiesListener`, `wallpaperRegisterMediaThumbnailListener`); a player may send neither,
+      and without a cover the data URL is empty after its comma: board and billboard need something of their own then.
+    - **In a browser**: the train's sounds and calm music, a switch each. Station announcements by synthetic speech with
+      the hall's echo: a trial.
+      Music: lo-fi with the region's instruments, by night the same, slower and nearer to ambient; about 60 tracks,
+      ~140 MB of mp3 — 36 regional (9 regions × 2 day + 2 night), 12 for anywhere, 12 winter remixes for regions with
+      snow; the merry New Year ones from mid-December to 10 January only. Regions: Russia and CIS, Europe,
+      Mediterranean, North America, Latin America, Middle East, Africa, India and South-East Asia, East Asia (near the
+      ten town styles: `styleOf` may pick). Weather is no matter of tracks: rain is heard as rain, fog muffles the music.
+      The tracks are made by the helper session, the user picks; they do not go into the Workshop package.
 12. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
     - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
