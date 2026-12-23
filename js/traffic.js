@@ -26,7 +26,6 @@ const TRAFFIC = (() => {
   const EVERY = [45, 140], // s between trains, where the line is neither busy nor empty
     IN = 120, // m beyond the frame's edge a train is set down
     OUT = 220, // … and taken away
-    ACC = { pass: 0.5, freight: 0.24 },
     BRAKE = { pass: 0.65, freight: 0.4 },
     DWELL = [28, 55],
     BLOCK = 1200,
@@ -50,6 +49,7 @@ const TRAFFIC = (() => {
   let scene,
     rnd = null,
     train = null,
+    tr = null, // what it weighs and what pulls it (js/traction.js)
     job = null, // the next one, being made
     force = '',
     seen = 0;
@@ -257,6 +257,7 @@ const TRAFFIC = (() => {
     }
     Object.assign(st, s);
     train = j.train;
+    tr = TRACTION.of(train.vehicles, () => true);
     train.group.rotation.y = dir < 0 ? Math.PI : 0;
     scene.add(train.group);
     stand();
@@ -361,7 +362,7 @@ const TRAFFIC = (() => {
       if (TRAIN.st.x - TRAIN.length() > st.x + 40) st.t -= dt;
       if (st.t < 0) st.loop.hold = false;
     }
-    st.v = to > st.v ? Math.min(to, st.v + ACC[k] * dt) : Math.max(to, st.v - BRAKE[k] * 1.5 * dt);
+    st.v = to > st.v ? Math.min(to, st.v + TRACTION.pull(tr, st.v) * dt) : Math.max(to, st.v - BRAKE[k] * 1.5 * dt);
     st.x += st.dir * st.v * dt;
     stand();
     for (const v of train.vehicles)

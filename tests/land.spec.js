@@ -138,14 +138,14 @@ test('winter in Tver: snow on the land and on what stands, bare trees; nothing t
     __t.sim(300);
     __t.render();
     const s = LAND.slots.find(q => q.band.key === 'mid' && q.seg !== null),
-      c = s.ground.geometry.attributes.color;
+      c = s.ground.geometry.attributes.snow;
     let m = 0;
-    for (let i = 0; i < c.count; i++) m += (c.getX(i) + c.getY(i) + c.getZ(i)) / 3 / c.count;
+    for (let i = 0; i < c.count; i++) m += c.getX(i) / c.count;
     const p = LINE.places[0];
-    return { snow: KIT.U.snow.value, season: p && p.o.season, bright: m, grew: renderer.info.memory.geometries - g0 };
+    return { snow: KIT.U.snow.value, season: p && p.o.season, lies: m, grew: renderer.info.memory.geometries - g0 };
   });
   expect(r.snow).toBeGreaterThan(0.8);
   expect(['winter', null, undefined]).toContain(r.season);
-  expect(r.bright).toBeGreaterThan(0.4);
+  expect(r.lies).toBeGreaterThan(0.4);
   expect(r.grew).toBeLessThan(120);
 });

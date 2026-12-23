@@ -189,7 +189,7 @@ const LAND = (() => {
     const at = 0.76 - 0.5 * w;
     return smoothstep(at - 0.03, at + 0.03, forest(x, z));
   }
-  const COL = { snow: new THREE.Color('#e9eef3'), verge: new THREE.Color('#6a7a45') };
+  const COL = { verge: new THREE.Color('#6a7a45') };
   const _c = new THREE.Color();
   const tint = (out, c, t) => {
     out.r += (c[0] - out.r) * t;
@@ -236,8 +236,8 @@ const LAND = (() => {
     // snow: on the ground in winter (less of it in a wood), and above the snow line — not where it is too steep to lie
     const lies = S.snow * (0.94 - 0.45 * w) * (0.9 + 0.1 * n),
       cap = smoothstep(-350, 350, up - S.line + n * 260 - 130) * (1 - 0.85 * smoothstep(0.34, 0.6, slope));
-    out.lerp(COL.snow, Math.max(az < FLAT + 3 ? lies * 0.75 : lies, cap));
-    return out;
+    // (how much of it: the pixels lay it — `KIT.cover`)
+    return Math.max(az < FLAT + 3 ? lies * 0.75 : lies, cap);
   }
   const TURNED = BIOME.hex(0xb87a2c),
     TWIGS = BIOME.hex(0x6e6052),
@@ -487,6 +487,7 @@ const LAND = (() => {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('snow', new THREE.BufferAttribute(new Float32Array(n), 1));
     const group = new THREE.Group(),
       ground = new THREE.Mesh(g, mats.ground);
     ground.receiveShadow = !!b.shadow;
@@ -521,6 +522,7 @@ const LAND = (() => {
       pos = s.ground.geometry.attributes.position,
       nor = s.ground.geometry.attributes.normal,
       col = s.ground.geometry.attributes.color,
+      sno = s.ground.geometry.attributes.snow,
       nx = s.nx,
       nz = s.nz;
     const H = new Float32Array(nx * nz),
@@ -544,13 +546,13 @@ const LAND = (() => {
           n = _p.set(-hx / (2 * b.dx), 1, -hz / (2 * b.dz)).normalize();
         pos.setXYZ(k, i * b.dx, h, z);
         nor.setXYZ(k, n.x, n.y, n.z);
-        groundColor(x, z, h, 1 - n.y, _c, L[i + 1]);
+        sno.setX(k, groundColor(x, z, h, 1 - n.y, _c, L[i + 1]));
         // a little grain, so a field is not one flat colour
         const gr = 0.92 + 0.16 * hash(Math.floor(x / 9), Math.floor(z / 9), 21);
         col.setXYZ(k, _c.r * gr, _c.g * gr, _c.b * gr);
       }
     }
-    pos.needsUpdate = nor.needsUpdate = col.needsUpdate = true;
+    pos.needsUpdate = nor.needsUpdate = col.needsUpdate = sno.needsUpdate = true;
     s.ground.geometry.computeBoundingSphere();
     // trees: on a jittered grid, in the woods and along the edges of the fields
     if (s.trees.length) {
@@ -647,16 +649,28 @@ const LAND = (() => {
     root = new THREE.Group();
     scene.add(root);
     mats = {
-      ground: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
+      ground: new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }),
       tree: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
-      track: new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
+      track: new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0.05 }),
     };
     // (darker while it is wet: js/weather.js; puddles where it lies level: js/kit.js)
     const pool = THREE.TSL.property('float', 'vPool');
     mats.ground.colorNode = THREE.TSL.Fn(() => {
-      const { vec3, positionWorld, normalWorldGeometry } = THREE.TSL;
+      const { vec3, mix, attribute, positionWorld, normalWorldGeometry } = THREE.TSL,
+        c = mix(
+          attribute('color', 'vec3'),
+          vec3(0.81, 0.855, 0.896),
+          KIT.cover(positionWorld, attribute('snow', 'float')).mul(0.96)
+        );
       pool.assign(KIT.pools(positionWorld, normalWorldGeometry, 0.3));
-      return vec3(1).mul(KIT.U.wet.mul(-0.28).add(1)).mul(pool.mul(-0.5).add(1));
+      return c.mul(KIT.U.wet.mul(-0.28).add(1)).mul(pool.mul(-0.5).add(1));
+    })();
+    // the track: snow on it in winter, as on every other (js/kit.js `trackSnow`), none on the rails
+    mats.track.colorNode = THREE.TSL.Fn(() => {
+      const { attribute, texture, vec2, vec3, mix, step, positionGeometry: P, normalGeometry: N } = THREE.TSL,
+        n = texture(KIT.noise, vec2(P.x.mul(0.08).add(P.z.mul(0.05)), P.z.mul(0.071))).r,
+        k = KIT.trackSnow(n, step(0.6, P.y)).mul(step(0.5, N.y)).mul(step(P.y, 0.8));
+      return mix(attribute('color', 'vec3'), vec3(0.86, 0.89, 0.92), k);
     })();
     // (the light of lamps: js/lamps.js)
     {

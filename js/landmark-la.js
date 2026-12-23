@@ -1748,8 +1748,7 @@
         for (const sd of 'flr')
           B.face(K, t2, sd, () => {
             for (const dx of [-2.4, 2.4]) hole(K, dx, 49, 2.2, 12, 'pointed', 0.2, DK);
-            K.ink(0xe8e4d4).circ(0, 65.4, 2.3, 0.2, 12);
-            K.ink(DK).circ(0, 65.4, 0.5, 0.36, 6);
+            B.clock(K, 0, 65.4, 2.1, 0.2, { face: 0xe8e4d4, rim: DK, gap: 0.16 });
           });
         for (const a of [-1, 1])
           for (const c of [-1, 1]) {

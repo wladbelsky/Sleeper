@@ -144,17 +144,11 @@ const BUILD = (() => {
     if (o.step != null) ink(K, o.step).slab(x - w / 2 - 0.3, x + w / 2 + 0.3, y - 0.16, y, 0, 0.5, { skip: '-y' });
     return K;
   }
-  /* a clock's face, r its radius */
-  function clock(K, x, y, r, off = 0.03) {
-    K.ink(0x2a2c2e).circ(x, y, r * 1.14, off, 14);
-    K.ink(0xf2f0e6).circ(x, y, r, off + 0.012, 14);
-    K.ink(0x1c1d1f);
-    for (const [a, l] of [
-      [0.9, 0.55],
-      [-1.9, 0.82],
-    ])
-      K.at([x, y, off + 0.024, 0, a], () => K.rect(-0.03 * r - 0.012, 0, 0.03 * r + 0.012, r * l, 0));
-    return K;
+  /* a clock, r its dial's radius (it shows the time: `KIT.dial`); o: { face, rim: colours, gap: how far the dial
+     stands out of its rim — what is seen from far off needs more —, gain } */
+  function clock(K, x, y, r, off = 0.03, o = {}) {
+    K.ink(o.rim ?? 0x2a2c2e).circ(x, y, r * 1.14, off, 16);
+    return K.dial(x, y, r, off + (o.gap ?? 0.015), o);
   }
   /* a board with writing too small to read */
   function board(K, x, y, w, h, bg, fg, off = 0.03) {

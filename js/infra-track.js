@@ -27,8 +27,8 @@
   }
   /* a bed of ballast under one track, x0…x1 */
   function bed(K, x0, x1, z = 0, wt = 1.9, wb = 3.3) {
-    K.ink(BALLAST).quad([x0, BT, z + wt], [x1, BT, z + wt], [x1, BT, z - wt], [x0, BT, z - wt]);
-    K.ink(SHOULDER)
+    K.ballast(BALLAST).quad([x0, BT, z + wt], [x1, BT, z + wt], [x1, BT, z - wt], [x0, BT, z - wt]);
+    K.ballast(SHOULDER)
       .quad([x0, 0, z + wb], [x1, 0, z + wb], [x1, BT, z + wt], [x0, BT, z + wt])
       .quad([x1, 0, z - wb], [x0, 0, z - wb], [x0, BT, z - wt], [x1, BT, z - wt])
       .quad([x0, 0, z - wb], [x0, 0, z + wb], [x0, BT, z + wt], [x0, BT, z - wt])
@@ -172,8 +172,8 @@
           b = -31 + (62 * (i + 1)) / N,
           za = z(a),
           zb = z(b);
-        K.ink(BALLAST).quadO([a, y, inn], [b, y, inn], [b, y, zb + s * 1.9], [a, y, za + s * 1.9], [0, 1, 0]);
-        K.ink(SHOULDER).quadO(
+        K.ballast(BALLAST).quadO([a, y, inn], [b, y, inn], [b, y, zb + s * 1.9], [a, y, za + s * 1.9], [0, 1, 0]);
+        K.ballast(SHOULDER).quadO(
           [a, y, za + s * 1.9],
           [b, y, zb + s * 1.9],
           [b, 0, zb + s * 3.3],

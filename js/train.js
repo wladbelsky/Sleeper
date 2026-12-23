@@ -21,8 +21,6 @@
 
 const TRAIN = (() => {
   const VMAX = 120 / 3.6; // m/s on screen, whatever the time scale
-  const ACC = { pass: 0.45, freight: 0.22 }; // m/s²: a freight gathers way slowly
-  const BRAKE = { pass: 0.8, freight: 0.5 }; // m/s²
   const DOORS = 0.6; // 1/s: how fast the doors open and close
   const SLACK = { pass: 0.05, freight: 0.11 }; // m of play in a coupling
   const RUN = 6; // 1/s: how fast one coupling runs in or out; the next follows it
@@ -31,6 +29,7 @@ const TRAIN = (() => {
   let train,
     scene,
     kind = 'pass',
+    tr = null, // what it weighs, what pulls it (js/traction.js), as it was `tr.at` seconds ago
     gen = 0,
     slack = [],
     key = ''; // the locomotives at its head (`RAILS.headKey`)
@@ -442,29 +441,32 @@ const TRAIN = (() => {
     tl.sw.tick(dt, { v: tl.v, night: KIT.U.night.value, pantograph: 0 });
   }
 
+  /* its mass, and the pull of the locomotives that have what they need: looked at twice a second — wagons are loaded,
+     a pantograph goes up */
+  function traction() {
+    if (!tr || tr.of !== train || T - tr.at > 0.5 || T < tr.at)
+      tr = Object.assign(TRACTION.of(train.vehicles), { of: train, at: T });
+    return tr;
+  }
+  const brake = () => TRACTION.brake(traction());
   /* the most there is to be seen of a speed: slower where the journey is (over a sea: js/strait.js), so that a
      kilometre of the route is as many metres everywhere */
   const cap = () => (VMAX * (JOURNEY.speed() || JOURNEY.KMH.land * CFG.timeScale)) / (JOURNEY.KMH.land * CFG.timeScale);
   /* the speed the journey asks for, in m/s on screen */
   function want() {
-    const cruise = Math.min(
-        cap(),
-        JOURNEY.speed() / 3.6,
-        GAUGE.limit(BRAKE[kind] * 0.7),
-        STRAIT.limit(BRAKE[kind] * 0.7)
-      ),
+    const cruise = Math.min(cap(), JOURNEY.speed() / 3.6, GAUGE.limit(brake() * 0.7), STRAIT.limit(brake() * 0.7)),
       sx = LINE.stopX();
     // a station ahead (js/line.js): the train brakes to the point its nose is to stand at, and stands there
     // whatever the journey's clock says — till it is under way to another city
     if (sx != null) {
       const d = sx - st.x;
       if (d <= 0.05) return 0;
-      return Math.min(cruise || VMAX * 0.6, Math.sqrt(2 * BRAKE[kind] * 0.7 * d) + 0.15);
+      return Math.min(cruise || VMAX * 0.6, Math.sqrt(2 * brake() * 0.7 * d) + 0.15);
     }
     return JOURNEY.st.phase === 'run' ? cruise : 0;
   }
   /* … no faster than a passing loop allows (js/loop.js) */
-  const allowed = () => Math.min(want(), LOOP.limit(BRAKE[kind] * 0.7));
+  const allowed = () => Math.min(want(), LOOP.limit(brake() * 0.7));
 
   const stand = () => {
     train.group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.ours);
@@ -487,7 +489,7 @@ const TRAIN = (() => {
     const carried = STRAIT.ride(dt),
       w = sh.stage || tl.stage || carried !== null ? 0 : allowed(),
       v0 = st.v;
-    st.v = st.v < w ? Math.min(w, st.v + ACC[kind] * dt) : Math.max(w, st.v - BRAKE[kind] * dt);
+    st.v = st.v < w ? Math.min(w, st.v + TRACTION.pull(traction(), st.v) * dt) : Math.max(w, st.v - brake() * dt);
     st.x += st.v * dt + (carried || 0);
     stand();
     /* the couplings' play: under power the train is drawn out, on the brake it runs in — one coupling after another
@@ -500,6 +502,10 @@ const TRAIN = (() => {
         for (let i = 1; i < slack.length; i++)
           if (i === 1 || Math.abs(slack[i - 1] - st.pull) < 0.25)
             slack[i] += Math.max(-RUN * dt, Math.min(RUN * dt, st.pull - slack[i]));
+      // (how hard its diesels work: js/smoke.js; what is shunted looks after itself)
+      const alone = !!sh.stage || !!tl.stage,
+        work = alone ? null : TRACTION.work(traction(), st.v, a);
+      for (const v of train.vehicles) v.work = work;
       place();
       // (each electric's pantograph is up where there is a wire over it, and will be till it could be down)
       for (const v of train.vehicles) {
@@ -553,6 +559,7 @@ const TRAIN = (() => {
     carried: tilt => tilt(train.group, st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.ours),
     st,
     ready: () => !!train,
+    traction,
     /* its locomotive (or all of it) being changed: null, or { stage, off, all } */
     get shunting() {
       return sh.stage ? sh : null;
@@ -576,6 +583,6 @@ const TRAIN = (() => {
     gen: () => gen,
     VMAX,
     cap,
-    brake: () => BRAKE[kind] * 0.7,
+    brake: () => brake() * 0.7,
   };
 })();

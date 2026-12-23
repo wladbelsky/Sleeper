@@ -76,10 +76,10 @@ const PLACE = (() => {
   }
   /* a bed of ballast under a track from a to b, as the line's own: its top, its two shoulders */
   function bed(K, a, b) {
-    K.ink(SHOULDER);
+    K.ballast(SHOULDER);
     bar(K, [a[0], 0.14, a[2]], [b[0], 0.14, b[2]], 6.2, 0.28, { skip: '-y' });
     bar(K, [a[0], 0.21, a[2]], [b[0], 0.21, b[2]], 5, 0.42, { skip: '-y' });
-    K.ink(BALLAST);
+    K.ballast(BALLAST);
     bar(K, [a[0], BT / 2, a[2]], [b[0], BT / 2, b[2]], 3.8, BT, { skip: '-y' });
   }
   /* a track through points [[x, y: its rails' top, z], …] (a curve, a slope): sleepers, rails with their bright
@@ -273,8 +273,8 @@ const PLACE = (() => {
   const yard = (name, d) => INFRA.def(name, { group: 'yard', place: 'line', join: 'yard', clean: 1, ...d });
   /* the yard's ground: one field of ballast from the line's own bed back, a shoulder behind it */
   const field = (K, x0, x1, zb) => {
-    K.ink(BALLAST).slab(x0, x1, 0, BT, zb, -(TZ + 1.9), { skip: '-y' });
-    K.ink(SHOULDER).quadO([x0, 0, zb - 1.5], [x1, 0, zb - 1.5], [x1, BT, zb], [x0, BT, zb], [0, 1, -1]);
+    K.ballast(BALLAST).slab(x0, x1, 0, BT, zb, -(TZ + 1.9), { skip: '-y' });
+    K.ballast(SHOULDER).quadO([x0, 0, zb - 1.5], [x1, 0, zb - 1.5], [x1, BT, zb], [x0, BT, zb], [0, 1, -1]);
   };
 
   /* a fan: the one track at (x0, ZH) into the yard's n toward d (1: +x), stage by stage (into two, or three),
@@ -363,8 +363,8 @@ const PLACE = (() => {
       const zb = x => Math.max(back, Math.min(front - 0.5, ladZ(x) - 3.2)),
         [a, b] = d > 0 ? [x, x + 10] : [-x - 10, -x],
         [za, zc] = d > 0 ? [zb(x), zb(x + 10)] : [zb(x + 10), zb(x)];
-      K.ink(BALLAST).quadO([a, BT, za], [b, BT, zc], [b, BT, front], [a, BT, front], [0, 1, 0]);
-      K.ink(SHOULDER).quadO([a, 0, za - 1.5], [b, 0, zc - 1.5], [b, BT, zc], [a, BT, za], [0, 1, -1]);
+      K.ballast(BALLAST).quadO([a, BT, za], [b, BT, zc], [b, BT, front], [a, BT, front], [0, 1, 0]);
+      K.ballast(SHOULDER).quadO([a, 0, za - 1.5], [b, 0, zc - 1.5], [b, BT, zc], [a, BT, za], [0, 1, -1]);
     }
     // the ladder: off the line's far track in a curve, then straight across the yard
     path(K, X([...five(t => [xs + D * t, RT, -TZ - (M * D * t * t) / 2]), [xk(last), RT, last + 1.2]]));
@@ -477,7 +477,7 @@ const PLACE = (() => {
         // its bed, a finger lower than ours, which it comes out of; its shoulders
         for (let i = 0; i < N; i++) {
           const [a, b] = [xs[i], xs[i + 1]];
-          K.ink(BALLAST).quadO(
+          K.ballast(BALLAST).quadO(
             at(a, -4, BT - 0.02),
             at(b, -4, BT - 0.02),
             at(b, 4, BT - 0.02),
@@ -485,7 +485,7 @@ const PLACE = (() => {
             [0, 1, 0]
           );
           for (const s of [-1, 1])
-            K.ink(SHOULDER).quadO(
+            K.ballast(SHOULDER).quadO(
               at(a, s * 5.6, 0),
               at(b, s * 5.6, 0),
               at(b, s * 4, BT - 0.02),
@@ -499,7 +499,7 @@ const PLACE = (() => {
             xs.map(x => at(x, s * TZ, RT - 0.012))
           );
         // (over the edge of our bed: the ground between the two till they are apart)
-        K.ink(BALLAST);
+        K.ballast(BALLAST);
         for (let x = 0; x < 84; x += 12) {
           const [p, q] = [at(x, 4, BT - 0.024), at(x + 12, 4, BT - 0.024)];
           if (p[2] < -3.4) K.quadO(p, q, [q[0], BT - 0.024, -3.6], [p[0], BT - 0.024, -3.6], [0, 1, 0]);
@@ -576,7 +576,7 @@ const PLACE = (() => {
         });
         top.push([x, RT + h, zh]);
       }
-      K.ink(BALLAST).loft(rings, { caps: 'both', crease: 20 });
+      K.ballast(BALLAST).loft(rings, { caps: 'both', crease: 20 });
       path(K, top);
       fan(K, n, XF, 1);
       for (let k = 0; k < n; k++) siding(K, XF + FL, L, YZ(k), { bed: false });
@@ -812,7 +812,7 @@ const PLACE = (() => {
           b = [-12, 36, zr, zf],
           st = lk.st,
           ws = [20, 37.3, zr - 11, zr];
-        ground(K, -37.5, 37.5, zr - 13, -(TZ + 1.9), BALLAST, BT);
+        K.ballast(BALLAST).slab(-37.5, 37.5, 0, BT, zr - 13, -(TZ + 1.9), { skip: '-y' });
         for (const k of [0, 1]) siding(K, -37.5, 37.5, YZ(k), { bed: false });
         for (const z of TR) siding(K, -37.5, -11.6, z, { bed: false });
         walls(K, b, 0, 9, lk.wall);

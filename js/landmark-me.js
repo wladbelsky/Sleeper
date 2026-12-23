@@ -1324,10 +1324,7 @@
       for (const s of 'flr')
         B.face(K, c, s, () => {
           K.ink(DK).circ(0, 425, 24.5, 0.5, 24);
-          K.lampInk(0xf4f6ee, LAMP.night, 1.2).circ(0, 425, 21.5, 1, 24);
-          K.ink(0x1c2420);
-          K.at([0, 425, 1.5, 0, 0.9], () => K.rect(-1, -2, 1, 13, 0));
-          K.at([0, 425, 1.5, 0, -1.9], () => K.rect(-0.8, -2, 0.8, 18, 0));
+          K.dial(0, 425, 21.5, 1, { face: 0xf4f6ee, gain: 1.6, n: 24 });
           K.lampInk(0x4fd08a, LAMP.night, 1).rect(-22, 450.5, 22, 454.5, 0.5);
         });
       LMK.mass(K, box(0, -5, 56, 56), 456, 470, S2);

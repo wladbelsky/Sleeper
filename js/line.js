@@ -703,7 +703,9 @@ const LINE = (() => {
         }
       }
     }
-    if (!here && x - TRAIN.st.x > 900 && !INFRA.staged(() => kindOf(ev).prepare(kindOf(ev).draft(ev, x)))) return null;
+    // (null: not made yet; what is done gives nothing back)
+    if (!here && x - TRAIN.st.x > 900 && INFRA.staged(() => kindOf(ev).prepare(kindOf(ev).draft(ev, x))) === null)
+      return null;
     return Object.assign(addBorder(ev, x), { of: JOURNEY.route, km: ev.km });
   }
   function shrink(q, room) {

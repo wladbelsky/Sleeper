@@ -268,13 +268,17 @@ const SMOKE = (() => {
         if (diesel) {
           const w = Math.abs(v),
             pull = a * Math.sign(v || 1),
+            // (0 … 1 of what it can, if its train knows: js/traction.js)
+            work = s.unit && s.unit.work,
             to = jump
               ? S.load
-              : pull > 0.04
-                ? lerp(1.2, 0.55, Math.min(1, w / 16))
-                : pull < -0.04 || w < 0.2
-                  ? 0.04
-                  : 0.3;
+              : work != null
+                ? Math.max(0.04, Math.sqrt(work) * lerp(1.2, 0.75, Math.min(1, w / 20)))
+                : pull > 0.04
+                  ? lerp(1.2, 0.55, Math.min(1, w / 16))
+                  : pull < -0.04 || w < 0.2
+                    ? 0.04
+                    : 0.3;
           S.load += (to - S.load) * (1 - Math.exp(-dt / (to > S.load ? 0.7 : 2.5)));
         }
         S.x = s.x;

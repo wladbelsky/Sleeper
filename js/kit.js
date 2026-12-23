@@ -10,7 +10,8 @@
 
    - **kind** (`KIND`): what a face is made of; the one material (`KIT.material`) shades them all — painted steel (with
      ribs, grime, dust low down), bare metal, glass (the sky by day, lit by night, each window its own), sleepers drawn on a flat face (`ties`), lamps
-     (emissive: lamps are not lights), black rubber, wheels (their faces turn in the shader).
+     (emissive: lamps are not lights), black rubber, wheels (their faces turn in the shader), clocks' dials (their
+     hands too: they show the time it is there, `U.clock`).
    - **bone**: what moves. A part written inside `KIT.rig(bone, …)` follows that bone: a rigid transform about the
      bone's pivot, set per mesh (`KIT.pose`) and applied in the vertex shader — doors, pantographs, loads take no draw
      call of their own and no geometry is rewritten. ≤ 16 bones a model (bone 0 stands still).
@@ -21,7 +22,7 @@
    Frame of a model: metres, +Y up; vehicles +X the front, origin at the centre on the rail top. Faces are wound
    outward (the material is one-sided; a test checks). No Math.random. */
 
-const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5, lattice: 6, crop: 7 };
+const KIND = { paint: 0, metal: 1, glass: 2, lamp: 3, dark: 4, wheel: 5, lattice: 6, crop: 7, dial: 8 };
 /* what a pane of glass is (kit.b): a saloon window (lit by night, each by its own chance, people and seats inside), a
    cab (dark by night but for the glow of its desk), frosted (a lavatory), dark (an engine room), a doorway (what is
    seen when a door is open: dark by day; by night the vestibule under its one lamp, not a lit panel), a vestibule's
@@ -157,6 +158,11 @@ const KIT = (() => {
   function leaf(col) {
     return ink(col, KIND.paint, 0, 0, 0.9);
   }
+  /* a track's bed of ballast: in winter the snow lies on it as on every track there is (`trackSnow`; kit.b = 3, no
+     ribs) */
+  function ballast(col) {
+    return ink(col, KIND.paint, 0, 3, 0);
+  }
   /* sleepers drawn on a flat face (a track far from the camera: one quad a length of it, not a box a sleeper): the
      colour is the sleepers', ballast between them; `angle` the way the track runs in the model's frame (from +x
      toward +z), `pitch` m from sleeper to sleeper */
@@ -169,6 +175,14 @@ const KIT = (() => {
   }
   function lampInk(col, channel = LAMP.night, gain = 1) {
     return ink(col, KIND.lamp, channel, 0, gain);
+  }
+  /* a clock's dial on a wall, r its radius: the hours' marks and the hands are drawn by the material, by the time it
+     is (`U.clock`) — dark ones on a pale face, golden ones on a dark face. Every corner knows its place on the dial (kit.a, b:
+     −1 … 1, to the right as it is looked at, and up); `gain`: how brightly it is lit by night (kit.c) */
+  function dial(x, y, r, off = 0, o = {}) {
+    ink(o.face ?? 0xf2f0e6, KIND.dial);
+    W.dial = [x, y, r, o.gain ?? 0.5];
+    return circ(x, y, r, off, o.n ?? 16);
   }
   /* a wheel's ink: its centre (in the frame on top) and radius go with every vertex, so its face can turn */
   function wheelInk(col, cx, cy, r, spokes = 0) {
@@ -238,7 +252,11 @@ const KIT = (() => {
     _b.set(n[0], n[1], n[2]).applyMatrix3(W.nm).normalize();
     W.P.push(_a.x, _a.y, _a.z);
     W.N.push(_b.x, _b.y, _b.z);
-    W.K.push(W.k[0] + BONE * W.bone, W.k[1], W.k[2], W.k[3]);
+    if (W.k[0] === KIND.dial) {
+      // (on a wall written mirrored a dial is not)
+      const d = W.dial;
+      W.K.push(W.k[0] + BONE * W.bone, ((p[0] - d[0]) / d[2]) * (W.flip ? -1 : 1), (p[1] - d[1]) / d[2], d[3]);
+    } else W.K.push(W.k[0] + BONE * W.bone, W.k[1], W.k[2], W.k[3]);
     W.C.push(W.col.rgb[0], W.col.rgb[1], W.col.rgb[2]);
     W.S.push(W.col.slot);
     W.H.push(W.col.shade);
@@ -814,6 +832,7 @@ const KIT = (() => {
     U.dust = uniform(new THREE.Color('#8c7b66')); // the colour of the line's dust on whatever runs low
     U.wear = uniform(1); // how worn and dirty (0: out of the paint shop)
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
+    U.clock = uniform(new THREE.Vector2(5.32, 1.05)); // what the clocks show: the hour hand's angle, the minute hand's
     U.time = uniform(0); // s: what sways, sways by it
     U.wind = uniform(1); // how hard it blows (0: nothing sways)
     U.wet = uniform(0); // 0 … 1: what looks up is wet (js/weather.js)
@@ -846,6 +865,27 @@ const KIT = (() => {
       );
     });
     return p;
+  }
+  /* Thin snow lies in patches with an edge (the user, 2026-12-23: blended evenly into the green it looked like water).
+     a: how much of the ground is under it, 0 … 1 → how white it is at P (the scene's metres; as in `pools` the noise
+     repeats in whole numbers over ORIGIN.STEP); far off, where a patch is a pixel, the mean */
+  function cover(P, a) {
+    const { mix, max, float, texture, fwidth, smoothstep: ss } = THREE.TSL,
+      N = (NOISE ||= noise()),
+      n = texture(N, P.xz.mul(0.004))
+        .r.mul(0.35)
+        .add(texture(N, P.xz.mul(0.0135)).g.mul(0.4))
+        .add(texture(N, P.xz.mul(0.054)).r.mul(0.25)),
+      edge = mix(float(0.7), float(0.3), a),
+      near = max(ss(edge.sub(0.055), edge.add(0.055), n), ss(0.75, 0.92, a)).mul(ss(0.02, 0.12, a));
+    return mix(near, a, ss(1.5, 9, fwidth(P.x)));
+  }
+  /* How white a track is in winter, 0 … 1 (the user, 2026-12-23: every track the same, ours among them): the trains
+     blow it off — snow between the sleepers, in patches, little on them, the ballast showing through. n: the noise
+     there, `sleeper` 0 … 1 */
+  function trackSnow(n, sleeper) {
+    const { mix, float } = THREE.TSL;
+    return U.snow.mul(mix(float(0.62), float(0.2), sleeper)).mul(n.mul(0.9).add(0.55));
   }
   function mirror(N, V, p) {
     const { float, dot, max, mix, reflect, smoothstep: ss } = THREE.TSL,
@@ -956,7 +996,8 @@ const KIT = (() => {
       isLamp = is(KIND.lamp),
       isDark = is(KIND.dark),
       isWheel = is(KIND.wheel),
-      isCrop = is(KIND.crop);
+      isCrop = is(KIND.crop),
+      isDial = is(KIND.dial);
 
     /* ribs: a wave along one of the model's axes, faded out where a pixel is wider than a rib */
     const rc = mix(mix(P.y, P.x, step(0.5, K.z)), P.z, step(1.5, K.z)).div(max(K.y, 0.01)),
@@ -1022,6 +1063,28 @@ const KIT = (() => {
       wn = texture(NOISE, vec2(wa.div(TAU), wl.mul(0.37))).r,
       spoke = ss(0.2, 0.3, abs(fract(wa.div(TAU).mul(max(spokes, 1))).sub(0.5))).mul(step(0.5, spokes)),
       between = spoke.mul(ss(0.3, 0.34, wl)).mul(one(ss(0.8, 0.84, wl)));
+
+    /* a clock: two hands, a mark an hour (gone where they would be finer than a pixel; the hands never are) */
+    const dq = vec2(K.y, K.z),
+      da = max(fwidth(K.y).add(fwidth(K.z)).mul(0.5), 0.001),
+      hand = (a, long, tail, wide) => {
+        const along = dq.x.mul(sin(a)).add(dq.y.mul(cos(a))),
+          aside = abs(dq.x.mul(cos(a)).sub(dq.y.mul(sin(a)))),
+          w = max(float(wide), da.mul(0.6));
+        return one(ss(w.sub(da.mul(0.5)), w.add(da.mul(0.5)), aside))
+          .mul(one(ss(float(long).sub(da), float(long).add(da), along)))
+          .mul(ss(float(-tail).sub(da), float(-tail).add(da), along));
+      },
+      dl = length(dq),
+      mark = abs(fract(atan(dq.x, dq.y).div(TAU).mul(12).add(0.5)).sub(0.5))
+        .mul(TAU / 12)
+        .mul(dl),
+      marks = one(ss(float(0.03).sub(da.mul(0.5)), float(0.03).add(da.mul(0.5)), mark))
+        .mul(ss(0.76, 0.79, dl))
+        .mul(one(ss(0.91, 0.94, dl)))
+        .mul(one(ss(0.05, 0.12, da))),
+      hands = max(max(hand(U.clock.x, 0.52, 0.12, 0.055), hand(U.clock.y, 0.84, 0.16, 0.035)), marks.mul(0.85)),
+      handC = mix(vec3(0.6, 0.42, 0.13), vec3(0.012, 0.012, 0.014), step(0.12, C.g));
 
     const lampLevel = () => {
       const ch = floor(K.y.add(0.5)),
@@ -1211,17 +1274,22 @@ const KIT = (() => {
         )
       );
       c.mulAssign(one(pool.mul(0.55)));
+      // (what stands still has it in patches while there is little of it; on what moves they would swim)
+      const thin = float(U.snow).toVar();
+      THREE.TSL.If(U.snow.greaterThan(0.01), () => {
+        thin.assign(mix(U.snow, cover(positionWorld, U.snow), step(0.5, A.z).mul(step(A.z, 1.5))));
+      });
       // snow: on roofs, on the ground, on a tree's boughs, on a train's and a car's roof (a little less of it on
       // what moves)
       c.assign(
         mix(
           c,
           vec3(0.86, 0.89, 0.92),
-          U.snow
-            .mul(ss(0.45, 0.85, G.y))
+          // (a field is under it whole, its sides too: green walls stood in the snow — the user, 2026-12-23)
+          max(ss(0.45, 0.85, G.y), isCrop.mul(0.95))
             .mul(A.z.mul(0.3).add(0.7))
             .mul(isPaint.add(isCrop.mul(0.9)))
-            .mul(n1.g.mul(0.25).add(0.72))
+            .mul(mix(thin.mul(n1.g.mul(0.25).add(0.72)), trackSnow(n1.r, tie.mul(tieOn)), isPaint.mul(step(2.5, K.z))))
             // (a roadway: its edges and a patch here and there; only paint is one: a meadow's kit.c is 0.8 too, and on
             // some cards it came out a hair under that — green pixels all over the snow: the user, 2026-12-23)
             .mul(
@@ -1242,6 +1310,7 @@ const KIT = (() => {
       // a lamp's lens, dull when it is off
       const lev = lampLevel();
       c.assign(mix(c, c.mul(lev.mul(0.7).add(0.3)), isLamp));
+      c.assign(mix(c, handC, hands.mul(isDial)));
       return c;
     })();
     // (a building, a road, a leaf, a field are dull: with a vehicle's gloss a low sun turned them white)
@@ -1308,6 +1377,7 @@ const KIT = (() => {
       e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(max(A.y, 0)));
       // lamps
       e.addAssign(C.mul(lampLevel()).mul(K.w).mul(5).mul(isLamp));
+      e.addAssign(mix(C, handC, hands).mul(K.w).mul(U.night).mul(isDial));
       // the sky on wet ground
       e.addAssign(mirror(normalWorldGeometry, V, pool).mul(isPaint));
       // the light of the lamps about it (js/lamps.js); on wet ground they are seen again
@@ -1408,12 +1478,16 @@ const KIT = (() => {
     ties,
     smoke,
     road,
+    ballast,
+    trackSnow,
+    cover,
     crop,
     lattice,
     leaf,
     glass,
     lampInk,
     wheelInk,
+    dial,
     wy,
     bone,
     rig,

@@ -492,7 +492,8 @@ const FLORA = (() => {
       const crop = o.variant === 'crop';
       K.ribs(crop ? 0x7f9a3c : 0x5f4a34, crop ? 0.7 : 1.1, RIB.x, 0.9).slab(-4, 4, 0, 0.14, -5, 5, { skip: '-y' });
       if (!crop) {
-        K.ink(0x4f8a34);
+        // (a crop: in winter it is under the snow, its sides too)
+        K.crop(0x4f8a34, 0, 0.36, 0.6);
         for (const x of [-2.75, -0.55, 1.65]) K.slab(x, x + 0.5, 0.14, 0.5, -4.4, 4.4, { t: [0.1, 0.2] });
       }
       return { len: 8 };

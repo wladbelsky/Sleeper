@@ -369,8 +369,7 @@
             B.face(K, t, sd, () => {
               hole(K, 0, 25, 2.6, 9, 'pointed', 0.15);
               hole(K, 0, 42, 3, 10, 'pointed', 0.15);
-              K.ink(0x2c3440).circ(0, 56.5, 2.5, 0.15, 12);
-              K.ink(0xd8c27a).circ(0, 56.5, 2, 0.3, 12);
+              B.clock(K, 0, 56.5, 2.2, 0.15, { face: 0xd8c27a, rim: 0x2c3440, gap: 0.15 });
             });
           drum(K, x, z, 62, 7.2, 18, 8, BR, { facet: true });
           for (let i = 0; i < 8; i++) out(K, x, z, 66, 6.67, (i / 8) * TAU, () => hole(K, 0, 0, 2, 9, 'pointed', 0.15));
@@ -1227,9 +1226,7 @@
           hole(K, 0, 0, 5, 7, 'round', 0.15, DKO);
           K.ink(0x3a5a8c).circ(0, 10.4, 1.9, 0.15, 12);
           K.ink(GOLD, KIND.metal).circ(0, 10.4, 1.1, 0.3, 10);
-          K.ink(GOLD, KIND.metal).circ(0, 17.6, 3.4, 0.15, 16);
-          K.ink(0x1d2230).circ(0, 17.6, 2.9, 0.3, 16);
-          K.ink(GOLD, KIND.metal).circ(0, 17.6, 0.6, 0.45, 8);
+          B.clock(K, 0, 17.6, 2.9, 0.15, { face: 0x1d2230, rim: GOLD, gap: 0.15 });
         });
       LMK.turned(
         K,
@@ -1360,8 +1357,7 @@
       crown(K, c4, 186, 4, 4, 1.3, 3, S2);
       for (const s of 'flr')
         B.face(K, c4, s, () => {
-          K.ink(0x23262b).circ(0, 178, 3.5, 0.35, 16);
-          K.ink(0xe9e3d0).circ(0, 178, 3, 0.7, 16);
+          B.clock(K, 0, 178, 3, 0.35, { face: 0xe9e3d0, rim: 0x23262b, gap: 0.35 });
         });
       drum(K, 0, 0, 186, 6.6, 7, 8, S2, { facet: true });
       LMK.turned(
@@ -1629,8 +1625,7 @@
         for (const s of 'flr')
           B.face(K, t, s, () => {
             hole(K, 0, 23, 4, 14, 'pointed', 0.2, DKO);
-            K.ink(0xd9ae3c, KIND.metal).circ(0, 48, 3.2, 0.2, 14);
-            K.ink(0x23262b).circ(0, 48, 2.7, 0.35, 14);
+            B.clock(K, 0, 48, 2.8, 0.2, { face: 0x23262b, rim: 0xd9ae3c, gap: 0.15 });
           });
         for (const dx of [-7.2, 7.2]) for (const dz of [-7.2, 7.2]) cone(K, -2 + dx, 25 + dz, 59.6, 1.6, 9, 6, CU);
         LMK.turned(
@@ -2105,8 +2100,7 @@
       B.band(K, t, Y + 14.4, 0.6, 0xcfc8b6, 0.3);
       for (const s of 'flr')
         B.face(K, t, s, () => {
-          K.ink(0x23262b).circ(0, Y + 10.4, 2.5, 0.15, 12);
-          K.ink(0xf3efe2).circ(0, Y + 10.4, 2.1, 0.3, 12);
+          B.clock(K, 0, Y + 10.4, 2.1, 0.15, { face: 0xf3efe2, rim: 0x23262b, gap: 0.15 });
         });
       LMK.turned(
         K,

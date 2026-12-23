@@ -233,16 +233,24 @@ test('twigs before a blurred distance: no black dots run along them', async ({ w
     TRAFFIC.st.wait = 1e9;
     __t.sim(174);
     const out = [],
-      c = document.createElement('canvas');
+      c = document.createElement('canvas'),
+      own = LENS.set;
     [c.width, c.height] = [renderer.domElement.width, renderer.domElement.height];
-    const g = c.getContext('2d', { willReadFrequently: true });
+    const g = c.getContext('2d', { willReadFrequently: true }),
+      frame = () => {
+        __t.render();
+        g.drawImage(renderer.domElement, 0, 0);
+        return g.getImageData(0, 80, c.width, Math.floor(c.height * 0.47)).data;
+      };
     for (let k = 0; k < 6; k++) {
       __t.sim(0.1);
-      __t.render();
-      g.drawImage(renderer.domElement, 0, 0);
-      const d = g.getImageData(0, 80, c.width, Math.floor(c.height * 0.47)).data;
+      const d = frame();
+      // (a bough by night is as dark in itself: the same picture without the blur tells)
+      LENS.set = () => LENS.f.value.set(1e5, 0, 0);
+      const e = frame();
+      LENS.set = own;
       let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] <= 3) n++;
+      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] <= 3 && e[i] + e[i + 1] + e[i + 2] > 9) n++;
       out.push(n);
     }
     return out;

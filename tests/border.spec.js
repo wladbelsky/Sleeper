@@ -243,6 +243,7 @@ for (const [name, query, to, kind] of [
           v = new THREE.Vector3(),
           out = { left: 1, right: -1, far: 0, n: 0 };
         JOURNEY.advance(Math.max(0, ((ev.km - 60 - JOURNEY.st.km) / JOURNEY.speed()) * 3600));
+        __t.sim(1); // (the camera comes along after the leap)
         for (let i = 0; i < 9000; i++) {
           __t.sim(0.1);
           const sx = LINE.stopX(),

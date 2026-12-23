@@ -1122,7 +1122,7 @@
         LMK.mass(K, t, 19, 44, ST);
         B.band(K, t, 44, 1.2, 0xe6d8b4, 0.8);
         LMK.mass(K, box(0, -6, 8.4, 8.4), 45.2, 51, ST);
-        B.face(K, box(0, -6, 8.4, 8.4), 'f', () => K.ink(0xf2efe4).circ(0, 48.2, 2.4, 0.5, 10));
+        B.face(K, box(0, -6, 8.4, 8.4), 'f', () => B.clock(K, 0, 48.2, 2.1, 0.4, { gap: 0.15 }));
         LMK.drum(K, 0, -6, 51, 3.6, 4, 8, ST);
         LMK.dome(K, 0, -6, 55, 3.7, 3.6, 8, 0x7d9388);
         K.ink(0xcaa64a, KIND.metal).cyl([0, 58.4, -6], [0, 61, -6], 0.3, 0.06, 4, false);

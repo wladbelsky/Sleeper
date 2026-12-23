@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → strait → yard → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -94,6 +94,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/strip.js` | `STRIP`: the line strip — the route as a metro line on a canvas of its own |
 | `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf`, `head(theme, kind, wire)` (what pulls) |
+| `js/traction.js` | `TRACTION` (pure but for reading `STOCK.DEFS`): what a train weighs and what pulls it — `mass(v)` (by its cargo and how full it is), `LOCO` (t, kN, kW of every locomotive and of the cars of a set), `sum(list)`, `of(vehicles, live)` (an electric without current is dead weight), `pull(q, v)` / `brake(q)` (m/s²), `work(q, v, a)` (how hard it works: the exhaust) |
 | `js/rails.js` | `RAILS`: the railways of the world — which lines are under wires (`WIRED`: % of a country's; `wired(e, country)`), a route's marks (`along`: where wires or theme change, always a city or a border post), what pulls a train there (`dress(list, state)`) |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop; `shunting`: its locomotive, or all of it, being changed) |
 | `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of 4 / 8 / 12 / 16 tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower; on the yard's first two tracks), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
@@ -122,7 +123,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=75`.
+  (WE's CEF caches aggressively). Current: `v=77`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -599,7 +600,7 @@ what was done, and what comes next — and wait for their word before the next s
      before the camera: not shown. The camera rises for it (from 4° the fan is one flat strip), the display names the line.
 7. **Light and life** (sound and music: stage 11), in parts, a stop after each: **1** ✅ the light of lamps, moonlight,
    the hour eased; **2** ✅ smoke, wet ground; **3** traffic: oncoming and overtaking trains, level crossings that close;
-   **4** animals, aircraft, rare wonders ✅; **5** traction.
+   **4** animals, aircraft, rare wonders ✅; **5** traction ✅.
    **Clear nights lighter** ✅ (moonlight; the user, 2026-12-22: a clear night is nearly black — together with the lights
    of cars, streets and the train's headlamp, here).
    **Smoke** ✅ (`js/smoke.js`; the user, 2026-12-22: the diesels' exhausts) — a pool of 1600 puffs, one draw call, made at
@@ -651,11 +652,19 @@ what was done, and what comes next — and wait for their word before the next s
    from the clock (the user, 2026-12-23: the border guard marched on the spot).
    **The camera stays with the train** on the way to a stop (`AHEAD`, js/camera.js): a frame centred on a post, a hall or a
    terminal from 450 m off left the train behind while it braked (the user, 2026-12-23).
-   **Traction** (the user, 2026-12-22: after the lights, or when it suits — not in the middle of a stage): how fast the
-   train gathers way by what it is made of — vehicles have a mass (with their load), locomotives a tractive force and a
-   power (less pull the faster it runs); an electric without wires is dead weight; the brake by the mass too, less so.
-   Only what is seen (`ACC` / `BRAKE` in js/train.js now): the journey's clock stays as it is; a floor under the
-   acceleration, so that an overloaded train is at speed within a couple of minutes.
+   **Clocks** ✅ (the user, 2026-12-23): the dials on stations, churches and landmarks show the local time — `K.dial`
+   (kind `dial`: hands and marks are drawn by the kit's material, no geometry moves), the time from `dials()`
+   (js/main.js) through `KIT.U.clock`. A new clock is `BUILD.clock` or `K.dial`, never hands of its own.
+   **Snow** (the user, 2026-12-23): thin snow lies in patches (`KIT.cover`, the land's and the kit's alike; the land's vertices
+   carry how much there is, `snow`), on what stands only; every track is under it the same (`KIT.trackSnow`: beds are
+   written with `K.ballast`, never `K.ink`); a crop is under it with its sides.
+   **Traction** ✅ (`js/traction.js`; the user, 2026-12-22): how a train gathers way by what it is made of — every vehicle
+   has a mass (with its load, by how full it is), every locomotive a starting force and a power: the pull falls with the
+   speed; an electric without a wire is dead weight. Between a floor (0.2 m/s²: an overloaded train is at speed within
+   three minutes) and what passengers or couplings bear (0.65 / 0.45). The brake by the mass too, far less. The trains on
+   the other track as well. A diesel smokes by how hard it works (`unit.work`): a heavy train's is dark till it is at
+   speed, a light one's clears soon. Only what is seen: the journey's clock knows nothing of it. A new locomotive needs a
+   row in `LOCO` (tests/traction.spec.js finds one without). The depot shows the train's mass and power.
 8. **Log & awards** — postcards on arrival, atlas of cities, awards → liveries, save code.
 9. **Landmarks ✅** (2026-12-22, built by the helper session, merged) — see "A city's own landmark" in stage 4. Not yet
    checked: their cost and shimmer on a real GPU, most of the 280 in their place.
@@ -670,6 +679,12 @@ what was done, and what comes next — and wait for their word before the next s
     - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
     - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
       notebook (the map may keep its present look);
+    - **A new destination changes the route at once** (the user, 2026-12-23: "it seems to happen only at stations"). Now
+      `JOURNEY.go` cuts the route short at the next city, stops there and only then plans the rest (`st.pendingTo`). To
+      be: the whole new route is planned and shown the moment it is chosen (map, strip, ETA) — the way to the next city
+      as it is, joined to the best way on from there, in one route, `st.km` kept —, and the train runs through that city
+      without a stop unless it is one of the new trip's own. What is laid ahead on the screen (a branch, a station, a
+      border, a ferry) must follow: only what lies beyond the next city may change.
     - **"Follow the country"** (the depot's button, `CFG.train.auto`; the user, 2026-12-22: "not obvious what it does"):
       the choice made plain — what it means for the train one has, in words or a picture, not an on / off;
     - **the next destination is not chosen by itself** unless one asks for it (the user, 2026-12-23): a setting, **off

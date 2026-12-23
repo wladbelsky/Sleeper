@@ -49,10 +49,7 @@
   }
   /* a clock's face on a wall that faces +z of the frame it is written in: a dark rim and the dial */
   function clock(K, x, y, r, off, face = 0xeeeadc, rim = 0x2a2c2e) {
-    K.ink(rim).circ(x, y, r * 1.16, off, 14);
-    K.ink(face).circ(x, y, r, off + 0.15, 14);
-    K.ink(rim).rect(x - r * 0.06, y, x + r * 0.06, y + r * 0.8, off + 0.3);
-    return K.rect(x, y - r * 0.06, x + r * 0.55, y + r * 0.06, off + 0.3);
+    return B.clock(K, x, y, r, off, { face, rim, gap: 0.15 });
   }
   /* a small tower's point: a square block and a pyramid on it */
   function pinnacle(K, x, z, y, w, h, wall, top = wall) {

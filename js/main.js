@@ -319,6 +319,44 @@ function pcHour() {
   const d = new Date();
   return d.getHours() + d.getMinutes() / 60;
 }
+/* minutes a city's clocks are ahead of UTC (a zone the browser does not know: the sun's own time there) */
+function zoneOf(c, d) {
+  try {
+    const [h, m] = d.toLocaleTimeString('en-GB', { ...HM, timeZone: c.tz }).split(':');
+    return h * 60 + +m - d.getUTCHours() * 60 - d.getUTCMinutes();
+  } catch (e) {
+    return c.lon * 4;
+  }
+}
+/* the clocks on stations and steeples (the user, 2026-12-23; `KIT.dial`): the time of the city nearest on the route —
+   not of the last one passed, as in the HUD: a clock must not leap an hour as the train draws in —, or the PC's, or
+   the hour asked for (?hour=) */
+const DIAL = { at: -1, city: null, zone: 0 };
+function dials() {
+  const d = new Date(),
+    r = JOURNEY.route;
+  let h;
+  if (URLQ.has('hour')) h = +URLQ.get('hour');
+  else if (CFG.timeMode === 'pc' || !r) h = pcHour() + d.getSeconds() / 3600;
+  else {
+    if (DIAL.at < 0 || T - DIAL.at > 1) {
+      DIAL.at = T;
+      const km = JOURNEY.st.km;
+      let best = km;
+      DIAL.city = r.from;
+      for (const e of r.events)
+        if (e.kind === 'city' && Math.abs(e.km - km) < best) {
+          best = Math.abs(e.km - km);
+          DIAL.city = e.city;
+        }
+      DIAL.zone = zoneOf(WORLD.cities[DIAL.city], d);
+    }
+    h = d.getUTCHours() + (d.getUTCMinutes() + DIAL.zone) / 60 + d.getSeconds() / 3600;
+  }
+  h = ((h % 24) + 24) % 24;
+  KIT.U.clock.value.set(((h % 12) / 12) * 2 * Math.PI, (h % 1) * 2 * Math.PI);
+  return h;
+}
 /* the clock in the HUD: the time in the zone of the last city passed, or the PC's */
 const HM = { hour: '2-digit', minute: '2-digit' };
 function clockText() {
@@ -401,6 +439,7 @@ let sunAt = -1;
 function step(dt) {
   T += dt;
   KIT.U.time.value = T;
+  dials();
   JOURNEY.step(dt);
   TRAIN.update(dt);
   KIT.U.run.value = Math.abs(TRAIN.st.v) / 60;

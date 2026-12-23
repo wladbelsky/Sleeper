@@ -114,6 +114,20 @@ const EUR = { G: 1.435, BUF: 0.62 };
           K.lamp(0, 0, 0.08, 0xfff1cf, white, 0.9, 0.03)
         );
         EUR.end(K, s, XB);
+        // the frame under the cab that carries the beam (it hung in the air: the user, 2026-12-23)
+        K.at(K.frame(0, 0, 0, s > 0 ? 0 : Math.PI), () =>
+          K.ink('frame').plate(
+            [
+              [7.55, Y.f + 0.04],
+              [7.55, 0.74],
+              [7.9, 0.5],
+              [XB - 0.1, 0.5],
+              [XB - 0.1, Y.f + 0.04],
+            ],
+            -1.24,
+            1.24
+          )
+        );
         // a small plough under the beam
         K.at(K.frame(0, 0, 0, s > 0 ? 0 : Math.PI), () =>
           K.ink('frame').plate(

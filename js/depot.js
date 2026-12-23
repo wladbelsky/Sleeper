@@ -111,6 +111,12 @@ const DEPOT = (() => {
     return true;
   }
 
+  /* what it weighs, what its locomotives can do: how fast it gathers way (js/traction.js) */
+  function weighs() {
+    if (!list.length) return '';
+    const q = TRACTION.sum(list);
+    return ` · ${Math.round(q.t / 10) * 10} t · ${(q.kW / 1000).toFixed(1)} MW`;
+  }
   /* what pulls it at the moment, if that is not what heads the list */
   function note() {
     const v = TRAIN.vehicles()[0];
@@ -151,7 +157,7 @@ const DEPOT = (() => {
           )
           .join('')}</div>`;
     el.innerHTML =
-      `<div class="h"><b>Train</b><span>${list.length} vehicles${esc(note())}${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</span>${btn(
+      `<div class="h"><b>Train</b><span>${list.length} vehicles${esc(weighs())}${esc(note())}${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</span>${btn(
         'close',
         '',
         'Close'
