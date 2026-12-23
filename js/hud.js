@@ -84,13 +84,29 @@ const HUD = (() => {
     const n = $(id);
     if (n.hidden !== on) n.hidden = on;
   };
-  /* a name on so many flaps: whole words, as many as fit */
-  const fit = (s, n) => {
-    if (s.length <= n) return s;
-    const cut = s.lastIndexOf(' ', n);
-    return s.slice(0, cut > 5 ? cut : n);
+  /* What comes next stands on 15 flaps, or on 18 narrower ones in the same room (style.css `.long`); a name longer yet
+     is shown a part after another, broken between its words (the user, 2026-12-23: "DEMOCRATIC" was all there was) */
+  const NEXT = 15,
+    LONG = 18,
+    LEAF = 3.2, // s a part
+    SHORT = { 'Democratic Republic of the Congo': 'DR Congo', 'Republic of the Congo': 'Congo' };
+  const leaves = s => {
+    if (s.length <= LONG) return [s];
+    const out = [];
+    let line = '';
+    for (let w of s.match(/[^\s\-–]+[\-–]?\s*/g)) {
+      if ((line + w.trimEnd()).length > LONG && line) {
+        out.push(line.trimEnd());
+        line = '';
+      }
+      for (; w.trimEnd().length > LONG; w = w.slice(LONG)) out.push(w.slice(0, LONG));
+      line += w;
+    }
+    out.push(line.trimEnd());
+    return out;
   };
-  const NEXT = 15; // cells for what comes next
+  let named = '', // the name on the flaps, and since when
+    since = 0;
   const small = () => innerWidth <= 760 || innerHeight <= 480;
 
   /* °C → as it is written */
@@ -167,6 +183,7 @@ const HUD = (() => {
     if (shown === null || force || Math.abs(deg - shown) > 0.7) shown = Math.round(deg);
     const temp = degrees(shown),
       where = phase + (cn && !JOURNEY.border && !STRAIT.checking() ? ' · ' + cn.name : '');
+    dusk();
     const all = {
         phase: where,
         next,
@@ -180,7 +197,17 @@ const HUD = (() => {
         temp,
       },
       s = JSON.stringify(all) + small();
-    if (!force && s === last) return;
+    if (next !== named || force) {
+      named = next;
+      since = now;
+    }
+    // (parts of a long name turn while nothing else changes)
+    const parts = leaves(SHORT[next] || next),
+      part = parts[Math.floor(Math.max(0, now - since) / LEAF) % parts.length];
+    if (!force && s === last) {
+      if (parts.length > 1) F.next.set(part);
+      return;
+    }
     last = s;
     said = all;
     set('phase', where);
@@ -190,7 +217,8 @@ const HUD = (() => {
     set('zone', small() ? `${temp} ${sky}` : all.zone);
     set('sky', sky);
     hide('b-when', !ns);
-    F.next.set(fit(next, NEXT), force);
+    $('f-next').classList.toggle('long', parts.length > 1 || part.length > NEXT);
+    F.next.set(part, force);
     F.when.set(when, force);
     F.eta.set(eta, force);
     F.clock.set(all.clock, force);
@@ -198,6 +226,21 @@ const HUD = (() => {
     document.body.classList.toggle('waiting', waits && !CFG.autoNext);
     const trip = !r.legs.length ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`;
     if ($('hud').title !== trip) $('hud').title = trip;
+  }
+  /* The books — the log, the depot — are read in the dark while it is night where the train is, by the light of a torch
+     that is held where the mouse is (the user, 2026-12-23); a finger holds it where it last touched, and before either
+     has moved it lies in the middle. `--dusk` 0 … 1, `--mx`, `--my`: style.css, "by night" */
+  let dark = -1;
+  function dusk() {
+    const d = Math.round(KIT.U.night.value * 50) / 50;
+    if (d === dark) return;
+    dark = d;
+    document.documentElement.style.setProperty('--dusk', d);
+  }
+  function torch(e) {
+    const s = document.documentElement.style;
+    s.setProperty('--mx', e.clientX + 'px');
+    s.setProperty('--my', e.clientY + 'px');
   }
   /* mini (or hidden, by the property) over the scene; full to choose where to go. 'back': from full to the setting */
   function mapView(v) {
@@ -215,7 +258,7 @@ const HUD = (() => {
   }
   function init() {
     F = {
-      next: flaps($('f-next'), NEXT),
+      next: flaps($('f-next'), LONG),
       when: flaps($('f-when'), 5),
       eta: flaps($('f-eta'), 9),
       clock: flaps($('f-clock'), 5),
@@ -223,6 +266,7 @@ const HUD = (() => {
     };
     $('mapbtn').addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     mapView(CFG.mapView);
+    for (const k of ['pointermove', 'pointerdown']) addEventListener(k, torch, { passive: true });
     DEPOT.init();
     BOOK.init();
     // a click on a vehicle of one's own train: the camera goes to it (again on it: it stays there — the user,
@@ -243,6 +287,7 @@ const HUD = (() => {
     pressed,
     flaps,
     degrees,
+    leaves,
     said: () => said,
     rows: () => Object.fromEntries(Object.entries(F).map(([k, f]) => [k, f.text()])),
     turning: () => turning.size,

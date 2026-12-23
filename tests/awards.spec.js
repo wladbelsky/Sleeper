@@ -275,6 +275,27 @@ test('the pictures of a paint lie on every vehicle: on its walls, no window unde
   expect(r.off).toBe(0);
 });
 
+test('a country’s flag: for ten of its cities, or for all where there are fewer', async ({ wp }) => {
+  await wp.boot({ query: 'from=Vienna,AT' });
+  const r = await wp.eval(() => {
+    const out = [],
+      of = iso => WORLD.cities.filter(c => WORLD.countries[c.country].iso === iso).map(c => c.id),
+      go = l => l.forEach(id => LOG.stop(id, false, 1, Date.now() - 1e9, [])),
+      RU = of('RU'),
+      LU = WORLD.countries.map(c => of(c.iso)).find(l => l.length > 1 && l.length < 6),
+      small = WORLD.countries[WORLD.cities[LU[0]].country].iso;
+    out.push(RU.length > 50, AWARDS.whole().includes('RU'));
+    go(RU.slice(0, 9));
+    go(LU.slice(1));
+    out.push(AWARDS.whole().includes('RU'), AWARDS.whole().includes(small));
+    go(RU.slice(9, 10));
+    go(LU.slice(0, 1));
+    out.push(AWARDS.whole().includes('RU'), AWARDS.whole().includes(small));
+    return out;
+  });
+  expect(r).toEqual([true, false, false, false, true, true]);
+});
+
 test('the plate and the boards take the colours of what they hang on, and can be read; the postcard names the city the route begins in', async ({
   wp,
 }) => {

@@ -554,6 +554,7 @@ function init() {
   initPipeline();
   ready = true;
   HUD.update(true);
+  SPLASH.say(document.getElementById('hud').title, 0.55);
   addEventListener('resize', resize);
   addEventListener('pagehide', () => JOURNEY.save());
   document.addEventListener('visibilitychange', () => document.hidden && JOURNEY.save());
@@ -561,21 +562,24 @@ function init() {
   if (away > 30) console.info('made up', Math.round(away), 's away');
   renderer
     .init()
+    .then(() => SPLASH.say('', 0.65))
     .then(warm)
+    .then(() => SPLASH.say('', 0.9))
     // (the depot's pictures have shaders of their own, over a second the first time: js/photo.js)
     .then(() => renderer.backend.device && PHOTO.shoot({ name: 'eur-coach', paint: 'moon' }))
     .then(settle)
+    .then(() => SPLASH.say('', 1))
     .then(
       () => {
         shadersReady = true;
-        document.getElementById('splash').classList.add('off');
+        SPLASH.off();
         FRAME.last = RT();
         // (?noloop: the tests draw their own frames)
         if (!URLQ.has('noloop')) renderer.setAnimationLoop(frame);
       },
       e => {
         console.error('renderer could not start', e);
-        document.querySelector('#splash .s').textContent = 'NO WEBGPU / WEBGL 2 — CANNOT RENDER';
+        SPLASH.say('No WebGPU, no WebGL 2 here: the picture cannot be drawn');
       }
     );
 }

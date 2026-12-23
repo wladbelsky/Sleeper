@@ -385,3 +385,132 @@ for (const [name, width, height] of [
     expect(r.train[2]).toBeLessThan((height - 60) / height);
     expect(r.wide).toBe(true);
   });
+
+test('by night the books are dark but for a round of light at the mouse; by day they are paper', async ({ wp }) => {
+  const page = wp.page;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // (the mean of a small square of the page)
+  const light = async (x, y) => {
+    const shot = await page.screenshot({ clip: { x: x - 4, y: y - 4, width: 8, height: 8 } });
+    return page.evaluate(async b => {
+      const i = new Image();
+      i.src = 'data:image/png;base64,' + b;
+      await i.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }),
+        g = c.getContext('2d');
+      g.drawImage(i, 0, 0);
+      const d = g.getImageData(0, 0, 8, 8).data;
+      let s = 0;
+      for (let k = 0; k < d.length; k += 4) s += (d[k] + d[k + 1] + d[k + 2]) / 3;
+      return s / (d.length / 4);
+    }, shot.toString('base64'));
+  };
+  for (const [hour, night] of [
+    [23, true],
+    [13, false],
+  ]) {
+    await wp.boot({ query: `hour=${hour}&from=Moscow,RU` });
+    await wp.eval(() => (__t.sim(2), HUD.update(true), DEPOT.open(true)));
+    // (bare paper by the lower edge, far apart)
+    await page.mouse.move(150, 690);
+    const near = await light(150, 690),
+      far = await light(620, 700);
+    if (night) {
+      expect(near).toBeGreaterThan(200);
+      expect(far).toBeLessThan(130);
+      // (still to be read)
+      expect(far).toBeGreaterThan(60);
+      await page.mouse.move(620, 690);
+      expect(await light(620, 700)).toBeGreaterThan(200);
+    } else expect(Math.abs(near - far)).toBeLessThan(3);
+    await wp.eval(() => (DEPOT.open(false), BOOK.open(true, null, 'atlas')));
+    await page.mouse.move(200, 100);
+    const [a, b] = [await light(640, 712 - 60), await light(170, 60)];
+    if (night) expect(a).toBeLessThan(150);
+    else expect(Math.abs(a - b)).toBeLessThan(12);
+    await wp.eval(() => {
+      STORE.shut = true;
+      localStorage.clear();
+    });
+  }
+});
+
+test('a long name is on the flaps whole: on narrower ones, or a part after another', async ({ wp }) => {
+  await wp.boot({ query: 'hour=12&from=Moscow,RU&weather=clear' });
+  const r = await wp.eval(() => {
+    const out = {},
+      width = () => document.getElementById('b-next').getBoundingClientRect().width,
+      names = [...WORLD.cities, ...Object.values(WORLD.countries)].map(c => c.name);
+    // (nothing of a name is lost, no part is wider than the flaps)
+    out.lost = names.filter(n => HUD.leaves(n).join('').replace(/ /g, '') !== n.replace(/ /g, ''));
+    out.wide = names.filter(n => HUD.leaves(n).some(p => p.length > 18 || !p));
+    const show = name => {
+      const c = WORLD.cities[JOURNEY.origin()],
+        was = c.name;
+      c.name = name;
+      HUD.flip(100);
+      HUD.update(true);
+      const seen = [HUD.rows().next];
+      for (let t = 100; t < 112; t += 0.05) {
+        HUD.flip(t);
+        HUD.update();
+        if (!HUD.turning() && HUD.rows().next !== seen.at(-1)) seen.push(HUD.rows().next);
+      }
+      c.name = was;
+      return [seen, Math.round(width())];
+    };
+    out.short = show('Kazan');
+    out.mid = show('Saint Petersburg');
+    out.long = show('Santiago de los Caballeros');
+    return out;
+  });
+  expect(r.lost).toEqual([]);
+  expect(r.wide).toEqual([]);
+  expect(r.short[0]).toEqual(['KAZAN']);
+  expect(r.mid[0]).toEqual(['SAINT PETERSBURG']);
+  expect(r.long[0].slice(0, 3)).toEqual(['SANTIAGO DE LOS', 'CABALLEROS', 'SANTIAGO DE LOS']);
+  // (the bar stays as wide as it is)
+  expect(Math.abs(r.mid[1] - r.short[1])).toBeLessThan(3);
+  expect(Math.abs(r.long[1] - r.short[1])).toBeLessThan(3);
+});
+
+test('the loading screen names the journey, and its window leaves nothing of itself in a picture of any shape', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&from=Moscow,RU' });
+  const r = await wp.eval(() => {
+    const n = document.getElementById('splash');
+    return { off: n.classList.contains('off'), said: n.querySelector('.s').textContent };
+  });
+  expect(r).toEqual({ off: true, said: 'Moscow' });
+  for (const [width, height] of [
+    [1280, 720],
+    [1920, 1200],
+    [2560, 1080],
+    [2560, 720],
+    [1080, 1920],
+    [390, 844],
+    [844, 390],
+  ]) {
+    await wp.page.setViewportSize({ width, height });
+    const out = await wp.eval(() => {
+      const n = document.getElementById('splash'),
+        w = n.querySelector('.win'),
+        box = e => e.getBoundingClientRect();
+      n.hidden = false;
+      n.style.cssText = 'display:flex';
+      w.style.transition = 'none';
+      // (all of it is in the picture before)
+      n.classList.remove('off');
+      const a = box(w),
+        t = box(n.querySelector('.words')),
+        whole = a.left > 0 && a.top > 0 && a.right < innerWidth && t.bottom < innerHeight;
+      n.classList.add('off');
+      // (the hole: the window less its frame's shadow and its corners)
+      const b = box(w),
+        c = b.height * 0.05;
+      return [whole, b.left + c < 0 && b.top + c < 0 && b.right - c > innerWidth && b.bottom - c > innerHeight];
+    });
+    expect([width, height, ...out]).toEqual([width, height, true, true]);
+  }
+});

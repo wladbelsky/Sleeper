@@ -559,6 +559,75 @@ test('bar', async ({ wp }) => {
     await wp.page.screenshot({ path: 'review/bar-map.png' });
   }
 });
+/* the loading screen and the way through its window (review/splash-*.png) */
+test('splash', async ({ wp }) => {
+  await wp.boot({ query: 'hour=20&from=Moscow,RU&train=soviet:express:9' });
+  await wp.eval(() => (JOURNEY.go(WORLD.byName('Berlin', 'DE').id), __t.sim(40), HUD.update(true), __t.render()));
+  for (const [name, width, height] of [
+    ['wide', 1600, 900],
+    ['phone', 390, 844],
+  ]) {
+    await wp.page.setViewportSize({ width, height });
+    await wp.eval(() => {
+      const n = document.getElementById('splash');
+      n.classList.remove('off');
+      n.hidden = false;
+      n.style.cssText = 'display:flex; animation:none';
+      SPLASH.say('Moscow → Berlin', 0.65);
+      __t.render();
+      for (const a of document.getAnimations()) {
+        if (a.animationName === 'splashflap') a.finish();
+        if (a.animationName === 'splashgo') (a.pause(), (a.currentTime = 20500));
+      }
+    });
+    await wp.page.waitForTimeout(900);
+    await wp.page.screenshot({ path: `review/splash-${name}.png` });
+    for (const t of [250, 900, 1200]) {
+      await wp.eval(t => {
+        document.getElementById('splash').classList.add('off');
+        void document.body.offsetWidth;
+        for (const a of document.getAnimations()) if (a instanceof CSSTransition) (a.pause(), (a.currentTime = t));
+      }, t);
+      await wp.page.screenshot({ path: `review/splash-${name}-${t}.png` });
+    }
+  }
+});
+/* the books by night, by the torch's light (review/night-*.png) */
+test('books by night', async ({ wp }) => {
+  test.setTimeout(300000);
+  await wp.page.setViewportSize({ width: 1600, height: 900 });
+  await wp.boot({ query: 'hour=23&from=Moscow,RU&train=soviet:express:9' });
+  await wp.eval(() => {
+    for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
+    for (const c of WORLD.cities)
+      if (['JP', 'KZ', 'PL'].includes(WORLD.countries[c.country].iso)) LOG.stop(c.id, false, 1, Date.now() - 1e9, []);
+    CFG.train.paint = 'midnight';
+    TRAIN.set();
+    __t.sim(4);
+    HUD.update(true);
+    BOOK.open(true, null, 'atlas');
+  });
+  await wp.page.mouse.move(700, 330);
+  await wp.page.waitForTimeout(400);
+  await wp.page.screenshot({ path: 'review/night-atlas.png' });
+  await wp.eval(() => (BOOK.open(true, null, 'awards'), 1));
+  await wp.page.mouse.move(420, 480);
+  await wp.page.waitForTimeout(300);
+  await wp.page.screenshot({ path: 'review/night-awards.png' });
+  await wp.eval(() => (BOOK.open(false), DEPOT.open(true)));
+  await wp.page.click('#depot .car[data-arg="1"]');
+  await wp.page.click('#depot [data-act=tab][data-arg=paints]');
+  await wp.page.waitForFunction(() => PHOTO.idle(), null, { timeout: 120000 });
+  await wp.page.mouse.move(900, 600);
+  await wp.eval(() => (__t.sim(6), __t.render()));
+  await wp.page.screenshot({ path: 'review/night-depot.png' });
+  await wp.page.click('#depot [data-act=tab][data-arg=train]');
+  await wp.page.click('#depot [data-act=win]');
+  await wp.page.waitForFunction(() => PHOTO.idle(), null, { timeout: 120000 });
+  await wp.page.mouse.move(640, 420);
+  await wp.page.waitForTimeout(300);
+  await wp.page.screenshot({ path: 'review/night-window.png' });
+});
 /* a phone upright and on its side: the scene, the map, the depot, the log (review/phone-*.png, then "phone sheet") */
 test('phone', async ({ wp }) => {
   test.setTimeout(900000);

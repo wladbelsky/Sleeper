@@ -6,13 +6,13 @@
      2026-12-22) —, each as it is, in its paint (js/photo.js); the left page: the vehicle chosen — moved, turned round,
      replaced, taken out, its paint, its cargo —; the right page: the catalogue, by themes. A click there adds one behind
      the chosen vehicle (or at the tail).
-   - **Whole trains**: a train by a click; what pulls it abroad (`CFG.train.auto`); trains of one's own kept (`STABLE`).
+   - **Presets**: a whole train by a click; what pulls it abroad (`CFG.train.auto`); trains of one's own kept (`STABLE`).
    - **Paints**: the awards' (js/awards.js), for the whole train, its locomotive or the vehicle chosen.
    - **Ornaments**: what hangs on it (js/flair.js), the special cars.
    Every change goes to the train at once, under way too (`TRAIN.set`) — unless nothing would pull it: then the
    book says so and the train stays as it was. The list is kept (`STORE` 'train'); an entry's own paint is in it. */
 const DEPOT = (() => {
-  const TABS = { train: 'Train', whole: 'Whole trains', paints: 'Paints', wear: 'Ornaments' },
+  const TABS = { train: 'Train', whole: 'Presets', paints: 'Paints', wear: 'Ornaments' },
     STABLE = 6, // trains of one's own kept
     TILES = 12, // paints in the small window at a time
     LINES = 40; // names, or flags
@@ -274,11 +274,7 @@ const DEPOT = (() => {
   function vehicle() {
     const v = sel >= 0 ? list[sel] : null,
       warn = why ? `<p class="warn">${esc(why)}</p>` : '';
-    if (!v)
-      return (
-        `<h3>Your train</h3><p>${weighs()}</p>${warn}${note() ? `<p>${esc(note())}</p>` : ''}` +
-        `<p class="dim">Choose a vehicle in the row above, or in the picture, to move it, turn it round, paint it or take it out. One from the catalogue goes to the tail, or behind the one that is chosen.</p>`
-      );
+    if (!v) return `<h3>Your train</h3><p>${weighs()}</p>${warn}${note() ? `<p>${esc(note())}</p>` : ''}`;
     const d = D()[v.name],
       l = TRACTION.LOCO[v.name],
       runs = TRAIN.vehicles().filter(q => q.item === sel),
@@ -317,7 +313,7 @@ const DEPOT = (() => {
           ? `<h4>${t}</h4><div class="cat">${names.map(n => tile(n, title(n), full() && !swap)).join('')}</div>`
           : '';
     return (
-      `<h3>Catalogue <i>${swap ? 'a click puts it in the place of the chosen one' : 'a click adds one to the train'}</i></h3>` +
+      `<h3>Catalogue ${swap ? '<i>a click puts it in the place of the chosen one</i>' : ''}</h3>` +
       `<div class="line">${themes('theme', theme)}${special.length ? btn('theme', 'special', 'Special', false, theme === 'special' ? 'on' : '') : ''}</div>` +
       (theme === 'special'
         ? part('Special cars', special)
@@ -345,7 +341,7 @@ const DEPOT = (() => {
         return `<div class="kept"><button data-act="take" data-arg="${i}">${pic({ paint: q.paint || '', ...v })}<b>${esc(title(v.name))}</b><span>${c.list.length} vehicles${esc(p)}</span></button>${btn('drop', i, '✕', false, 'x')}</div>`;
       };
     return (
-      `<div class="two"><div><h3>A whole train in one click</h3><div class="line">${themes('whole', whole)}</div><div class="line many">` +
+      `<div class="two"><div><h3>Presets</h3><div class="line">${themes('whole', whole)}</div><div class="line many">` +
       `${btn('cars', -1, '−', cars <= CONSIST.MIN)}<b class="n">${cars} cars</b>${btn('cars', 1, '+', cars >= CONSIST.MAX)}</div>${CONSIST.PRESETS.map(set).join('')}</div>` +
       `<div><h3>Locomotive change</h3><div class="pair">${way(
         'on',
@@ -409,9 +405,7 @@ const DEPOT = (() => {
         }</span><div class="line">${mine ? btn('wear', k, on ? 'Take it off' : 'Put it on', false, on ? 'on' : '') : ''}${more}</div></div>`;
       };
     return (
-      `<h3>Ornaments <i>they hang on the locomotive, lights and flags on the coaches as well</i></h3><div class="wear">${Object.keys(
-        AWARDS.EXTRAS
-      )
+      `<h3>Ornaments</h3><div class="wear">${Object.keys(AWARDS.EXTRAS)
         .filter(k => k !== 'names')
         .map(card)
         .join('')}</div><h3>Special cars</h3><div class="cat wide">${Object.keys(AWARDS.CARS)

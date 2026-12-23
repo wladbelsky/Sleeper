@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
+  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -33,6 +33,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/data/*.js` | **generated** by `tools/build_world.py` — never edit: `DATA_CITIES` (columns: name, native name, country, lat/lon ×1e4, population, capital, hemisphere), `DATA_GRAPH` (edges: `a b kind km water p bx top`), `DATA_COUNTRIES`, `DATA_OUTLINES` (map polygons) |
 | `js/world.js` | **pure** `WORLD`: cities, edges (decoded polylines), `nearest`, `path` (Dijkstra on hours), `route` (polyline + km + events: city / border / bridge / ferry / gauge: `breaks` / shore) and `seas` (`seaAt(r, km)`), `gauge(country)`, `gaugeAt(r, km)`, `pickStops`, `along`, `countryAt`, `borderKind` (`open` — Schengen and other free borders —, `post`, `gate`: guarded; a border event's `check`: the train stops there, `land`: not at sea) |
 | `js/sun.js` | **pure** `SUN.at(ms, lat, lon)` → elevation / azimuth; `SUN.dir(s, heading)` → the sun in the scene's axes |
+| `js/splash.js` | `SPLASH`: the loading screen, loaded first: the window of a sleeping car by night (SVG tiles moved by the compositor alone), `say(text, done)`, `off()` = through the window into the scene (style.css "the loading screen"; `--through`) |
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
 | `js/log.js` | `LOG` (pure but for STORE): what the train has seen — `run` (km, by night, at sea, by country, borders, lines and cities passed, extremes), `stop` (a city's record: all a postcard is drawn from), `S`, `cities`, `line`, `passed`; read back it is checked, never trusted |
 | `js/awards.js` | `AWARDS` (pure: reads `LOG`): `LIST` — a row an award: what for, how much, its medal, the paint or the ornament it opens —, `PAINTS`, `EXTRAS`; `check(ms)` → those just earned |
@@ -101,7 +102,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/card.js` | `CARD`: postcards, drawn on a canvas from the log's record of a city (`facts`: its sun, weather, season then) and cut-outs (js/data/cards.js, fetched when the first card is drawn) |
 | `js/book.js` | `BOOK`: the log's panel (Journey, Map, Postcards, Atlas; clicks only, paged), the card that slides in on arrival (`update`; property `postcards`) |
 | `js/photo.js` | `PHOTO`: a picture of a vehicle as it is — paint, cargo, turned round —, taken by the renderer in a little scene of its own, cut out (`of(q)`: a data URL, or '' till `onready`); the catalogue's (js/data/thumbs.js) are baked by it |
-| `js/depot.js` | `DEPOT`: the train above, a paper book under it with four pages (Train, Whole trains, Paints, Ornaments) and small windows with lists — clicks only, what is long is paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it; `CAM.lower` moves the picture up over the book |
+| `js/depot.js` | `DEPOT`: the train above, a paper book under it with four pages (Train, Presets, Paints, Ornaments) and small windows with lists — clicks only, what is long is paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it; `CAM.lower` moves the picture up over the book |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf`, `head(theme, kind, wire)` (what pulls) |
 | `js/traction.js` | `TRACTION` (pure but for reading `STOCK.DEFS`): what a train weighs and what pulls it — `mass(v)` (by its cargo and how full it is), `LOCO` (t, kN, kW of every locomotive and of the cars of a set), `sum(list)`, `of(vehicles, live)` (an electric without current is dead weight), `pull(q, v)` / `brake(q)` (m/s²), `work(q, v, a)` (how hard it works: the exhaust) |
 | `js/rails.js` | `RAILS`: the railways of the world — which lines are under wires (`WIRED`: % of a country's; `wired(e, country)`), a route's marks (`along`: where wires or theme change, always a city or a border post), what pulls a train there (`dress(list, state)`) |
@@ -134,7 +135,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=91`.
+  (WE's CEF caches aggressively). Current: `v=92`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -759,13 +760,15 @@ what was done, and what comes next — and wait for their word before the next s
         people, km, borders, stops, how long, "Go there");
       - **the depot**: the live train in the upper quarter, a paper book under it with four tabs —
         **Train** (the train as a row; left page: the vehicle chosen and what may be done with it, its paint from a
-        list, its cargo; right page: the catalogue by themes), **Whole trains** (a train by a click, shown as it is;
+        list, its cargo; right page: the catalogue by themes), **Presets** (at first "Whole trains"; a train by a click, shown as it is;
         **Locomotive change**: the country's own at the border, or always one's own; trains of one's own kept),
         **Paints** (shown as they are; for the whole train, the locomotive, the vehicle chosen; those not earned yet
         greyed, with what for), **Ornaments** (what hangs on it, the special cars);
       - **the log**: Journey, Map, Postcards, Atlas, Awards, in the same paper;
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
+    By night the books are dark but for a torch's light at the mouse (the user, 2026-12-23; `HUD.dusk`, style.css "by
+    night").
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
     (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) ✅ the journey: a new destination at once, the next one not by
     itself; (5) ✅ phones; (6) ✅ the ground's gaps, the zoom at 50 %, biomes at high speeds.

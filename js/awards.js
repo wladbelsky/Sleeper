@@ -28,7 +28,7 @@ const AWARDS = (() => {
     { id: 'land5', name: 'Abroad', how: 'See 5 countries', of: 5, get: S => Object.keys(S.countries).length, pic: 'globe', tier: 1, extra: 'bunting' },
     { id: 'land25', name: 'Diplomat', how: 'See 25 countries', of: 25, get: S => Object.keys(S.countries).length, pic: 'globe', tier: 2, paint: 'diplomat' },
     { id: 'land75', name: 'Atlas', how: 'See 75 countries', of: 75, get: S => Object.keys(S.countries).length, pic: 'globe', tier: 3, paint: 'atlas' },
-    { id: 'whole1', name: 'From end to end', how: 'Stop in every city of a country', of: 1, get: () => whole().length, pic: 'flag', tier: 3, extra: 'flag' },
+    { id: 'whole1', name: 'From end to end', how: 'Stop in 10 cities of one country, or in all it has', of: 1, get: () => whole().length, pic: 'flag', tier: 3, extra: 'flag' },
     { id: 'border10', name: 'Papers, please', how: 'Cross 10 borders', of: 10, get: S => S.borders, pic: 'gate', tier: 2, paint: 'international' },
     { id: 'gauge5', name: 'Broad and narrow', how: 'Change the gauge 5 times', of: 5, get: S => S.gauges, pic: 'rail', tier: 2, car: 'spec-work' },
     { id: 'equator1', name: 'Crossing the line', how: 'Cross the equator', of: 1, get: S => S.equator, pic: 'sun', tier: 2, paint: 'tropics' },
@@ -112,7 +112,9 @@ const AWARDS = (() => {
   }
   const BY = Object.fromEntries(LIST.map(a => [a.id, a]));
 
-  /* the countries in every city of which the train has stopped (a small one counts as well: the user, 2026-12-23) */
+  /* the countries in MANY cities of which the train has stopped, or in all there are (the user, 2026-12-23: a small one
+     counts as well; every city of a great one was too much to ask) */
+  const MANY = 10;
   const OF = new Map();
   for (const c of WORLD.cities) {
     if (!OF.has(c.country)) OF.set(c.country, []);
@@ -123,7 +125,9 @@ const AWARDS = (() => {
   function whole() {
     if (seen !== LOG.cities.size) {
       seen = LOG.cities.size;
-      all = [...OF].filter(([, l]) => l.every(id => LOG.cities.has(id))).map(([c]) => WORLD.countries[c].iso);
+      all = [...OF]
+        .filter(([, l]) => l.filter(id => LOG.cities.has(id)).length >= Math.min(MANY, l.length))
+        .map(([c]) => WORLD.countries[c].iso);
     }
     return all;
   }
