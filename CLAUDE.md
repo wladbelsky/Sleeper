@@ -115,7 +115,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=65`.
+  (WE's CEF caches aggressively). Current: `v=66`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -344,8 +344,10 @@ Reply to the user in Russian; code, docs and commits stay English.
     strongest of each; `shine(P, N, V)` in the kit's, the land's and the water's material adds them × `diffuseColor`
     (nothing by day: a uniform's branch), wet ground and water send them back. Halos: one instanced mesh; signals have
     theirs by day too. By night what no lamp lights is paler and bluer (js/main.js, the last pass), the moon and the
-    night sky are lighter than they were. Intel gen 12, WebGPU, 1024 × 768: +0.5 ms at sea, +1.8 ms in a big city with
-    all 255; 0.25 ms of it the processor's. Lamps cast no shadows.
+    night sky are lighter than they were. Intel gen 12, WebGPU, 1920 × 1080, a suburb
+    with all 255: 45 ms a frame without them, 52.5 with (0.6 of it the processor's). Lamps cast no shadows — tried
+    (2026-12-23): three's shadow maps cost 6 ms a lamp redrawn, 3.5 kept; walls as boxes, looked up by the way round
+    each lamp, 3 ms for all of them, but from this camera 0.01–0.3 % of the pixels change. Kept on the branch `lamp-walls`.
     A car that is parked has its lamps out: `kitA.y = -1` on its mesh (a town's stand in meshes of their own).
   - **The sun must not jump at a time zone** ✅ (`EASE`, js/main.js; the user, 2026-12-22, watching an old build: the sun moved at once
     when the train crossed into the next zone). Whatever changes the hour the sky is drawn for (a zone crossed, the

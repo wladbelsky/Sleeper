@@ -19,7 +19,8 @@ const LAMPS = (() => {
     Z0 = -200, // the grid's far edge
     HALOS = 1024,
     EVERY = 0.4, // s between looks at what there is in the scene
-    AHEAD = 60; // m beyond the frame's edges
+    AHEAD = 60, // m beyond the frame's edges
+    CUT = 0.01; // a square leaves out what is weaker there than this
   /* sorts of lamps: E: the light on what lies under it (of the sun's scale), reach: m or × its height; halo: its
      radius (m) and strength */
   const SORT = {
@@ -334,7 +335,7 @@ const LAMPS = (() => {
             o = (j * NX + c) * 8;
           // (kept with the strongest first)
           let s = 7;
-          if (v <= near[o + 7]) continue;
+          if (v <= near[o + 7] || v < CUT) continue;
           while (s > 0 && near[o + s - 1] < v) {
             near[o + s] = near[o + s - 1];
             ids[o + s] = ids[o + s - 1];
@@ -382,26 +383,31 @@ const LAMPS = (() => {
           If(id.equal(0), () => {
             Break();
           });
+          // (what each lamp costs is what is read for it: the next row only where the last did not rule it out)
           const a = textureLoad(field, ivec2(id.sub(1), 0)).toVar(),
-            b = textureLoad(field, ivec2(id.sub(1), 1)).toVar(),
-            e = textureLoad(field, ivec2(id.sub(1), 2)).toVar(),
             L = a.xyz.sub(P).toVar(),
             d2 = max(dot(L, L), 0.01).toVar(),
-            l = L.div(d2.sqrt()).toVar(),
-            r = d2.div(a.w.mul(a.w)),
-            win = max(float(1).sub(r.mul(r)), 0),
-            cone = smoothstep(e.w, mix(e.w, float(1), 0.5), dot(l.negate(), e.xyz)),
-            // (a strong lamp does not burn what is right beside it)
-            f = win
-              .mul(win)
-              .mul(cone)
-              .div(d2.add(a.w.mul(a.w).mul(0.004)).add(2))
-              .toVar();
-          d.addAssign(b.xyz.mul(f).mul(max(dot(N, l).mul(float(1).sub(b.w)).add(b.w), 0)));
-          if (V) {
-            const hv = max(dot(N, normalize(l.add(V))), 0);
-            s.addAssign(b.xyz.mul(min(f.mul(3), 1.5)).mul(hv.pow(gloss)));
-          }
+            r = d2.div(a.w.mul(a.w)).toVar();
+          If(r.lessThan(1), () => {
+            const e = textureLoad(field, ivec2(id.sub(1), 2)).toVar(),
+              l = L.div(d2.sqrt()).toVar(),
+              win = float(1).sub(r.mul(r)),
+              cone = smoothstep(e.w, mix(e.w, float(1), 0.5), dot(l.negate(), e.xyz)),
+              // (a strong lamp does not burn what is right beside it)
+              f = win
+                .mul(win)
+                .mul(cone)
+                .div(d2.add(a.w.mul(a.w).mul(0.004)).add(2))
+                .toVar();
+            If(f.greaterThan(1e-5), () => {
+              const b = textureLoad(field, ivec2(id.sub(1), 1)).toVar();
+              d.addAssign(b.xyz.mul(f).mul(max(dot(N, l).mul(float(1).sub(b.w)).add(b.w), 0)));
+              if (V) {
+                const hv = max(dot(N, normalize(l.add(V))), 0);
+                s.addAssign(b.xyz.mul(min(f.mul(3), 1.5)).mul(hv.pow(gloss)));
+              }
+            });
+          });
         });
       }
     );
