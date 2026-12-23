@@ -100,7 +100,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/hud.js` | `HUD`: the bar of split flaps along the top (`flaps`: a row of cells turned by `flip(now)`, no timers; `said()`: what it says, in words), the buttons beside it (`pressed`), the map small or full (`mapView`) |
 | `js/card.js` | `CARD`: postcards, drawn on a canvas from the log's record of a city (`facts`: its sun, weather, season then) and cut-outs (js/data/cards.js, fetched when the first card is drawn) |
 | `js/book.js` | `BOOK`: the log's panel (Journey, Map, Postcards, Atlas; clicks only, paged), the card that slides in on arrival (`update`; property `postcards`) |
-| `js/depot.js` | `DEPOT`: the panel one's own train is put together in — clicks only, the row paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it |
+| `js/photo.js` | `PHOTO`: a picture of a vehicle as it is — paint, cargo, turned round —, taken by the renderer in a little scene of its own, cut out (`of(q)`: a data URL, or '' till `onready`); the catalogue's (js/data/thumbs.js) are baked by it |
+| `js/depot.js` | `DEPOT`: the train above, a paper book under it with four pages (Train, Whole trains, Paints, Ornaments) and small windows with lists — clicks only, what is long is paged; every change goes to the train at once (`TRAIN.set`) unless nothing would pull it; `CAM.lower` moves the picture up over the book |
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf`, `head(theme, kind, wire)` (what pulls) |
 | `js/traction.js` | `TRACTION` (pure but for reading `STOCK.DEFS`): what a train weighs and what pulls it — `mass(v)` (by its cargo and how full it is), `LOCO` (t, kN, kW of every locomotive and of the cars of a set), `sum(list)`, `of(vehicles, live)` (an electric without current is dead weight), `pull(q, v)` / `brake(q)` (m/s²), `work(q, v, a)` (how hard it works: the exhaust) |
 | `js/rails.js` | `RAILS`: the railways of the world — which lines are under wires (`WIRED`: % of a country's; `wired(e, country)`), a route's marks (`along`: where wires or theme change, always a city or a border post), what pulls a train there (`dress(list, state)`) |
@@ -766,7 +767,7 @@ what was done, and what comes next — and wait for their word before the next s
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
-    (2) ✅ the map; (3) the depot, a paint a vehicle; (4) the journey: a new destination at once, the next one not by
+    (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) the journey: a new destination at once, the next one not by
     itself; (5) phones; (6) the ground's gaps, the zoom at 50 %, biomes at high speeds.
     The user's list (2026-12-22):
     - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
@@ -779,14 +780,13 @@ what was done, and what comes next — and wait for their word before the next s
       in height, and frames looked at for what is seen under the ground — and closed;
     - ✅ (`MAP.zoom`, `pan`, `look`; East / West: `chooseHemi`) the map: zoom and pan — in a browser by dragging and the wheel, in Wallpaper Engine by buttons;
     - ✅ the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
-    - **the paints** (the user, 2026-12-23) have a place of their own — a tab, or something like it — and are shown as
+    - ✅ **the paints** (the user, 2026-12-23) have a place of their own — a tab, or something like it — and are shown as
       they are: with their pictures (js/art.js), not as four stripes of colour;
-    - **a paint for each vehicle** (the user, 2026-12-23): any locomotive, coach or wagon chosen in the depot gets its
-      paint from a list — its own liveries and the awards' alike —, and one for the whole train as now. (`ART` has one
-      canvas, for the one paint worn: it needs one for each paint in the train then);
-    - **the nameplate's name and the flag on the train** (the user, 2026-12-23) are chosen from a list in a window that
-      opens, not clicked through one by one (`FLAIR.rename`, `reflag`); a long list paged;
-    - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
+    - ✅ (`FLAIR.coat`, an entry's `paint`; `ART.SHEETS`) **a paint for each vehicle** (the user, 2026-12-23): any locomotive, coach or wagon chosen in the depot gets its
+      paint from a list — its own liveries and the awards' alike —, and one for the whole train as now;
+    - ✅ **the nameplate's name and the flag on the train** (the user, 2026-12-23) are chosen from a list in a window that
+      opens, not clicked through one by one; a long list paged;
+    - ✅ the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
       notebook (the map may keep its present look);
     - **A new destination changes the route at once** (the user, 2026-12-23: "it seems to happen only at stations"). Now
       `JOURNEY.go` cuts the route short at the next city, stops there and only then plans the rest (`st.pendingTo`). To
@@ -794,7 +794,7 @@ what was done, and what comes next — and wait for their word before the next s
       as it is, joined to the best way on from there, in one route, `st.km` kept —, and the train runs through that city
       without a stop unless it is one of the new trip's own. What is laid ahead on the screen (a branch, a station, a
       border, a ferry) must follow: only what lies beyond the next city may change.
-    - **"Follow the country"** (the depot's button, `CFG.train.auto`; the user, 2026-12-22: "not obvious what it does"):
+    - ✅ ("Locomotive change", two cards) **"Follow the country"** (the depot's button, `CFG.train.auto`; the user, 2026-12-22: "not obvious what it does"):
       the choice made plain — what it means for the train one has, in words or a picture, not an on / off;
     - **the next destination is not chosen by itself** unless one asks for it (the user, 2026-12-23): a setting, **off
       by default** — the train stands where it arrived until a city is picked —; on: a minute after arriving

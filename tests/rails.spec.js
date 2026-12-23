@@ -284,14 +284,17 @@ test("the country's trains: on by default, off with a train of one's own; kept o
   const r = await wp.eval(() => {
     const out = [[CFG.train.auto, CFG.train.theme]];
     DEPOT.open(true);
-    const press = a => document.querySelector(`#depot button[data-act="${a}"]`).click();
-    press('auto');
+    const press = (a, k) =>
+      document.querySelector(`#depot button[data-act="${a}"]` + (k ? `[data-arg="${k}"]` : '')).click();
+    press('tab', 'whole');
+    press('auto', 'off');
     out.push([CFG.train.auto, STORE.get('train').auto]);
-    press('auto');
+    press('auto', 'on');
     out.push([CFG.train.auto, CFG.train.theme]);
-    document.querySelector('#depot button[data-act="preset"]').click();
+    press('preset');
     out.push([CFG.train.auto, !!CFG.train.custom]);
-    document.querySelector('#depot button[data-act="add"]').click();
+    press('tab', 'train');
+    press('add');
     out.push([CFG.train.auto, STORE.get('train').custom.length === TRAIN.list().length]);
     return out;
   });
