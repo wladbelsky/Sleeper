@@ -816,24 +816,43 @@ what was done, and what comes next — and wait for their word before the next s
     goes over by more than 5 % of its range in half a second) **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all
     on the way to a stop). 240× goes from the settings before the release; at 60×, 20× and 5× it is to be measured and
     looked at that the land goes over gradually on the screen, whatever the kilometres run (`CLIME`, js/clime.js).
-11. **More content** (the user, 2026-12-23; to be thought over first: a list of what is worth it goes to the user, who
-    picks, before anything is built):
-    - more **biomes** (`BIOME.ROWS`) and more **architectural styles** (`STYLE`, `LINE.styleOf`): where the ones there
-      are stand for places that look nothing like each other (one `chinese` from Vietnam to Indonesia, one `northern`
-      from Ireland to Slovenia);
-    - perhaps more **trains**. Certain: **the Soviet electric multiple unit after the ER2** — a set that drives itself
-      (as `asia-commuter`), for the 1520 lands' suburban lines, with a row in `TRACTION.LOCO`.
-    - **more kinds of border crossing** (the user, 2026-12-23): the posts (`js/place-border.js`, `js/border.js`) told
-      apart by country and by architectural style, by how strict the border is and by the land it lies in — so that two
-      borders in a row do not look the same;
-    - a few more **kinds of road vehicle** (the user, 2026-12-23), and **the bus's windows**: its glass cannot be told
-      from its roof, it seems to have none — a band of glass clearly darker than the body and the roof, with pillars;
-    - **roads and road crossings that end in nothing** (the user, 2026-12-23): every road beside the line, in a town and
-      behind it leads somewhere — into another, round a bend out of sight, to a yard, a turning place;
-    - **awards of a country** (the user's idea, 2026-12-23): stop in two to five of a country's great and well-known
-      cities (named in the award) and get a car found nowhere else, a paint in the country's own manner
-      (`ART.SETS`), or both. Not for every country: for the largest and the best known. First the list — which
-      countries, which cities, what each gives — for the user to pick from. No real marques or operators' liveries.
+11. **More content** — picked by the user from a list on 2026-12-23 (not picked: Scandinavia, Korea, Turkey and Iran as
+    styles; a railcar, an Indian multiple unit, an American electric, a train of Africa's own; trams; **no mopeds**).
+    Built part by part, a commit and a push after each; no real marques, operators or liveries.
+    1. **Roads.** The bus's windows: a band of glass clearly darker than the body and the roof, with pillars. New
+       vehicles: an articulated lorry, the tractor out on the roads of the country, an ambulance, a police car (by the
+       style's own manner). **No road ends in nothing**: every road beside the line, in a town and behind it leads
+       somewhere — into another, round a bend out of sight, to a yard, a turning place.
+    2. **The Soviet electric multiple unit after the ER2**: a set that drives itself (as `asia-commuter`), for the 1520
+       lands' suburban lines; a row in `TRACTION.LOCO`, a preset, the commuter trains one meets.
+    3. **A European high-speed set**: the European theme's fast train; the push-pull stays as a train one meets.
+    4. **South-East Asia**: a town style of its own (Vietnam, Thailand, Indonesia, the Philippines and their
+       neighbours, ~480 cities now `chinese`): tube houses, shops under awnings, pagoda roofs. With it **rice**: paddies and
+       terraces, and the **karst hills** of southern China and northern Vietnam.
+    5. **Brazil and the coast of Latin America**: white towers, quarters climbing the slopes, coloured houses. With it
+       **plantations**: tea, palms, sugar cane, vineyards, olives — each where it grows, all over the world.
+    6. **Britain and Ireland**: brick terraces with their chimneys. With them **fjords and moors** (Norway, Scotland,
+       Iceland).
+    7. **Central Asia**: courtyards, water channels, domes among the slab blocks. With it the **red desert** (Australia,
+       the canyons of the American West) and **marshes and flood plains** (Polesia, West Siberia, the Pantanal).
+    8. **Borders**: a post by its country's style (its houses, towers, canopies, colours); three degrees of strictness —
+       a formality, the usual one, a shut one with a double fence and searchlights —; by the land: on a bridge over the
+       river, on a pass, in the desert. Two borders in a row do not look the same.
+    9. **Awards of a country**: stop in all the cities named and get a paint in the country's manner, for some a car
+       found nowhere else. **Sketches go to the user first.** Every city is on the map but Guadalajara: the bake merged
+       it into Zapopan, a suburb with more people — the merge is to keep the name of the greater city (a state's
+       capital before a suburb), whatever else it has swallowed the same way.
+       | Country | Cities | Paint | Car |
+       |---|---|---|---|
+       | Russia | Moscow, Kazan, Yekaterinburg, Novosibirsk, Vladivostok | Khokhloma | a dining car with a samovar |
+       | Japan | Tokyo, Kyoto, Osaka, Hiroshima | wave and cherry blossom | a panorama car |
+       | India | Delhi, Agra, Jaipur, Mumbai | palace | a maharaja's car |
+       | France | Paris, Lyon, Marseille, Bordeaux | art deco | a saloon car |
+       | United States | New York, Chicago, Denver, San Francisco | "Route" | a dome car |
+       | Kazakhstan | Almaty, Astana, Shymkent, Karagandy | ornament | a yurt car |
+       | China | Beijing, Xi'an, Shanghai, Guangzhou | porcelain | — |
+       | Egypt | Cairo, Alexandria, Luxor, Aswan | pharaoh | — |
+       | Mexico | Mexico City, Guadalajara, Puebla, Monterrey | Day of the Dead | — |
 12. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
     built yet).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
