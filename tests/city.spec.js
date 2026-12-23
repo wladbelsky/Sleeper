@@ -130,3 +130,53 @@ test('a town round its station: a segment from its own seed, rows that do not ru
   expect(r.instanced).toBe(r.stats.draws - 1);
   expect(r.material).toBe(true);
 });
+
+test('streets: one grid through all a city’s layers; where one ends a side street leads on from it', async ({ wp }) => {
+  await wp.boot({ page: 'models.html', query: 'm=none' });
+  const r = await wp.eval(() => {
+    const bad = [],
+      c = { on: 0, ends: 0, layers: 0 };
+    for (const style of STYLES)
+      for (const size of CITY.SIZES)
+        for (const clear of [
+          null,
+          [
+            { x0: -330, x1: 415, depth: 52 },
+            { x0: 700, x1: 1180, depth: 90 },
+          ],
+        ]) {
+          const o = { style, size, seed: 11, ...(clear ? { clear } : {}) },
+            H = CITY.HALF[size] / 100,
+            P = new Map();
+          for (let i = -Math.min(H, 40) - 2; i <= Math.min(H, 40) + 2; i++) P.set(i, CITY.plan(o, i));
+          const zs = new Set([...P.values()].flatMap(p => (p ? p.streets : [])));
+          // (the same few streets everywhere)
+          if (zs.size > 6) bad.push(['grid', style, size, zs.size]);
+          for (const [i, p] of P) {
+            const q = P.get(i + 1);
+            if (!p || q === undefined) continue;
+            if (q && q.layer !== p.layer) {
+              c.layers++;
+              if (((i % 2) + 2) % 2 !== 1) bad.push(['layer', style, size, i]);
+            }
+            const X = (i + 1) * 100,
+              roads = [p, q].flatMap(s => (s ? s.dress.filter(d => d.name === 'town-cross') : [])),
+              met = (a, b) =>
+                (a ? a.streets : []).forEach(z => {
+                  if (b && b.streets.includes(z)) return void c.on++;
+                  // (a row alone between the railway and the fields has nothing to lead on to)
+                  if (a.streets.length < 2) return;
+                  c.ends++;
+                  if (!roads.some(d => Math.abs(d.x - X) < 12 && Math.abs(d.z - z) < 5 * d.sx + 6))
+                    bad.push(['end', style, size, !!clear, i, z, a.layer, b && b.layer]);
+                });
+            met(p, q);
+            met(q, p);
+          }
+        }
+    return { bad: bad.slice(0, 8), n: bad.length, c };
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.c.layers).toBeGreaterThan(100);
+  expect(r.c.ends).toBeGreaterThan(100);
+});

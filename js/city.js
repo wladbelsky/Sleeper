@@ -10,8 +10,11 @@
      edge (a village is one layer of its own); the border between two layers wanders a little, so they mix;
    - **rows** of buildings behind one another, each row along a street parallel to the line, fronts toward the
      line: which kinds stand in a row and how much of its frontage is built is the layer's recipe for the city's
-     size (`recipe`), streets as far apart as the row's deepest kind needs — the same in every segment of a layer,
-     so streets run on;
+     size (`recipe`). The streets are one grid for the whole city (`grid`): as far apart as the deepest kind of the
+     row needs in any of its layers, so that they run on from one layer into the next;
+   - a **side street** across the rows at the start of every other segment: there the layers change (`rowsAt`: two
+     segments are always of one), and where a street ends — a layer has fewer of them, a station stands in its way,
+     the town is at its end — a side street leads on to the next;
    - behind the rows the **skyline**: tall blocks and towers standing apart, by size;
    - once a city its **landmark**, by the station.
    `CITY.make(o, i0, i1)` turns the plans of segments i0 … i1 into one group: an instanced mesh for every kind and
@@ -208,29 +211,84 @@ const CITY = (() => {
     return a < c ? 'centre' : a < n ? 'inner' : a < b ? 'suburb' : 'edge';
   };
 
+  const stationOf = o => o.station || STATION[o.size] || STATION.town;
+  /* the city's streets, the same in all its layers: { rows: [{ zs: the street's middle, front, deep }], end: behind
+     the last row's yard, lm: the row a landmark stands in — the second (a village's first), or the first behind the
+     station; every segment keeps room for it } */
+  const GRID = new Map();
+  function grid(o, r) {
+    const st = stationOf(o),
+      key = [o.style, r, o.landmark || '', st.depth].join('|');
+    let g = GRID.get(key);
+    if (g) return g;
+    const deep = [];
+    for (const l of r ? ['centre', 'inner', 'suburb', 'edge'] : ['village'])
+      recipe(r, l).rows.forEach((row, k) => {
+        for (const kd of Object.keys(row.mix)) {
+          const f = foot(o.style, kd);
+          deep[k] = Math.max(deep[k] || 0, f.zf - f.zb);
+        }
+      });
+    const f = lmFoot(o);
+    g = { rows: [], lm: -1 };
+    let zs = FIRST;
+    deep.forEach((d, k) => {
+      if (g.lm < 0 && k >= Math.min(1, deep.length - 1) && zs - ROAD >= st.depth + 4) {
+        g.lm = k;
+        d = Math.max(d, f.zf - f.zb);
+      }
+      g.rows.push({ zs, front: zs + ROAD, deep: d });
+      zs += 2 * ROAD + d + YARD;
+    });
+    g.end = zs - ROAD;
+    GRID.set(key, g);
+    return g;
+  }
+  /* how deep the railway's own ground reaches from xa to xb: the station's — or, laid by the line (js/line.js),
+     whatever stands there: `o.clear` [{ x0, x1, depth }], metres from the station's middle */
+  function needOf(o, xa, xb) {
+    if (o.clear) return o.clear.reduce((m, c) => (c.x1 > xa && c.x0 < xb ? Math.max(m, c.depth) : m), 0);
+    const st = stationOf(o);
+    return xb > -st.half && xa < st.half ? st.depth : 0;
+  }
+  const taken = (g, k, need) => need > 0 && g.rows[k].zs - ROAD < need + 4;
+  /* what segment i is of, and which rows of the grid it has: { layer, need, ks: [from, to) } — or null beyond the
+     city's end. Two segments, from one side street to the next, are of one layer */
+  function rowsAt(o, i) {
+    const size = SIZES.includes(o.size) ? o.size : 'town',
+      r = SIZES.indexOf(size),
+      pair = Math.floor(i / 2),
+      mid = (2 * pair + 1) * SEG,
+      jitter = (seeded(hash(o.seed >>> 0, pair + 0x8000, 40 + r))() - 0.5) * 0.05,
+      own = layerOf(size, (i + 0.5) * SEG, 0, o.half);
+    if (!own) return null;
+    const layer = layerOf(size, mid, jitter, o.half) || own,
+      g = grid(o, r),
+      n = recipe(r, layer).rows.length,
+      need = needOf(o, i * SEG, (i + 1) * SEG),
+      to = Math.min(n, Math.max(1, Math.ceil(n * (0.2 + 0.8 * fadeOf(o, size, mid)))));
+    let from = 0;
+    while (from < to && taken(g, from, need)) from++;
+    return { size, r, layer, need, g, from, to, has: k => k >= from && k < to };
+  }
+  /* a town does not end at a line (the user, 2026-12-22: "a very hard border"): over its last 300 m — or its last
+     fifth — it thins out: fewer streets, fewer houses along them, fewer behind; its paved ground ends before
+     that, and the land's own fields come in between the houses */
+  const fadeOf = (o, size, s) => {
+    const hh = size === 'village' ? HALF.village : o.half || HALF[size];
+    return smoothstep(0, Math.max(0.2 * hh, Math.min(300, 0.5 * hh)), hh - Math.abs(s));
+  };
+
   /* segment i of a city → { i, layer, items: [{ kind, livery, x: s along the line, z: its origin's distance behind
      the line (a positive number), front }], streets: [z of a street's middle], depth: how far back it reaches,
      ground } — or null beyond the city's end */
   function plan(o, i) {
-    const size = SIZES.includes(o.size) ? o.size : 'town',
-      r = SIZES.indexOf(size),
+    const at = rowsAt(o, i);
+    if (!at) return null;
+    const { size, r, layer, need, g } = at,
       rnd = seeded(hash(o.seed >>> 0, i + 0x8000, r)),
-      layer = layerOf(size, (i + 0.5) * SEG, (rnd() - 0.5) * 0.05, o.half);
-    if (!layer) return null;
-    /* a town does not end at a line (the user, 2026-12-22: "a very hard border"): over its last 300 m — or its last
-       fifth — it thins out: fewer streets, fewer houses along them, fewer behind; its paved ground ends before
-       that, and the land's own fields come in between the houses */
-    const hh = size === 'village' ? HALF.village : o.half || HALF[size],
-      fade = smoothstep(0, Math.max(0.2 * hh, Math.min(300, 0.5 * hh)), hh - Math.abs((i + 0.5) * SEG));
-    const R = recipe(r, layer),
-      st = o.station || STATION[size],
-      // how deep the railway's own ground reaches here: the station's — or, laid by the line (js/line.js), whatever
-      // stands along this segment: `o.clear` [{ x0, x1, depth }], metres from the station's middle
-      need = o.clear
-        ? o.clear.reduce((m, c) => (c.x1 > i * SEG && c.x0 < (i + 1) * SEG ? Math.max(m, c.depth) : m), 0)
-        : Math.abs((i + 0.5) * SEG) < st.half + SEG / 2
-          ? st.depth
-          : 0,
+      fade = fadeOf(o, size, (i + 0.5) * SEG),
+      R = recipe(r, layer),
       atStation = need > 0,
       liveries = Object.keys(INFRA.DEFS['town-' + o.style].liveries),
       items = [],
@@ -239,6 +297,18 @@ const CITY = (() => {
       laid = [],
       // (every other segment begins with a side street across its rows)
       X0 = i % 2 === 0 ? CROSS : 0,
+      prev = rowsAt(o, i - 1),
+      next = rowsAt(o, i + 1),
+      had = (q, k) => !!q && q.has(k),
+      // (a street of the segment before goes on into the side street of segment j, unless the railway's ground is there)
+      meets = (j, k) => !taken(g, k, needOf(o, j * SEG, j * SEG + CROSS)),
+      /* the side streets of this segment, each piece from row k's street to the next: at its start, and at its end */
+      starts = k =>
+        X0
+          ? [k, k + 1].every(q => at.has(q) || (had(prev, q) && meets(i, q)))
+          : at.has(k) && at.has(k + 1) && !(had(prev, k) && had(prev, k + 1)),
+      ends = k =>
+        at.has(k) && at.has(k + 1) && [k, k + 1].some(q => !had(next, q) && (X0 || !next || !meets(i + 1, q))),
       out = {
         i,
         layer,
@@ -301,18 +371,6 @@ const CITY = (() => {
           x += w + 2 + rnd() * 4 + (kind === 'tower' ? 10 : 0);
         }
       };
-    // the landmark's row: the second (a village's first), or the first behind the station — the same row in every
-    // segment of a layer, which keeps room for it, so that the streets run on
-    const deepOf = row => Math.max(...Object.keys(row.mix).map(kd => foot(o.style, kd).zf - foot(o.style, kd).zb)),
-      lmDeep = lmFoot(o).zf - lmFoot(o).zb;
-    let lmRow = Math.min(1, R.rows.length - 1);
-    for (let k = 0, z = FIRST; k < R.rows.length; k++) {
-      if (k >= lmRow && z - ROAD >= st.depth + 4) {
-        lmRow = k;
-        break;
-      }
-      z += 2 * ROAD + deepOf(R.rows[k]) + YARD;
-    }
     // (the style's generic one gives way to the city's own)
     const lmFits = (row, front) => {
       const f = lmFoot(o),
@@ -322,27 +380,28 @@ const CITY = (() => {
         topOf(o.landmark || 'town-' + o.style, o.landmark ? '' : 'landmark') <= SIGHT.cap(o.sight, xa, xa + w, front)
       );
     };
-    let zs = FIRST;
-    R.rows.forEach((row, k) => {
-      const deep = deepOf(row),
-        front = zs + ROAD,
-        // (the station's building and its further tracks stand where the centre's first rows would)
-        taken = (atStation && zs - ROAD < need + 4) || k >= Math.max(1, Math.ceil(R.rows.length * (0.2 + 0.8 * fade)));
-      if (!taken) {
-        streets.push(zs);
-        // the landmark: once a city, in the first segment east of the station
-        if (i === 0 && k === lmRow && lmFits(row, front)) {
-          const f = lmFoot(o),
-            w = f.x1 - f.x0,
-            xa = Math.max(X0 + 4, (SEG - w) / 2);
-          fill(row, X0, xa - 6, front);
-          put('landmark', xa, front);
-          fill(row, xa + w + 6, SEG - 2, front);
-        } else fill(row, X0, SEG - 2, front);
-        laid.push({ zs, front, deep: Math.max(deep, k === lmRow ? lmDeep : 0) });
-      }
-      zs = front + Math.max(deep, k === lmRow ? lmDeep : 0) + YARD + ROAD;
-    });
+    // (the station's building and its further tracks stand where the centre's first rows would: `at.from`)
+    for (let k = at.from; k < at.to; k++) {
+      const row = R.rows[k],
+        { zs, front, deep } = g.rows[k],
+        x0 = X0 || starts(k) ? CROSS : 0,
+        x1 = SEG - (ends(k) ? CROSS : 0);
+      streets.push(zs);
+      // the landmark: once a city, in the first segment east of the station
+      if (i === 0 && k === g.lm && lmFits(row, front)) {
+        const f = lmFoot(o),
+          w = f.x1 - f.x0,
+          xa = Math.max(X0 + 4, (SEG - w) / 2);
+        fill(row, x0, xa - 6, front);
+        put('landmark', xa, front);
+        fill(row, xa + w + 6, x1 - 2, front);
+      } else fill(row, x0, x1 - 2, front);
+      laid.push({ k, zs, front, deep, x0, x1 });
+    }
+    // where the rows of this layer end: whole lanes (26 m) before the grid's own end, so that the lanes behind them
+    // run on from layer to layer too
+    const rowsEnd = g.rows[R.rows.length] ? g.rows[R.rows.length].zs - ROAD : g.end,
+      zs = g.end - 26 * Math.floor((g.end - rowsEnd) / 26) + ROAD;
     out.depth = zs - ROAD;
     // the skyline: towers and tall blocks standing apart behind the rows, each in a cell of its own
     if (R.sky) {
@@ -444,15 +503,16 @@ const CITY = (() => {
       for (let cz = 0; cz < Math.floor(BACK.deep / 26); cz++)
         if (!SIGHT.houses(S, z0 + cz * 26)) lay(z0 + cz * 26 + 6, 19, k++);
     };
-    laid.forEach((L, n) => {
+    laid.forEach(L => {
       const along = { centre: 0.8, inner: 0.8, suburb: 0.5 }[layer] || 0,
         back = { village: 0.6, edge: 0.5, suburb: 0.55, inner: 0.3, centre: 0.15 }[layer],
         beds = { village: 0.7, edge: 0.6, suburb: 0.3 }[layer] || 0;
       // along the street, on the pavement toward the line, between the lamps
-      for (let x = 6.25; x < SEG; x += 12.5) if (x > X0 + 1 && rd() < along) tree(G.street, x, L.zs - 4.5);
+      for (let x = 6.25; x < SEG; x += 12.5)
+        if (x > L.x0 + 1 && x < L.x1 - 1 && rd() < along) tree(G.street, x, L.zs - 4.5);
       // the frontage that is not built: fenced gardens between houses, a tree or two between blocks
       const built = items.filter(it => it.front === L.front).sort((a, b) => a.x0 - b.x0),
-        edges = [X0, ...built.flatMap(it => [it.x0, it.x1]), SEG];
+        edges = [L.x0, ...built.flatMap(it => [it.x0, it.x1]), L.x1];
       for (let e = 0; e < edges.length; e += 2) {
         const a = edges[e] + 0.4,
           b = edges[e + 1] - 0.4,
@@ -469,16 +529,42 @@ const CITY = (() => {
         } else if (w >= 8 && rd() < 0.6) tree(any(), a + w / 2, L.front + 4 + rd() * 4);
       }
       // behind the row, in its yards
-      for (let x = X0 + 3; x < SEG - 3; x += 9)
+      for (let x = L.x0 + 3; x < L.x1 - 3; x += 9)
         if (rd() < back) tree(any(), x + rd() * 4, L.front + L.deep + 1.5 + rd() * (YARD - 3));
-      // the side street, from this street to the next
-      const next = laid[n + 1];
-      if (X0 && next) {
-        thing('town-cross', '', '', CROSS / 2, (L.zs + next.zs) / 2, Math.PI / 2, (next.zs - L.zs - 2 * ROAD) / 10);
-        thing('town-mouth', 'kerb', '', CROSS / 2, L.zs + ROAD, -Math.PI / 2);
-        thing('town-mouth', 'kerb', '', CROSS / 2, next.zs - ROAD, Math.PI / 2);
+      // (a low house where the row is deep, for the blocks further in: its own garden behind it)
+      if (homes)
+        for (const it of built) {
+          const f = foot(o.style, it.kind),
+            zb = L.front + f.zf - f.zb,
+            room = L.front + L.deep - zb;
+          for (let j = 0; it.kind !== 'landmark' && j < Math.floor(room / 6); j++)
+            if (rd() < 0.7) tree(any(), it.x0 + rd() * (it.x1 - it.x0), zb + 2 + rd() * (room - 2));
+        }
+    });
+    /* the side streets: from street to street, into those that are here; across the end of one that comes from the
+       segment before and does not go on */
+    const cross = (x, za, zb) => thing('town-cross', '', '', x, (za + zb) / 2, Math.PI / 2, (zb - za) / 10),
+      side = (x, k) => {
+        const [a, b] = [g.rows[k].zs + ROAD, g.rows[k + 1].zs - ROAD];
+        cross(x, a, b);
+        if (at.has(k)) thing('town-mouth', 'kerb', '', x, a, -Math.PI / 2);
+        if (at.has(k + 1)) thing('town-mouth', 'kerb', '', x, b, Math.PI / 2);
+      };
+    g.rows.forEach((L, k) => {
+      const more = k + 1 < g.rows.length;
+      if (more && starts(k)) side(CROSS / 2, k);
+      if (more && ends(k)) side(SEG - CROSS / 2, k);
+      if (X0 && !at.has(k) && had(prev, k) && ((more && starts(k)) || (k > 0 && starts(k - 1)))) {
+        cross(CROSS / 2, L.zs - ROAD, L.zs + ROAD);
+        thing('town-mouth', 'kerb', '', 0, L.zs);
       }
     });
+    // (and from the last of them to the lanes behind the rows)
+    if (X0 && at.to > at.from) {
+      const l = Math.max(at.to, prev && !taken(g, prev.to - 1, needOf(o, i * SEG, i * SEG + CROSS)) ? prev.to : 0) - 1;
+      cross(CROSS / 2, g.rows[l].zs + ROAD, Math.max(g.rows[l].zs + ROAD + 1, zs - ROAD - 2));
+      if (at.has(l)) thing('town-mouth', 'kerb', '', CROSS / 2, g.rows[l].zs + ROAD, -Math.PI / 2);
+    }
     // cars that stand: one before a house here and there, a row of them in the yard behind a block
     const carOf = (rr, moving) => {
       const fleet = ROADS.FLEET[o.style] || ROADS.FLEET.russian,
@@ -494,10 +580,10 @@ const CITY = (() => {
       const built = items.filter(it => it.front === L.front).sort((a, b) => a.x0 - b.x0);
       if (homes) {
         for (const it of built)
-          if (rd() < 0.4 && it.x0 - 3.4 > X0) thing(...carOf(rd), it.x0 - 1.9, L.front + 3.6, -Math.PI / 2);
+          if (rd() < 0.4 && it.x0 - 3.4 > L.x0) thing(...carOf(rd), it.x0 - 1.9, L.front + 3.6, -Math.PI / 2);
       } else if (rd() < 0.75) {
         const n = 3 + Math.floor(rd() * 5),
-          x = X0 + 6 + rd() * (SEG - X0 - 12 - n * 2.7);
+          x = L.x0 + 6 + rd() * (L.x1 - L.x0 - 12 - n * 2.7);
         for (let j = 0; j < n; j++)
           if (rd() < 0.8)
             thing(...carOf(rd), x + j * 2.7, L.front + L.deep + 3.2, rd() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
@@ -531,7 +617,11 @@ const CITY = (() => {
           at = cells[a][1] <= cells[b][1] ? a : b,
           [cx, cz] = cells.splice(at, 1)[0],
           x =
-            cx * 25 + 3 + rd() * 6 + (variant === 'block' ? 9 : variant === 'tall' ? 7 : 2) + (cx === 0 ? X0 * 0.6 : 0),
+            cx * 25 +
+            3 +
+            rd() * (cx === 0 && X0 ? 2 : 6) +
+            (variant === 'block' ? 9 : variant === 'tall' ? 7 : 2) +
+            (cx === 0 ? X0 : 0),
           z = z0 + cz * 26 + rd() * 6;
         if (variant === 'block' && cx === 3) continue;
         if (towers.some(t => Math.abs(i * SEG + x - (t.x0 + t.x1) / 2 - i * SEG) < 40 && Math.abs(z - t.front) < 50))
