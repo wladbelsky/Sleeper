@@ -1751,7 +1751,7 @@
   /* the Bahrain World Trade Center, Manama: two towers of 240 m shaped like sails, set at an angle to funnel the
      sea wind between them, and three bridges that each carry a wind turbine 29 m across */
   LMK.def('al-muharraq', {
-    city: 'Al Muharraq|BH',
+    city: 'Manama|BH',
     title: 'the Bahrain World Trade Center',
     h: 240,
     w: 132.6,

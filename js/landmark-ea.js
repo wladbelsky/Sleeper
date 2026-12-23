@@ -1567,7 +1567,7 @@
      ring under their heads, a mourning angel with raised wings on each; a three-cornered base of two steps. The
      base and the pylons' sizes are judged from photographs */
   LMK.def('quezon-city', {
-    city: 'Quezon City|PH',
+    city: 'Manila|PH',
     title: 'the Quezon Memorial Shrine',
     h: 66,
     w: 51,
@@ -2135,7 +2135,7 @@
      columns and three roofs, 60.9 m; below it the pagoda of 30 m (a Chinese foot, Thai tiers, a Burmese crown)
      and the halls. The hill's height here (22 m) is the modeller's */
   LMK.def('paya-terubong', {
-    city: 'Paya Terubong|MY',
+    city: 'George Town|MY',
     title: 'Kek Lok Si',
     h: 82.9,
     w: 117,

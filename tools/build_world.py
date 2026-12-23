@@ -452,6 +452,8 @@ def load_cities():
                 'adm1': f[10],
                 'pop': pop,
                 'cap': f[7] == 'PPLC',
+                # (what it is the capital of: 0 the country, 1 a state or a province, 2 less)
+                'rank': {'PPLC': 0, 'PPLA': 1}.get(f[7], 2),
                 'nat': native_name(f[3], f[8], f[10], f[2]),
                 'tz': f[17],
             }
@@ -464,12 +466,22 @@ def load_cities():
             # a suburb: inside the merge radius of any bigger city already kept (not only the nearest one: Kawaguchi is
             # nearer Saitama, but inside Tokyo's)
             d = 2 * R_EARTH * np.arcsin(np.minimum(1.0, np.linalg.norm(np.array(vec) - v, axis=1) / 2))
-            if (d < np.array(rad)).any():
+            near = np.nonzero(d < np.array(rad))[0]
+            if len(near):
+                kept[int(near[np.argmin(d[near])])].setdefault('took', []).append(c)
                 continue
         kept.append(c)
         vec.append(v)
         rad.append(8 + 6 * math.log10(max(1.0, c['pop'] / 1e6)) + (6 if c['pop'] > 5e6 else 0))
     log('  ', len(rows), '>= 100k,', len(kept), 'after merging suburbs')
+    # a suburb with more people than the city it belongs to (Zapopan by Guadalajara): the place is the city's
+    for i, c in enumerate(kept):
+        better = [q for q in c.pop('took', []) if q['cc'] == c['cc'] and q['rank'] < c['rank'] and q['pop'] > 0.3 * c['pop']]
+        if better:
+            q = min(better, key=lambda q: (q['rank'], -q['pop']))
+            log('  ', c['name'], '→', q['name'], q['cc'])
+            for k in ('gid', 'name', 'ascii', 'cap', 'nat', 'adm1', 'tz'):
+                c[k] = q[k]
     # their names as they are written there: the tagged ones; an untagged guess (above) only where there is none
     tagged, spoken = tagged_names({c['gid'] for c in kept}), country_langs()
     changed = 0

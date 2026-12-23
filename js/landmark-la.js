@@ -72,10 +72,10 @@
     );
   };
 
-  /* Guadalajara Cathedral (the data's city is its neighbour Zapopan): 77.8 × 72.75 m, the two towers with their
+  /* Guadalajara Cathedral: 77.8 × 72.75 m, the two towers with their
      spires of yellow tiles 65.9 m, a dome over the choir */
   LMK.def('zapopan', {
-    city: 'Zapopan|MX',
+    city: 'Guadalajara|MX',
     title: 'Guadalajara Cathedral',
     h: 65.9,
     w: 73,
