@@ -134,7 +134,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=89`.
+  (WE's CEF caches aggressively). Current: `v=90`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -767,7 +767,7 @@ what was done, and what comes next — and wait for their word before the next s
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
-    (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) the journey: a new destination at once, the next one not by
+    (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) ✅ the journey: a new destination at once, the next one not by
     itself; (5) phones; (6) the ground's gaps, the zoom at 50 %, biomes at high speeds.
     The user's list (2026-12-22):
     - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
@@ -788,7 +788,9 @@ what was done, and what comes next — and wait for their word before the next s
       opens, not clicked through one by one; a long list paged;
     - ✅ the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
       notebook (the map may keep its present look);
-    - **A new destination changes the route at once** (the user, 2026-12-23: "it seems to happen only at stations"). Now
+    - ✅ (`JOURNEY.go` → `join`: one route by way of the city `LINE.joint` gives — beyond it nothing that can be seen is laid
+      —, `st.via`, `st.at`; where a strait, a border or a station at hand forbids it, as before) **A new destination
+      changes the route at once** (the user, 2026-12-23: "it seems to happen only at stations"). Now
       `JOURNEY.go` cuts the route short at the next city, stops there and only then plans the rest (`st.pendingTo`). To
       be: the whole new route is planned and shown the moment it is chosen (map, strip, ETA) — the way to the next city
       as it is, joined to the best way on from there, in one route, `st.km` kept —, and the train runs through that city
@@ -796,7 +798,7 @@ what was done, and what comes next — and wait for their word before the next s
       border, a ferry) must follow: only what lies beyond the next city may change.
     - ✅ ("Locomotive change", two cards) **"Follow the country"** (the depot's button, `CFG.train.auto`; the user, 2026-12-22: "not obvious what it does"):
       the choice made plain — what it means for the train one has, in words or a picture, not an on / off;
-    - **the next destination is not chosen by itself** unless one asks for it (the user, 2026-12-23): a setting, **off
+    - ✅ (`CFG.autoNext`, property `autonext`) **the next destination is not chosen by itself** unless one asks for it (the user, 2026-12-23): a setting, **off
       by default** — the train stands where it arrived until a city is picked —; on: a minute after arriving
       (`AUTO_WAIT`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
     - ✅ the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,

@@ -460,15 +460,15 @@ const MAP = (() => {
     );
     set(
       'w',
-      here ? 'The train is here' : `${fmtKm(r.length)} · ${many(borders, 'border')} · ${many(plan.stops, 'stop')}`
+      here ? 'The train is here' : `${fmtKm(plan.km)} · ${many(borders, 'border')} · ${many(plan.stops, 'stop')}`
     );
     set(
       'h',
       here
         ? ''
         : CFG.timeScale === 1
-          ? `about ${fmtDur(r.hours)}`
-          : `about ${fmtDur(r.hours / CFG.timeScale)} at ${CFG.timeScale}× · ${fmtDur(r.hours)} in real time`
+          ? `about ${fmtDur(plan.hours)}`
+          : `about ${fmtDur(plan.hours / CFG.timeScale)} at ${CFG.timeScale}× · ${fmtDur(plan.hours)} in real time`
     );
     if (cn) FLAGS.paint(flag.getContext('2d'), cn.iso, 0, 0, flag.width, flag.height);
     el.hidden = false;

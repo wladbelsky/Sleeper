@@ -262,7 +262,7 @@ const BOARD = (() => {
       const ev = r.events.find(e => e.kind === 'city' && e.city === p.city),
         ms = js.phase === 'dwell' ? now + Math.max(0, js.wait) * 1000 : now + (ev ? JOURNEY.eta(ev.km) : 0) * 3600e3;
       list.unshift({ ms, to: js.to, track: 1, own: true });
-    } else if (r && r.from !== r.to && js.to === p.city)
+    } else if (r && r.legs.length && js.to === p.city)
       // (the end of its journey: where it has come from)
       list.unshift({
         ms: now + (js.phase === 'run' ? JOURNEY.eta(r.length) : 0) * 3600e3,

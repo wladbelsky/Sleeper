@@ -251,10 +251,17 @@ const WORLD = (() => {
   }
 
   /* A route: the cities in order, one polyline with the km at every point, and the events along it (cities, borders,
-     breaks of gauge, bridges and ferries) by km */
-  function route(a, b) {
-    const legs = a === b ? [] : path(a, b);
-    if (!legs) return null;
+     breaks of gauge, bridges and ferries) by km. `via`: by way of these cities (the train was sent elsewhere under
+     way: js/journey.js) */
+  function route(a, b, via = []) {
+    const legs = [];
+    let at = a;
+    for (const c of [...via, b]) {
+      const l = c === at ? [] : path(at, c);
+      if (!l) return null;
+      legs.push(...l);
+      at = c;
+    }
     const pts = [[cities[a].lat, cities[a].lon]],
       km = [0],
       events = [{ km: 0, kind: 'city', city: a }],
@@ -360,11 +367,11 @@ const WORLD = (() => {
   /* which cities on a route the train stops at: always the destination; the others by chance, likelier the bigger the
      city (150k ≈ 10 %, 5M and more ≈ 70 %), never within STOP_GAP km of the last stop */
   const STOP_GAP = 150;
-  function pickStops(r, rnd) {
+  function pickStops(r, rnd, from = 0) {
     const stops = new Set([r.to]);
-    let last = 0;
+    let last = from;
     for (const ev of r.events) {
-      if (ev.kind !== 'city' || ev.km === 0 || ev.city === r.to) continue;
+      if (ev.kind !== 'city' || ev.km === 0 || ev.city === r.to || ev.km <= from) continue;
       const pop = cities[ev.city].pop,
         p = 0.1 + 0.6 * Math.min(1, Math.max(0, Math.log10(pop / 150000) / Math.log10(5e6 / 150000)));
       if (ev.km - last >= STOP_GAP && r.length - ev.km >= STOP_GAP && rnd() < p) {

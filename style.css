@@ -207,6 +207,16 @@ body[data-map='hidden'] #map {
   width: 20px;
   height: 20px;
 }
+/* (the train waits to be sent somewhere) */
+body.waiting:not([data-map='full']) #mapbtn {
+  border-color: #ffd23f;
+  animation: call 2.4s ease-in-out infinite;
+}
+@keyframes call {
+  50% {
+    box-shadow: 0 0 0 5px #ffd23f55;
+  }
+}
 body[data-map='hidden'] #btns {
   top: 104px;
   right: 70px;

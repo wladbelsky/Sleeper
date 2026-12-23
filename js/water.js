@@ -241,6 +241,15 @@ const WATER = (() => {
     return null;
   }
   let nextK = null;
+  /* the way is another from the city `x` on ({ km, x: where it lies }): the rivers before it are the same ones */
+  function joined(old, r, x) {
+    if (of !== old) return;
+    of = r;
+    for (const i of [...done]) if (old.rivers[i].km > x.km) done.delete(i);
+    // (one that was laid beyond it, out of sight: it is not on this way)
+    const cx = CAM.view.position.x + ORIGIN.x;
+    for (const q of [...rivers]) if (q.name && q.x > x.x && q.x - q.L / 2 > cx + 2600) drop(q);
+  }
   function plan(cx) {
     const r = JOURNEY.route,
       js = JOURNEY.st;
@@ -532,6 +541,7 @@ const WATER = (() => {
   };
 
   return {
+    joined,
     LEVEL,
     BED,
     get U() {

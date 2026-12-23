@@ -143,6 +143,12 @@ const WE_PROPERTIES = {
    }
   ]
  },
+ "autonext": {
+  "order": 8,
+  "text": "Choose the next city by itself, a minute after arriving",
+  "type": "bool",
+  "value": false
+ },
  "degrees": {
   "order": 7,
   "text": "Temperature in",

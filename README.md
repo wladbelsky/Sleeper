@@ -26,6 +26,7 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 | Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My PC's clock*: your own hour, wherever the train is |
 | Weather | *By the climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
 | Temperature in | °C or °F, for the bar along the top: no report, but what is likely there on that day and at that hour |
+| Choose the next city by itself | Off: the train stands where it has arrived until you pick a city on the map. On: it goes on by itself a minute after arriving |
 | Zoom | The camera's distance |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Postcard on arrival | A card of the city slides in when the train stops there for the first time, or at a trip's end |

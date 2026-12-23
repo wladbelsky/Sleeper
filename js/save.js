@@ -74,6 +74,10 @@ const SAVE = (() => {
       phase: ['run', 'dwell', 'arrived', 'idle'].includes(s.phase) ? s.phase : 'idle',
       wait: Math.min(3600, num(s.wait)),
       trip: num(s.trip),
+      // (by way of; the two go together)
+      ...(Array.isArray(s.at) && ids(s.via).length === s.at.length
+        ? { via: ids(s.via), at: s.at.map(num) }
+        : { via: [], at: [] }),
       ...(id(s.pendingTo) ? { pendingTo: s.pendingTo } : {}),
       // (from now on: the time since the code was made is nobody's)
       savedAt: Date.now(),

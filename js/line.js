@@ -1020,6 +1020,52 @@ const LINE = (() => {
       stop.x = p.x + (p.gauge || p.sea ? noseAt(p.border, p) : Math.min(TRAIN.length(), 400) / 2);
   }
 
+  /* The city from which on the way may be another at once: the first ahead beyond which nothing is laid that can be seen,
+     or is being built → { city, km, stops: its station is laid for a stop }, or null: none, or none that is near — a
+     strait is laid, the train is at sea, stands or is held somewhere */
+  const FAR_ON = 2600, // m from the frame's middle: what is laid further off is not in it, not a landmark's depth behind
+    DETOUR = 400; // km further than the next city
+  function joint() {
+    const r = JOURNEY.route,
+      js = JOURNEY.st;
+    if (!r || js.phase !== 'run' || TRAIN.shunting || JOURNEY.border || JOURNEY.gauge) return null;
+    if (WORLD.seaAt(r, js.km) || STRAIT.list.some(L => L.of === r && (L.x1 === Infinity || L.x1 > TRAIN.st.x)))
+      return null;
+    const cx = CAM.view.position.x + ORIGIN.x,
+      laid = places.filter(p => p.of === r && p.km > js.km + 1e-6);
+    let first = null;
+    for (const ev of r.events) {
+      if (ev.kind !== 'city' || ev.km <= js.km + 1e-6) continue;
+      first ??= ev.km;
+      if (ev.km - first > DETOUR) return null;
+      const on = laid.filter(p => p.km > ev.km + 1e-6);
+      if (on.some(p => p.sea || p.units || p.chunks.size || p.x - p.half < cx + FAR_ON)) continue;
+      const own = laid.find(p => p.city === ev.city && Math.abs(p.km - ev.km) < 1e-6);
+      return {
+        city: ev.city,
+        km: ev.km,
+        x: own ? own.x : TRAIN.st.x + metres(ev.km - js.km),
+        stops: !!own && own.stops,
+      };
+    }
+    return null;
+  }
+  /* the way is another from km `k` on (js/journey.js): what is laid before it stays, what is laid beyond it goes */
+  function joined(old, r, k) {
+    for (const p of [...places]) {
+      if (p.of !== old) continue;
+      if (p.km > k + 1e-6) {
+        drop(p);
+        continue;
+      }
+      p.of = r;
+      if (p.trip === old) p.trip = r;
+      if (p.wire && p.wire.of === old) p.wire.of = r;
+    }
+    route = r;
+    if (stop && !places.some(p => p.id === stop.id)) stop = null;
+  }
+
   function init(sc) {
     scene = sc;
     // (two landmarks for the warm-up, one of open ironwork: a city's own appears long after it — js/main.js `warm`)
@@ -1045,6 +1091,8 @@ const LINE = (() => {
     update,
     reset,
     refit,
+    joint,
+    joined,
     /* the train stands at its stop; its cars are being loaded there; its nose is `d` metres further on (another
        locomotive: its cars have not moved) */
     standing: () => !!stop && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - stop.x) < 1.5,

@@ -127,7 +127,7 @@ const HUD = (() => {
                 : TRAIN.shunting || TRAIN.wrong()
                   ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${here}`
                   : 'Stopped at ' + here,
-        arrived: TRAIN.exchanging ? wagons : r.from === r.to ? 'Waiting for a destination' : 'Arrived',
+        arrived: TRAIN.exchanging ? wagons : r.legs.length ? 'Arrived at ' + here : 'Waiting for a destination',
         idle: 'Waiting',
       }[st.phase],
       // what comes next: on the flaps, over the hour it comes at
@@ -145,8 +145,19 @@ const HUD = (() => {
               : C[ns.city].name,
       in_ = !ns ? '' : (ns.kind === 'gauge' ? 'gauge changes, ' : ns.kind === 'border' ? 'border, ' : 'in ') + far,
       when = ns ? STRIP.hour(Date.now() + JOURNEY.eta(ns.km) * 3600e3, C[ns.city ?? WORLD.lastCity(r, st.km)].tz) : '',
-      left = r.legs.length ? `${fmtKm(Math.max(0, r.length - st.km))} to ${C[r.to].name}` : 'Click a city on the map',
-      eta = r.legs.length ? fmtDur(JOURNEY.eta()).replace('min', 'm').replace('days', 'd') : '',
+      waits = st.phase === 'arrived' || !r.legs.length,
+      // (sent elsewhere where the way could not be changed at once: from the next city on)
+      then = st.pendingTo !== undefined ? `, then ${C[st.pendingTo].name}` : '',
+      left = !waits
+        ? `${fmtKm(Math.max(0, r.length - st.km))} to ${C[r.to].name}${then}`
+        : CFG.autoNext && r.legs.length
+          ? 'The next city in'
+          : 'Choose a city on the map',
+      eta = !waits
+        ? fmtDur(JOURNEY.eta()).replace('min', 'm').replace('days', 'd')
+        : CFG.autoNext && r.legs.length
+          ? `${Math.max(0, Math.ceil(st.wait))} s`
+          : '',
       // (the last word of it: whose time it is)
       clock = clockText(),
       sky = WEATHER.text(),
@@ -182,7 +193,8 @@ const HUD = (() => {
     F.eta.set(eta, force);
     F.clock.set(all.clock, force);
     F.temp.set(temp.padStart(4), force);
-    const trip = r.from === r.to ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`;
+    document.body.classList.toggle('waiting', waits && !CFG.autoNext);
+    const trip = !r.legs.length ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`;
     if ($('hud').title !== trip) $('hud').title = trip;
   }
   /* mini (or hidden, by the property) over the scene; full to choose where to go. 'back': from full to the setting */

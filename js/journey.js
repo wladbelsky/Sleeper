@@ -4,7 +4,7 @@
    or hidden wallpaper's time is made up when it comes back, at most CFG.maxAway hours (the train "always runs"). */
 
 const JOURNEY = (() => {
-  const AUTO_WAIT = 60; // s after arriving before the autopilot picks the next city
+  const AUTO_WAIT = 60; // s after arriving before the next city is chosen, if it is to be by itself (`CFG.autoNext`)
   const DWELL = [
     [300000, 2],
     [1e6, 5],
@@ -16,7 +16,9 @@ const JOURNEY = (() => {
   const PORT = 8; // … on to a ferry, and off it (js/strait.js)
   const BOGIES = 10; // … where it is lifted off its bogies (js/gauge.js)
   let pace = 1; // how fast its clock runs: slower while the train goes into a passing loop and waits there (js/loop.js)
-  const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0 };
+  /* `via`: the cities at which the train was sent elsewhere under way — the route goes by way of them —, `at`: their km
+     (the trip that ends at `to` began at the last of them) */
+  const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0, via: [], at: [] };
   let haste = 1; // … and faster: the scene ahead was laid at a higher time scale (js/line.js)
   let back = 0; // s: how long ago what is reckoned now was (a gap being made up)
   let route = null,
@@ -83,7 +85,8 @@ const JOURNEY = (() => {
     };
 
   function begin(from, to, keep) {
-    const r = WORLD.route(from, to);
+    if (!keep) Object.assign(st, { via: [], at: [] });
+    const r = WORLD.route(from, to, st.via);
     if (!r) return false;
     route = r;
     swaps = null;
@@ -106,7 +109,7 @@ const JOURNEY = (() => {
     return true;
   }
 
-  /* the autopilot's next city: unvisited first, 800–6000 km away, bigger cities likelier */
+  /* the next city, if it is chosen by itself: unvisited first, 800–6000 km away, bigger cities likelier */
   function pickNext() {
     const here = WORLD.cities[st.to],
       rnd = seeded(CFG.seed * 131 + st.trip * 977 + here.id),
@@ -145,7 +148,8 @@ const JOURNEY = (() => {
           ? (((skyMs(c.lon) / 3600e3 + c.lon / 15 - back / 3600) % 24) + 24) % 24
           : -1,
     });
-    if (last) LOG.trip(route.from, city, st.km);
+    if (last)
+      LOG.trip(st.via.length ? st.via[st.via.length - 1] : route.from, city, st.km - (st.at[st.at.length - 1] || 0));
   }
 
   /* dt seconds of visible time */
@@ -156,6 +160,8 @@ const JOURNEY = (() => {
       if (st.wait > 0) return;
       if (st.phase === 'dwell') st.phase = 'run';
       else {
+        // (the train stands where it has arrived till it is sent on — the user, 2026-12-23 —, or a minute)
+        if (!CFG.autoNext) return void (st.wait = AUTO_WAIT);
         const nx = pickNext();
         if (nx >= 0) go(nx);
         return;
@@ -215,17 +221,56 @@ const JOURNEY = (() => {
     return st.to;
   }
 
-  /* a new destination: mid-route the train first runs on to the next city, and the new trip starts there */
+  /* A new destination under way changes the route at once (the user, 2026-12-23: "it seems to happen only at stations"):
+     the way to the next city stays as it is, from there the new one goes on, all in one route; the train runs through
+     that city unless it is to stop there anyway. Nothing that stands along the line already may lie beyond that city
+     (`LINE.joint` knows). */
+  function join(to) {
+    const x = LINE.joint();
+    if (!x) return false;
+    const n0 = st.at.filter(k => k < x.km - 1e-6).length,
+      via = [...st.via.slice(0, n0), x.city],
+      r = WORLD.route(st.from, to, via),
+      n = route.legs.findIndex((l, i) => l.to === x.city && Math.abs(endOf(i) - x.km) < 1e-6) + 1,
+      gauges = q =>
+        q.events
+          .filter(e => e.kind === 'gauge' && e.km < x.km)
+          .map(e => e.km.toFixed(3) + e.g)
+          .join();
+    // (the way there must be the very same)
+    if (!r || !n || route.legs.slice(0, n).some((l, i) => !r.legs[i] || r.legs[i].e !== l.e)) return false;
+    if (gauges(r) !== gauges(route)) return false;
+    const old = route,
+      kept = old.events.filter(e => e.kind === 'city' && e.km < x.km - 1e-6 && st.stops.includes(e.city)),
+      picks = WORLD.pickStops(r, seeded(CFG.seed * 7919 + x.city * 104729 + to * 31 + ++st.trip), x.km - 1e-6);
+    route = r;
+    swaps = null;
+    Object.assign(st, { to, via, at: [...st.at.slice(0, n0), x.km], pendingTo: undefined });
+    st.stops = [...new Set([...kept.map(e => e.city), ...(x.stops ? [x.city] : []), ...picks])];
+    stopSet = new Set(st.stops);
+    LINE.joined(old, r, x.km);
+    WATER.joined(old, r, x);
+    findNext();
+    return true;
+  }
+  const endOf = i => {
+    let k = 0;
+    for (const ev of route.events) if (ev.kind === 'city' && ev.km > 0 && i-- === 0) k = ev.km;
+    return k;
+  };
+
+  /* a new destination. Where the way ahead cannot be changed at once the train first runs on to the next city, and the new
+     trip starts there */
   function go(to) {
+    if (route && route.legs.length && to === st.to && st.phase !== 'arrived' && st.pendingTo === undefined) return true;
     const from = origin();
+    if (route && st.phase === 'run' && route.legs.length && join(to)) return true;
     if (route && (st.phase === 'run' || heldAt())) {
       const ev = route.events.find(e => e.kind === 'city' && e.city === from && e.km >= st.km);
       if (ev && ev.km - st.km > 1e-6) {
         // finish the way to that city first: the new trip starts there
-        st.to = from;
-        st.stops = [from];
-        stopSet = new Set(st.stops);
-        st.pendingTo = to;
+        if (!shorten(ev)) return false;
+        st.pendingTo = from === to ? undefined : to;
         findNext();
         return true;
       }
@@ -233,6 +278,13 @@ const JOURNEY = (() => {
     st.pendingTo = undefined;
     if (from === to) return false;
     return begin(from, to);
+  }
+  /* the route ends at a city on it */
+  function shorten(ev) {
+    st.to = ev.city;
+    st.stops = [ev.city];
+    stopSet = new Set(st.stops);
+    return true;
   }
 
   function save() {
@@ -243,14 +295,24 @@ const JOURNEY = (() => {
   function load(defaultFrom) {
     const s = STORE.get('journey.' + CFG.hemi);
     if (s && s.v === 1 && WORLD.cities[s.from] && WORLD.cities[s.to] && WORLD.cities[s.from].hemi === CFG.hemi) {
-      Object.assign(st, s);
+      Object.assign(st, { via: [], at: [] }, s);
       if (begin(s.from, s.to, true)) {
         const away = Math.min((Date.now() - (s.savedAt || Date.now())) / 1000, CFG.maxAway * 3600);
         if (away > 30) advance(away);
         return away;
       }
     }
-    Object.assign(st, { km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0, pendingTo: undefined });
+    Object.assign(st, {
+      km: 0,
+      stops: [],
+      visited: [],
+      phase: 'idle',
+      wait: 0,
+      trip: 0,
+      pendingTo: undefined,
+      via: [],
+      at: [],
+    });
     begin(defaultFrom, defaultFrom);
     // (where it all begins: the first postcard)
     noted(defaultFrom, true);
@@ -285,13 +347,22 @@ const JOURNEY = (() => {
     return h;
   };
 
-  /* a trip to a city as it would be if it were asked for now: { route, stops: how many on the way } */
+  /* a trip to a city as it would be if it were asked for now: { route: from the city where the way there leaves the one
+     the train is on, km, hours: from where it is, stops: how many on the way } */
   function plan(to) {
-    const from = origin(),
+    const x = route && st.phase === 'run' && route.legs.length ? LINE.joint() : null,
+      from = x ? x.city : origin(),
+      at = x || (route && route.events.find(e => e.kind === 'city' && e.city === from && e.km >= st.km - 1e-6)),
+      way = at ? Math.max(0, at.km - st.km) : 0,
       r = WORLD.route(from, to);
     if (!r) return null;
     const s = WORLD.pickStops(r, seeded(CFG.seed * 7919 + from * 104729 + to * 31 + st.trip + 1));
-    return { route: r, stops: [...s].filter(c => c !== to && c !== from).length };
+    return {
+      route: r,
+      km: way + r.length,
+      hours: way / KMH.land + r.hours,
+      stops: [...s].filter(c => c !== to && c !== from).length,
+    };
   }
 
   return {

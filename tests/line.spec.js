@@ -244,6 +244,7 @@ test('a city of its own landmark: it stands behind the town, only what is low be
 }) => {
   await wp.boot({ query: 'hour=12&ts=240&from=Paris,FR' });
   const r = await wp.eval(() => {
+    CFG.autoNext = true;
     const p = LINE.places[0],
       s = p.sight,
       eye = { x: s.x, y: 19.7, z: 132 },

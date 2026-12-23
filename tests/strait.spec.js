@@ -52,6 +52,7 @@ test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, 
   test.setTimeout(400000);
   await wp.boot({ query: 'ts=20&from=Hakodate,JP' });
   const o = await wp.eval(() => {
+    CFG.autoNext = true;
     JOURNEY.go(WORLD.byName('Aomori', 'JP').id);
     const s = JOURNEY.route.seas[0],
       out = { states: [], jump: 0, drawn: 0, fast: 0, open: 0, wheels: 0, back: 0, tide: 0, held: true },

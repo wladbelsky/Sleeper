@@ -10,7 +10,7 @@ test('boots onto the map: Moscow, waiting for a destination', async ({ wp }) => 
     hud: document.getElementById('left').textContent,
   }));
   expect(s.at).toBe('Moscow');
-  expect(s.hud).toBe('Click a city on the map');
+  expect(s.hud).toBe('Choose a city on the map');
   // the map is drawn: the canvas is not one colour
   const spread = await wp.eval(() => {
     MAP.draw();
@@ -45,6 +45,7 @@ test('the train runs at the time scale, stops on the way, arrives, and the autop
 }) => {
   await wp.boot({ query: 'ts=240' });
   const out = await wp.eval(() => {
+    __t.props({ autonext: true });
     JOURNEY.go(WORLD.byName('Novosibirsk', 'RU').id);
     const r = JOURNEY.route,
       phases = new Set();
@@ -227,4 +228,108 @@ test('the half of the world chosen on the map outlives a restart, until the prop
     return out;
   });
   expect(r).toEqual(['W', 'W', 'W', 'W', 'E']);
+});
+
+test('a new destination under way changes the route at once: the way to the next city as it was, no stop there that was not one; the train runs on, what is seen stays; kept over a restart', async ({
+  wp,
+}) => {
+  test.setTimeout(300000);
+  await wp.boot({ query: 'hour=12&ts=20&from=Moscow,RU&train=soviet:express:8' });
+  const r = await wp.eval(() => {
+    const out = {},
+      id = (n, c) => WORLD.byName(n, c).id;
+    JOURNEY.go(id('Saint Petersburg', 'RU'));
+    __t.sim(90);
+    const r0 = JOURNEY.route,
+      km = JOURNEY.st.km,
+      near = LINE.places.filter(p => Math.abs(p.x - TRAIN.st.x) < 1200).map(p => p.id),
+      v = TRAIN.st.v,
+      // (what has been laid before the join is the same afterwards)
+      x = LINE.joint(),
+      ev0 = r0.events.filter(e => e.km <= x.km).map(e => e.kind + e.km.toFixed(4));
+    JOURNEY.go(id('Kazan', 'RU'));
+    const r1 = JOURNEY.route;
+    out.changed = r1 !== r0 && WORLD.cities[r1.to].name;
+    out.same =
+      JSON.stringify(r1.events.filter(e => e.km <= x.km).map(e => e.kind + e.km.toFixed(4))) === JSON.stringify(ev0);
+    out.km = JOURNEY.st.km === km;
+    out.via = [...JOURNEY.st.via];
+    out.joint = x.city;
+    out.phase = JOURNEY.st.phase;
+    out.near = near.every(q => LINE.places.some(p => p.id === q));
+    HUD.update(true);
+    out.said = HUD.said().left;
+    let least = 99;
+    for (let i = 0; i < 40; i++) (__t.sim(0.25), (least = Math.min(least, TRAIN.st.v)));
+    out.fast = least > v * 0.6;
+    // (and once more, back to where it came from)
+    __t.sim(30);
+    JOURNEY.go(id('Moscow', 'RU'));
+    out.home = [WORLD.cities[JOURNEY.route.to].name, JOURNEY.route.legs.length > 0, JOURNEY.st.via.length];
+    HUD.update(true);
+    out.saidHome = HUD.said().left;
+    const left = JOURNEY.route.length - JOURNEY.st.km;
+    JOURNEY.save();
+    const was = [JOURNEY.route.length, JOURNEY.st.km];
+    JOURNEY.load(0);
+    out.kept = [JOURNEY.route.length === was[0], Math.abs(JOURNEY.st.km - was[1]) < 1e-6];
+    // … and there it arrives, by itself it goes nowhere
+    for (let i = 0; i < 4000 && JOURNEY.st.phase !== 'arrived'; i++) JOURNEY.advance(10);
+    out.end = [JOURNEY.st.phase, WORLD.cities[JOURNEY.st.to].name];
+    JOURNEY.advance(600);
+    out.stays = JOURNEY.st.phase;
+    out.trip = LOG.S.trip ? LOG.S.trip[0] < left + 1 : true;
+    return out;
+  });
+  expect(r.changed).toBe('Kazan');
+  expect(r).toMatchObject({ same: true, km: true, phase: 'run', near: true, fast: true, stays: 'arrived', trip: true });
+  expect(r.via).toEqual([r.joint]);
+  expect(r.said).toMatch(/ km to Kazan$/);
+  expect(r.home[0]).toBe('Moscow');
+  expect(r.home[1]).toBe(true);
+  expect(r.saidHome).toMatch(/ km to Moscow$/);
+  expect(r.kept).toEqual([true, true]);
+  expect(r.end).toEqual(['arrived', 'Moscow']);
+});
+
+test('sent from place to place all the way, at any speed: the places stand in the order of the route, none in another', async ({
+  wp,
+}) => {
+  test.setTimeout(400000);
+  await wp.boot({ query: 'hour=12&ts=60&from=Vienna,AT&train=european:express:8' });
+  const r = await wp.eval(() => {
+    const out = { bad: [], joined: 0, late: 0 },
+      cities = [
+        'Berlin,DE',
+        'Istanbul,TR',
+        'Warsaw,PL',
+        'Rome,IT',
+        'Copenhagen,DK',
+        'London,GB',
+        'Kyiv,UA',
+        'Paris,FR',
+      ];
+    for (const [i, q] of cities.entries()) {
+      __t.props({ timescale: [20, 60, 240][i % 3] });
+      const to = WORLD.byName(...q.split(',')).id,
+        run = JOURNEY.st.phase === 'run',
+        was = JOURNEY.route;
+      JOURNEY.go(to);
+      if (run) JOURNEY.route !== was ? out.joined++ : out.late++;
+      if (JOURNEY.st.to !== to && JOURNEY.st.pendingTo !== to) out.bad.push('not sent to ' + q);
+      for (let k = 0; k < 60; k++) {
+        __t.sim(1);
+        const P = LINE.places.filter(p => p.of === JOURNEY.route && p.x > TRAIN.st.x).sort((a, b) => a.x - b.x);
+        for (let j = 1; j < P.length; j++) {
+          if (P[j].km < P[j - 1].km - 1e-6) out.bad.push([q, k, 'order'].join());
+          if (P[j].x - P[j].half < P[j - 1].x + P[j - 1].half - 160)
+            out.bad.push([q, k, 'over', P[j - 1].id, P[j].id].join());
+        }
+        if (!(JOURNEY.st.km <= JOURNEY.route.length + 1e-6)) out.bad.push([q, k, 'km'].join());
+      }
+    }
+    return out;
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.joined).toBeGreaterThan(2);
 });
