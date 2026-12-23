@@ -542,8 +542,8 @@ const BORDER = (() => {
       ours = o.coming
         ? o.standing && (o.go ?? (JOURNEY.st.phase === 'dwell' && JOURNEY.st.wait < READY))
         : nose > -500 && tail < BOOM + 4,
-      q = ONCOMING.st,
-      other = q.on && q.x - p.x < BOOM + 420 && q.x + ONCOMING.length() - p.x > BOOM - 4,
+      q = TRAFFIC.span(),
+      other = !!q && q[0] - p.x < BOOM + 420 && q[1] - p.x > BOOM - 4,
       // (a locomotive that is changed runs out through it, the other comes in)
       swap = !!TRAIN.shunting && Math.abs(nose) < 100,
       up = ours || other || swap;

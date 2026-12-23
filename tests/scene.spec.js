@@ -101,13 +101,13 @@ test('a train comes the other way now and then, on the far track, and is gone ag
       x0 = 0;
     for (let i = 0; i < 600; i++) {
       __t.sim(1);
-      if (ONCOMING.st.on && !was) x0 = ONCOMING.st.x;
-      if (!ONCOMING.st.on && was) seen.push(x0 - ONCOMING.st.x);
-      was = ONCOMING.st.on;
+      if (TRAFFIC.st.on && !was) x0 = TRAFFIC.st.x;
+      if (!TRAFFIC.st.on && was) seen.push(x0 - TRAFFIC.st.x);
+      was = TRAFFIC.st.on;
     }
-    return { passed: seen.length, z: ONCOMING.st.on ? null : LAND.TRACKS.other, ours: LAND.TRACKS.ours };
+    return { passed: seen.length, ours: LAND.TRACKS.ours };
   });
-  // ten minutes: at least two trains went by (one every 70–220 s)
+  // ten minutes: at least two trains went by (js/traffic.js: tests/traffic.spec.js)
   expect(r.passed).toBeGreaterThanOrEqual(2);
   expect(r.ours).toBeGreaterThan(0);
 });

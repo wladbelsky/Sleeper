@@ -1339,9 +1339,8 @@ test('models-on-the-line', async ({ wp }) => {
     JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
     __t.sim(60);
     // the freight called in, and let run until its locomotive is past ours
-    ONCOMING.st.wait = 0;
-    __t.sim(0.1);
-    while (ONCOMING.st.x > TRAIN.st.x - 30) __t.sim(0.5);
+    TRAFFIC.ask('meet');
+    while (!TRAFFIC.st.on || TRAFFIC.st.x > TRAIN.st.x - 30) __t.sim(0.5);
     HUD.update(true);
     MAP.draw();
     __t.render();
@@ -1828,5 +1827,96 @@ for (const [name, q, b, kind] of [
       [b, kind]
     );
     console.log(name, JSON.stringify(at));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
+
+/* what else runs on the line (stage 7, part 3): -g traffic- */
+for (const [name, q, to, kind, at] of [
+  ['traffic-meet', 'hour=15&ts=1&from=Lyon,FR&train=european:express:8', 'Paris,FR', 'meet', -30],
+  ['traffic-over', 'hour=11&ts=1&from=Nagoya,JP&train=asian:mixed:16', 'Tokyo,JP', 'over', 40],
+  ['traffic-slow', 'hour=17&ts=1&from=Wichita,US&hemi=W&train=american:express:9', 'Denver,US', 'slow', 60],
+  ['traffic-held', 'hour=13&ts=1&from=Tver,RU&train=soviet:express:8', 'Saint Petersburg,RU', 'held', -25],
+  ['traffic-held-night', 'hour=23&ts=1&from=Tver,RU&train=soviet:express:8', 'Saint Petersburg,RU', 'held', -25],
+  ['traffic-signal', 'hour=20&ts=1&from=Lyon,FR&train=european:express:5', 'Paris,FR', 'meet', 0],
+  ['traffic-call', 'hour=12&ts=1&from=Tver,RU&train=soviet:express:8', '', 'call', 0],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q });
+    const r = await wp.eval(
+      ([to, kind, at, name]) => {
+        const S = TRAFFIC.st;
+        if (to) {
+          JOURNEY.go(WORLD.byName(...to.split(',')).id);
+          __t.sim(150);
+        } else {
+          __t.sim(5);
+          JOURNEY.st.wait = 1e9;
+        }
+        TRAFFIC.ask(kind);
+        for (let k = 0; k < 900 && !(S.on && S.kind === kind); k++) __t.sim(0.5);
+        if (name === 'traffic-signal') {
+          // (behind our train: the signal it has passed)
+          CAM.focus(TRAIN.vehicles().length - 1);
+          for (let k = 0; k < 4000; k++) {
+            __t.sim(0.25);
+            if (!S.on && [...TRAFFIC.sigs.values()].some(s => Math.abs(TRAIN.st.x - TRAIN.length() - 30 - s.x) < 5))
+              break;
+          }
+        }
+        // (how far its nose is ahead of ours — of ours behind it, if it comes toward us)
+        if (kind === 'call') for (let k = 0; k < 400 && !(S.doors >= 1); k++) __t.sim(0.5);
+        else if (name !== 'traffic-signal')
+          for (let k = 0; k < 900 && S.on && (S.kind === 'over' ? S.x - TRAIN.st.x < at : S.x - TRAIN.st.x > at); k++)
+            __t.sim(0.2);
+        HUD.update(true);
+        __t.render();
+        return [S.kind, S.on, Math.round(S.x - TRAIN.st.x), Math.round(S.v * 3.6), Math.round(TRAIN.st.v * 3.6)];
+      },
+      [to, kind, at, name]
+    );
+    console.log(name, JSON.stringify(r));
+    await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
+  });
+/* a level crossing: shut before the train, and open again behind it: -g crossing- */
+for (const [name, q, to, kind, at] of [
+  ['crossing-shut', 'hour=15&ts=1&from=Tver,RU&train=soviet:express:8', 'Saint Petersburg,RU', 'village', -28],
+  ['crossing-field', 'hour=11&ts=1&from=Lyon,FR&train=european:express:8', 'Paris,FR', 'farm', 30],
+  ['crossing-us', 'hour=18&ts=1&from=Wichita,US&hemi=W&train=american:express:9', 'Denver,US', 'farm', -30],
+  ['crossing-night', 'hour=23&ts=1&from=Tver,RU&train=soviet:express:8', 'Saint Petersburg,RU', '', -28],
+  ['crossing-open', 'hour=13&ts=1&from=Tver,RU&train=soviet:express:3', 'Saint Petersburg,RU', '', 'open'],
+])
+  test(name, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.page.setViewportSize({ width: 1920, height: 1080 });
+    await wp.boot({ query: q });
+    const r = await wp.eval(
+      ([to, kind, at]) => {
+        JOURNEY.go(WORLD.byName(...to.split(',')).id);
+        __t.sim(150);
+        TRAFFIC.st.wait = 1e9;
+        const mine = c => c && (!kind || (kind === 'village') === !!c.village),
+          open = at === 'open';
+        // (behind the train: the frame moved back to its last car)
+        if (open) CAM.focus(TRAIN.vehicles().length - 1);
+        for (let k = 0; k < 4000; k++) {
+          __t.sim(0.25);
+          const c = CROSSING.at,
+            d = c ? TRAIN.st.x - c.x - (open ? TRAIN.length() + 45 : at) : -1;
+          if (mine(c) && !TRAFFIC.st.on && d > 0 && d < 12) break;
+        }
+        __t.render();
+        return (
+          CROSSING.at && [
+            CROSSING.at.x - TRAIN.st.x,
+            CROSSING.at.shut,
+            CROSSING.cars().map(c => [c.u.name, +c.v.toFixed(1), Math.round(c.u.mesh.position.z)]),
+          ]
+        );
+      },
+      [to, kind, at]
+    );
+    console.log(name, JSON.stringify(r));
     await wp.page.screenshot({ path: path.join(OUT, name + '.png') });
   });

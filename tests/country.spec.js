@@ -41,7 +41,7 @@ test('the country is laid ahead and let go behind: fields on the land, nothing t
           // the train is on it: shut; it has been gone for a while: open
           const T0 = TRAIN.st;
           if (c.x < T0.x && c.x > T0.x - TRAIN.length()) out.shutAt.push(c.u.st.open);
-          if (c.x < T0.x - TRAIN.length() - 150 && !ONCOMING.st.on && c.u.st.open === 1) out.opened++;
+          if (c.x < T0.x - TRAIN.length() - 150 && !TRAFFIC.st.on && c.u.st.open === 1) out.opened++;
         }
         if (seen.has(s.k)) continue;
         seen.add(s.k);

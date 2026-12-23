@@ -190,5 +190,5 @@ const JUNCTION = (() => {
   /* what stands on the line, for the overhead line's supports (js/wires.js) */
   const units = p => (p.o && p.o.cuts ? p.o.cuts.flatMap(q => (q.units ? [q.units[0]] : [])) : []);
 
-  return { of, bearing, plan, trim, near, update, drop, text, shown, units, LEN: F.LEN };
+  return { SIGNAL, of, bearing, plan, trim, near, update, drop, text, shown, units, LEN: F.LEN };
 })();

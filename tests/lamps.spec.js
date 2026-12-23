@@ -47,6 +47,27 @@ test('lamps are read off the models: each its sort, its way, its colour', async 
   for (const [ch, d] of r.heads) expect(d).toBe(ch === 1 ? 1 : -1);
 });
 
+// (the user, 2026-12-23: the light of a headlight hung a metre under it)
+test('a headlight shines from where its lens is', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() =>
+    STOCK.names()
+      .filter(n => STOCK.DEFS[n].kind === 'loco' || STOCK.DEFS[n].cab)
+      .flatMap(n =>
+        LAMPS.of(STOCK.template(n, STOCK.DEFS[n].cargo ? STOCK.DEFS[n].cargo[0] : ''))
+          .filter(l => l.k === 'head')
+          .map(l => ({
+            n,
+            eyes: l.eyes.length,
+            off: Math.min(...l.eyes.map(e => Math.abs(e.p.y - l.p.y))),
+            k: Math.max(...l.eyes.map(e => e.k)),
+          }))
+      )
+  );
+  expect(new Set(r.map(q => q.n)).size).toBeGreaterThan(15);
+  expect(r.filter(q => q.off > 0.15 || !q.eyes || q.k > 1.01)).toEqual([]);
+});
+
 test('by night lamps light what is about them, by day nothing: a town, the way before the train', async ({ wp }) => {
   test.setTimeout(240000);
   const at = async hour => {

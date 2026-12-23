@@ -50,6 +50,23 @@ const LAMPS = (() => {
     const x = b / 255;
     return x < 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
   };
+  const FRONT = 2.6; // m: the white lamps of a front are one light
+  /* … but they shine from where they are (the user, 2026-12-23: the glow hung a metre under the headlight, between it
+     and the marker lamps): the beam comes from the strongest of them — a pair at one height: from its middle —, and
+     each has a halo of its own, the lesser ones a lesser one. → { p, eyes: [{ p, k }] } */
+  function lenses(g) {
+    const l = g.sub.map(s => ({ p: new THREE.Vector3(...s.p.map(v => v / s.w)), w: s.w })).sort((a, b) => b.w - a.w),
+      top = l.filter(s => s.w > 0.6 * l[0].w && Math.abs(s.p.y - l[0].p.y) < 0.4),
+      p = new THREE.Vector3();
+    for (const s of top) p.addScaledVector(s.p, 1 / top.length);
+    return {
+      p,
+      eyes: l.map(s => ({
+        p: s.p,
+        k: Math.sqrt(s.w / l[0].w) / Math.sqrt(l.filter(q => Math.abs(q.p.y - s.p.y) < 0.4).length),
+      })),
+    };
+  }
   const CACHE = new WeakMap(),
     NONE = [];
   function of(t) {
@@ -101,7 +118,7 @@ const LAMPS = (() => {
         key = [bone, ch, L.join('.')].join();
         // (what burns close together is one light: a headlight's lamps, a mast's frame)
         r = ch ? 0.4 : q[1] < 1.6 ? 1.2 : 0.7 + 0.07 * Math.min(q[1], 60);
-        if (ch && col[2] > 0.4) r = 2.6;
+        if (ch && col[2] > 0.4) r = FRONT;
       }
       const near = at.get(key) || (at.set(key, []), at.get(key));
       let g = near.find(g => Math.hypot(g.p[0] / g.A - q[0], g.p[1] / g.A - q[1], g.p[2] / g.A - q[2]) < 2 * r);
@@ -113,6 +130,15 @@ const LAMPS = (() => {
       const w = Math.max(A, 1e-6);
       for (let k = 0; k < 3; k++) ((g.p[k] += q[k] * w), (g.n[k] += n[k] * w));
       g.A += w;
+      if (r === FRONT) {
+        // (a front's lenses, each where it is: `lenses`)
+        const s = w * kit[a * 4 + 3];
+        g.sub ??= [];
+        let l = g.sub.find(l => Math.hypot(l.p[0] / l.w - q[0], l.p[1] / l.w - q[1], l.p[2] / l.w - q[2]) < 0.45);
+        if (!l) g.sub.push((l = { p: [0, 0, 0], w: 0 }));
+        for (let k = 0; k < 3; k++) l.p[k] += q[k] * s;
+        l.w += s;
+      }
     }
     if (!all.length) return NONE;
     return all
@@ -124,6 +150,7 @@ const LAMPS = (() => {
         ch: g.ch,
         col: g.col,
         win: g.win,
+        ...(g.sub ? lenses(g) : null),
       }))
       .sort((a, b) => b.A - a.A)
       .slice(0, 60)
@@ -141,8 +168,11 @@ const LAMPS = (() => {
     let k;
     if (g.win) k = g.win;
     // (a vehicle's white lamps look out of its own end; a signal looks toward −X whatever it shows)
-    else if (g.ch) k = white && !cool && g.n.x * (g.ch === LAMP.rw ? -1 : 1) > 0.5 ? 'head' : 'signal';
-    else if (y > 45) k = 'beacon';
+    else if (g.ch) {
+      // (a raked nose looks up more than ahead: by which way along the line it looks)
+      const ahead = (g.n.x * (g.ch === LAMP.rw ? -1 : 1)) / Math.max(side, 0.05);
+      k = white && !cool && ahead > 0.5 ? 'head' : 'signal';
+    } else if (y > 45) k = 'beacon';
     else if (red) k = y > 9 ? 'beacon' : y < 1.6 && side > 0.5 ? 'low' : 'signal';
     else if (y < 1.6 && Math.abs(g.n.x) > 0.55) k = 'car';
     else if (side > 0.8 && y < 14) k = 'sign';
@@ -190,7 +220,9 @@ const LAMPS = (() => {
     _c = new THREE.Vector3(),
     _r = new THREE.Vector3(),
     _u = new THREE.Vector3(),
-    _f = new THREE.Vector3();
+    _f = new THREE.Vector3(),
+    _e = new THREE.Vector3(),
+    ONE = [{ p: null, k: 1 }]; // (a lamp that is one lens)
   function look() {
     list.length = 0;
     scene.traverseVisible(o => {
@@ -239,24 +271,26 @@ const LAMPS = (() => {
         half = Math.max(0, depth) * wide;
       if (Math.abs(_p.x) > half + AHEAD + L.R || depth < -L.R) return;
       q.d.copy(L.d).transformDirection(M);
-      if (L.halo && depth > 1 && Math.abs(_p.x) < half + 8 && h < HALOS) {
-        // (a lens is seen from before it; a signal's glow from its side too)
-        let f = 1;
-        if (L.lens) {
-          _d.copy(L.lens).transformDirection(M);
-          const c = (_d.x * (_c.x - q.p.x) + _d.y * (_c.y - q.p.y) + _d.z * (_c.z - q.p.z)) / _c.distanceTo(q.p);
-          f = L.k === 'signal' ? 0.65 + 0.35 * Math.max(0, c) : smoothstep(-0.12, 0.7, c);
-          if (L.k === 'head' || L.k === 'car') f = 0.25 * smoothstep(-0.15, 0.05, c) + 0.75 * f * f;
-        }
-        const dark = L.ch ? 0.3 + 0.7 * night : night,
-          air = 1 - smoothstep(SKY.U.fogNear.value, SKY.U.fogFar.value, depth),
-          s = f * on * dark * air * L.halo[1] * (1 + 0.6 * thick);
-        if (s > 0.01) {
-          H.set([q.p.x, q.p.y, q.p.z, L.halo[0] * (0.6 + 0.4 * f) * (1 + 1.6 * thick)], h * 4);
+      if (L.halo && depth > 1 && Math.abs(_p.x) < half + 8)
+        for (const e of L.k === 'head' && L.eyes ? L.eyes : ONE) {
+          if (h >= HALOS) break;
+          const P = e.p ? _e.copy(e.p).applyMatrix4(M) : q.p;
+          // (a lens is seen from before it; a signal's glow from its side too)
+          let f = 1;
+          if (L.lens) {
+            _d.copy(L.lens).transformDirection(M);
+            const c = (_d.x * (_c.x - P.x) + _d.y * (_c.y - P.y) + _d.z * (_c.z - P.z)) / _c.distanceTo(P);
+            f = L.k === 'signal' ? 0.65 + 0.35 * Math.max(0, c) : smoothstep(-0.12, 0.7, c);
+            if (L.k === 'head' || L.k === 'car') f = 0.25 * smoothstep(-0.15, 0.05, c) + 0.75 * f * f;
+          }
+          const dark = L.ch ? 0.3 + 0.7 * night : night,
+            air = 1 - smoothstep(SKY.U.fogNear.value, SKY.U.fogFar.value, depth),
+            s = f * on * dark * air * L.halo[1] * (1 + 0.6 * thick) * e.k;
+          if (s < 0.01) continue;
+          H.set([P.x, P.y, P.z, L.halo[0] * (0.6 + 0.4 * f) * (1 + 1.6 * thick) * (0.35 + 0.65 * e.k)], h * 4);
           H.set([L.col[0] * s, L.col[1] * s, L.col[2] * s, 0], (HALOS + h) * 4);
           h++;
         }
-      }
       // (the field: by night, what reaches the grid)
       if (night < 0.02 || !(L.I > 0) || n >= pool.length - 1) return;
       const g = L.R + 4;

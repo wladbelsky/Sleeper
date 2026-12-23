@@ -746,7 +746,8 @@ const COUNTRY = (() => {
     const M = new THREE.Matrix4(),
       B = new THREE.Box3(),
       blocks = it => {
-        if (it.z < ROAD_Z || it.name === 'road-country') return false;
+        // (a field begins at its front edge, before the road, and reaches over it)
+        if ((it.z < ROAD_Z && it.name !== 'field') || it.name === 'road-country') return false;
         const t = INFRA.template(it.name, it.variant);
         M.compose(_p.set(it.x, 0, it.z), _q.setFromAxisAngle(UP, it.ry), _v.set(it.s * it.sx, it.s, it.s * it.sz));
         B.min.set(...t.min);
@@ -754,7 +755,37 @@ const COUNTRY = (() => {
         B.applyMatrix4(M);
         return way.some(([x, z]) => x > B.min.x - 5.5 && x < B.max.x + 5.5 && z > B.min.z - 5.5 && z < B.max.z + 5.5);
       };
-    return { items: kept.filter(it => !blocks(it)).concat(paved), singles, cross };
+    // (where a field gave way to the bend: shrubs in the grass)
+    const wild = kept
+      .filter(it => it.name === 'field' && it.z > 0 && blocks(it))
+      .flatMap(it =>
+        Array.from({ length: 5 }, () => {
+          const w = FLORA.wear('shrub', P, rnd(), rnd()),
+            x = it.x + (rnd() - 0.5) * 100 * it.sx * 0.5,
+            z = it.z + 4 + rnd() * 44;
+          return {
+            name: 'tree-shrub',
+            variant: w.variant,
+            livery: w.livery,
+            x,
+            z,
+            ry: rnd() * 6,
+            sx: 1,
+            sz: 1,
+            s: 0.8 + rnd() * 0.7,
+            up: -0.3,
+          };
+        })
+      )
+      .filter(it => !(cross && Math.abs(it.x - cross) < 8));
+    return {
+      items: kept
+        .concat(wild)
+        .filter(it => !blocks(it))
+        .concat(paved),
+      singles,
+      cross,
+    };
   }
 
   const _m = new THREE.Matrix4(),
@@ -832,7 +863,21 @@ const COUNTRY = (() => {
       group.add(u.mesh);
       meshes.push(u.mesh);
       out.units.push(u);
-      if (q.cross) out.cross = { u, x: s.x0 + q.x, shut: 0 };
+      // (what is known of it: js/crossing.js moves its barriers and the cars over it)
+      if (q.cross)
+        out.cross = {
+          u,
+          x: s.x0 + q.x,
+          shut: null,
+          held: false,
+          style: s.style,
+          village: s.kind === 'village' ? CITY.FIRST : 0,
+          end: NEAR + 330,
+          road: roadAt(s.k),
+          lane: q.name === 'cross-open' ? 1.15 : 1.7,
+          stop: q.variant === 'plates' ? 9.3 : 8,
+          top: q.name === 'cross-open' ? 6.5 : 10,
+        };
     }
     // the village: CITY's, its middle at the stretch's
     if (s.kind === 'village' && fr.every(Boolean)) {
@@ -953,21 +998,6 @@ const COUNTRY = (() => {
     }
   }
 
-  /* ---------- a road over the line ---------- */
-  /* its barriers come down before a train — ours, or one the other way — and go up behind its last car */
-  function crossing(c, dt) {
-    const near = (nose, tail, v) => {
-      const lead = Math.max(120, Math.abs(v) * 14);
-      return v >= 0 ? c.x < nose + lead && c.x > tail - 12 : c.x > nose - lead && c.x < tail + 12;
-    };
-    const T0 = TRAIN.st,
-      O = ONCOMING.st,
-      shut = near(T0.x, T0.x - TRAIN.length(), T0.v) || (O.on && near(O.x, O.x + ONCOMING.length(), -O.v));
-    c.shut = Math.max(0, Math.min(1, c.shut + (shut ? dt : -dt) / 5));
-    c.u.st.open = 1 - smoothstep(0, 1, c.shut);
-    c.u.st.t = T;
-  }
-
   /* ---------- the frame's step ---------- */
   function update(dt, cam, budget = 1) {
     const cx = cam.position.x + ORIGIN.x,
@@ -979,6 +1009,7 @@ const COUNTRY = (() => {
       else if (s.k < a - 1) unmake(s);
     // (three behind what is built: whether the road goes on hangs on its neighbours' neighbours)
     for (let k = a - 3; k <= far; k++) if (!stretches.has(k)) lay(k);
+    const over = []; // the crossings
     for (let k = a; k <= b; k++) {
       const s = stretches.get(k);
       if (budget > 0) {
@@ -994,7 +1025,10 @@ const COUNTRY = (() => {
       }
       if (!s.made) continue;
       s.made.group.position.x = s.x0 - ORIGIN.x;
-      if (s.made.cross) crossing(s.made.cross, dt);
+      if (s.made.cross) {
+        CROSSING.bar(s.made.cross, dt);
+        over.push(s.made.cross);
+      }
       for (const u of s.made.units) {
         if (u.name === 'works-turbine') u.st.t = u.t0 + T;
         u.tick(dt, u.st);
@@ -1002,6 +1036,7 @@ const COUNTRY = (() => {
       if (s.made.village && Math.abs(s.x0 + LEN / 2 - cx) < 600) s.made.village.tick(dt);
     }
     const tanH = Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect;
+    CROSSING.update(dt, over, cx, cam.position.z * tanH);
     drive(dt, cx, CAM.mode !== 'cruise' && TRAIN.st.v < 1 ? 0 : TRAIN.st.v, (cam.position.z - 10) * tanH);
     return budget;
   }
@@ -1009,6 +1044,7 @@ const COUNTRY = (() => {
   function init(sc) {
     scene = sc;
     makeCars();
+    CROSSING.init(sc);
   }
   /* what is laid between x0 and x1 is laid again (a river has come through it: js/water.js) */
   function relay(x0, x1) {
@@ -1016,6 +1052,7 @@ const COUNTRY = (() => {
   }
   function reset() {
     for (const s of [...stretches.values()]) drop(s);
+    CROSSING.reset();
     if (cars) for (const c of cars) ((c.on = false), (c.u.mesh.visible = false));
   }
 

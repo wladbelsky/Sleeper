@@ -1,5 +1,5 @@
 'use strict';
-/* The visible train, and what comes the other way: consists of the models (js/stock.js), put together by
+/* The visible train (what else runs: js/traffic.js): a consist of the models (js/stock.js), put together by
    js/consist.js from `CFG.train` — a theme, a preset, a number of cars (or a list made by hand).
    `x` is the locomotive's nose in world metres along the line (float64); in the scene it is x − ORIGIN.x. The visible
    speed follows the journey: under way the geographic speed, kept believable (≤ VMAX); at a stop it brakes to a stand.
@@ -531,97 +531,4 @@ const TRAIN = (() => {
     cap,
     brake: () => BRAKE[kind] * 0.7,
   };
-})();
-
-/* Now and then a train the other way, on the far track: made once, shown while it passes. Stage 7 brings the real
-   traffic (passenger and freight, overtaking, waiting in loops). */
-const ONCOMING = (() => {
-  const EVERY = [70, 220]; // s between trains
-  const SPEED = [55, 100]; // km/h
-  const st = { on: false, x: 0, v: 0, wait: 30 };
-  let group,
-    train,
-    scene,
-    theme = '',
-    what = '',
-    rnd = null;
-
-  function init(sc) {
-    scene = sc;
-    rnd = seeded(CFG.seed * 7717 + 3);
-    make();
-  }
-  /* what comes the other way is of the country the train is in (the user, 2026-12-22: "in Europe, European
-     trains" — whatever one's own train is): a freight of one of four kinds, now and then a passenger train; made
-     anew, out of sight, when the line has come into another theme's country */
-  function region() {
-    const r = JOURNEY.route;
-    if (!r) return 'soviet |1520';
-    // (under wires an electric, a diesel where there are none)
-    return (
-      RAILS.themeOf(WORLD.countryAt(r, JOURNEY.st.km)) +
-      (RAILS.at(r, JOURNEY.st.km).wire ? '' : ' -') +
-      ' |' +
-      WORLD.gaugeAt(r, JOURNEY.st.km)
-    );
-  }
-  function make() {
-    if (train) {
-      scene.remove(group);
-      train.dispose();
-    }
-    const preset = ['mixed', 'bulk', 'tank', 'box', 'mixed', 'express'][Math.floor(rnd() * 6)];
-    what = region();
-    theme = what.split(' ')[0];
-    const seed = CFG.seed + 50 + Math.floor(rnd() * 99),
-      wire = !what.includes(' -'),
-      gauge = +what.split('|')[1],
-      list = CONSIST.list({ theme, preset, cars: preset === 'express' ? 10 : 20 }, seed);
-    train = STOCK.consist(RAILS.dress(list, { wire, theme }, { seed }), { seed: CFG.seed + 50 });
-    for (const v of train.vehicles) v.wheels.forEach((w, k) => v.rail(k, gauge / 1000));
-    group = train.group;
-    // it runs the other way: the group turned round, the nose at its origin facing −X
-    group.rotation.y = Math.PI;
-    group.visible = false;
-    scene.add(group);
-  }
-
-  function update(dt, cam) {
-    const tanH = Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect,
-      half = (cam.position.z - LAND.TRACKS.other) * tanH,
-      cx = cam.position.x + ORIGIN.x;
-    if (!st.on) {
-      if (what !== region()) make();
-      st.wait -= dt;
-      // (none passes a train that is being looked at at a border)
-      // (… nor comes through where the gauge changes: its bogies would be the wrong ones on one side of it)
-      if (
-        LINE.border() ||
-        LINE.places.some(p => p.gauge && Math.abs(p.x - cx) < p.half + half + 500) ||
-        STRAIT.list.some(L => L.kind === 'ferry' && L.x0 < cx + half + 700 && L.x1 > cx - half - 300)
-      )
-        st.wait = Math.max(st.wait, 12);
-      if (st.wait > 0) return;
-      // it comes in from beyond the right edge of the frame
-      st.on = true;
-      st.x = cx + half + 200;
-      st.v = (SPEED[0] + (SPEED[1] - SPEED[0]) * rnd()) / 3.6;
-      group.visible = true;
-    }
-    st.x -= st.v * dt;
-    group.position.set(st.x - ORIGIN.x, LAND.RAIL_Y, LAND.TRACKS.other);
-    train.tick(dt, { v: st.v, night: KIT.U.night.value, pantograph: 1 });
-    // gone past the left edge, its last car too
-    if (st.x + train.length < cx - half - 200) {
-      st.on = false;
-      group.visible = false;
-      st.wait = EVERY[0] + (EVERY[1] - EVERY[0]) * rnd();
-    }
-  }
-
-  function rebase() {
-    if (st.on) group.position.x = st.x - ORIGIN.x;
-  }
-
-  return { init, update, rebase, st, theme: () => theme, length: () => train.length };
 })();

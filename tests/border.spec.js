@@ -136,7 +136,7 @@ test('at a border post: a stand before the barrier, the guards along the train, 
     }
     out.low = low;
     __t.sim(12);
-    out.down = [p.lift, ONCOMING.st.on];
+    out.down = [p.lift, TRAFFIC.st.on];
     // (there is a hall for the bogies a little further on: past that too)
     for (let i = 0; i < 500 && LINE.places.includes(p); i++) __t.sim(2);
     out.left = [LINE.places.includes(p), BORDER.used(), p.units, p.fence, BORDER.clear(p.x, -100, 1)];

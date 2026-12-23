@@ -405,7 +405,7 @@ so that thousands of unique buildings need not be modelled. What was found:
      fleet of every style and the side it keeps, `road-country`; a town's traffic moves along its streets and
      cars stand before houses and in yards. Left: the forms are boxes (a cabin of glass on a body) — wheel
      arches, bonnets and a bus's window pillars if they are ever seen close; no junctions (a car turns round at
-     its street's end); traffic on the land's roads, at level crossings and waiting at them (stage 4 / 6);
+     its street's end); the land's roads and the level crossings are js/country.js's and js/crossing.js's;
    - **part 3** ✅ — `js/works.js`: factories in four kinds (an old brick hall under a saw-tooth roof, a modern
      plant with tanks, a power station, a mill with silos), a warehouse, chimneys, a cooling tower, a wind
      turbine, a pumpjack and a harbour crane that move; a barge and its tug, small boats, a fishing boat, a

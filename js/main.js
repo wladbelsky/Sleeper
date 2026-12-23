@@ -86,6 +86,7 @@ function setHemi(h) {
     LINE.reset();
     COUNTRY.reset();
     DRESS.reset();
+    TRAFFIC.reset();
     SMOKE.reset();
     MAP.rebuild();
   }
@@ -291,7 +292,7 @@ function rebase() {
   LAND.rebase(dx);
   TRAIN.rebase();
   CAM.rebase(dx);
-  ONCOMING.rebase();
+  TRAFFIC.rebase();
   SMOKE.rebase(dx);
 }
 
@@ -365,6 +366,7 @@ function anew(towns) {
   if (towns) LINE.reset();
   COUNTRY.reset();
   DRESS.reset();
+  TRAFFIC.reset();
   SMOKE.reset();
 }
 /* a gap made up at once: `sec` seconds of the journey. When it has gone further than the scene is laid, nothing of
@@ -400,7 +402,7 @@ function step(dt) {
   DRESS.update(CAM.view);
   WIRES.update(dt, CAM.view);
   BOARD.update(dt);
-  ONCOMING.update(dt, CAM.view);
+  TRAFFIC.update(dt, CAM.view);
   SMOKE.step(dt, CAM.view);
   LAND.update(CAM.view, 1);
   LAND.regauge();
@@ -462,7 +464,7 @@ function init() {
   WATER.init(scene);
   WEATHER.init(scene);
   TRAIN.init(scene);
-  ONCOMING.init(scene);
+  TRAFFIC.init(scene);
   BORDER.init(scene);
   WIRES.init(scene);
   STRAIT.init(scene);

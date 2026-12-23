@@ -146,6 +146,9 @@ test('a goods train beside a yard: its last wagons are left, others put on, the 
       h0 = heads(),
       stages = [],
       held = [];
+    // (what is counted below is ours: no other train meanwhile)
+    TRAFFIC.reset();
+    TRAFFIC.st.wait = 1e9;
     __t.sim(0.5);
     const from = TRAIN.exchanging && TRAIN.exchanging.from,
       kids = scene.children.length;
