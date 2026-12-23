@@ -50,27 +50,28 @@ const AWARDS = (() => {
     { id: 'halloween1', name: 'Trick or treat', how: 'Ten minutes under way between 25 October and 2 November', of: 10, get: S => fest(S, 'halloween'), pic: 'pumpkin', tier: 2, extra: 'spooky', hidden: true, unit: 'min' },
     { id: 'valentine1', name: 'With love', how: 'Ten minutes under way between 10 and 16 February', of: 10, get: S => fest(S, 'valentine'), pic: 'heart', tier: 2, extra: 'rosy', hidden: true, unit: 'min' },
   ];
-  /* body; belt: the band of the windows (else the body's colour); band: the stripe under them; `all`: the wagons too */
+  /* body; belt: the band of the windows (else the body's colour); band: the stripe under them; `all`: the wagons too.
+     What is drawn and written on some of them: js/art.js */
   // prettier-ignore
   const PAINTS = {
     meridian: { name: 'Meridian', body: 0x1a2f5c, band: 0xd9a441, roof: 0x39424f, trim: 0xd9a441 },
-    moon: { name: 'Moon', body: 0xc3c9d1, belt: 0x5b6573, band: 0x2f3846, roof: 0x6b7480, trim: 0xe8ebef },
+    moon: { name: 'Moon', body: 0x0c1018, belt: 0x0c1018, band: 0x0c1018, roof: 0x262a32, trim: 0x8d96a3 },
     express: { name: 'Express', body: 0x9c1f26, belt: 0xefe4c6, band: 0xd9a441, roof: 0x5a5d60, trim: 0xefe4c6 },
     continental: { name: 'Transcontinental', body: 0x1f4a3a, belt: 0xf0b429, band: 0xc8371f, roof: 0x3c4240, trim: 0xf0b429 },
-    mail: { name: 'Night Mail', body: 0xe3ad1a, belt: 0x22262b, band: 0x22262b, roof: 0x4b4e52, trim: 0xf4f0e4 },
+    mail: { name: 'Night Mail', body: 0xe3ad1a, belt: 0x1c2740, band: 0xe3ad1a, roof: 0x3a4152, trim: 0x1c2740 },
     diplomat: { name: 'Diplomat', body: 0x22262e, band: 0xc9ced4, roof: 0x4a4e55, trim: 0xc9ced4 },
-    atlas: { name: 'Atlas', body: 0x1d6f73, belt: 0xefe2bf, band: 0xb5562c, roof: 0x59605f, trim: 0xefe2bf },
+    atlas: { name: 'Atlas', body: 0x1d6f73, belt: 0x1d6f73, band: 0x1d6f73, roof: 0x59605f, trim: 0xefe2bf },
     international: { name: 'International', body: 0x23407e, belt: 0xeeeee8, band: 0xc2262d, roof: 0x666b70, trim: 0xeeeee8 },
-    tropics: { name: 'Tropics', body: 0x17a398, belt: 0xffdf9a, band: 0xf26b3a, roof: 0xd8d2c2, trim: 0xffdf9a },
+    tropics: { name: 'Tropics', body: 0x17a398, belt: 0x17a398, band: 0x17a398, roof: 0xe6ddc4, trim: 0xffdf9a },
     alps: { name: 'Alps', body: 0xc4271f, band: 0xf2f2ec, roof: 0xb4b8bc, trim: 0xf2f2ec },
-    breeze: { name: 'Sea Breeze', body: 0xe9efef, belt: 0x4c97c8, band: 0x1f5f93, roof: 0x8fa3ad, trim: 0x1f5f93 },
-    river: { name: 'River', body: 0x3f719b, belt: 0xcfe0e4, band: 0x8dbf8f, roof: 0x5f6b72, trim: 0xcfe0e4 },
-    midnight: { name: 'Midnight', body: 0x151b33, band: 0x6d80e0, roof: 0x20253a, trim: 0x9fb0f5 },
-    retro: { name: 'Retro', body: 0x5e3022, belt: 0xf0e2c0, band: 0xc79a3c, roof: 0xd6d2c6, trim: 0xc79a3c },
+    breeze: { name: 'Sea Breeze', body: 0xe9efef, belt: 0xbfdcea, band: 0xe9efef, roof: 0x5e8aa3, trim: 0x1f5f93 },
+    river: { name: 'River', body: 0x86ad68, belt: 0x86ad68, band: 0x86ad68, roof: 0x4d6650, trim: 0xe9dca6 },
+    midnight: { name: 'Midnight', body: 0x121a3c, belt: 0x121a3c, band: 0x121a3c, roof: 0x1c2138, trim: 0x6d80e0 },
+    retro: { name: 'Retro', body: 0xf0e2c0, belt: 0xf0e2c0, band: 0xf0e2c0, roof: 0x6b3a28, trim: 0x7c2f1c },
     industrial: { name: 'Industrial', body: 0x5c6166, band: 0xf2b705, roof: 0x3d4144, trim: 0xf2b705, all: true },
-    postcard: { name: 'Postcard', body: 0xf1e3c2, belt: 0x2f8f8a, band: 0xd9482b, roof: 0x9b9384, trim: 0xd9482b },
+    postcard: { name: 'Postcard', body: 0xf1e3c2, belt: 0x2f8f8a, band: 0xf1e3c2, roof: 0x9b9384, trim: 0xd9482b },
     museum: { name: 'Museum', body: 0x5b1626, band: 0xc79a3c, roof: 0x34302f, trim: 0xc79a3c },
-    aurora: { name: 'Aurora', body: 0x123c46, belt: 0x2fc489, band: 0x9b5de5, roof: 0x1d2b3a, trim: 0x9be8c4 },
+    aurora: { name: 'Aurora', body: 0x0b1c2b, belt: 0x0b1c2b, band: 0x0b1c2b, roof: 0x16222e, trim: 0x3f7f78 },
     // (`chalk`: the works' marks on it, js/flair.js)
     primer: { name: 'Run-in primer', body: 0x8a9094, band: 0x7d8387, roof: 0x6f7477, trim: 0x9ba1a5, chalk: true },
     gold: { name: 'Gold', body: 0xd09a20, belt: 0xf3dc8a, band: 0x7a4a12, roof: 0x8a6418, trim: 0xfff0b8 },
@@ -79,8 +80,8 @@ const AWARDS = (() => {
     space: { name: 'Lift-off', body: 0xe6e9ec, belt: 0x1a1e27, band: 0xf0561d, roof: 0x3a3f47, trim: 0xf0561d },
   };
   const EXTRAS = {
-    plate: 'Plate with a motto',
-    names: 'Names for the plate',
+    plate: 'Nameplate',
+    names: 'More names for the nameplate',
     boards: 'Route boards',
     wreath: 'Wreath',
     bunting: 'Flags of the countries seen',

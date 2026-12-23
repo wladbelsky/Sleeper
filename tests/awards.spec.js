@@ -105,10 +105,12 @@ test('an award is given once, tells of itself, and opens what it says; it stays 
       road: LOG.S.road > 40000,
       body: TRAIN.vehicles().every(v => STOCK.DEFS[v.name] && FLAIR.livery(v.name).body === AWARDS.PAINTS.tropics.body),
     }));
-  expect(await w()).toEqual({ paint: 'tropics', worn: 1, name: 'Are We There Yet?', road: true, body: true });
+  // (the plate, and a picture a vehicle)
+  const n = 1 + (await wp.eval(() => TRAIN.vehicles().length));
+  expect(await w()).toEqual({ paint: 'tropics', worn: n, name: 'Early Bird', road: true, body: true });
   await wp.eval(() => JOURNEY.save());
   await wp.boot();
-  expect(await w()).toEqual({ paint: 'tropics', worn: 1, name: 'Are We There Yet?', road: true, body: true });
+  expect(await w()).toEqual({ paint: 'tropics', worn: n, name: 'Early Bird', road: true, body: true });
 });
 
 test('ornaments find their place on every locomotive, either way round; nothing is compiled for them, nothing is left behind', async ({
@@ -180,6 +182,119 @@ test('ornaments find their place on every locomotive, either way round; nothing 
   expect(r.off).toBe(0);
 });
 
+test('the pictures of a paint lie on every vehicle: on its walls, no window under them; a door takes its part along; nothing is compiled', async ({
+  wp,
+}) => {
+  test.setTimeout(400000);
+  await wp.boot({ query: 'hour=12&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
+    const out = { bad: [], n: 0, sets: Object.keys(ART.SETS), unknown: [] };
+    out.unknown = out.sets.filter(k => !AWARDS.PAINTS[k]);
+    CFG.train.deco = {};
+    __t.render();
+    const p0 = renderer.info.memory.programs,
+      names = STOCK.names().filter(n => ['loco', 'pass'].includes(STOCK.DEFS[n].kind) && !STOCK.DEFS[n].part);
+    for (const [i, name] of names.entries())
+      for (const [j, k] of out.sets.entries()) {
+        CFG.train.paint = k;
+        TRAIN.set({ custom: [{ name, flip: (i + j) % 2 > 0 }, { name: 'eur-diesel' }], made: true, auto: false });
+        const v = TRAIN.vehicles()[0],
+          m = FLAIR.worn().find(q => q.parent === v.mesh);
+        if (!m) {
+          // (a commuter car has no wall free for lettering)
+          if (k !== 'express') out.bad.push([name, k, 'none']);
+          continue;
+        }
+        out.n++;
+        const g = m.geometry,
+          p = g.attributes.position.array,
+          u = g.attributes.uv.array,
+          t = v.mesh.userData.tpl;
+        if (![...p, ...u].every(Number.isFinite)) out.bad.push([name, k, 'NaN']);
+        if (u.some(x => x < 0 || x > 1)) out.bad.push([name, k, 'uv']);
+        for (let a = 0; a < 3; a++)
+          for (let q = a; q < p.length; q += 3)
+            if (p[q] > t.max[a] + 0.02 || p[q] < t.min[a] - 0.02) {
+              out.bad.push([name, k, 'out', a, p[q]]);
+              break;
+            }
+        if (m.userData.kitB !== v.mesh.userData.kitB) out.bad.push([name, k, 'bones']);
+        if (g.index.count > 60000) out.bad.push([name, k, g.index.count]);
+      }
+    __t.render();
+    __t.render();
+    out.compiled = renderer.info.memory.programs - p0;
+    // (once round for what is kept; then nothing more)
+    let geo = 0;
+    for (let i = 0; i < 12; i++) {
+      FLAIR.colour(i % 2 ? 'moon' : 'breeze');
+      __t.render();
+      if (i === 3) geo = renderer.info.memory.geometries;
+    }
+    out.leak = renderer.info.memory.geometries - geo;
+    FLAIR.colour('gold');
+    out.off = FLAIR.worn().length;
+    return out;
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.unknown).toEqual([]);
+  expect(r.n).toBeGreaterThan(100);
+  expect(r.compiled).toBe(0);
+  expect(r.leak).toBeLessThan(2);
+  expect(r.off).toBe(0);
+});
+
+test('the plate and the boards take the colours of what they hang on, and can be read; the postcard names the city last stopped in', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=12&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
+    const light = c => {
+        const [r, g, b] = c.match(/\d+/g).map(v => (v / 255) ** 2.2);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+      },
+      out = { dull: [], n: 0 },
+      look = (l, name) => {
+        const [a, b] = FLAIR.tint(l).map(light);
+        out.n++;
+        if (Math.max(a / b, b / a) < 2.2) out.dull.push(name);
+      };
+    for (const n of STOCK.names())
+      if (['loco', 'pass'].includes(STOCK.DEFS[n].kind)) {
+        for (const k in STOCK.DEFS[n].liveries) look(STOCK.DEFS[n].liveries[k], n + ' ' + k);
+        for (const k in AWARDS.PAINTS) {
+          CFG.train.paint = k;
+          look(FLAIR.livery(n), n + ' ' + k);
+        }
+      }
+    // (coaches of two colours: two boards)
+    CFG.train.paint = '';
+    CFG.train.deco = { on: ['plate', 'boards'] };
+    TRAIN.set({
+      custom: ['eur-electric', 'eur-coach', 'sov-sleeper'].map(name => ({ name })),
+      made: true,
+      auto: false,
+    });
+    __t.sim(2);
+    out.said = JSON.parse(FLAIR.said().split('|').pop());
+    FLAIR.colour('postcard');
+    __t.sim(2);
+    out.first = ART.says();
+    LOG.stop(WORLD.byName('Paris', 'FR').id, true, 100, Date.now() + 1e6, TRAIN.list());
+    __t.sim(2);
+    out.then = ART.says();
+    return out;
+  });
+  expect(r.dull).toEqual([]);
+  expect(r.n).toBeGreaterThan(500);
+  expect(r.said.boards.length).toBe(2);
+  expect(r.said.plate).not.toEqual(r.said.boards[0]);
+  expect(r.first).toBe('Tver');
+  expect(r.then).toBe('Paris');
+});
+
 test('special cars: the plough goes ahead of whatever pulls and throws snow where there is any; the crane is folded under way; no terminal, no yard touches them', async ({
   wp,
 }) => {
@@ -210,6 +325,12 @@ test('special cars: the plough goes ahead of whatever pulls and throws snow wher
         out.still = TRAIN.vehicles()[0].name;
         FLAIR.wear('rotary');
         out.gone = TRAIN.vehicles().some(v => v.name === 'spec-rotary');
+        // (nor does the depot say that it pulls)
+        FLAIR.wear('rotary');
+        DEPOT.open(true);
+        out.pulls = document.getElementById('depot').textContent.includes('by: Rotary');
+        DEPOT.open(false);
+        FLAIR.wear('rotary');
         return out;
       })
     );
@@ -233,6 +354,7 @@ test('special cars: the plough goes ahead of whatever pulls and throws snow wher
       load: true,
       still: 'spec-rotary',
       gone: false,
+      pulls: false,
     });
   expect(w.blow).toBe(true);
   expect(s.blow).toBe(false);

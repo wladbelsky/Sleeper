@@ -125,8 +125,9 @@ const DEPOT = (() => {
   }
   /* what pulls it at the moment, if that is not what heads the list */
   function note() {
-    const v = TRAIN.vehicles()[0];
-    if (!v.eng || !list.length || v.name === list[0].name) return '';
+    // (a snow plough is pushed ahead of what pulls)
+    const v = TRAIN.vehicles().find(q => q.name !== 'spec-rotary');
+    if (!v || !v.eng || !list.length || v.name === list[0].name) return '';
     const wire = !JOURNEY.route || RAILS.at(JOURNEY.route, JOURNEY.st.km).wire;
     return ` · pulled here by: ${v.def.title}${wire ? '' : ' (no overhead line)'}`;
   }

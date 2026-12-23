@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → flair → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
+  `data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-european → stock-european-pass → stock-european-freight → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → flair → train → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -103,6 +103,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/consist.js` | `CONSIST` (pure but for reading `STOCK.DEFS`): `THEMES` (what pulls, coaches and wagons by role), `PRESETS` (express, night, fast, mixed, bulk, tank, box — the same keys in every theme), `list({ theme, preset, cars }, seed)`, `custom(list)` (a hand-made list checked), `stock(theme)`, `kindOf`, `head(theme, kind, wire)` (what pulls) |
 | `js/traction.js` | `TRACTION` (pure but for reading `STOCK.DEFS`): what a train weighs and what pulls it — `mass(v)` (by its cargo and how full it is), `LOCO` (t, kN, kW of every locomotive and of the cars of a set), `sum(list)`, `of(vehicles, live)` (an electric without current is dead weight), `pull(q, v)` / `brake(q)` (m/s²), `work(q, v, a)` (how hard it works: the exhaust) |
 | `js/rails.js` | `RAILS`: the railways of the world — which lines are under wires (`WIRED`: % of a country's; `wired(e, country)`), a route's marks (`along`: where wires or theme change, always a city or a border post), what pulls a train there (`dress(list, state)`) |
+| `js/art.js` | `ART`: the pictures and the lettering of some paints (`SETS`: what is drawn, where it goes on a vehicle), laid on a vehicle's own painted walls: their triangles cut to a picture's rectangle; one canvas, for the paint that is worn |
 | `js/flair.js` | `FLAIR`: what the awards give the train — a paint for all of it (`painted`), ornaments on its head and its coaches (`dress`), the places felt for with rays (`shape`), what is written on them on one canvas |
 | `js/train.js` | `TRAIN` (the visible train: a `STOCK.consist`, its speed following the journey, ≤ 120 km/h on screen, doors open while it stands at a stop; `shunting`: its locomotive, or all of it, being changed) |
 | `js/place.js` | railway places: `PLACE` (what they share: the ground of a place, a straight siding and a track through points, a floodlight mast, a shed of sheet iron, a storage tank with its stair, a conveyor's gallery on bents, a mesh fence, a lorry, a pile of pipes or logs) and the railway's own — the marshalling yard in modules on one grid of 4 / 8 / 12 / 16 tracks (`yard-throat`: the ladder off the line's far track in / out, the neck before a hump; `yard-tracks`: 50 m; `yard-hump`: the hump, the fan of one track into eight, retarders, the tower; they join, and so does a depot), the locomotive depot (`depot-shed`: a straight shed of four roads in four looks — brick, plaster, timber, modern —, or a roundhouse of nine stalls round a turntable that turns), `depot-fuel` (tanks, columns, the sand tower; on the yard's first two tracks), `depot-water` (four water towers), `yard-office` (a block by the style's rule, ten styles), `yard-mast` |
@@ -131,7 +132,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=82`.
+  (WE's CEF caches aggressively). Current: `v=83`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -721,6 +722,12 @@ what was done, and what comes next — and wait for their word before the next s
    grille; a new locomotive needs nothing. `review/sheet-flair.png` shows all heads (`tools/preview.spec.js`, "flair",
    then "award sheets"). Taken out again, as they looked odd: a pennant, stripes, staffs with flags, a striped beam, a
    fixed plough, a camera and a star on the roof.
+   The nameplate and the route boards take their colours from the vehicle's own paint (`FLAIR.tint`; the user, same day).
+   **Pictures on a paint** (`js/art.js`; the user, 2026-12-23: Moon, Express, Tropics, Sea
+   Breeze, Retro, Night Mail, Aurora, Midnight, Atlas, Postcard — which names the city last stopped in —, River): `ART.SETS` —
+   what is drawn (metres, y up) and where it goes on a vehicle. They lie on the vehicle's own painted triangles, cut to
+   the picture, so windows and grilles stay free and a door takes its part along; `spot` looks for room. A new one is a
+   row there and nothing else; look at it with the previews "art", then "art sheet".
    **Special cars** (`js/stock-special.js`; the user: "without any purpose, simply fun"): in the depot's tab; terminals
    and yards leave them alone. The plough is no part of the list: `FLAIR.painted` puts it before whatever pulls.
    A van's open door shows its goods (`CARGO.stacks`); the trains one meets keep their doors shut (the user, 2026-12-23).
@@ -736,14 +743,23 @@ what was done, and what comes next — and wait for their word before the next s
 10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the
     end of the plan, before the optimisations): every panel — the depot, the map, the HUD, the settings — for looks,
     for fit on small and large screens (the depot covers the train under ~900 px of height), for what a click does.
+    **It begins with a plan of the interface's structure** (the user, 2026-12-23): what panels, tabs and windows there
+    are, what is where and how one gets there — agreed with the user before anything is built.
     The user's list (2026-12-22):
     - **fit for phones** (the user, 2026-12-22): the page in a phone's browser, upright and on its side — the HUD, the
       strip, the mini map and the panels laid out for a narrow screen, targets large enough for a finger, pan and pinch
       on the map, the frame's width (an upright screen shows little of the train), safe areas; with the `low` preset;
     - **the zoom at 50 %** (seen 2026-12-23 on a review sheet): the ground ends before the frame's lower edge — a band of
       sky or sea under the fields; the near band longer there, or the property's least value higher;
+    - **gaps in the ground** (the user, 2026-12-23: a field did not meet the one beside it, one saw through the map): to
+      be looked for by a run over many biomes, reliefs and speeds — the edges of neighbouring segments and cards compared
+      in height, and frames looked at for what is seen under the ground — and closed;
     - the map: zoom and pan — in a browser by dragging and the wheel, in Wallpaper Engine by buttons;
     - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
+    - **the paints** (the user, 2026-12-23) have a place of their own — a tab, or something like it — and are shown as
+      they are: with their pictures (js/art.js), not as four stripes of colour;
+    - **the nameplate's name and the flag on the train** (the user, 2026-12-23) are chosen from a list in a window that
+      opens, not clicked through one by one (`FLAIR.rename`, `reflag`); a long list paged;
     - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
       notebook (the map may keep its present look);
     - **A new destination changes the route at once** (the user, 2026-12-23: "it seems to happen only at stations"). Now
@@ -780,7 +796,11 @@ what was done, and what comes next — and wait for their word before the next s
     - a few more **kinds of road vehicle** (the user, 2026-12-23), and **the bus's windows**: its glass cannot be told
       from its roof, it seems to have none — a band of glass clearly darker than the body and the roof, with pillars;
     - **roads and road crossings that end in nothing** (the user, 2026-12-23): every road beside the line, in a town and
-      behind it leads somewhere — into another, round a bend out of sight, to a yard, a turning place.
+      behind it leads somewhere — into another, round a bend out of sight, to a yard, a turning place;
+    - **awards of a country** (the user's idea, 2026-12-23): stop in two to five of a country's great and well-known
+      cities (named in the award) and get a car found nowhere else, a paint in the country's own manner
+      (`ART.SETS`), or both. Not for every country: for the largest and the best known. First the list — which
+      countries, which cities, what each gives — for the user to pick from. No real marques or operators' liveries.
 12. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
     built yet).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how

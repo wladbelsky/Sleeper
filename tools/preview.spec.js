@@ -2363,6 +2363,65 @@ test('paints', async ({ wp }) => {
     await wp.page.screenshot({ path: `review/paint-${p}.png`, clip: { x: 0, y: 400, width: 1280, height: 230 } });
   }
 });
+/* the paints with pictures (js/art.js), out on the line, on trains of every theme, near and by night: "art", then
+   "art sheet" (review/sheet-art.png, sheet-artnear.png) */
+test('art', async ({ wp }) => {
+  test.setTimeout(1500000);
+  await wp.page.setViewportSize({ width: 1600, height: 900 });
+  const T5 = [
+    ['eur-electric', 'eur-coach', 'eur-coach', 'eur-coach'],
+    ['sov-electric', 'sov-sleeper', 'sov-sleeper', 'sov-sleeper'],
+    ['am-streamliner', 'am-coach', 'am-coach', 'am-coach'],
+    ['asia-hs-end', 'asia-coach', 'asia-coach', 'asia-coach'],
+    ['ind-diesel', 'ind-sleeper', 'ind-sleeper', 'ind-sleeper'],
+  ];
+  for (const hour of [13, 23]) {
+    await wp.boot({ query: `hour=${hour}&from=Tver,RU&train=european:express:5&dof=0&ts=20&weather=clear` });
+    const all = await wp
+      .eval(() => {
+        for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
+        // (with the plate and the boards, in the paint's colours)
+        CFG.train.deco = { on: ['plate', 'boards'] };
+        __t.props({ postcards: false, zoom: 170 });
+        JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
+        __t.sim(70);
+        return ['', ...Object.keys(AWARDS.PAINTS).filter(k => ART.has(k))];
+      })
+      .then(l => l.filter(k => !process.env.SHOT || process.env.SHOT.split(',').includes(k || 'own')));
+    const shot = (p, list, at) =>
+      wp.eval(
+        ([p, list, at]) => {
+          CFG.train.paint = p;
+          TRAIN.set({ custom: list.map(name => ({ name })), made: true, auto: false });
+          CAM.focus(0);
+          __t.sim(3);
+          CAM.view.position.x = TRAIN.head() - at;
+          CAM.view.updateMatrixWorld();
+          __t.render();
+        },
+        [p, list, at]
+      );
+    for (const p of all)
+      for (const l of hour === 13 ? T5 : [T5[1]]) {
+        await wp.eval(() => __t.props({ zoom: 150 }));
+        await shot(p, l, 34);
+        const n = `${p || 'own'}-${l[0]}${hour === 13 ? '' : '-night'}`;
+        await wp.page.screenshot({ path: `review/art-${n}.png`, clip: { x: 0, y: 520, width: 1600, height: 200 } });
+        if (l === T5[1] || l === T5[0]) {
+          await wp.eval(() => __t.props({ zoom: 300 }));
+          await shot(p, l, 14);
+          await wp.page.screenshot({
+            path: `review/artnear-${n}.png`,
+            clip: { x: 0, y: 600, width: 1600, height: 200 },
+          });
+        }
+      }
+  }
+});
+test('art sheet', async ({ page }) => {
+  await sheet(page, 'art', 1300, 2);
+  await sheet(page, 'artnear', 1600, 1);
+});
 /* pictures put one under another: SHEET of review/<prefix>-*.png */
 async function sheet(page, prefix, w, cols = 1) {
   const fs = require('fs'),

@@ -35,7 +35,7 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 
 **The log.** The **Log** button opens it: the numbers of the journey, a map of every line the train has run on, a postcard of each city it has stopped in, an atlas of countries and cities (a click on a city sends the train there), and the awards. **Copy save code** puts all of it on the clipboard as one line of text.
 
-**Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train, an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (depot, *Paint & ornaments*). Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
+**Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (depot, *Paint & ornaments*). Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
 
 In a browser: the ⚙ drawer, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?seed=N`.
 

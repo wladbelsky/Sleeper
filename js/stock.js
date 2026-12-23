@@ -905,6 +905,7 @@ const STOCK = (() => {
       mesh,
       cargo,
       livery: lk,
+      colours: livery,
       length: meta.couplers[1] - meta.couplers[0],
       couplers: meta.couplers,
       bogies: meta.bogies,

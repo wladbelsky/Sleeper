@@ -4,6 +4,7 @@
    the locomotive is changed the next one wears them too.
    - A **paint** is a livery like any other: the colours of `AWARDS.PAINTS` put in the place of a vehicle's own
      (`livery`); its locomotives and coaches wear it, the wagons only one that is for them (`all`).
+   - Some paints have **pictures** (js/art.js), stars or chalk marks (`marks`) on them.
    - The **ornaments** hang on the locomotive (the first vehicle that is one), lights, flags and route boards on the
      coaches as well: a model of the kit's for each vehicle and choice, a draw call. Nobody knows here what a vehicle
      looks like: its side is drawn into a small map — how far out it is, what it is made of — (`shape`), and a thing is
@@ -14,17 +15,19 @@
      whatever pulls the train.
    All in the train's own frame: +X ahead, whichever way the vehicle is turned. */
 const FLAIR = (() => {
-  const MOTTOS = [
-      'Keep on Keeping On',
-      'Are We There Yet?',
-      'The Scenic Route',
-      'Next Stop: Anywhere',
-      'Slow and Steady',
-      'One More Station',
-      'No Rush',
-      'Mind the View',
+  // the names on the nameplate: those of the first trip, a train that has only just set out …
+  const FIRST = [
+      'First Light',
+      'Early Bird',
+      'Maiden Run',
+      'Snowdrop',
+      'Little Comet',
+      'Skylark',
+      'Daybreak',
+      'Paper Boat',
+      'Morning Dew',
     ],
-    // (with the award for 10,000 km)
+    // … and more with the award for 10,000 km
     NAMES = [
       'Sleeper',
       'Meridian',
@@ -42,16 +45,18 @@ const FLAIR = (() => {
       'Quiet Hours',
     ],
     W = 1024,
-    H = 1024,
+    H = 1440,
     // on the canvas: the route board, the plate, the chosen country's flag; below them the flags of the countries seen
-    AREA = { board: [0, 0, 1024, 96], plate: [0, 100, 768, 100], flag: [0, 208, 432, 288] },
+    AREA = { board0: [0, 0, 1024, 96], plate: [0, 100, 768, 100], flag: [0, 208, 432, 288] },
+    BOARDS = 5, // … and as many boards as the coaches have colours, up to so many (`board1` … under all the rest)
     FLAGGED = [8, 6], // … so many across and down
-    texts = () => (AWARDS.extra('names') ? [...MOTTOS, ...NAMES] : MOTTOS);
+    texts = () => (AWARDS.extra('names') ? [...FIRST, ...NAMES] : FIRST);
+  for (let i = 1; i < BOARDS; i++) AREA['board' + i] = [0, 1024 + (i - 1) * 100, 1024, 96];
   const deco = () => (CFG.train.deco && typeof CFG.train.deco === 'object' ? CFG.train.deco : (CFG.train.deco = {})),
     /* worn: chosen, and earned */
     on = k => Array.isArray(deco().on) && deco().on.includes(k) && AWARDS.extra(k),
     paint = () => (AWARDS.PAINTS[CFG.train.paint] && AWARDS.paint(CFG.train.paint) ? CFG.train.paint : ''),
-    nameOf = () => (texts().includes(deco().name) ? deco().name : MOTTOS[0]),
+    nameOf = () => (texts().includes(deco().name) ? deco().name : FIRST[0]),
     flagOf = () => {
       const l = AWARDS.whole();
       return l.includes(deco().flag) ? deco().flag : l[0] || '';
@@ -110,7 +115,8 @@ const FLAIR = (() => {
       inks = new Map(),
       side = s => {
         const o = new Float32Array(nx * ny).fill(-1),
-          ink = new Int16Array(nx * ny);
+          ink = new Int16Array(nx * ny),
+          slot = new Uint8Array(nx * ny);
         for (let i = 0; i < I.length; i += 3) {
           const p = [0, 1, 2].map(k => {
             const j = I[i + k] * 3;
@@ -137,10 +143,10 @@ const FLAIR = (() => {
               if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue;
               const d = a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]),
                 j = y * nx + x;
-              if (d > o[j] + 1e-5) ((o[j] = d), (ink[j] = what));
+              if (d > o[j] + 1e-5) ((o[j] = d), (ink[j] = what), (slot[j] = t.slot[q]));
             }
         }
-        return { o, ink };
+        return { o, ink, slot };
       },
       sides = { 1: side(1), [-1]: side(-1) };
     const cell = (x, y) => {
@@ -151,10 +157,12 @@ const FLAIR = (() => {
     const q = {
       top: t.max[1],
       half,
-      /* the wall at (x, y) of side s (+1: the camera's): { o, ink }, or null */
+      /* the wall at (x, y) of side s (+1: the camera's): { o, ink, slot: its place in the livery, or '' }, or null */
       at(x, y, s) {
         const k = cell(x, y);
-        return k < 0 || sides[s].o[k] < 0 ? null : { o: sides[s].o[k], ink: sides[s].ink[k] };
+        return k < 0 || sides[s].o[k] < 0
+          ? null
+          : { o: sides[s].o[k], ink: sides[s].ink[k], slot: t.slots[sides[s].slot[k]] };
       },
       /* where a roof's edge is at x: the highest the wall is still at least 0.75 m out → [y, o], or null */
       edge(x, s) {
@@ -258,6 +266,26 @@ const FLAIR = (() => {
     { k: 'wreath', w: 0.7, h: 0.85, x: q.half * 0.22, y: 1.95 },
     { k: 'buoy', w: 0.8, h: 0.8, x: -q.half * 0.45, y: 1.95 },
   ];
+  /* the colours of what is written on a vehicle, out of its own paint (the user, 2026-12-23) → [its body's, the one of
+     the others that stands out from it the most; if none does, cream or nearly black] */
+  function tint(l) {
+    const rgb = c => {
+        const n = typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      },
+      css = c => `rgb(${c.join()})`,
+      light = c => {
+        const [r, g, b] = c.map(v => (v / 255) ** 2.2);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+      },
+      apart = (a, b) => Math.max(light(a) / light(b), light(b) / light(a)),
+      body = rgb(l.body ?? l.wall ?? 0x7a1a18),
+      list = ['trim', 'belt', 'band', 'roof'].filter(k => l[k] !== undefined).map(k => rgb(l[k]));
+    list.sort((a, b) => apart(b, body) - apart(a, body));
+    const ink = list[0] && apart(list[0], body) > 2.2 ? list[0] : light(body) > 0.24 ? [32, 34, 40] : [244, 238, 220];
+    return [css(body), css(ink)];
+  }
+  let tints = { plate: ['#7a1a18', '#f0cf78'], boards: [['#f4f1e6', '#1d3a6b']] };
   const PIECES = {
     /* a ring of leaves with a bow */
     wreath(K) {
@@ -525,10 +553,11 @@ const FLAIR = (() => {
       to = r ? C[r.to].name : '',
       // (the countries seen, the latest first: as many as there is room for)
       seen = Object.entries(LOG.S.countries)
+        .filter(e => FLAGS.SPEC[e[0]])
         .sort((a, b) => b[1][0] - a[1][0])
         .slice(0, FLAGGED[0] * FLAGGED[1])
         .map(e => e[0]),
-      sig = [from, to, nameOf(), flagOf(), on('bunting') ? seen.join() : ''].join('|');
+      sig = [from, to, nameOf(), flagOf(), on('bunting') ? seen.join() : '', JSON.stringify(tints)].join('|');
     if (sig === said && !force) return;
     said = sig;
     const text = (t, [x, y, w, h], px, col) => {
@@ -551,10 +580,13 @@ const FLAIR = (() => {
       g.strokeRect(x + 6, y + 6, w - 12, h - 12);
     };
     g.clearRect(0, 0, W, H);
-    card(AREA.board, '#f4f1e6', '#1d3a6b');
-    text((from === to ? from : `${from} – ${to}`).toUpperCase(), AREA.board, 62, '#1d3a6b');
-    card(AREA.plate, '#7a1a18', '#e2b64a');
-    text(nameOf().toUpperCase(), AREA.plate, 62, '#f0cf78');
+    // (a board the other way about: letters in the body's colour, so that it is seen on the wall)
+    tints.boards.forEach(([body, ink], i) => {
+      card(AREA['board' + i], ink, body);
+      text((from === to ? from : `${from} – ${to}`).toUpperCase(), AREA['board' + i], 62, body);
+    });
+    card(AREA.plate, ...tints.plate);
+    text(nameOf().toUpperCase(), AREA.plate, 62, tints.plate[1]);
     if (on('bunting') && seen.length)
       for (let i = 0; i < FLAGGED[0] * FLAGGED[1]; i++) FLAGS.paint(g, seen[i % seen.length], ...cellOf(i));
     if (flagOf()) FLAGS.paint(g, flagOf(), ...AREA.flag);
@@ -608,6 +640,8 @@ const FLAIR = (() => {
     v.mesh.add(m);
     worn.push(m);
   }
+  /* a route board's place on a coach */
+  const boardAt = q => (q.board ||= place(q, [{ k: 'b', w: 3.4, h: 0.32, x: 0, y: 1.66 }]).b);
   const LOTS = 5; // so many orders of the small flags
   function dress(train) {
     for (const m of worn) {
@@ -621,12 +655,14 @@ const FLAIR = (() => {
       ink = ['plate', 'flag'].filter(k => on(k) && (k !== 'flag' || flagOf())),
       row = string(),
       P = AWARDS.PAINTS[paint()],
-      mark = P && (P.stars ? 'stars' : P.chalk ? 'chalk' : '');
+      mark = P && (P.stars ? 'stars' : P.chalk ? 'chalk' : ''),
+      art = P && ART.use(paint());
+    tints = { plate: tint(head.colours), boards: [] };
+    // (all of them have their places, worn or not: none moves when another is put on)
+    const hq = shape(head),
+      at = (hq.places ||= place(hq, THINGS(hq)));
     if (set.length || ink.length) {
-      const q = shape(head),
-        // (all of them have their places, worn or not: none moves when another is put on)
-        at = (q.places ||= place(q, THINGS(q))),
-        id = `${head.name}|${head.cargo}|${head.flip}|`;
+      const id = `${head.name}|${head.cargo}|${head.flip}|`;
       if (set.length)
         hang(
           head,
@@ -648,6 +684,21 @@ const FLAIR = (() => {
       if (c.def.kind === 'freight' || c.def.kind === 'special') return;
       const id = `${c.name}|${c.cargo}|`,
         q = () => shape(c, false);
+      if (art) {
+        // (what hangs on it: no lettering is put under that)
+        const n = i % 6,
+          f = c.flip ? -1 : 1,
+          b = on('boards') && c.def.kind === 'pass' && boardAt(q()),
+          taken = [
+            ...(c === head ? [...set, ...ink].map(k => at[k]).filter(Boolean) : []),
+            ...(b ? [{ ...b, x: f * b.x }] : []),
+          ],
+          o = kept(
+            `${id}${c.flip}art|${paint()}|${n}|${taken.map(t => [t.x, t.y].map(v => v.toFixed(1))).join()}`,
+            () => ART.geometry(c, n, shape(c), taken)
+          );
+        if (o.index.count) hang(c, ART.mesh(o, c));
+      }
       if (mark)
         hang(
           c,
@@ -663,14 +714,18 @@ const FLAIR = (() => {
           c,
           paper(`${id}flags${i % LOTS}`, () => bunting(q(), (i % LOTS) * 11))
         );
-      if (on('boards') && c.def.kind === 'pass')
+      if (on('boards') && c.def.kind === 'pass') {
+        const own = tint(c.colours);
+        let n = tints.boards.findIndex(b => b.join() === own.join());
+        if (n < 0) n = tints.boards.length < BOARDS ? tints.boards.push(own) - 1 : 0;
         hang(
           c,
-          paper(id + 'board', () => {
-            const f = place(q(), [{ k: 'b', w: 3.4, h: 0.32, x: 0, y: 1.66 }]).b;
-            return f ? [-1, 1].map(s => flat(f.x, f.y, 3.4, 0.32, s * (f.o[s] + 0.03), s, 'board')) : [];
+          paper(id + 'board' + n, () => {
+            const f = boardAt(q());
+            return f ? [-1, 1].map(s => flat(f.x, f.y, 3.4, 0.32, s * (f.o[s] + 0.03), s, 'board' + n)) : [];
           })
         );
+      }
     });
     write();
   }
@@ -678,7 +733,10 @@ const FLAIR = (() => {
   function update() {
     if (T - at < 1 && T >= at) return;
     at = T;
-    if (worn.length) write();
+    if (!worn.length) return;
+    write();
+    // (Postcard says where the train has been)
+    ART.use(paint());
   }
   function init(sc) {
     scene = sc;
@@ -689,8 +747,9 @@ const FLAIR = (() => {
     tex.anisotropy = 4;
     mat = new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.75, metalness: 0 });
     write(true);
+    ART.init(sc);
     // (for the warm-up: the material must have been seen)
-    const m = new THREE.Mesh(planes([flat(0, 2, 1, 1, 0, 1, 'board')]), mat);
+    const m = new THREE.Mesh(planes([flat(0, 2, 1, 1, 0, 1, 'board0')]), mat);
     m.receiveShadow = true;
     m.visible = false;
     scene.add(m);
@@ -740,6 +799,7 @@ const FLAIR = (() => {
     name: nameOf,
     flag: flagOf,
     shape,
+    tint,
     TPL,
     worn: () => worn,
     said: () => said,
