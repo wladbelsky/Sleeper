@@ -2094,14 +2094,6 @@ for (const [name, q, to, what, before, after, month] of [
     700,
     14,
   ],
-  [
-    'wonder-ghost',
-    'hour=2&ts=1&weather=clear&from=Tver,RU&train=soviet:night:8',
-    'Saint Petersburg,RU',
-    'wonder:ghost',
-    170,
-    22,
-  ],
 ])
   test(name, async ({ wp }) => {
     test.setTimeout(400000);

@@ -183,8 +183,7 @@ All fictional, built from one kit (Fishy `kit`: parts, two-sided material, decal
 Opposing trains on the parallel track (a whoosh of colour), overtaking a slow freight, freight trains waiting in
 loops, level crossings with fictional cars and trucks, animals by biome (cows, horses, camels, deer, reindeer,
 kangaroos — always more visible than in reality, Fishy), farmers, a river boat, wind farms, aircraft on approach
-near big cities. Rare wonders: aurora, a rocket launch on the horizon near a cosmodrome region, a meteor, a ghost
-train at night. Lit windows at night: houses, the train's own carriages (passengers silhouetted in the diner).
+near big cities. Rare wonders: aurora, a rocket launch on the horizon near a cosmodrome region, a meteor. Lit windows at night: houses, the train's own carriages (passengers silhouetted in the diner).
 
 ## 8. Music & sound
 

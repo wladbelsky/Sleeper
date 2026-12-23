@@ -8,9 +8,7 @@
    - **A meteor**: now and then by a clear night; often on the nights of the Perseids and the Geminids.
    - **A rocket's launch** beyond the horizon, within `NEAR` km of a real launch site: a flame that climbs out of the
      frame, the trail it leaves torn by the wind.
-   - **The ghost train**: in the dead of night, far from any town, an old train runs along where there is no track, pale
-     and without a sound, beside ours for a while, and is gone.
-   Meshes and materials are made at the start, hidden. `?wonder=aurora|meteor|rocket|ghost`: that one, now. */
+   Meshes and materials are made at the start, hidden. `?wonder=aurora|meteor|rocket`: that one, now. */
 const WONDER = (() => {
   const TAU = Math.PI * 2,
     RAD = Math.PI / 180,
@@ -35,7 +33,6 @@ const WONDER = (() => {
     streak = null,
     trail = null,
     flame = null,
-    ghostly = null,
     clear = 0, // 0 … 1: how much of the starry sky is seen
     glow = 0,
     want = 0,
@@ -43,7 +40,6 @@ const WONDER = (() => {
     text = '';
   const M = { on: false, t: 0, long: 1, wait: 40 },
     F = { on: false, t: 0, wait: 90, name: '', x: 0, z: 0, y: 0 },
-    G = { on: false, t: 0, wait: 600, job: null, train: null, x: 0, v: 0, k: 0 },
     count = {};
 
   /* ---------- made ---------- */
@@ -265,49 +261,6 @@ const WONDER = (() => {
       .mul(U.burn);
     flame = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), f), -3);
   }
-  /* what the ghost train is made of: the models' own shape and bones, but only their edges and a glimmer behind the
-     panes are there */
-  function makeGhost(T3) {
-    const {
-        attribute,
-        vec3,
-        floor,
-        step: st,
-        abs,
-        float,
-        normalize,
-        normalWorld,
-        cameraPosition,
-        positionWorld,
-        sin,
-        dot,
-        varying,
-      } = T3,
-      sample = KIT.mesh(INFRA.template('tail-lamp'), {}, 0),
-      m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: false }),
-      kit = attribute('kit', 'vec4'),
-      k = varying(kit.x.sub(floor(kit.x.div(16)).mul(16)), 'vGk'),
-      pane = float(1).sub(st(0.5, abs(k.sub(KIND.glass)))),
-      face = abs(dot(normalize(cameraPosition.sub(positionWorld)), normalWorld)),
-      rim = float(1).sub(face).pow(1.6),
-      waver = sin(positionWorld.y.mul(2.1).add(positionWorld.x.mul(0.23)).add(U.t.mul(1.7)))
-        .mul(0.16)
-        .add(0.92);
-    m.positionNode = sample.material.positionNode;
-    m.colorNode = vec3(0.42, 0.72, 0.8)
-      .mul(rim.mul(0.75).add(0.2))
-      .add(vec3(0.75, 0.95, 0.7).mul(pane).mul(0.5))
-      .mul(waver);
-    m.opacityNode = rim.mul(0.4).add(0.2).add(pane.mul(0.4)).mul(waver).mul(U.ghost);
-    m.userData.shared = true;
-    ghostly = m;
-    // (compiled at the start, by one small thing that is never shown)
-    sample.material = m;
-    sample.castShadow = sample.receiveShadow = false;
-    sample.userData.tpl = null;
-    add(sample, 0);
-  }
-
   function init(sc) {
     scene = sc;
     rnd = seeded(CFG.seed * 6203 + 11);
@@ -323,16 +276,13 @@ const WONDER = (() => {
       burn: uniform(0),
       wane: uniform(0),
       lee: uniform(1),
-      ghost: uniform(0),
     };
     makeStars(THREE.TSL);
     makeAurora(THREE.TSL);
     makeMeteor(THREE.TSL);
     makeRocket(THREE.TSL);
-    makeGhost(THREE.TSL);
     M.wait = 30 + rnd() * 120;
     F.wait = 60 + rnd() * 240;
-    G.wait = 300 + rnd() * 1500;
   }
 
   /* ---------- the sky over the place and the hour ---------- */
@@ -407,7 +357,6 @@ const WONDER = (() => {
     }
     meteor(dt, cam);
     rocket(dt, cam, open);
-    ghost(dt, cam);
     text =
       F.on && F.t > 3 && F.t < 60
         ? `A launch from ${F.name}`
@@ -512,78 +461,7 @@ const WONDER = (() => {
     if (F.t > 172) F.on = trail.visible = flame.visible = false;
   }
 
-  /* ----- the ghost train ----- */
-  const GZ = -37, // m: where it runs, over the fields
-    LONG = 46; // s it is seen for
-  const hour = () => (((place.ms / 3600e3 + place.lon / 15) % 24) + 24) % 24;
-  const lonely = x =>
-    !LINE.places.some(p => x + 1900 > p.x - p.half && x - 500 < p.x + p.half) && !STRAIT.over(x - 500, x + 1900);
-  function ghost(dt, cam) {
-    if (!G.on) {
-      const now = asked === 'ghost' || (one === 'ghost' && !count.ghost);
-      if (!now) {
-        const h = hour();
-        if (!(h > 23.4 || h < 4) || KIT.U.night.value < 0.9 || TRAIN.st.v < 10) return;
-        if ((G.wait -= dt) > 0) return;
-      }
-      if (!lonely(TRAIN.st.x) || TRAIN.st.v < 10) return void (G.wait = Math.max(G.wait, 20));
-      if (!G.job) {
-        const seed = Math.floor(rnd() * 1e6),
-          theme = RAILS.themeOf(WORLD.countryAt(JOURNEY.route, JOURNEY.st.km)),
-          rail = { wire: false, theme, gauge: 1435 };
-        G.job = {
-          seed,
-          gauge: 1435,
-          list: RAILS.dress(CONSIST.list({ theme, preset: 'night', cars: 7 }, seed), rail, { seed }),
-        };
-      }
-      if (!G.job.train && !TRAFFIC.make(G.job)) return;
-      const t = (G.train = G.job.train);
-      G.job = null;
-      for (const v of t.vehicles)
-        v.mesh.traverse(o => {
-          if (!o.isMesh) return;
-          o.material = ghostly;
-          o.castShadow = o.receiveShadow = false;
-          o.renderOrder = 5;
-          // (no lamp of it shines, nothing smokes)
-          o.userData.tpl = null;
-        });
-      if (t.lamp) t.lamp.visible = false;
-      const half = (cam.position.z - GZ) * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
-      Object.assign(G, { on: true, t: 0, k: 0, x: cam.position.x + ORIGIN.x - half * 0.85, v: 4.4 });
-      scene.add(t.group);
-      count.ghost = (count.ghost || 0) + 1;
-      if (asked === 'ghost') asked = '';
-      G.wait = 1500 + rnd() * 3000;
-    }
-    G.t += dt;
-    G.x += (TRAIN.st.v + G.v) * dt;
-    // (it is there, and then it is not: also when there is a town, or our train slows down)
-    if (G.t < LONG - 7 && (!lonely(TRAIN.st.x) || TRAIN.st.v < 6)) G.t = LONG - 7;
-    U.ghost.value = smoothstep(0, 7, G.t) * (1 - smoothstep(LONG - 7, LONG, G.t));
-    G.train.group.position.set(G.x - ORIGIN.x, 0, GZ);
-    for (const v of G.train.vehicles) {
-      const x = G.x + v.mesh.position.x,
-        h = (LAND.height(x - 9, GZ) + LAND.height(x, GZ) + LAND.height(x + 9, GZ)) / 3;
-      v.mesh.position.y = Math.max(h, WATER.LEVEL) + 0.75 + 0.12 * Math.sin(G.t * 0.8 + x * 0.02);
-    }
-    if (G.t >= LONG) lay();
-  }
-  function lay() {
-    if (G.train) {
-      scene.remove(G.train.group);
-      G.train.dispose();
-    }
-    G.train = null;
-    G.on = false;
-    U.ghost.value = 0;
-  }
-
   function reset() {
-    lay();
-    if (G.job && G.job.train) G.job.train.dispose();
-    G.job = null;
     M.on = F.on = false;
     streak.visible = trail.visible = flame.visible = false;
     glow = 0;
@@ -617,7 +495,7 @@ const WONDER = (() => {
       return glow;
     },
     get parts() {
-      return { stars, aurora, streak, trail, flame, meteor: M, rocket: F, ghost: G };
+      return { stars, aurora, streak, trail, flame, meteor: M, rocket: F };
     },
   };
 })();

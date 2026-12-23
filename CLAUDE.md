@@ -118,7 +118,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
 | `js/herd.js` | `HERD`: animals that live — `wild(P)` (who lives wild where), `graze` (groups that stand in wild stretches, for js/country.js), one herd at a time beside the line: `run` / `walk` / `start` (grazes, then flees the train), `GAIT`, `room(a, b)` (free ground), `ask(kind, how)` |
 | `js/aloft.js` | `ALOFT`: what flies over, one kind at a time — birds, an airliner by a city with an airport, a helicopter, balloons on a still morning or evening; `chances()`, `ask(kind)` |
-| `js/wonder.js` | `WONDER`: the night sky and the rare things — `stars` (turned as the sky is at the place and hour), the northern lights (`lights(ms, lat, lon, heading)`), meteors, a launch near a launch site (`SITES`), the ghost train; `text()` for the HUD, `clear`, `glow`, `ask(kind)`, `?wonder=aurora\|meteor\|rocket\|ghost` |
+| `js/wonder.js` | `WONDER`: the night sky and the rare things — `stars` (turned as the sky is at the place and hour), the northern lights (`lights(ms, lat, lon, heading)`), meteors, a launch near a launch site (`SITES`); `text()` for the HUD, `clear`, `glow`, `ask(kind)`, `?wonder=aurora\|meteor\|rocket\|ghost` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
@@ -654,8 +654,8 @@ what was done, and what comes next — and wait for their word before the next s
    at a height the camera sees (seven degrees of sky). By night the lens leaves a clear sky sharp (`LENS.set(…, stars)`):
    blurred, stars are gone. The northern lights by magnetic latitude and by a dice of three hours; seen to the pole's side
    only, unless one is under them; they light the snow a little (js/sky.js: a tenth — at a third the land was teal).
-   A launch only in open country with a clear sky, within reach of a real site; the ghost train by night far from any town,
-   over the fields where there is no track, no lamp of it lit. All of it is made hidden at the start: nothing compiles later.
+   A launch only in open country with a clear sky, within reach of a real site. (There was a ghost
+   train; taken out: the user, 2026-12-23, "that has been done already".) All of it is made hidden at the start: nothing compiles later.
    **What walks** steps as far as it goes: a leg's swing and its turn come from the ground covered (`st.gone`, `st.way`), never
    from the clock (the user, 2026-12-23: the border guard marched on the spot).
    **The camera stays with the train** on the way to a stop (`AHEAD`, js/camera.js): a frame centred on a post, a hall or a
@@ -750,7 +750,9 @@ what was done, and what comes next — and wait for their word before the next s
       by default** — the train stands where it arrived until a city is picked —; on: a minute after arriving
       (`AUTO_WAIT`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
     - the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
-      2026-12-22, on seeing js/board.js).
+      2026-12-22, on seeing js/board.js) —, and **one strip with the line of the route** (the user, 2026-12-23): the
+      trip, the clock, the weather and the metro line (js/strip.js) in one row, the line no longer as wide as the
+      screen.
     After it, before stage 11: **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all
     on the way to a stop). 240× goes from the settings before the release; at 60×, 20× and 5× it is to be measured and
     looked at that the land goes over gradually on the screen, whatever the kilometres run (`CLIME`, js/clime.js).

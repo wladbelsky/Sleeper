@@ -225,7 +225,7 @@ test('the northern lights: most nights by the Arctic Ocean, hardly ever in Mosco
   expect(r.pole).toBeCloseTo(90, 3);
 });
 
-test('the wonders come, are seen, and leave nothing: a meteor, a launch, the ghost train', async ({ wp }) => {
+test('the wonders come, are seen, and leave nothing: a meteor, a launch', async ({ wp }) => {
   test.setTimeout(300000);
   await wp.boot({ query: 'hour=1&month=1&weather=clear&ts=1&from=Tver,RU&train=soviet:night:6' });
   const r = await wp.eval(() => {
@@ -251,25 +251,6 @@ test('the wonders come, are seen, and leave nothing: a meteor, a launch, the gho
     out.climbs = W.flame.position.y - y > 200;
     __t.sim(170);
     out.rocketGone = !W.trail.visible && !W.flame.visible;
-    WONDER.ask('ghost');
-    let n = 0;
-    while (!W.ghost.on && n++ < 1200) __t.sim(0.25);
-    __t.sim(5);
-    const g = W.ghost,
-      gap = g.x - TRAIN.st.x;
-    __t.sim(10);
-    __t.render();
-    out.ghost = {
-      on: g.on,
-      k: WONDER.U.ghost.value > 0.9,
-      // (no lamp of it is lit, its cars are not in the ground)
-      lamps: LAMPS.picked.some(q => Math.abs(q.p.z + 37) < 3 && q.L.k === 'head'),
-      low: Math.min(...g.train.vehicles.map(v => v.mesh.position.y - LAND.height(g.x + v.mesh.position.x, -37))) > -0.4,
-      passes: g.x - TRAIN.st.x - gap > 30,
-    };
-    const group = g.train.group;
-    __t.sim(40);
-    out.ghostGone = !g.on && !group.parent && !g.train;
     out.compiled = renderer.info.memory.programs - p0;
     return out;
   });
@@ -280,8 +261,6 @@ test('the wonders come, are seen, and leave nothing: a meteor, a launch, the gho
     text: 'A launch from Baikonur',
     climbs: true,
     rocketGone: true,
-    ghost: { on: true, k: true, lamps: false, low: true, passes: true },
-    ghostGone: true,
     compiled: 0,
   });
 });
