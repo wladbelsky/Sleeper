@@ -2418,6 +2418,46 @@ test('art', async ({ wp }) => {
       }
   }
 });
+/* the closed wagons in the paints of SHOT: review/artcar-*.png, then "art sheet" */
+test('art wagons', async ({ wp }) => {
+  test.setTimeout(900000);
+  await wp.page.setViewportSize({ width: 1600, height: 900 });
+  await wp.boot({ query: 'hour=13&from=Tver,RU&train=european:express:5&dof=0&ts=20&weather=clear' });
+  await wp.eval(() => {
+    for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
+    __t.props({ postcards: false, zoom: 220 });
+    JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
+    __t.sim(70);
+  });
+  const T = [
+    ['sov-boxcar', 'sov-hopper', 'sov-tank'],
+    ['eur-van', 'eur-hopper', 'eur-tank'],
+    ['am-boxcar', 'am-autorack', 'am-caboose'],
+    ['am-hopper', 'am-tank', 'asia-hopper'],
+    ['asia-boxcar', 'asia-carrier', 'asia-tank'],
+    ['ind-van', 'ind-tank', 'ind-brake'],
+  ];
+  for (const p of (process.env.SHOT || 'moon,aurora,breeze,express').split(','))
+    for (const l of T) {
+      await wp.eval(
+        ([p, l]) => {
+          CFG.train.paint = p;
+          TRAIN.set({ custom: ['sov-shunter', ...l].map(name => ({ name })), made: true, auto: false });
+          CAM.focus(0);
+          __t.sim(2);
+          const v = TRAIN.vehicles();
+          CAM.view.position.x = TRAIN.head() - v[0].length - (v[1].length + v[2].length + v[3].length) / 2;
+          CAM.view.updateMatrixWorld();
+          __t.render();
+        },
+        [p, l]
+      );
+      await wp.page.screenshot({
+        path: `review/artcar-${p}-${l[0]}.png`,
+        clip: { x: 0, y: 560, width: 1600, height: 240 },
+      });
+    }
+});
 /* every locomotive from near in one paint (SHOT=moon): review/artloco-*.png, then "art sheet" */
 test('art locos', async ({ wp }) => {
   test.setTimeout(900000);
@@ -2447,6 +2487,7 @@ test('art sheet', async ({ page }) => {
   await sheet(page, 'art', 1300, 2);
   await sheet(page, 'artnear', 1600, 1);
   await sheet(page, 'artloco', 1000, 2);
+  await sheet(page, 'artcar', 1200, 2);
 });
 /* pictures put one under another: SHEET of review/<prefix>-*.png */
 async function sheet(page, prefix, w, cols = 1) {

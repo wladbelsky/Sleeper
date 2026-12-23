@@ -194,7 +194,9 @@ test('the pictures of a paint lie on every vehicle: on its walls, no window unde
     CFG.train.deco = {};
     __t.render();
     const p0 = renderer.info.memory.programs,
-      names = STOCK.names().filter(n => ['loco', 'pass'].includes(STOCK.DEFS[n].kind) && !STOCK.DEFS[n].part);
+      names = STOCK.names().filter(
+        n => (['loco', 'pass'].includes(STOCK.DEFS[n].kind) || FLAIR.SHUT.test(n)) && !STOCK.DEFS[n].part
+      );
     for (const [i, name] of names.entries())
       for (const [j, k] of out.sets.entries()) {
         CFG.train.paint = k;
@@ -239,7 +241,7 @@ test('the pictures of a paint lie on every vehicle: on its walls, no window unde
   });
   expect(r.bad).toEqual([]);
   expect(r.unknown).toEqual([]);
-  expect(r.n).toBeGreaterThan(100);
+  expect(r.n).toBeGreaterThan(400);
   expect(r.compiled).toBe(0);
   expect(r.leak).toBeLessThan(2);
   expect(r.off).toBe(0);
@@ -269,6 +271,13 @@ test('the plate and the boards take the colours of what they hang on, and can be
           look(FLAIR.livery(n), n + ' ' + k);
         }
       }
+    // (no colour is missing from a livery: what has none is drawn magenta)
+    out.pink = [];
+    for (const n of STOCK.names()) {
+      const t = STOCK.make(n).mesh.userData.tpl;
+      for (const k in STOCK.DEFS[n].liveries)
+        for (const q of t.slots) if (q && !(q in STOCK.DEFS[n].liveries[k])) out.pink.push([n, k, q].join());
+    }
     // (coaches of two colours: two boards)
     CFG.train.paint = '';
     CFG.train.deco = { on: ['plate', 'boards'] };
@@ -289,6 +298,7 @@ test('the plate and the boards take the colours of what they hang on, and can be
     return out;
   });
   expect(r.dull).toEqual([]);
+  expect(r.pink).toEqual([]);
   expect(r.n).toBeGreaterThan(500);
   expect(r.said.boards.length).toBe(2);
   expect(r.said.plate).not.toEqual(r.said.boards[0]);

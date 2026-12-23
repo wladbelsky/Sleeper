@@ -303,9 +303,9 @@
     title: 'Brake van',
     gauge: G,
     liveries: {
-      red: { body: 0x7a3a2c, band: 0xe6c84a, roof: 0x6a4a40, frame: 0x26282a, trim: 0xe6c84a },
-      brown: { body: 0x5a3a2c, band: 0xe6e2d6, roof: 0x55504c, frame: 0x26282a, trim: 0xe6e2d6 },
-      grey: { body: 0x8a8e91, band: 0xb9302a, roof: 0x7a7e82, frame: 0x26282a, trim: 0xe6e2d6 },
+      red: { body: 0x7a3a2c, band: 0xe6c84a, roof: 0x6a4a40, frame: 0x26282a, trim: 0xe6c84a, stencil: 0xe6c84a },
+      brown: { body: 0x5a3a2c, band: 0xe6e2d6, roof: 0x55504c, frame: 0x26282a, trim: 0xe6e2d6, stencil: 0xe6e2d6 },
+      grey: { body: 0x8a8e91, band: 0xb9302a, roof: 0x7a7e82, frame: 0x26282a, trim: 0xe6e2d6, stencil: 0xe6e2d6 },
     },
     build(K) {
       const XP = 4.4,

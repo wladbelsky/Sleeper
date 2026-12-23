@@ -3,7 +3,8 @@
    Both belong to the train whatever pulls it (`CFG.train.paint`, `CFG.train.deco`: { on: [keys], name, flag }): where
    the locomotive is changed the next one wears them too.
    - A **paint** is a livery like any other: the colours of `AWARDS.PAINTS` put in the place of a vehicle's own
-     (`livery`); its locomotives and coaches wear it, the wagons only one that is for them (`all`).
+     (`livery`); its locomotives, coaches and closed wagons (`SHUT`) wear it, the open ones only one that is for
+     them (`all`).
    - Some paints have **pictures** (js/art.js), stars or chalk marks (`marks`) on them.
    - The **ornaments** hang on the locomotive (the first vehicle that is one), lights, flags and route boards on the
      coaches as well: a model of the kit's for each vehicle and choice, a draw call. Nobody knows here what a vehicle
@@ -63,13 +64,15 @@ const FLAIR = (() => {
     };
 
   /* ---------- paint ---------- */
-  const PAINTED = new Map();
+  const PAINTED = new Map(),
+    // the wagons that wear a paint too (the user, 2026-12-23: "a boxcar could well take it on"): those with walls
+    SHUT = /-(boxcar|van|brake|caboose|autorack|hopper|tank)$|^asia-carrier$/;
   /* a vehicle's livery, as the train wears it: a key of its own, or { slot: colour } */
   function livery(name, own) {
     const d = STOCK.DEFS[name],
       k = paint(),
       P = k && AWARDS.PAINTS[k],
-      worn = P && d.kind !== 'special' && (d.kind !== 'freight' || P.all);
+      worn = P && d.kind !== 'special' && (d.kind !== 'freight' || P.all || SHUT.test(name));
     if (!worn) return own;
     const base = typeof own === 'string' && d.liveries[own] ? own : Object.keys(d.liveries)[0],
       key = [name, base, k].join('|');
@@ -83,6 +86,7 @@ const FLAIR = (() => {
     put('band', P.band);
     put('roof', P.roof);
     put('trim', P.trim);
+    if (d.kind === 'freight') put('stencil', P.trim);
     put('art1', P.body);
     put('art2', P.body);
     put('art3', P.belt ?? P.body);
@@ -681,7 +685,8 @@ const FLAIR = (() => {
       if (ink.length) hang(head, paper(id + 'ink' + ink.join(), list), true);
     }
     train.vehicles.forEach((c, i) => {
-      if (c.def.kind === 'freight' || c.def.kind === 'special') return;
+      const goods = c.def.kind === 'freight';
+      if (c.def.kind === 'special' || (goods && !SHUT.test(c.name))) return;
       const id = `${c.name}|${c.cargo}|`,
         q = () => shape(c, false);
       if (art) {
@@ -704,6 +709,8 @@ const FLAIR = (() => {
           c,
           model(id + mark, K => marks(K, q(), c.name, mark), [0.3, 0.22])
         );
+      // (nobody hangs lamps and flags on a wagon)
+      if (goods) return;
       if (row)
         hang(
           c,
@@ -800,6 +807,7 @@ const FLAIR = (() => {
     flag: flagOf,
     shape,
     tint,
+    SHUT,
     TPL,
     worn: () => worn,
     said: () => said,

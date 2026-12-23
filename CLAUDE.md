@@ -132,7 +132,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=85`.
+  (WE's CEF caches aggressively). Current: `v=86`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -722,6 +722,8 @@ what was done, and what comes next — and wait for their word before the next s
    grille; a new locomotive needs nothing. `review/sheet-flair.png` shows all heads (`tools/preview.spec.js`, "flair",
    then "award sheets"). Taken out again, as they looked odd: a pennant, stripes, staffs with flags, a striped beam, a
    fixed plough, a camera and a star on the roof.
+   Closed wagons (`SHUT`: boxcars, vans, hoppers, tanks, a caboose) wear a paint with its pictures as well, open ones
+   do not.
    The nameplate and the route boards take their colours from the vehicle's own paint (`FLAIR.tint`; the user, same day).
    **Pictures on a paint** (`js/art.js`; the user, 2026-12-23: Moon, Express, Tropics, Sea
    Breeze, Retro, Night Mail, Aurora, Midnight, Atlas, Postcard — which names the city the route begins in —, River): `ART.SETS` —
@@ -759,6 +761,9 @@ what was done, and what comes next — and wait for their word before the next s
     - the map's button: moved onto the mini map itself, an icon in place of the word (as in Earth Fleet Task Force);
     - **the paints** (the user, 2026-12-23) have a place of their own — a tab, or something like it — and are shown as
       they are: with their pictures (js/art.js), not as four stripes of colour;
+    - **a paint for each vehicle** (the user, 2026-12-23): any locomotive, coach or wagon chosen in the depot gets its
+      paint from a list — its own liveries and the awards' alike —, and one for the whole train as now. (`ART` has one
+      canvas, for the one paint worn: it needs one for each paint in the train then);
     - **the nameplate's name and the flag on the train** (the user, 2026-12-23) are chosen from a list in a window that
       opens, not clicked through one by one (`FLAIR.rename`, `reflag`); a long list paged;
     - the depot: made anew — larger, finer, more detailed, with tabs, styled as paper: a book, a paper catalogue, a
