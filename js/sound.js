@@ -6,24 +6,12 @@
      a crossing, a station's people, crickets, rain, wind, the sea.
    - **Once**: the brakes as it comes to a stand, their air, the doors, a horn now and then as it leaves or before a road,
      thunder some seconds after its flash, a ship.
-   - **Made here** (`knock`, `clank`): a bogie over a rail's joint — so each is heard when a wheel really is there, at any
-     speed —, and couplings drawn out one after another.
+   - **Made here** (`make`): a bogie over a rail's joint — so each is heard when a wheel really is there, at any speed —,
+     couplings drawn out one after another, an electric's hum, the doors.
    Nothing is asked for before the first click; the page hidden, they are silent. `?sound=0` never, `?sound=1` in a test too. */
 const SOUND = (() => {
-  const LOOPS = [
-      'roll',
-      'pass-freight',
-      'pass-fast',
-      'diesel',
-      'hum',
-      'bell',
-      'station',
-      'crickets',
-      'rain',
-      'wind',
-      'sea',
-    ],
-    ONCE = ['brake', 'hiss', 'door-open', 'door-shut', 'horn', 'thunder-1', 'thunder-2', 'thunder-3', 'ship-horn'],
+  const LOOPS = ['roll', 'pass-freight', 'pass-fast', 'diesel', 'bell', 'station', 'crickets', 'rain', 'wind', 'sea'],
+    ONCE = ['brake', 'hiss', 'horn', 'thunder-1', 'thunder-2', 'thunder-3', 'ship-horn'],
     JOINT = 25, // m between two joints of the rails
     NEAR = 48, // m from the frame's middle a joint is heard
     EVERY = 0.12, // s between two looks at the scene
@@ -120,25 +108,58 @@ const SOUND = (() => {
     return b;
   }
   const ring = (t, hz, die) => Math.sin(2 * Math.PI * hz * t) * Math.exp(-t * die);
+  /* noise with nothing over f Hz, twice filtered: dull, as from far off */
+  function dull(f) {
+    const k = 1 - Math.exp((-2 * Math.PI * f) / ctx.sampleRate);
+    let a = 0,
+      b = 0;
+    return n => {
+      a += (n - a) * k;
+      b += (a - b) * k;
+      return b / Math.sqrt(k);
+    };
+  }
+  /* (the user, 2026-12-24, of the first ones: the wheels too high, no weight in the train; the motor loud and squeaky; the doors
+     too loud, as from inside a coach; a coupling like nothing known. So all of it is low, dull and quiet) */
   function make() {
-    let low = 0;
-    // a wheel over a joint: a thud, a short ring of the rail
-    B.knock = noise(0.16, (t, n) => {
-      low += (n - low) * 0.12;
-      return 0.75 * ring(t, 82, 34) + 0.3 * ring(t, 196, 48) + 0.1 * ring(t, 610, 70) + 0.55 * low * Math.exp(-t * 55);
-    });
-    // iron on iron: a coupling
-    B.clank = noise(0.5, (t, n) => {
-      const on = Math.min(1, t / 0.002);
+    const thud = dull(170),
+      iron = dull(420),
+      fan = dull(260),
+      air = dull(1500),
+      air2 = dull(1500),
+      soft = (t, a, b) => smoothstep(0, a, t) * (1 - smoothstep(b * 0.35, b, t));
+    // a bogie over a joint: tons, not a click
+    B.knock = noise(0.3, (t, n) => {
+      const on = Math.min(1, t / 0.004);
       return (
         on *
-        (0.5 * ring(t, 118, 22) +
-          0.22 * ring(t, 433, 17) +
-          0.17 * ring(t, 712, 14) +
-          0.1 * ring(t, 1290, 20) +
-          0.25 * n * Math.exp(-t * 90))
+        (0.5 * ring(t, 56, 17) + 0.42 * ring(t, 97, 21) + 0.13 * ring(t, 158, 30) + 0.5 * thud(n) * Math.exp(-t * 24))
       );
     });
+    // couplings drawn out: a dull blow
+    B.clank = noise(0.45, (t, n) => {
+      const on = Math.min(1, t / 0.006);
+      return (
+        on *
+        (0.4 * ring(t, 71, 14) + 0.2 * ring(t, 143, 17) + 0.06 * ring(t, 236, 24) + 0.5 * iron(n) * Math.exp(-t * 26))
+      );
+    });
+    // an electric: its transformer's hum and its fans (whole waves in two seconds: it goes round without a seam)
+    B.hum = round(
+      noise(4.62, (t, n) => {
+        const w = f => Math.sin(2 * Math.PI * f * t);
+        return 0.12 * w(50) + 0.15 * w(100) + 0.04 * w(150) + 0.03 * w(200) + 0.3 * fan(n);
+      })
+    );
+    // doors from across the platform: air, then a dull stop
+    B['door-open'] = noise(
+      1.3,
+      (t, n) => 0.35 * air(n) * soft(t, 0.05, 0.9) + (t > 0.1 ? 0.2 * ring(t - 0.1, 88, 26) : 0)
+    );
+    B['door-shut'] = noise(
+      1.5,
+      (t, n) => 0.28 * air2(n) * soft(t, 0.08, 0.95) + (t > 0.9 ? 0.5 * ring(t - 0.9, 84, 20) : 0)
+    );
   }
   /* the ends of a recording laid over each other, so that it goes round without a seam (an mp3 has a rest at either end) */
   function round(b) {
@@ -181,7 +202,7 @@ const SOUND = (() => {
         if (k === Math.floor((x - dx) / JOINT)) continue;
         const d = k * JOINT - ear;
         if (Math.abs(d) > NEAR || ++n > 6) continue;
-        const g = 0.34 * far(d, 20) * Math.min(1, 0.35 + v / 28) * (0.85 + 0.3 * rnd()),
+        const g = 0.3 * far(d, 20) * Math.min(1, 0.4 + v / 28) * (0.85 + 0.3 * rnd()),
           rate = 0.92 + 0.16 * rnd();
         once('knock', g, { pan: side(d), rate });
         once('knock', g * 0.85, { pan: side(d), rate: rate * 0.97, wait: Math.min(0.9, 2.3 / v) });
@@ -191,7 +212,7 @@ const SOUND = (() => {
   /* couplings drawn out one after another, from the locomotive back */
   function drawn(n) {
     for (let i = 0; i < n; i++)
-      once('clank', 0.15 * (0.6 + 0.6 * rnd()) * Math.pow(0.86, i), {
+      once('clank', 0.09 * (0.6 + 0.6 * rnd()) * Math.pow(0.86, i), {
         wait: 0.25 + i * (0.22 + 0.08 * rnd()),
         rate: 0.85 + 0.3 * rnd(),
         pan: clamp(0.2 - i * 0.12, -0.8, 0.8),
@@ -227,19 +248,19 @@ const SOUND = (() => {
       once('hiss', 0.13, { pan: -0.1 });
     }
     if (v0 < 0.005 && v > 0.005 && !TRAIN.shunting) {
-      drawn(goods ? 9 : 3);
+      drawn(goods ? 8 : 2);
       if (rnd() < 0.7) horn(0.16);
     }
     if (st.doors > doors0 && doors0 < 0.01 && !goods) {
-      once('door-open', 0.13);
+      once('door-open', 0.045);
       shut = false;
     }
     if (st.doors < doors0 && !shut) {
-      once('door-shut', 0.15);
+      once('door-shut', 0.05);
       shut = true;
     }
     const stage = TRAIN.shunting ? TRAIN.shunting.stage : TRAIN.exchanging ? TRAIN.exchanging.stage : '';
-    if (stage !== stage0 && ['couple', 'tie', 'untie'].includes(stage)) once('clank', 0.3, { rate: 0.8 });
+    if (stage !== stage0 && ['couple', 'tie', 'untie'].includes(stage)) once('clank', 0.22, { rate: 0.8 });
     stage0 = stage;
     if (WEATHER.flash > 0.5 && flash0 <= 0.5) {
       const wait = 1.2 + 4 * rnd(),
@@ -263,8 +284,8 @@ const SOUND = (() => {
       own = reach(st.x - TRAIN.length(), st.x);
     loop(
       'roll',
-      v < 0.3 ? 0 : 0.42 * Math.pow(Math.min(1.2, v / 28), 1.15) * far(own),
-      0.72 + 0.4 * Math.min(1.3, v / 28)
+      v < 0.3 ? 0 : 0.6 * Math.pow(Math.min(1.2, v / 28), 0.9) * far(own),
+      0.7 + 0.26 * Math.min(1.3, v / 28)
     );
     // the locomotives
     let diesel = 0,
@@ -276,13 +297,13 @@ const SOUND = (() => {
       const d = st.x + q.mesh.position.x - ear,
         w = clamp(q.work ?? 0.1, 0, 1);
       if (q.electric) {
-        if (q.panto > 0.5) hum = Math.max(hum, (0.02 + 0.09 * w + 0.03 * Math.min(1, v / 20)) * far(d));
+        if (q.panto > 0.5) hum = Math.max(hum, (0.02 + 0.06 * w) * far(d));
       } else diesel = Math.max(diesel, (0.13 + 0.26 * Math.sqrt(w)) * far(d, 50));
       load = Math.max(load, w);
       dp = side(d);
     }
     loop('diesel', diesel, 0.82 + 0.5 * Math.sqrt(load), dp);
-    loop('hum', hum, 0.8 + 0.5 * Math.min(1.2, v / 28), dp);
+    loop('hum', hum, 0.96 + 0.1 * Math.min(1.2, v / 28), dp);
     // the train on the other track
     const o = TRAFFIC.span(),
       ov = o ? Math.abs(o[2]) : 0,
@@ -315,7 +336,10 @@ const SOUND = (() => {
       rain = W.flakes < 0.5 ? W.rain || 0 : 0,
       warm = CLIME.here.S.snow < 0.1 && WEATHER.here() > 11,
       sea = STRAIT.shown() || (COUNTRY.stretches.get(Math.floor(ear / COUNTRY.LEN)) || {}).sea;
-    loop('station', p && Math.abs(ear - p.x) < 350 ? 0.1 * big * lerp(1, 0.4, night) * quiet * far(ear - p.x, 160) : 0);
+    loop(
+      'station',
+      p && Math.abs(ear - p.x) < 350 ? 0.05 * big * lerp(1, 0.4, night) * quiet * far(ear - p.x, 160) : 0
+    );
     loop('crickets', warm ? 0.09 * night * (1 - 0.7 * big) * (1 - Math.min(1, 3 * rain)) * quiet : 0);
     loop('rain', 0.3 * Math.sqrt(rain) * (rain > 0.02));
     loop('wind', 0.3 * clamp((WEATHER.wind - 0.9) / 1.7, 0, 1) * lerp(0.7, 1, quiet));

@@ -51,7 +51,7 @@ test('at a station, on leaving, under way, coming to a stand: each is heard when
       const s = make(),
         start = s.start.bind(s);
       s.start = (...a) => {
-        if (s.buffer && s.buffer.duration < 0.2) n++;
+        if (s.buffer && s.buffer.duration < 0.35) n++;
         return start(...a);
       };
       return s;
@@ -88,7 +88,7 @@ test('at a station, on leaving, under way, coming to a stand: each is heard when
     out.end = SOUND.levels();
     return out;
   });
-  expect(r.stand.station).toBeGreaterThan(0.01);
+  expect(r.stand.station).toBeGreaterThan(0.004);
   expect(r.stand.roll || 0).toBe(0);
   expect(r.still).toBe(0);
   expect(r.left).toContain('door-shut');
