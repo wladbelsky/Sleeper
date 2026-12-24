@@ -87,7 +87,7 @@ const CAM = (() => {
       ph === 'arrived' ||
       ph === 'idle'
     )
-      return LINE.sight() || CLIME.here.far > PEAKS ? 'view' : 'high';
+      return LINE.sight() || CLIME.here.far > PEAKS || FIREWORKS.on ? 'view' : 'high';
     // (and where another line leaves ours, or joins it)
     return JUNCTION.shown() ? 'high' : 'cruise';
   }

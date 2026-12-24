@@ -202,6 +202,7 @@ const WEATHER = (() => {
     fresh = true,
     flash = 0,
     nextBolt = 6,
+    gust = 1, // what the music makes of the wind (js/audio.js)
     rnd = seeded(4711);
 
   const kind = () => {
@@ -531,6 +532,7 @@ const WEATHER = (() => {
   }
 
   /* ---------- the step ---------- */
+  const HOLD = 4; // s: the longest a flash waits for a beat
   function init(scene) {
     uniforms();
     makeHeaps(scene);
@@ -559,9 +561,10 @@ const WEATHER = (() => {
       Math.pow(0.028, cur.fog) *
       Math.pow(0.1, cur.dust);
     if (!U) return;
-    KIT.U.wind.value = clamp(cur.wind, 0.15, 3);
+    gust = AUDIO.mix(0.6, 1.9, AUDIO.calm);
+    KIT.U.wind.value = clamp(cur.wind * gust, 0.15, 3);
     KIT.U.wet.value = cur.wet;
-    const wind = cur.wind * 4.5; // m/s
+    const wind = cur.wind * gust * 4.5; // m/s
     blown += wind * 1.6 * dt;
     U.drift.value = (U.drift.value + wind * dt * 0.00004) % 64;
     U.sheet.value = smoothstep(0.55, 1, cur.cover) * (1 - 0.6 * cur.fog);
@@ -593,7 +596,8 @@ const WEATHER = (() => {
     if (flash < 0.2 && bolt.visible) bolt.visible = false;
     if (cur.storm > 0.3) {
       nextBolt -= dt;
-      if (nextBolt <= 0) {
+      // (it is due; music that plays may hold it back for its next hard beat)
+      if (nextBolt <= 0 && (AUDIO.on < 0.3 || AUDIO.strong || nextBolt < -HOLD)) {
         nextBolt = 8 + rnd() * 16;
         strike(cam);
       }
@@ -622,6 +626,10 @@ const WEATHER = (() => {
     DROPS,
     get want() {
       return want;
+    },
+    /* the wind that blows (1: a breeze), with what the music makes of it */
+    get wind() {
+      return cur.wind * gust;
     },
     get flash() {
       return flash;

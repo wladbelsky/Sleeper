@@ -93,6 +93,12 @@ const WE_PROPERTIES = {
   "step": 5,
   "fraction": false
  },
+ "reaction": {
+  "order": 10,
+  "text": "The scene answers to your music",
+  "type": "bool",
+  "value": true
+ },
  "mapview": {
   "order": 30,
   "text": "Mini map",

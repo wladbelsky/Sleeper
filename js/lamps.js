@@ -341,6 +341,8 @@ const LAMPS = (() => {
         }
       }
     }
+    // (the arc of a pantograph: js/spark.js)
+    if (typeof SPARKS !== 'undefined' && SPARKS.flash.on > 0.02) put(SPARKS.flash.L, SPARKS.flash.on, SPARKS.flash.M);
     if (picked.length > MAX) {
       picked.sort((a, b) => b.w - a.w);
       picked.length = MAX;

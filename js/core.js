@@ -50,6 +50,7 @@ const CFG = {
   quality: 'auto', // auto | high | low (js/quality.js)
   dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
+  reaction: true, // the scene answers to the music that plays (js/audio.js)
   postcards: true, // one slides in when the train stops somewhere (js/book.js)
   strip: true, // the line strip over the scene (js/strip.js)
   // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js); `second`: what stands in for one's own

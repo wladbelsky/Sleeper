@@ -59,6 +59,9 @@ const PROP = {
     WEATHER.reset();
     sunAt = -1;
   },
+  reaction: v => {
+    CFG.reaction = !!v;
+  },
   postcards: v => {
     CFG.postcards = !!v;
     if (!v && ready) BOOK.hide();
@@ -190,10 +193,12 @@ function renderFrame() {
     CAM.cur.dist * 1.3 + 60,
     0.8,
     Math.max(LINE.markNear(CAM.view.position.x), 0.9 * smoothstep(400, 1300, CLIME.here.far)),
-    WONDER.clear
+    WONDER.clear,
+    FIREWORKS.seen
   );
   SKY.place(CAM.view, CAM.target);
   LAMPS.update(CAM.view);
+  SPARKS.place(CAM.view);
   PIPE.rp.render();
 }
 
@@ -256,6 +261,7 @@ function rebase() {
   CAM.rebase(dx);
   TRAFFIC.rebase();
   SMOKE.rebase(dx);
+  SPARKS.rebase(dx);
 }
 
 /* ---------- simulation ---------- */
@@ -396,6 +402,8 @@ function anew(towns) {
   HERD.reset();
   ALOFT.reset();
   WONDER.reset();
+  SPARKS.reset();
+  FIREWORKS.reset();
 }
 /* a gap made up at once: `sec` seconds of the journey. When it has gone further than the scene is laid, nothing of
    the scene is true any more */
@@ -437,9 +445,22 @@ function notice(dt) {
   const won = AWARDS.check(Date.now());
   if (won.length) BOOK.won(won);
 }
+/* the people of the towns put their lamps on and out: a window or two in the frame every few seconds — by itself, or on
+   a beat of the music —, as many on as out (`KIT.U.turn`) */
+const LODGERS = { wait: 5, rnd: seeded(61), n: 0 };
+function lodgers(dt) {
+  LODGERS.wait -= dt;
+  const beat = AUDIO.on > 0.3 ? AUDIO.beat : 0;
+  if (!beat && LODGERS.wait > 0) return;
+  LODGERS.wait = 4 + 5 * LODGERS.rnd();
+  LODGERS.n++;
+  KIT.U.turn.value = (KIT.U.turn.value + (beat ? 0.004 + 0.012 * beat : 0.004)) % 1;
+}
 function step(dt) {
   T += dt;
   KIT.U.time.value = T;
+  AUDIO.step(dt);
+  lodgers(dt);
   dials();
   JOURNEY.step(dt);
   TRAIN.update(dt);
@@ -463,6 +484,8 @@ function step(dt) {
   HERD.update(dt, CAM.view);
   ALOFT.update(dt, CAM.view);
   WONDER.update(dt, CAM.view);
+  FIREWORKS.update(dt, CAM.view);
+  SPARKS.step(dt, CAM.view);
   SMOKE.step(dt, CAM.view);
   LAND.update(CAM.view, 1);
   LAND.regauge();
@@ -552,6 +575,8 @@ function init() {
   HERD.init(scene);
   ALOFT.init(scene);
   WONDER.init(scene);
+  SPARKS.init(scene);
+  AUDIO.init();
   CAM.init();
   MAP.init();
   HUD.init();
