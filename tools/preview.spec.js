@@ -818,6 +818,8 @@ test('depot book', async ({ wp }) => {
     await shot('whole');
     await click('[data-act=tab][data-arg=paints]');
     await shot('paints');
+    await click('[data-act=leaf][data-arg="1"]');
+    await shot('paints2');
     await click('[data-act=tab][data-arg=wear]');
     await shot('wear');
     await click('[data-act=win][data-arg=name]');
@@ -3239,7 +3241,7 @@ test('awards ui', async ({ wp }) => {
   await wp.page.waitForTimeout(1200);
   await wp.page.screenshot({ path: 'review/award-pin.png' });
   await wp.page.click('#trainbtn');
-  await wp.page.click('#depot button[data-arg="flair"]');
+  await wp.page.click('#depot button[data-arg="wear"]');
   await wp.page.screenshot({ path: 'review/award-depot.png' });
   await wp.eval(() => BOOK.open(true, null, 'awards'));
   await wp.page.screenshot({ path: 'review/award-page.png' });

@@ -137,7 +137,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=104`.
+  (WE's CEF caches aggressively). Current: `v=105`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -715,8 +715,9 @@ what was done, and what comes next — and wait for their word before the next s
    **Doors** are open at every station the train stands at, the end of its journey too (`TRAIN.update`); it does not
    leave before they are shut; a goods train's vans open theirs at the goods terminal while it works (`LINE.job`).
    A goods train is not on the departure board (the user, 2026-12-23).
-   **Awards** (`js/awards.js`; the list is the user's, 2026-12-23, gone over once more the same day): 35, six of them
-   secret; each opens a paint for the whole train, an ornament or a special car. What could be had before is free as
+   **Awards** (`js/awards.js`; the list is the user's, 2026-12-23, gone over once more the same day): 44, six of them
+   secret; each opens a paint for the whole train, an ornament or a special car, nine of a country's great cities (`land-…`, `been`)
+   a paint in its manner and for six of them a car besides. What could be had before is free as
    ever. **Kilometres are those really run before one's eyes** (`LOG.road`, `S.road`: "so that the speed-up has no
    effect"), but a trip's length is its route's. An id is in people's logs: never changed or used again; a new award is
    a row. `notice` (js/main.js) writes what is seen — landmarks, wonders, the feasts' days (`FESTS`, as in fishy: ten
@@ -853,7 +854,7 @@ what was done, and what comes next — and wait for their word before the next s
        js/lamps.js; `CHECK` in js/journey.js: how long one stands) **Borders**: a post by its country's style (its houses, towers, canopies, colours); three degrees of strictness —
        a formality, the usual one, a shut one with a double fence and searchlights —; by the land: on a bridge over the
        river, on a pass, in the desert. Two borders in a row do not look the same.
-    9. **Awards of a country**: stop in all the cities named and get a paint in the country's manner, for some a car
+    9. ✅ (`land-…` in js/awards.js, js/art-lands.js, js/stock-award.js; the user took all nine paints and all six cars, 2026-12-24) **Awards of a country**: stop in all the cities named and get a paint in the country's manner, for some a car
        found nowhere else. **Sketches go to the user first.** Every city is on the map but Guadalajara: the bake merged
        it into Zapopan, a suburb with more people — the merge is to keep the name of the greater city (a state's
        capital before a suburb), whatever else it has swallowed the same way.
@@ -870,6 +871,10 @@ what was done, and what comes next — and wait for their word before the next s
        | Mexico | Mexico City, Guadalajara, Puebla, Monterrey | Day of the Dead | — |
 12. **Music & sound** (the user, 2026-12-23: a stage of its own, after the interface; what follows is agreed, nothing is
     built yet).
+    **Who does it** (the user, 2026-12-24): the helper session on the PC with the RTX 5080, all of this stage, where the tracks
+    lie; meanwhile this one works on stage 13's performance. The helper works on a branch `s12-sound` cut from `main`, in
+    files of its own as far as it goes (the music's answer in js/audio.js, small hooks elsewhere), and says before it changes
+    what draws much (the town, the land, the trees); merged into `main` when the whole suite passes.
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
       much; everything stays believable; with no music it all goes at its own pace.
       - sparks from the pantograph on the high notes, best seen by night and in frost;
@@ -877,7 +882,8 @@ what was done, and what comes next — and wait for their word before the next s
       - a diesel's exhaust in puffs on the bass;
       - wind by the loudness: trees, grass, drifting snow, slanting rain;
       - lightning on a strong beat, only in a thunderstorm, at least 8 s apart;
-      - fireworks over a town on holidays (which holidays: open);
+      - fireworks over a town on holidays: New Year everywhere, else the main national day of the country the train is in
+        (the user, 2026-12-24);
       - the track's title on the station's departure board, a line among the trains;
       - the album's cover on a billboard by the road (the user's favourite);
       - on trial, out again if it does not work: the cover's colour tinting the shop signs.
@@ -899,4 +905,4 @@ what was done, and what comes next — and wait for their word before the next s
       auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.
     - **A shorter detailed town** (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
       could end sooner and the quarters of little detail (`CITY.far`) begin nearer.
-    - **Measure it on the user's other PC (Intel UHD 770)** — not available yet; the target there is 30 fps.
+    - **Measure it on Intel UHD 770** (the PC this session runs on): the target there is 30 fps.

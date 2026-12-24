@@ -2,7 +2,7 @@
 /* Awards, and what they open (stage 8, part 2; the list is the user's, 2026-12-23). PURE: no THREE, no DOM; it reads the
    log (js/log.js) and says what of the list is earned and how far the rest has come.
    - `LIST`: a row an award: its name, what for (`how`), how much (`of`) of what in the log (`get`), its medal (`pic`,
-     `tier`: 1 bronze, 2 silver, 3 gold), what it opens: a paint, an ornament or a special car. `hidden`: not told until it is earned.
+     `tier`: 1 bronze, 2 silver, 3 gold), what it opens: a paint, an ornament, a special car (or a paint and a car). `hidden`: not told until it is earned.
    - `PAINTS`: colours for the whole train (js/flair.js gives them to every vehicle); `EXTRAS`: what it can carry.
    Kilometres are those the train has really run before one's eyes (`S.road`; the user: "so that the speed-up has no
    effect"), but for a trip's length, which is the route's.
@@ -11,7 +11,12 @@
 const AWARDS = (() => {
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0),
     top = q => (q ? q[0] : 0),
-    fest = (S, k) => (S.fest[k] || 0) / 60;
+    fest = (S, k) => (S.fest[k] || 0) / 60,
+    /* in how many of a country's cities, named, the train has stopped */
+    ids = {},
+    been = (cc, ...names) =>
+      (ids[cc] = ids[cc] || names.map(n => (WORLD.byName(n, cc) || { id: -1 }).id)).filter(id => LOG.cities.has(id))
+        .length;
   // prettier-ignore
   const LIST = [
     { id: 'trip1', name: 'All aboard', how: 'Bring a trip to its end', of: 1, get: S => S.trips, pic: 'flag', tier: 1, extra: 'plate' },
@@ -43,6 +48,16 @@ const AWARDS = (() => {
     { id: 'sight10', name: 'Out of the window', how: 'See 10 landmarks', of: 10, get: S => S.sights.size, pic: 'camera', tier: 1, paint: 'postcard' },
     { id: 'sight50', name: 'Sightseer', how: 'See 50 landmarks', of: 50, get: S => S.sights.size, pic: 'camera', tier: 2, car: 'spec-view' },
     { id: 'sight150', name: 'Museum piece', how: 'See 150 landmarks', of: 150, get: S => S.sights.size, pic: 'camera', tier: 3, paint: 'museum' },
+    // (a country's great cities: a paint in its manner, a car found nowhere else — the user, 2026-12-23)
+    { id: 'land-ru', name: 'Across eight time zones', how: 'Stop in Moscow, Kazan, Yekaterinburg, Novosibirsk and Vladivostok', of: 5, get: () => been('RU', 'Moscow', 'Kazan', 'Yekaterinburg', 'Novosibirsk', 'Vladivostok'), pic: 'flag', tier: 2, paint: 'khokhloma', car: 'award-samovar' },
+    { id: 'land-jp', name: 'Under the blossom', how: 'Stop in Tokyo, Kyoto, Osaka and Hiroshima', of: 4, get: () => been('JP', 'Tokyo', 'Kyoto', 'Osaka', 'Hiroshima'), pic: 'flag', tier: 2, paint: 'sakura', car: 'award-panorama' },
+    { id: 'land-in', name: 'By invitation of the maharaja', how: 'Stop in Delhi, Agra, Jaipur and Mumbai', of: 4, get: () => been('IN', 'Delhi', 'Agra', 'Jaipur', 'Mumbai'), pic: 'flag', tier: 2, paint: 'palace', car: 'award-maharaja' },
+    { id: 'land-fr', name: 'The grand tour', how: 'Stop in Paris, Lyon, Marseille and Bordeaux', of: 4, get: () => been('FR', 'Paris', 'Lyon', 'Marseille', 'Bordeaux'), pic: 'flag', tier: 2, paint: 'artdeco', car: 'award-saloon' },
+    { id: 'land-us', name: 'Coast to coast', how: 'Stop in New York, Chicago, Denver and San Francisco', of: 4, get: () => been('US', 'New York City', 'Chicago', 'Denver', 'San Francisco'), pic: 'flag', tier: 2, paint: 'route', car: 'award-dome' },
+    { id: 'land-kz', name: 'The Great Steppe', how: 'Stop in Almaty, Astana, Shymkent and Karagandy', of: 4, get: () => been('KZ', 'Almaty', 'Astana', 'Shymkent', 'Karagandy'), pic: 'flag', tier: 2, paint: 'ornament', car: 'award-yurt' },
+    { id: 'land-cn', name: 'The porcelain road', how: 'Stop in Beijing, Xi’an, Shanghai and Guangzhou', of: 4, get: () => been('CN', 'Beijing', 'Xi’an', 'Shanghai', 'Guangzhou'), pic: 'flag', tier: 2, paint: 'porcelain' },
+    { id: 'land-eg', name: 'Up the Nile', how: 'Stop in Cairo, Alexandria, Luxor and Aswan', of: 4, get: () => been('EG', 'Cairo', 'Alexandria', 'Luxor', 'Aswān'), pic: 'flag', tier: 2, paint: 'pharaoh' },
+    { id: 'land-mx', name: 'Day of the Dead', how: 'Stop in Mexico City, Guadalajara, Puebla and Monterrey', of: 4, get: () => been('MX', 'Mexico City', 'Guadalajara', 'Puebla', 'Monterrey'), pic: 'flag', tier: 2, paint: 'muertos' },
     { id: 'aurora1', name: 'Curtains of light', how: 'See the polar lights', of: 1, get: S => S.met.aurora || 0, pic: 'star', tier: 3, paint: 'aurora', hidden: true },
     { id: 'rocket1', name: 'Lift-off', how: 'See a rocket launched', of: 1, get: S => S.met.rocket || 0, pic: 'rocket', tier: 3, paint: 'space', hidden: true },
     { id: 'meteor1', name: 'Make a wish', how: 'See a meteor', of: 1, get: S => S.met.meteor || 0, pic: 'star', tier: 2, paint: 'stars', hidden: true },
@@ -80,15 +95,15 @@ const AWARDS = (() => {
     space: { name: 'Lift-off', body: 0xe6e9ec, belt: 0x1a1e27, band: 0xf0561d, roof: 0x3a3f47, trim: 0xf0561d },
     // (in the manner of a country, js/art-lands.js. `soon`: no award opens it yet, and nobody is told of it — take the
     // mark away when a row of LIST does)
-    khokhloma: { name: 'Khokhloma', body: 0x15100e, belt: 0x9c1c15, band: 0x15100e, roof: 0x6e1712, trim: 0xe0ab38, soon: true },
-    sakura: { name: 'Wave and Blossom', body: 0xefdfc0, belt: 0xefdfc0, band: 0xefdfc0, roof: 0x27406f, trim: 0x27406f, soon: true },
-    palace: { name: 'Palace', body: 0xcf7f68, belt: 0xf1dcbc, band: 0xcf7f68, roof: 0xa5553f, trim: 0x15807d, soon: true },
-    artdeco: { name: 'Art Deco', body: 0x101d3c, belt: 0xefe3c6, band: 0xd0a245, roof: 0x232c45, trim: 0xdcae4e, soon: true },
-    route: { name: 'Route', body: 0x2fa7a3, belt: 0x2fa7a3, band: 0x2fa7a3, roof: 0xc4492c, trim: 0xf7ead0, soon: true },
-    ornament: { name: 'Steppe Ornament', body: 0x1c9ad0, belt: 0x1c9ad0, band: 0x1c9ad0, roof: 0xe9eef0, trim: 0xf7c62f, soon: true },
-    porcelain: { name: 'Porcelain', body: 0xf4f7f9, belt: 0xf4f7f9, band: 0xf4f7f9, roof: 0x1d3f96, trim: 0x17399a, soon: true },
-    pharaoh: { name: 'Pharaoh', body: 0xe6cb91, belt: 0xe6cb91, band: 0xe6cb91, roof: 0x1f3f8a, trim: 0xb5401f, soon: true },
-    muertos: { name: 'Day of the Dead', body: 0x2a1046, belt: 0x2a1046, band: 0x2a1046, roof: 0x180a28, trim: 0xf58a12, soon: true },
+    khokhloma: { name: 'Khokhloma', body: 0x15100e, belt: 0x9c1c15, band: 0x15100e, roof: 0x6e1712, trim: 0xe0ab38 },
+    sakura: { name: 'Wave and Blossom', body: 0xefdfc0, belt: 0xefdfc0, band: 0xefdfc0, roof: 0x27406f, trim: 0x27406f },
+    palace: { name: 'Palace', body: 0xcf7f68, belt: 0xf1dcbc, band: 0xcf7f68, roof: 0xa5553f, trim: 0x15807d },
+    artdeco: { name: 'Art Deco', body: 0x101d3c, belt: 0xefe3c6, band: 0xd0a245, roof: 0x232c45, trim: 0xdcae4e },
+    route: { name: 'Route', body: 0x2fa7a3, belt: 0x2fa7a3, band: 0x2fa7a3, roof: 0xc4492c, trim: 0xf7ead0 },
+    ornament: { name: 'Steppe Ornament', body: 0x1c9ad0, belt: 0x1c9ad0, band: 0x1c9ad0, roof: 0xe9eef0, trim: 0xf7c62f },
+    porcelain: { name: 'Porcelain', body: 0xf4f7f9, belt: 0xf4f7f9, band: 0xf4f7f9, roof: 0x1d3f96, trim: 0x17399a },
+    pharaoh: { name: 'Pharaoh', body: 0xe6cb91, belt: 0xe6cb91, band: 0xe6cb91, roof: 0x1f3f8a, trim: 0xb5401f },
+    muertos: { name: 'Day of the Dead', body: 0x2a1046, belt: 0x2a1046, band: 0x2a1046, roof: 0x180a28, trim: 0xf58a12 },
   };
   const EXTRAS = {
     plate: 'Nameplate',
@@ -104,7 +119,16 @@ const AWARDS = (() => {
     rosy: 'Pink lights',
   };
   /* special cars (js/stock-special.js), put into the train in the depot */
-  const CARS = { 'spec-view': 'Sightseeing car', 'spec-work': 'Workshop car' };
+  const CARS = {
+    'spec-view': 'Sightseeing car',
+    'spec-work': 'Workshop car',
+    'award-samovar': 'Samovar dining car',
+    'award-panorama': 'Panorama car',
+    'award-maharaja': 'State car',
+    'award-saloon': 'Art Deco saloon',
+    'award-dome': 'Dome car',
+    'award-yurt': 'Yurt car',
+  };
   /* the feasts (as in fishy): from … to, month and day, the PC's own calendar */
   const FESTS = [
     { id: 'newyear', from: [12, 25], to: [1, 7] },
@@ -182,6 +206,9 @@ const AWARDS = (() => {
     paints: () => Object.keys(PAINTS).filter(k => open('paint', k)),
     extras: () => Object.keys(EXTRAS).filter(k => open('extra', k)),
     /* what an award opens, in words */
-    gift: a => (a.paint ? `Paint “${PAINTS[a.paint].name}”` : a.car ? CARS[a.car] : EXTRAS[a.extra]),
+    gift: a =>
+      [a.paint && `Paint “${PAINTS[a.paint].name}”`, a.car && CARS[a.car], a.extra && EXTRAS[a.extra]]
+        .filter(Boolean)
+        .join(', '),
   };
 })();

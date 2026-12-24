@@ -13,9 +13,9 @@ borders, as within the Schengen area, are only a sign it runs past.
 The main lines of the world are under wires about as they really are. Where the wires end, or another country's railways
 begin, the locomotive is changed while the coaches wait.
 
-**Status: stage 8, the log and the awards** — trains of five themes, cities with their stations and landmarks, the land,
+**Status: stage 11, the world's variety** — trains of five themes, cities with their stations and landmarks, the land,
 its rivers and its weather are there, at a break of gauge the cars get other bogies, and the train crosses the sea by a long bridge or aboard a ferry (with passport control on both quays when the other shore is another country);
-marshalling yards are at work, other lines branch off and join; lamps, traffic, animals and aircraft are in. A review of the interface, more content and sound come next (see `CLAUDE.md`, "Plan").
+marshalling yards are at work, other lines branch off and join; lamps, traffic, animals and aircraft are in. Music and sound come next (see `CLAUDE.md`, "Plan").
 
 ## Properties
 
@@ -37,7 +37,7 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 
 **The log.** The book's button opens it: the numbers of the journey, a map of every line the train has run on, a postcard of each city it has stopped in, an atlas of countries and cities (a click on a city sends the train there), and the awards. **Copy save code** puts all of it on the clipboard as one line of text.
 
-**Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (the depot's *Paints* and *Ornaments*). Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
+**Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (the depot's *Paints* and *Ornaments*). Stop in all the great cities of Russia, Japan, India, France, the United States, Kazakhstan, China, Egypt or Mexico that its award names, and the train may wear a paint in that country's manner; six of these open a car as well: a dining car with a samovar, a panorama car, a maharaja's state car, an Art Deco saloon, a dome car, a yurt on wheels. Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
 
 In a browser — a phone's too, upright or on its side —: the settings' button at the lower left, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?seed=N`.
 

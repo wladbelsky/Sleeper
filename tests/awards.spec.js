@@ -7,7 +7,7 @@ test('the list: ids are one of a kind, every paint and every ornament is opened 
   await wp.boot();
   const r = await wp.eval(() => {
     const L = AWARDS.LIST,
-      gifts = L.map(a => a.paint || a.extra || a.car);
+      gifts = L.flatMap(a => [a.paint, a.extra, a.car].filter(Boolean));
     __t.sim(3);
     return {
       ids: L.map(a => a.id),
@@ -525,4 +525,37 @@ test('the save code: what goes out comes in on another computer; what is no code
   await give(r.code);
   await page.waitForTimeout(700);
   expect(await page.evaluate(() => window.same)).toBe(1);
+});
+
+test('a country’s great cities: all of them stopped at, a paint in its manner and a car of its own are open', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'from=Tver,RU' });
+  const r = await wp.eval(() => {
+    const L = AWARDS.LIST.filter(a => a.id.startsWith('land-')),
+      a = L.find(q => q.id === 'land-kz'),
+      out = { n: L.length, start: L.map(q => AWARDS.got(q)) },
+      stop = n => LOG.stop(WORLD.byName(n, 'KZ').id, false, 1, Date.now(), []);
+    // (every city named is on the map)
+    out.all = L.map(q => {
+      const names = [...String(q.get).matchAll(/'([^']+)'/g)].map(m => m[1]),
+        cc = names.shift();
+      return names.length === q.of && names.every(n => WORLD.byName(n, cc));
+    });
+    for (const n of ['Almaty', 'Astana', 'Shymkent']) stop(n);
+    out.three = [AWARDS.got(a), AWARDS.check(1).some(q => q.id === a.id), AWARDS.paint('ornament')];
+    stop('Karagandy');
+    out.four = [
+      AWARDS.check(2).some(q => q.id === a.id),
+      AWARDS.paint('ornament'),
+      AWARDS.car('award-yurt'),
+      AWARDS.gift(a),
+    ];
+    return out;
+  });
+  expect(r.n).toBe(9);
+  expect(r.start).toEqual(Array(9).fill(0));
+  expect(r.all).toEqual(Array(9).fill(true));
+  expect(r.three).toEqual([3, false, false]);
+  expect(r.four).toEqual([true, true, true, 'Paint “Steppe Ornament”, Yurt car']);
 });

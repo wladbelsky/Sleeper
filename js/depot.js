@@ -15,6 +15,7 @@ const DEPOT = (() => {
   const TABS = { train: 'Train', whole: 'Presets', paints: 'Paints', wear: 'Ornaments' },
     STABLE = 6, // trains of one's own kept
     TILES = 12, // paints in the small window at a time
+    LEAF = 24, // and on the page of paints
     LINES = 40; // names, or flags
   let el,
     list = [],
@@ -25,6 +26,7 @@ const DEPOT = (() => {
     whole = 'soviet', // the theme of the page of whole trains
     cars = 9,
     target = 'all', // what a paint is for: all | loco | car
+    leaf = -1, // which leaf of the paints is open (-1: the one with the paint worn)
     swap = false, // the next one from the catalogue takes the chosen one's place
     win = null, // the small window: { kind: paint | name | flag, page }
     why = '';
@@ -66,11 +68,19 @@ const DEPOT = (() => {
     prev: () => void (page = Math.max(0, page - 1)),
     next: () => void page++,
     pick: i => void choose(+i),
-    tab: k => void ((tab = k), (swap = false), (win = null), (target = k === 'paints' && sel >= 0 ? 'car' : 'all')),
+    tab: k =>
+      void (
+        (tab = k),
+        (swap = false),
+        (win = null),
+        (leaf = -1),
+        (target = k === 'paints' && sel >= 0 ? 'car' : 'all')
+      ),
     theme: k => void (theme = k),
     whole: k => void (whole = k),
     cars: d => void (cars = clamp(cars + +d, CONSIST.MIN, CONSIST.MAX)),
-    target: k => void (target = k),
+    target: k => void ((target = k), (leaf = -1)),
+    leaf: d => void (leaf = Math.max(0, leaf + +d)),
     swap: () => void (swap = !swap),
     win: kind => void (win = { kind, page: 0 }),
     shut: () => void (win = null),
@@ -202,7 +212,7 @@ const DEPOT = (() => {
     swap = false;
     if (!again) CAM.focus(TRAIN.vehicles().findIndex(v => v.item === sel));
     // (whoever picks a vehicle on the page of paints means to paint that one — the user, 2026-12-24)
-    if (tab === 'paints') target = again ? 'all' : 'car';
+    if (tab === 'paints') ((target = again ? 'all' : 'car'), (leaf = -1));
   }
   function move(d) {
     const to = sel + d;
@@ -377,6 +387,8 @@ const DEPOT = (() => {
       }</div></div></div>`
     );
   }
+  const pager = (act, at, last) =>
+    `<div class="pager">${btn(act, -1, '‹', at === 0)}<span>${at + 1} / ${last + 1}</span>${btn(act, 1, '›', at === last)}</div>`;
   /* a tile of a paint */
   const swatch = (act, arg, img, t, on, lock) =>
     `<button class="p${on ? ' sel' : ''}${lock ? ' no' : ''}" data-act="${act}" data-arg="${arg}"${lock ? ' disabled' : ''} title="${esc(lock || t)}">${img}<b>${esc(t)}</b><span>${esc(lock || '')}</span></button>`;
@@ -391,21 +403,35 @@ const DEPOT = (() => {
     for (const q of target === 'all' ? [v, ...list.filter(q => D()[q.name].kind === 'pass')] : [v])
       for (const k in D()[q.name].liveries) if (!own.has(k)) own.set(k, q);
     const to = (k, t, off) => btn('target', k, t, off, target === k ? 'on' : '');
+    const tiles = [
+        ...[...own].map(([k, q]) => {
+          const on = bare && liveryOf(v) === k;
+          return [on, () => swatch('paint', 'own:' + k, pic({ name: q.name, livery: k, paint: '' }), cap(k), on)];
+        }),
+        ...all.map(k => {
+          const lock = AWARDS.paint(k) ? '' : secret(k) ? 'Not told yet' : how(k);
+          return [
+            now === k,
+            () => swatch('paint', k, shown(v, k), secret(k) ? 'A secret' : AWARDS.PAINTS[k].name, now === k, lock),
+          ];
+        }),
+      ],
+      last = Math.ceil(tiles.length / LEAF) - 1;
+    if (leaf < 0)
+      leaf = Math.floor(
+        Math.max(
+          0,
+          tiles.findIndex(q => q[0])
+        ) / LEAF
+      );
+    leaf = Math.min(leaf, last);
     return (
       `<div class="line top"><b>Paint</b>${to('all', 'The whole train')}${to('loco', 'The locomotive')}` +
       `${to('car', sel >= 0 ? `The chosen vehicle: ${esc(title(list[sel].name).toLowerCase())}` : 'A vehicle chosen in the row', sel < 0)}` +
-      `<span class="gap"></span><i>${AWARDS.paints().length} of ${all.length} paints</i></div><div class="paints">${[
-        ...own,
-      ]
-        .map(([k, q]) =>
-          swatch('paint', 'own:' + k, pic({ name: q.name, livery: k, paint: '' }), cap(k), bare && liveryOf(v) === k)
-        )
-        .join('')}${all
-        .map(k => {
-          const lock = AWARDS.paint(k) ? '' : secret(k) ? 'Not told yet' : how(k);
-          return swatch('paint', k, shown(v, k), secret(k) ? 'A secret' : AWARDS.PAINTS[k].name, now === k, lock);
-        })
-        .join('')}</div>`
+      `<span class="gap"></span><i>${AWARDS.paints().length} of ${all.length} paints</i></div><div class="paints">${tiles
+        .slice(leaf * LEAF, leaf * LEAF + LEAF)
+        .map(q => q[1]())
+        .join('')}</div>${last ? pager('leaf', leaf, last) : ''}`
     );
   }
   function wear() {
@@ -494,9 +520,7 @@ const DEPOT = (() => {
     return (
       `<div class="veil"><div class="win"><div class="line top"><h3>${esc(head)}</h3><span class="gap"></span>${btn('shut', '', '✕', false, 'x')}</div>` +
       `<div class="${win.kind === 'paint' ? 'paints' : 'names'}">${items.slice(win.page * per, win.page * per + per).join('')}</div>${
-        last
-          ? `<div class="pager">${btn('turnover', -1, '‹', win.page === 0)}<span>${win.page + 1} / ${last + 1}</span>${btn('turnover', 1, '›', win.page === last)}</div>`
-          : ''
+        last ? pager('turnover', win.page, last) : ''
       }</div></div>`
     );
   }
