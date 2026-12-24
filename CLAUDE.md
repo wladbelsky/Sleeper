@@ -929,6 +929,9 @@ what was done, and what comes next — and wait for their word before the next s
       and without a cover the data URL is empty after its comma: board and billboard need something of their own then.
     - **In a browser**: the train's sounds and calm music, a switch each. Station announcements by synthetic speech with
       the hall's echo: a trial.
+      The voices picked by the user (2026-12-24; `D:\ace_step\sleeper\voice\cast` on the PC with the RTX 5080, each with
+      its words and its model): Russian — the strict dispatcher, French, Spanish: Qwen3-TTS VoiceDesign (Apache 2.0);
+      English, Japanese: Ming-3.0-tts (MIT); German: either. Qwen's young Japanese voices sound like children: not those.
       Music: lo-fi with the region's instruments, by night the same, slower and nearer to ambient; about 60 tracks,
       ~140 MB of mp3 — 36 regional (9 regions × 2 day + 2 night), 12 for anywhere, 12 winter remixes for regions with
       snow; the merry New Year ones from mid-December to 10 January only. Regions: Russia and CIS, Europe,
