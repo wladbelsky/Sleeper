@@ -99,7 +99,8 @@ const LAND = (() => {
      hills fade out toward a zone's ends and its back. A zone that is `soft` is farmland (js/country.js): the hills
      are nearly smoothed away and the land rises evenly from the line (`tilt`), so that the fields lie open to the
      camera; `poles`: the telegraph line runs on through it */
-  const zones = [];
+  const zones = [],
+    NEAR = 1500; // m from the camera: nearer than this the land under a new zone is laid at once
   const SOFT = 0.88; // how much of the hills farmland smooths away
   const tilt = x => 0.075 * vnoise(x / 1100, 0, 71);
   function zoneK(x, z, soft = false) {
@@ -117,6 +118,7 @@ const LAND = (() => {
   }
   function zone(q) {
     zones.push(q);
+    JOB.it = null;
     // (what is already built there is built again in place: all of it is stale first, so that none takes over the edge of
     // one that is to go — `mend`)
     const l = slots.filter(s => {
@@ -124,11 +126,14 @@ const LAND = (() => {
       return s.seg !== null && s.band.z1 >= -q.depth - 250 && x0 + s.band.len > q.x0 - 200 && x0 < q.x1 + 200;
     });
     for (const s of l) s.stale = true;
-    for (const s of l) build(s, s.seg);
+    // (what is far from the camera yet can wait for its turn, `update`: a town's land all at once was a hitch)
+    const cx = CAM.view ? CAM.view.position.x + ORIGIN.x : 0;
+    for (const s of l) if (Math.abs((s.seg + 0.5) * s.band.len - cx) < NEAR + s.band.len / 2) build(s, s.seg);
     return q;
   }
   /* the land between x0 and x1 is another: what stands there is built again, a few a frame (`far`: the mountains too) */
   function relay(x0, x1, far = false) {
+    JOB.it = null;
     for (const s of slots) {
       const a = s.seg === null ? NaN : s.seg * s.band.len;
       if (a < x1 && a + s.band.len > x0 && (far || s.band.key !== 'far')) s.stale = true;
@@ -136,11 +141,13 @@ const LAND = (() => {
   }
   /* the land is another: every segment is built again, a few a frame, the nearest first */
   function renew() {
+    JOB.it = null;
     for (const s of slots) if (s.seg !== null) s.stale = true;
   }
   const unzone = q => {
     const i = zones.indexOf(q);
     if (i >= 0) zones.splice(i, 1);
+    JOB.it = null;
   };
   /* P: the land there, if the caller has it (`CLIME.at(x)`) */
   function height(x, z, P = CLIME.at(x)) {
@@ -557,7 +564,23 @@ const LAND = (() => {
       }
     }
   }
+  /* A segment is a job of many steps (whole, it was 20 ms, some two dozen hitches an hour: 2026-12-24): `raise` yields
+     after every row how many points it did, `work` takes so many of them a call. What is written into the slot's buffers
+     is not shown until the end; the trees are the last step, in one. When the ground is to be another — a zone, the
+     season, a road round it — the job under way is dropped and begun anew */
+  const JOB = { it: null, s: null, seg: 0, QUOTA: 1500 };
+  function work(points) {
+    while (JOB.it && points > 0) {
+      const r = JOB.it.next();
+      if (r.done) JOB.it = null;
+      else points -= r.value;
+    }
+  }
   function build(s, seg) {
+    if (JOB.s === s) JOB.it = null;
+    for (const it = raise(s, seg); !it.next().done;);
+  }
+  function* raise(s, seg) {
     const b = s.band,
       x0 = seg * b.len,
       pos = s.ground.geometry.attributes.position,
@@ -573,6 +596,7 @@ const LAND = (() => {
     for (let j = 0; j < nz; j++) {
       const z = b.z0 + j * b.dz;
       for (let i = 0; i < nx; i++) H[j * nx + i] = height(x0 + i * b.dx, z, L[i + 1]);
+      yield nx;
     }
     s.done = null;
     mend(s, seg, H, nx, nz);
@@ -599,11 +623,13 @@ const LAND = (() => {
         const gr = 0.92 + 0.16 * hash(Math.floor(x / 9), Math.floor(z / 9), 21);
         col.setXYZ(q, _c.r * gr, _c.g * gr, _c.b * gr);
       }
+      yield s.nx;
     }
     pos.needsUpdate = nor.needsUpdate = col.needsUpdate = sno.needsUpdate = true;
     s.ground.geometry.computeBoundingSphere();
     s.done = seg; // (its ground is that one's)
     s.stale = false;
+    if (s.trees.length) yield JOB.QUOTA;
     // trees: on a jittered grid, in the woods and along the edges of the fields
     if (s.trees.length) {
       const st = b.tree,
@@ -767,8 +793,23 @@ const LAND = (() => {
     return [Math.floor((cx - half) / b.len), Math.floor((cx + half) / b.len)];
   }
 
-  /* keep every band covered; at most `budget` segments built per call (the first call builds all) */
+  /* keep every band covered: `budget` shares of work a call (Infinity: all there is to do) */
   function update(cam, budget = 2) {
+    if (JOB.it && budget !== Infinity) {
+      const [a, z] = need(JOB.s.band, cam);
+      if (JOB.seg < a || JOB.seg > z) JOB.it = null;
+      else work(budget * JOB.QUOTA);
+      if (JOB.it) return;
+      budget = 0;
+    }
+    JOB.it = null;
+    /* the next one: done here and now, or begun */
+    const go = (s, seg) => {
+      if (budget === Infinity) return build(s, seg);
+      Object.assign(JOB, { it: raise(s, seg), s, seg });
+      work(budget * JOB.QUOTA);
+      budget = 0;
+    };
     for (const b of BANDS) {
       const [a, z] = need(b, cam),
         mine = slots.filter(s => s.band === b);
@@ -782,16 +823,14 @@ const LAND = (() => {
         if (budget <= 0) return;
         const free = mine.find(s => s.seg === null);
         if (!free) break;
-        build(free, i);
-        budget--;
+        go(free, i);
       }
       // (the land became another: what stands is built again in its place)
       for (const s of mine
         .filter(q => q.stale && q.seg !== null)
         .sort((p, q) => Math.abs(p.seg - cx) - Math.abs(q.seg - cx))) {
         if (budget <= 0) return;
-        build(s, s.seg);
-        budget--;
+        go(s, s.seg);
       }
     }
   }
@@ -801,6 +840,7 @@ const LAND = (() => {
   }
 
   function reseed(n) {
+    JOB.it = null;
     seed = n | 0;
     for (const s of slots) ((s.seg = null), (s.group.visible = false));
   }

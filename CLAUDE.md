@@ -138,7 +138,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=108`.
+  (WE's CEF caches aggressively). Current: `v=109`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -271,6 +271,12 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
   livery;
 - lamps by night cost 9 ms of `low`'s 34 there (a pixel reads up to `QUALITY.p.lamps` of its square's eight; with four the
   light on a platform fell into squares);
+- **no step makes much at once** (a hitch is a step over 16 ms; from Hamburg on, 3.8 h at 60×: 130 of them → 44, most just
+  over it): the land is a job of many steps (`LAND`: `raise`, `work`, the quota in points, not in ms: a test's run is the
+  same each time), a town's, a village's and a station's new models come one a step (`INFRA.staged`: whatever asks for many
+  templates runs in it and changes nothing until it is done), only the first picture is made whole (`budget` Infinity).
+  Twelve hours on: textures, programs, objects of the scene stay as they were, the heap at 160 MB; geometries grow with the
+  countries seen, to the register's 870 templates (~100 MB) at the most;
 - to measure: `perfReport(60)` with the pane in sight (a hidden page gets a frame a second), `?gputime=1` for the card's own
   time, `?q-<key>=` for one entry of the preset (`?q=high&q-gloss=0`). A card left idle between frames clocks down and
   looks slower than it is, a busy PC doubles everything: compare two builds in turn, not one number with another day's.

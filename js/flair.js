@@ -690,9 +690,13 @@ const FLAIR = (() => {
       coats = new Set(train.vehicles.map(v => v.coat));
     ART.tend(coats);
     tints = { plate: tint(head.colours), boards: [] };
-    // (all of them have their places, worn or not: none moves when another is put on)
-    const hq = shape(head),
-      at = (hq.places ||= place(hq, THINGS(hq)));
+    // (all of them have their places, worn or not: none moves when another is put on; with none worn nobody asks: the map
+    // of a locomotive's side takes 50 ms)
+    let at = {};
+    if (set.length || ink.length) {
+      const hq = shape(head);
+      at = hq.places ||= place(hq, THINGS(hq));
+    }
     if (set.length || ink.length) {
       const id = `${head.name}|${head.cargo}|${head.flip}|`;
       if (set.length)

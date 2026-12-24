@@ -734,7 +734,7 @@ const LINE = (() => {
     Object.assign(q.zone, { x0: q.x - room - 100, x1: q.x + room + 100 });
   }
   /* the cities of the route that are near enough are given their metres */
-  function plan() {
+  function plan(now = false) {
     const r = JOURNEY.route,
       js = JOURNEY.st;
     if (!r) return;
@@ -803,8 +803,13 @@ const LINE = (() => {
               if (x < least) x = halt ? least : NaN;
             }
         if (!(x === x)) continue;
-        // (while its edge is still ahead: what it is made of comes first, a template a step)
-        if (d > CITY.HALF[size] && !INFRA.staged(() => prepare(draft(ev.city, x, stops, CITY.HALF[size])))) break;
+        // (what it is made of comes first, a template a step: some thirty steps, the train goes on by a coach's length
+        // or two — but not where it is all but there; `now`: the first picture, all of it at once)
+        if (
+          d > (now ? CITY.HALF[size] : 1500) &&
+          !INFRA.staged(() => prepare(draft(ev.city, x, stops, CITY.HALF[size])))
+        )
+          break;
         /* how long it may be: its size's length — but at a high time scale the metres between two cities are few
            (the stretch between them is compressed), and a town takes at most 45 % of the way to its neighbour;
            one that is already laid gives way too. A town left with no room and no stop is run past unseen */
@@ -886,7 +891,7 @@ const LINE = (() => {
 
   /* dt seconds on: plan, build what the camera comes to (at most `budget` stretches a call), let go what is behind */
   function update(dt, cam, budget = 1) {
-    plan();
+    plan(budget === Infinity);
     JOURNEY.haste = hurry();
     // the stop's clock runs once the train stands: at a high time scale the journey is there before the train is
     if (stop && JOURNEY.st.phase !== 'run' && JOURNEY.st.wait > 0 && TRAIN.st.x < stop.x - 1.5) JOURNEY.st.wait += dt;
@@ -928,7 +933,13 @@ const LINE = (() => {
         }
       for (let k = a; k <= b && budget > 0; k++) {
         if (p.chunks.has(k)) continue;
-        const c = CITY.make(p.o, k * CHUNK, k * CHUNK + CHUNK - 1);
+        // (the models of a country not seen before are made one a step: all at once they are a hitch)
+        const lay = () => CITY.make(p.o, k * CHUNK, k * CHUNK + CHUNK - 1),
+          c = budget === Infinity ? lay() : INFRA.staged(lay);
+        if (!c) {
+          budget = 0;
+          break;
+        }
         p.chunks.set(k, c);
         p.group.add(c.group);
         if (typeof SKY.fresh === 'function') SKY.fresh();
@@ -947,8 +958,13 @@ const LINE = (() => {
       for (let k = fa; k <= fb && budget > 0; k++) {
         const old = p.fars.get(k);
         if (old && !old.stale) continue;
+        const lay = () => CITY.far(p.o, k),
+          c = budget === Infinity ? lay() : INFRA.staged(lay);
+        if (!c) {
+          budget = 0;
+          break;
+        }
         if (old) dropChunk(p, old);
-        const c = CITY.far(p.o, k);
         p.fars.set(k, c);
         p.group.add(c.group);
         budget--;

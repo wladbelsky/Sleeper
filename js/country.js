@@ -1222,12 +1222,17 @@ const COUNTRY = (() => {
           ),
         ].join();
         if (!s.made || s.sig !== sig) {
-          unmake(s);
-          s.sig = sig;
-          s.made = make(s);
-          scene.add(s.made.group);
-          SKY.fresh();
-          budget--;
+          // (its models one a step, if they are new: js/line.js does the same with a town's; what stands there stays till then)
+          const lay = () => make(s),
+            made = budget === Infinity ? lay() : INFRA.staged(lay);
+          if (made) {
+            unmake(s);
+            s.sig = sig;
+            s.made = made;
+            scene.add(made.group);
+            SKY.fresh();
+          }
+          budget = made ? budget - 1 : 0;
         }
       }
       if (!s.made) continue;
