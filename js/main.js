@@ -74,6 +74,14 @@ const PROP = {
     CFG.musicVolume = clamp(+v || 0, 0, 100);
     if (ready) MUSIC.heed();
   },
+  sounds: v => {
+    CFG.sounds = !!v;
+    if (ready) SOUND.heed();
+  },
+  soundsvolume: v => {
+    CFG.soundsVolume = clamp(+v || 0, 0, 100);
+    if (ready) SOUND.heed();
+  },
   postcards: v => {
     CFG.postcards = !!v;
     if (!v && ready) BOOK.hide();
@@ -505,6 +513,7 @@ function step(dt) {
   SMOKE.step(dt, CAM.view);
   LAND.update(CAM.view, 1);
   LAND.regauge();
+  SOUND.step(dt);
   if (T - sunAt >= SUN_EVERY || sunAt < 0 || EASE.busy) {
     sunAt = T;
     const p = JOURNEY.where();
@@ -601,6 +610,7 @@ function init() {
   STRIP.init();
   SETTINGS.init();
   MUSIC.init();
+  SOUND.init();
   resize();
   TRAIN.update(0);
   CLIME.update(0);

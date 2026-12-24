@@ -54,6 +54,8 @@ const CFG = {
   nowPlaying: true, // the track that plays is on the station's board and on the hoardings (js/media.js)
   music: true, // the radio, in a browser only (js/music.js), and how loud, %
   musicVolume: 60,
+  sounds: true, // … and the sounds of the train and of the land (js/sound.js)
+  soundsVolume: 50,
   postcards: true, // one slides in when the train stops somewhere (js/book.js)
   strip: true, // the line strip over the scene (js/strip.js)
   // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js); `second`: what stands in for one's own

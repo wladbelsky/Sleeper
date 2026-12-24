@@ -8,6 +8,8 @@ const SETTINGS = (() => {
   const OWN = {
     music: { order: 9.5, text: 'Music', type: 'bool', value: true },
     musicvolume: { order: 9.6, text: 'Music volume', type: 'slider', value: 60, min: 0, max: 100, step: 5 },
+    sounds: { order: 9.7, text: 'Sounds of the train', type: 'bool', value: true },
+    soundsvolume: { order: 9.8, text: 'Their volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
   };
   const all = () => ({ ...WE_PROPERTIES, ...OWN });
   const URL_KEYS = { hemisphere: 'hemi', timescale: 'ts' };
