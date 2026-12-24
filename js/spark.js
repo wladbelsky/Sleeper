@@ -89,7 +89,10 @@ const SPARKS = (() => {
       ax = s.div(sp),
       far = distance(cameraPosition, p),
       R = max(c.w, far.mul(0.00036)),
-      long = sp.mul(d.z).mul(min(age.mul(6), 1)).mul(0.5),
+      long = sp
+        .mul(d.z)
+        .mul(min(age.mul(6), 1))
+        .mul(0.5),
       x = q.x.mul(R.add(long)).sub(long),
       y = q.y.mul(R),
       mat = new THREE.MeshBasicNodeMaterial({
@@ -105,7 +108,9 @@ const SPARKS = (() => {
       twinkle = mix(float(1), step(0, sin(U.now.mul(47).add(a.w.mul(911)).add(a.x.mul(13)))).mul(1.7), max(d.w, 0)),
       l = varying(c.xyz.mul(float(1).sub(u.mul(u))).mul(mix(twinkle, float(1).sub(u), step(d.w, -0.5))), 'vSpL'),
       // (round at both ends; the tail fades)
-      body = ss(1, 0.35, o.y.abs()).mul(ss(-1, float(1).sub(o.z).sub(0.4), o.x)).mul(ss(1, 0.7, o.x)),
+      body = ss(1, 0.35, o.y.abs())
+        .mul(ss(-1, float(1).sub(o.z).sub(0.4), o.x))
+        .mul(ss(1, 0.7, o.x)),
       disc = max(float(1).sub(length(o.xy)), 0),
       dot2 = mix(disc.mul(1.6).min(1), body, step(0.3, o.z));
     mat.colorNode = vec3(l).mul(mix(dot2, disc.mul(disc).mul(disc), o.w));
@@ -176,7 +181,14 @@ const SPARKS = (() => {
       [0, 0.09 + 0.07 * k, 1],
       [0.1, 0.05 + 0.05 * k, 0.6],
     ]) {
-      fly(x + v * late, y, z, { late, life, v: [v, 0, 0], g: 0, col: [3.2 * s * m, 4.4 * s * m, 7 * s * m], r: 0.16 + 0.12 * k });
+      fly(x + v * late, y, z, {
+        late,
+        life,
+        v: [v, 0, 0],
+        g: 0,
+        col: [3.2 * s * m, 4.4 * s * m, 7 * s * m],
+        r: 0.16 + 0.12 * k,
+      });
       fly(x + v * late, y, z, {
         late,
         life: life * 1.3,
@@ -238,7 +250,9 @@ const SPARKS = (() => {
       S.next = REST;
       const h = up[Math.floor(rnd() * up.length)];
       _b.fromArray(u.kitB, h.bone * 16);
-      _p.set(h.p[0], h.p[1] + 0.12, h.p[2] + (rnd() - 0.5) * 0.4).applyMatrix4(_m.multiplyMatrices(v.mesh.matrixWorld, _b));
+      _p.set(h.p[0], h.p[1] + 0.12, h.p[2] + (rnd() - 0.5) * 0.4).applyMatrix4(
+        _m.multiplyMatrices(v.mesh.matrixWorld, _b)
+      );
       if (WIRES.at(_p.x + ORIGIN.x)) arc(_p.x, _p.y, _p.z, S.v, k);
     }
   }

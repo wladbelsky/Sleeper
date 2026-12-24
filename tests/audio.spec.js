@@ -135,7 +135,7 @@ test('a pantograph sparks at its wire as the train runs, not as it stands; more 
     __t.render();
     // (where they are born: at the wire over the head of one of its pantographs)
     const A = SPARKS.mesh.geometry.attributes.spA;
-    for (let i = 0; i < Math.min(400, SPARKS.live); i++) {
+    for (let i = 0; i < 400; i++) {
       const y = A.getY(i);
       if (y && Math.abs(y - LAND.RAIL_Y - 5.85) > 0.3) bad.push(y);
       if (y) n++;
