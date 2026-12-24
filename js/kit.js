@@ -676,6 +676,19 @@ const KIT = (() => {
     const n = typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   };
+  /* a template's own buffers under a colour buffer */
+  function shell(t, c) {
+    const g = new THREE.BufferGeometry();
+    g.setIndex(t.index);
+    for (const k in t.attr) g.setAttribute(k, t.attr[k]);
+    g.setAttribute('kitc', new THREE.BufferAttribute(c, 4, true));
+    // (bones move parts out of the still model's bounds: a pantograph up, a door open)
+    g.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3((t.min[0] + t.max[0]) / 2, (t.min[1] + t.max[1]) / 2, (t.min[2] + t.max[2]) / 2),
+      Math.hypot(t.max[0] - t.min[0], t.max[1] - t.min[1], t.max[2] - t.min[2]) / 2 + 2.5
+    );
+    return g;
+  }
   /* a template in a livery ({ slot: colour }): the template's buffers and a colour buffer of its own; cached */
   function geometry(t, livery = {}) {
     const cols = t.slots.map(s => (s ? hex3(livery[s] ?? 0xff00ff) : null)),
@@ -688,16 +701,46 @@ const KIT = (() => {
       for (let k = 0; k < 3; k++) c[i * 4 + k] = s ? Math.min(255, Math.round(s[k] * t.shade[i])) : t.lit[i * 3 + k];
       c[i * 4 + 3] = 255;
     }
-    g = new THREE.BufferGeometry();
-    g.setIndex(t.index);
-    for (const k in t.attr) g.setAttribute(k, t.attr[k]);
-    g.setAttribute('kitc', new THREE.BufferAttribute(c, 4, true));
-    // (bones move parts out of the still model's bounds: a pantograph up, a door open)
-    g.boundingSphere = new THREE.Sphere(
-      new THREE.Vector3((t.min[0] + t.max[0]) / 2, (t.min[1] + t.max[1]) / 2, (t.min[2] + t.max[2]) / 2),
-      Math.hypot(t.max[0] - t.min[0], t.max[1] - t.min[1], t.max[2] - t.min[2]) / 2 + 2.5
-    );
+    g = shell(t, c);
     t.geos.set(key, g);
+    return g;
+  }
+  /* Many liveries in one draw. The colour buffer of a `mixed` geometry says which slot a point is painted in (its
+     fourth number: SLOTS × the slot; a colour of its own has 255 there) and how shaded it is there; what the slots
+     are painted with is a row of a small texture, one for every set of colours there is (`PALS`: as many as the
+     register has liveries at the most, they are never dropped). An instanced mesh's things stand sorted by livery:
+     `kitM` has the numbers of the first of each, `kitR` their rows, LIVERIES at the most */
+  const LIVERIES = 16,
+    SLOTS = 20,
+    SHADE = 200, // (a shade of 1; they go up to 1.1)
+    PALS = { W: 8, H: 1024, rows: new Map(), tex: null };
+  function palette(t, livery) {
+    const cols = t.slots.map(s => (s ? hex3(livery[s] ?? 0xff00ff) : [0, 0, 0])),
+      key = cols.join('|');
+    let r = PALS.rows.get(key);
+    if (r !== undefined) return r;
+    r = Math.min(PALS.rows.size, PALS.H - 1);
+    PALS.rows.set(key, r);
+    pals();
+    cols.slice(0, PALS.W).forEach((c, i) => PALS.tex.image.data.set([...c, 255], (r * PALS.W + i) * 4));
+    PALS.tex.needsUpdate = true;
+    return r;
+  }
+  function pals() {
+    return (PALS.tex ||= Object.assign(
+      new THREE.DataTexture(new Uint8Array(PALS.W * PALS.H * 4), PALS.W, PALS.H, THREE.RGBAFormat),
+      { needsUpdate: true }
+    ));
+  }
+  function mixed(t) {
+    let g = t.geos.get('mixed');
+    if (g) return g;
+    const c = new Uint8Array(t.verts * 4);
+    for (let i = 0; i < t.verts; i++)
+      if (t.slots[t.slot[i]]) c.set([Math.round(t.shade[i] * SHADE), 0, 0, t.slot[i] * SLOTS], i * 4);
+      else c.set([t.lit[i * 3], t.lit[i * 3 + 1], t.lit[i * 3 + 2], 255], i * 4);
+    g = shell(t, c);
+    t.geos.set('mixed', g);
     return g;
   }
   let MAT = null,
@@ -709,6 +752,8 @@ const KIT = (() => {
     m.castShadow = m.receiveShadow = true;
     m.userData.kitA = new THREE.Vector4(0, 0, 0, seed);
     m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
+    m.userData.kitM = ONE.M;
+    m.userData.kitR = ONE.R;
     m.userData.kitB = new Float32Array(16 * NB);
     m.userData.tpl = t;
     m.userData.bones = t.bones.map(() => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 }));
@@ -719,10 +764,33 @@ const KIT = (() => {
      set its matrices; every instance lights its own windows (the shader adds the instance's number to the seed).
      No bones move in it, and its ribs are shaded as if it were not turned */
   function instances(t, livery, n, seed = 0) {
-    const m = new THREE.InstancedMesh(geometry(t, livery), matOf(t), n);
+    return fleet(new THREE.InstancedMesh(geometry(t, livery), matOf(t), n), t, seed);
+  }
+  /* the same in several liveries: `parts` = [[livery, how many], …], LIVERIES of them at the most; the first of them
+     are the instances 0 …, then the second's */
+  function many(t, parts, seed = 0) {
+    if (parts.length === 1) return instances(t, parts[0][0], parts[0][1], seed);
+    const n = parts.reduce((a, p) => a + p[1], 0),
+      m = fleet(new THREE.InstancedMesh(mixed(t), matOf(t), n), t, seed),
+      first = new Array(16).fill(1e9),
+      rows = new Array(16).fill(0);
+    let at = 0;
+    parts.forEach(([livery, k], i) => {
+      if (i) first[i - 1] = at;
+      rows[i] = palette(t, livery);
+      at += k;
+    });
+    m.userData.kitM = new THREE.Matrix4().fromArray(first);
+    m.userData.kitR = new THREE.Matrix4().fromArray(rows);
+    return m;
+  }
+  const ONE = { M: new THREE.Matrix4().fromArray(new Array(16).fill(1e9)), R: new THREE.Matrix4() };
+  function fleet(m, t, seed) {
     m.castShadow = m.receiveShadow = true;
     m.userData.kitA = new THREE.Vector4(0, 0, 1, seed);
     m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
+    m.userData.kitM = ONE.M;
+    m.userData.kitR = ONE.R;
     m.userData.kitB = new Float32Array(16 * NB);
     m.userData.tpl = t;
     for (let i = 0; i < NB; i++) WM[0].identity().toArray(m.userData.kitB, i * 16);
@@ -925,6 +993,8 @@ const KIT = (() => {
       vec2,
       vec3,
       vec4,
+      ivec2,
+      textureLoad,
       float,
       int,
       mix,
@@ -987,7 +1057,30 @@ const KIT = (() => {
       return p.add(vec3(sin(a).mul(k), 0, sin(a.mul(0.83).add(1)).mul(k)));
     })();
     // sRGB bytes → linear, once a vertex
-    const raw = attribute('kitc', 'vec4').rgb,
+    const ink = Fn(() => {
+        const q = attribute('kitc', 'vec4'),
+          c = q.rgb.toVar();
+        // (a slot of an instance's own livery: `many`)
+        If(q.a.lessThan(0.9), () => {
+          const M = userData('kitM', 'mat4'),
+            R = userData('kitR', 'mat4'),
+            i = vec4(float(instanceIndex).add(0.5)),
+            k = int(
+              tdot(step(M.element(0), i), vec4(1))
+                .add(tdot(step(M.element(1), i), vec4(1)))
+                .add(tdot(step(M.element(2), i), vec4(1)))
+                .add(tdot(step(M.element(3), i), vec4(1)))
+                .add(0.5)
+            ).toVar(),
+            row = R.element(k.div(4)).element(k.mod(4)),
+            slot = q.a.mul(255 / SLOTS).add(0.5);
+          c.assign(
+            min(textureLoad(pals(), ivec2(int(slot), int(row.add(0.5)))).rgb.mul(q.r.mul(255 / SHADE)), vec3(1))
+          );
+        });
+        return c;
+      }),
+      raw = ink(),
       lin = mix(raw.div(12.92), pow(raw.add(0.055).div(1.055), vec3(2.4)), step(vec3(0.04045), raw));
     const K = varying(vec4(kit.x.sub(boneF.mul(BONE)), kit.y, kit.z, kit.w), 'vKit'),
       P = varying(positionGeometry, 'vKp'),
@@ -1564,6 +1657,8 @@ const KIT = (() => {
     geometry,
     mesh,
     instances,
+    many,
+    LIVERIES,
     pose,
     free,
     material,

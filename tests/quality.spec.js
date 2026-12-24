@@ -127,3 +127,70 @@ test('the preset is chosen in the settings: the page begins again with it, the t
   await page.waitForFunction(() => typeof shadersReady !== 'undefined' && shadersReady, null, { timeout: 120000 });
   expect(await wp.eval(() => [CFG.quality, QUALITY.low, PIPE.scene.options.samples])).toEqual(['low', true, 1]);
 });
+
+test('a kind in several liveries is one draw, and looks as one draw a livery does', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(async () => {
+    const d = INFRA.DEFS['car-sedan'],
+      t = INFRA.template('car-sedan', (d.variants || [''])[0]),
+      l = Object.values(d.liveries).slice(0, 4),
+      M = new THREE.Matrix4(),
+      cam = new THREE.PerspectiveCamera(30, 2, 1, 200),
+      rt = new THREE.RenderTarget(160, 80);
+    cam.position.set(12, 14, 34);
+    cam.lookAt(12, 0, 0);
+    cam.updateMatrixWorld();
+    const shot = async meshes => {
+      const s = new THREE.Scene();
+      s.add(new THREE.HemisphereLight(0xffffff, 0x888888, 3), ...meshes);
+      renderer.setRenderTarget(rt);
+      renderer.render(s, cam);
+      renderer.setRenderTarget(null);
+      const px = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, 160, 80);
+      return [...px];
+    };
+    const one = KIT.many(
+        t,
+        l.map((q, i) => [q, i === 1 ? 2 : 1])
+      ),
+      each = l.map((q, i) => KIT.instances(t, q, i === 1 ? 2 : 1));
+    // (the second livery twice)
+    const at = [0, 1, 1, 2, 3];
+    at.forEach((_, i) => one.setMatrixAt(i, M.makeTranslation(i * 6, 0, 0)));
+    let k = 0;
+    each.forEach(m => {
+      for (let i = 0; i < m.count; i++) m.setMatrixAt(i, M.makeTranslation(k++ * 6, 0, 0));
+    });
+    const a = await shot([one]),
+      b = await shot(each);
+    let off = 0,
+      most = 0,
+      lit = 0;
+    for (let i = 0; i < a.length; i++) {
+      const q = Math.abs(a[i] - b[i]);
+      off += q;
+      most = Math.max(most, q);
+      if (i % 4 < 3 && a[i] > 20) lit++;
+    }
+    // the town: as many draws as kinds, not as kinds × colours
+    const c = CITY.make({ style: 'russian', size: 'city', seed: 5 }, 2, 5),
+      set = new Set(),
+      n = c.meshes.filter(m => m.isInstancedMesh);
+    for (const m of n) set.add(m.userData.tpl);
+    const out = {
+      off: off / a.length,
+      most,
+      lit,
+      kinds: set.size,
+      draws: n.length,
+      drive: c.movers.every(q => q.mesh && q.k < q.mesh.count),
+    };
+    c.dispose();
+    return out;
+  });
+  expect(r.lit).toBeGreaterThan(300);
+  expect(r.off).toBeLessThan(0.6);
+  // (a car kind has a mesh for those that drive and one for those that stand)
+  expect(r.draws).toBeLessThanOrEqual(r.kinds * 2);
+  expect(r.drive).toBe(true);
+});

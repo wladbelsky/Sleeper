@@ -138,7 +138,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=107`.
+  (WE's CEF caches aggressively). Current: `v=108`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -265,6 +265,12 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
 - `low` (24–28 ms of the card there, `high` 40–55, before this 60–80): `samples` 1, three's Lambert model instead of the
   physical one in every `MeshStandardNodeMaterial`, one reading of each shadow map instead of five, smaller maps, 30 frames
   a second, and `RES` where that is not enough;
+- **one kind of thing in all its colours is one draw** (`KIT.many`, by `CITY.bunch` for towns and the country: up to
+  `KIT.LIVERIES` liveries; the instances sorted by livery, the colours read from a small texture): 557 draws → 340, the
+  processor's part of a frame halved. A new thing laid many times goes through `bunch`, not through `KIT.instances` a
+  livery;
+- lamps by night cost 9 ms of `low`'s 34 there (a pixel reads up to `QUALITY.p.lamps` of its square's eight; with four the
+  light on a platform fell into squares);
 - to measure: `perfReport(60)` with the pane in sight (a hidden page gets a frame a second), `?gputime=1` for the card's own
   time, `?q-<key>=` for one entry of the preset (`?q=high&q-gloss=0`). A card left idle between frames clocks down and
   looks slower than it is, a busy PC doubles everything: compare two builds in turn, not one number with another day's.
@@ -917,6 +923,7 @@ what was done, and what comes next — and wait for their word before the next s
     - ✅ (js/quality.js, 2026-12-24) **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
       auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.
-    - **A shorter detailed town** (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
+    - ~~A shorter detailed town~~: measured 2026-12-24, not done — what lies far off is a fifth of the triangles and next
+      to nothing of the time (it is the pixels that cost). As it was meant (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
       could end sooner and the quarters of little detail (`CITY.far`) begin nearer.
     - **Measure it on Intel UHD 770** (the PC this session runs on): the target there is 30 fps.

@@ -881,18 +881,44 @@ const CITY = (() => {
     return out;
   }
 
-  /* segments i0 … i1 of a city as one group: an instanced mesh a kind and colour, the streets, the ground.
+  /* what is of one kind (`key`) in as few draws as its liveries allow (`KIT.many`): put(key, livery's name, thing) → the
+     group, whose `at` holds the things; `sorted(g)`: [[livery, how many], …] and the things in that order */
+  function bunch() {
+    const by = new Map();
+    return {
+      put(key, livery, thing, make) {
+        let l = by.get(key);
+        if (!l) by.set(key, (l = []));
+        let g = l.find(q => q.liv.has(livery)) || l.find(q => q.liv.size < KIT.LIVERIES);
+        if (!g) l.push((g = { ...make(), liv: new Map(), n: 0 }));
+        if (!g.liv.has(livery)) g.liv.set(livery, []);
+        g.liv.get(livery).push(thing);
+        g.n++;
+        return g;
+      },
+      groups: () => [...by.values()].flat(),
+      mesh: (g, d, seed) =>
+        KIT.many(
+          INFRA.template(g.name, g.variant),
+          [...g.liv].map(([k, l]) => [d.liveries ? d.liveries[k] : {}, l.length]),
+          seed
+        ),
+      things: g => [...g.liv.values()].flat(),
+    };
+  }
+
+  /* segments i0 … i1 of a city as one group: an instanced mesh a kind, the streets, the ground.
      → { group, stats: { segments, buildings, draws, tris }, plans, dispose() } */
   function make(o, i0, i1) {
     const plans = [],
-      by = new Map(),
-      // (`stands`: a car that is parked — no lamps, so a mesh of its own)
-      add = (name, variant, livery, x, z, ry = 0, sx = 1, s = 1, stands = false) => {
-        const key = name + '|' + variant + '|' + livery + (stands ? '|stands' : '');
-        if (!by.has(key)) by.set(key, { name, variant, livery, stands, at: [] });
-        by.get(key).at.push(x, z, ry, sx, s);
-        return by.get(key).at.length / 5 - 1;
-      };
+      all = bunch(),
+      // (`stands`: a car that is parked — no lamps, so a mesh of its own; c: the car that drives there)
+      add = (name, variant, livery, x, z, ry = 0, sx = 1, s = 1, stands = false, c = null) =>
+        all.put(name + '|' + variant + (stands ? '|stands' : ''), livery, { x, z, ry, sx, s, c }, () => ({
+          name,
+          variant,
+          stands,
+        }));
     for (let i = i0; i <= i1; i++) {
       const p = plan(o, i);
       if (!p) continue;
@@ -938,17 +964,9 @@ const CITY = (() => {
             const [name, variant, livery] = plans[0].carOf(rt, true),
               x = xa + rt() * (xb - xa),
               z = k / 10 - 1.7 * dir * hand;
-            movers.push({
-              key: name + '|' + variant + '|' + livery,
-              k: add(name, variant, livery, x, z, dir > 0 ? 0 : Math.PI),
-              x,
-              zs: k / 10,
-              dir,
-              v,
-              xa,
-              xb,
-              turn: 0,
-            });
+            const c = { mesh: null, k: 0, x, zs: k / 10, dir, v, xa, xb, turn: 0 };
+            add(name, variant, livery, x, z, dir > 0 ? 0 : Math.PI, 1, 1, false, c);
+            movers.push(c);
           }
         }
       }
@@ -961,28 +979,24 @@ const CITY = (() => {
       V = new THREE.Vector3(),
       SC = new THREE.Vector3(),
       meshes = [];
-    for (const g of by.values()) {
+    for (const g of all.groups()) {
       const d = INFRA.DEFS[g.name],
         t = INFRA.template(g.name, g.variant),
-        n = g.at.length / 5,
+        n = g.n,
+        at = all.things(g),
         // (a seed of the stretch's own: the same kind's windows light otherwise alike in every stretch)
-        m = KIT.instances(
-          t,
-          d.liveries ? d.liveries[g.livery] : {},
-          n,
-          (((stats.draws * 0.37 + i0 * 0.113) % 1) + 1) % 1
-        );
-      for (let k = 0; k < n; k++) {
-        const [x, z, ry, sx, s] = g.at.slice(5 * k, 5 * k + 5);
+        m = all.mesh(g, d, (((stats.draws * 0.37 + i0 * 0.113) % 1) + 1) % 1);
+      at.forEach(({ x, z, ry, sx, s, c }, k) => {
         m.setMatrixAt(k, M.compose(V.set(x, 0, -z), Q.setFromAxisAngle(UP, ry), SC.set(s * sx, s, s)));
-      }
+        if (c) Object.assign(c, { mesh: m, k });
+      });
       m.instanceMatrix.needsUpdate = true;
       // (its `clean`: a tree's 2 sets it swaying)
       m.userData.kitA.z = d.clean ?? 1;
       if (g.stands) m.userData.kitA.y = -1;
       // (culled as one: a stretch that is out of the camera's sight, or of the sun's shadow box, is not drawn)
       m.computeBoundingSphere();
-      const drives = !g.stands && movers.some(c => c.key === g.name + '|' + g.variant + '|' + g.livery);
+      const drives = at.some(q => q.c);
       // (a mesh of cars that move: they drive hundreds of metres from where they were set — its sphere is the whole
       // stretch's, or a car would vanish in the frame; found on the RTX 5080, 2026-12-22)
       if (drives) m.boundingSphere.set(V.set((i0 + i1 + 1) * (SEG / 2), 0, -150), (i1 - i0 + 1) * (SEG / 2) + 350);
@@ -993,7 +1007,6 @@ const CITY = (() => {
       meshes.push(m);
       stats.draws++;
       stats.tris += t.tris * n;
-      g.mesh = m;
       if (g.name.startsWith('car-')) stats.cars += n;
       else if (g.name === 'town-' + o.style) stats.buildings += n;
       else if (g.name !== 'town-street') stats.decor += n;
@@ -1075,7 +1088,7 @@ const CITY = (() => {
             z = lane(c.dir);
             ry = c.dir > 0 ? 0 : Math.PI;
           }
-          const m = by.get(c.key).mesh;
+          const m = c.mesh;
           m.setMatrixAt(c.k, M.compose(V.set(x, 0, -z), Q.setFromAxisAngle(UP, ry), SC.set(1, 1, 1)));
           touched.add(m);
         }
@@ -1195,6 +1208,7 @@ const CITY = (() => {
     far,
     depthOf,
     SEG,
+    bunch,
     SIZES,
     HALF,
     STATION,

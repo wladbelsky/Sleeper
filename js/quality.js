@@ -13,10 +13,11 @@ const QUALITY = {
   /* samples: of the scene pass; dpr: the most the device's pixel ratio is taken as; fps: the most frames a second, 0 any;
      gloss: light glances off things (three's full model; else only what they scatter); soft: shadows' edges are soft
      (five readings of each map, not one); shadow: the maps' size, × the full one; still: s between two looks at the
-     shadows of what stands, while the train does too */
+     shadows of what stands, while the train does too; lamps: of the eight in a square of js/lamps.js how many are
+     looked at, the strongest first */
   PRESET: {
-    high: { samples: 4, dpr: 1.5, fps: 0, gloss: 1, soft: 1, shadow: 1, still: 0.04 },
-    low: { samples: 1, dpr: 1, fps: 30, gloss: 0, soft: 0, shadow: 0.6, still: 0.5 },
+    high: { samples: 4, dpr: 1.5, fps: 0, gloss: 1, soft: 1, shadow: 1, still: 0.04, lamps: 8 },
+    low: { samples: 1, dpr: 1, fps: 30, gloss: 0, soft: 0, shadow: 0.6, still: 0.5, lamps: 6 },
   },
   p: null, // the one that holds: the high one till `init` (js/show.js never asks for another)
   low: false,

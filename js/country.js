@@ -986,29 +986,22 @@ const COUNTRY = (() => {
     const fr = free(s),
       group = new THREE.Group(),
       meshes = [],
-      by = new Map(),
+      all = CITY.bunch(),
       P = plan(s, fr),
       out = { group, meshes, units: [], village: null, cross: null, queue: [], draws: 0 };
     for (const it of P.items) {
       // (nothing grows in the water)
       if (!it.wet && LAND.height(s.x0 + it.x, it.z) < -2.5) continue;
-      const key = it.name + '|' + it.variant + '|' + it.livery;
-      if (!by.has(key)) by.set(key, []);
-      by.get(key).push(it);
+      all.put(it.name + '|' + it.variant, it.livery, it, () => ({ name: it.name, variant: it.variant }));
     }
     let n = 0;
-    for (const l of by.values()) {
-      const d = INFRA.DEFS[l[0].name],
-        m = KIT.instances(
-          INFRA.template(l[0].name, l[0].variant),
-          d.liveries ? d.liveries[l[0].livery] : {},
-          l.length,
-          (n++ * 0.37 + ((s.k % 7) + 7) * 0.113) % 1
-        );
-      l.forEach((it, i) => m.setMatrixAt(i, matrix(s, it)));
+    for (const g of all.groups()) {
+      const d = INFRA.DEFS[g.name],
+        m = all.mesh(g, d, (n++ * 0.37 + ((s.k % 7) + 7) * 0.113) % 1);
+      all.things(g).forEach((it, i) => m.setMatrixAt(i, matrix(s, it)));
       m.instanceMatrix.needsUpdate = true;
       m.userData.kitA.z = d.clean ?? 1;
-      if (l[0].name.startsWith('car-')) m.userData.kitA.y = -1; // (all of these stand: lamps out)
+      if (g.name.startsWith('car-')) m.userData.kitA.y = -1; // (all of these stand: lamps out)
       m.computeBoundingSphere();
       m.frustumCulled = true;
       group.add(m);

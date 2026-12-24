@@ -427,7 +427,7 @@ const LAMPS = (() => {
         .and(q.y.lessThan(NZ)),
       () => {
         const c = ivec2(floor(q)).toVar();
-        Loop({ start: int(0), end: int(8), type: 'int', condition: '<' }, ({ i }) => {
+        Loop({ start: int(0), end: int(QUALITY.p.lamps), type: 'int', condition: '<' }, ({ i }) => {
           const t = textureLoad(grid, ivec2(c.x.mul(2).add(i.div(4)), c.y)).toVar(),
             id = int(floor(t.element(i.mod(4)).mul(255).add(0.5))).toVar();
           If(id.equal(0), () => {
@@ -452,10 +452,13 @@ const LAMPS = (() => {
             If(f.greaterThan(1e-5), () => {
               const b = textureLoad(field, ivec2(id.sub(1), 1)).toVar();
               d.addAssign(b.xyz.mul(f).mul(max(dot(N, l).mul(float(1).sub(b.w)).add(b.w), 0)));
-              if (V) {
+              const mirror = () => {
                 const hv = max(dot(N, normalize(l.add(V))), 0);
                 s.addAssign(b.xyz.mul(min(f.mul(3), 1.5)).mul(hv.pow(gloss)));
-              }
+              };
+              // (on low only wet ground shows them again)
+              if (V && QUALITY.p.gloss) mirror();
+              else if (V) If(KIT.U.wet.greaterThan(0.01), mirror);
             });
           });
         });
