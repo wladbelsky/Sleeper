@@ -146,6 +146,13 @@ const CONSIST = (() => {
       l = names.filter(n => has(n) && (D()[n].power === 'electric') === wire);
     return l.length ? l : wire ? names : T.diesel || names;
   }
+  /* locomotives that run where there are no wires, those of a theme first (a shunter is left in its yard) */
+  const free = theme =>
+    STOCK.names()
+      .filter(n => D()[n].kind === 'loco' && D()[n].power !== 'electric' && !D()[n].set && !/shunter|switcher/.test(n))
+      .sort((a, b) => (themeBy(b) === theme) - (themeBy(a) === theme));
+  /* one of them at the head of a train, as its railways would have it (heads: 2) */
+  const alone = name => head(THEMES[themeBy(name)] || THEMES.soviet, [name], () => 0);
   const headOf = (theme, kind, wire, rnd) => {
       const T = THEMES[theme] || THEMES.soviet;
       return head(T, engines(T, kind, wire), rnd);
@@ -267,6 +274,8 @@ const CONSIST = (() => {
     custom,
     stock,
     head: headOf,
+    free,
+    alone,
     powered,
     themeBy,
     kindOf,

@@ -80,6 +80,14 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
       bad,
       own: RAILS.headKey(RAILS.dress(own, { wire: true, theme: 'soviet' }, o)),
       el: RAILS.headKey(RAILS.dress(el, { wire: false, theme: 'asian' }, o)),
+      // (the one chosen in the depot to stand in: where there are no wires, for one's own train, if it is one that can)
+      second: ['asia-diesel', 'am-road', 'eur-electric', 'sov-shunter', 'gone'].map(second =>
+        RAILS.headKey(RAILS.dress(el, { wire: false, theme: 'asian' }, { ...o, second }))
+      ),
+      wired: RAILS.headKey(RAILS.dress(el, { wire: true, theme: 'asian' }, { ...o, second: 'asia-diesel' })),
+      country: RAILS.headKey(
+        RAILS.dress(el, { wire: false, theme: 'indian' }, { ...o, auto: true, second: 'asia-diesel' })
+      ),
       // (a diesel in the train: it pulls on alone, wherever it is)
       mixed: [
         [{ name: 'sov-electric' }, { name: 'sov-freight-diesel' }, { name: 'sov-sleeper' }],
@@ -97,6 +105,10 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
   expect(r.bad).toEqual([]);
   expect(r.own).toBe('sov-freight-diesel');
   expect(r.el).toContain('sov-freight-diesel');
+  expect(r.second.slice(0, 2)).toEqual(['asia-diesel', 'am-road+am-road~']);
+  expect(r.second.slice(2)).toEqual([r.el, r.el, r.el]);
+  expect(r.wired).toBe('sov-electric');
+  expect(r.country).toContain('ind-diesel');
   expect(r.stay).toBe('sov-electric');
   expect(r.mixed).toEqual([true, true, true]);
 });

@@ -505,6 +505,7 @@ function init() {
     // (one kept from before there was such a choice was made by hand)
     CFG.train.auto = kept.auto ?? !kept.custom;
     if (typeof kept.paint === 'string') CFG.train.paint = kept.paint;
+    if (typeof kept.second === 'string') CFG.train.second = kept.second;
     if (kept.deco && typeof kept.deco === 'object') CFG.train.deco = kept.deco;
     CFG.train.kept = true;
   }

@@ -72,7 +72,13 @@ const TRAIN = (() => {
   }
   /* the railway under it: wires or none, the theme of the country (a mark of `RAILS.along`) */
   const railway = () => (JOURNEY.route ? RAILS.at(JOURNEY.route, JOURNEY.st.km) : { wire: true, theme: 'soviet' }),
-    dress = state => RAILS.dress(listed(), state, { auto: CFG.train.auto, made: !!CFG.train.made, seed: CFG.seed });
+    dress = state =>
+      RAILS.dress(listed(), state, {
+        auto: CFG.train.auto,
+        made: !!CFG.train.made,
+        second: CFG.train.second,
+        seed: CFG.seed,
+      });
   const rails = () => (JOURNEY.route ? WORLD.gaugeAt(JOURNEY.route, JOURNEY.st.km) : 1520),
     /* is it to be lifted off its bogies where it is held */
     due = () => {
@@ -205,8 +211,8 @@ const TRAIN = (() => {
 
   /* kept over a restart: what it is made of, and whether it is the country's */
   function keep() {
-    const { theme, preset, cars, custom, auto, made, paint, deco } = CFG.train;
-    STORE.set('train', { theme, preset, cars, custom, auto, made, paint, deco });
+    const { theme, preset, cars, custom, auto, made, second, paint, deco } = CFG.train;
+    STORE.set('train', { theme, preset, cars, custom, auto, made, second, paint, deco });
   }
 
   /* ---------- the change of locomotives ---------- */

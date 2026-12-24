@@ -250,6 +250,7 @@ test('the depot’s book: a paint for one vehicle from a list, replaced, its car
   expect(await page.locator('#depot .kept').count()).toBe(0);
   await click('auto', 'on');
   expect((await state()).auto).toBe(true);
+  expect(await page.locator('#depot [data-act="win"][data-arg="second"]').count()).toBe(0);
   await click('auto', 'off');
   expect((await state()).auto).toBe(false);
   // the pictures come, and the picture of the scene is drawn as before
@@ -303,4 +304,35 @@ test('the page of paints: the colours each vehicle was built in, for it alone or
   // (picked again it is let go: the whole train once more)
   await click('pick', 2);
   expect(await on()).toBe('all');
+});
+
+test('the locomotive that stands in for one’s own electric without wires: chosen from a list in the depot, kept', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'from=Tver,RU&train=soviet:express:6' });
+  const page = wp.page,
+    click = (act, arg) => page.click(`#depot [data-act="${act}"][data-arg="${arg}"]`);
+  await page.click('#trainbtn');
+  await click('tab', 'whole');
+  if (await wp.eval(() => CFG.train.auto)) await click('auto', 'off');
+  await click('win', 'second');
+  const names = await page.$$eval('#depot .win [data-act="second"]', l => l.map(b => b.dataset.arg));
+  expect(names[0]).toBe('');
+  expect(names[1]).toBe('sov-freight-diesel');
+  expect(names).toContain('asia-diesel');
+  expect(names.filter(n => /electric|shunter|switcher/.test(n))).toEqual([]);
+  await click('second', 'asia-diesel');
+  expect(await page.locator('#depot .win').count()).toBe(0);
+  const r = await wp.eval(() => ({
+    kept: STORE.get('train').second,
+    dry: TRAIN.headIn({ wire: false, theme: 'soviet' }),
+    wet: TRAIN.headIn({ wire: true, theme: 'soviet' }),
+  }));
+  expect(r).toEqual({ kept: 'asia-diesel', dry: 'asia-diesel', wet: 'sov-electric' });
+  // (a diesel in the train needs none)
+  await click('tab', 'train');
+  await click('theme', 'european');
+  await click('add', 'eur-diesel');
+  await click('tab', 'whole');
+  expect(await page.locator('#depot [data-act="win"][data-arg="second"]').count()).toBe(0);
 });

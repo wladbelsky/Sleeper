@@ -51,8 +51,9 @@ const CFG = {
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
   postcards: true, // one slides in when the train stops somewhere (js/book.js)
   strip: true, // the line strip over the scene (js/strip.js)
-  // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js)
-  train: { theme: 'soviet', preset: 'express', cars: 9, custom: null, auto: true, paint: '', deco: {} },
+  // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js); `second`: what stands in for one's own
+  // locomotive where there are no wires ('': whatever its railways have)
+  train: { theme: 'soviet', preset: 'express', cars: 9, custom: null, auto: true, second: '', paint: '', deco: {} },
 };
 if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';
 if (URLQ.has('ts')) CFG.timeScale = Math.max(0.1, +URLQ.get('ts') || 1);

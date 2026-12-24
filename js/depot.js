@@ -28,7 +28,7 @@ const DEPOT = (() => {
     target = 'all', // what a paint is for: all | loco | car
     leaf = -1, // which leaf of the paints is open (-1: the one with the paint worn)
     swap = false, // the next one from the catalogue takes the chosen one's place
-    win = null, // the small window: { kind: paint | name | flag, page }
+    win = null, // the small window: { kind: paint | name | flag | second, page }
     why = '';
   const D = () => STOCK.DEFS,
     esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
@@ -173,6 +173,11 @@ const DEPOT = (() => {
       CFG.train.auto = k === 'on';
       if (CFG.train.auto && list.length) CFG.train.theme = themeOf(list[0].name);
       TRAIN.set();
+      TRAIN.keep();
+    },
+    second: k => {
+      win = null;
+      TRAIN.set({ second: k });
       TRAIN.keep();
     },
     preset: k => {
@@ -349,6 +354,28 @@ const DEPOT = (() => {
         : part('Locomotives and sets', S.locos) + part('Coaches', S.pass) + part('Wagons', S.freight))
     );
   }
+  /* what stands in for one's own electric where there are no wires (the user, 2026-12-24) */
+  const seconds = () => {
+      const now = CONSIST.free('').includes(CFG.train.second) ? CFG.train.second : '',
+        own = list.length ? themeOf(list[0].name) : 'soviet',
+        first = CONSIST.head(own, CONSIST.kindOf(list), false, seeded(1))[0].name,
+        one = (k, img, t, s) =>
+          `<button class="p${now === k ? ' sel' : ''}" data-act="second" data-arg="${k}">${still(img)}<b>${t}</b><span>${s}</span></button>`;
+      return [
+        one('', first, 'Whatever its railways have', CONSIST.THEMES[own].title),
+        ...CONSIST.free(own).map(n => one(n, n, title(n), CONSIST.THEMES[themeOf(n)].title)),
+      ];
+    },
+    standIn = () => {
+      if (CFG.train.auto || !list.length) return '';
+      const s = CFG.train.second,
+        any = list.some(v => D()[v.name].power === 'diesel');
+      return `<div class="line"><b>Without wires</b>${
+        any
+          ? '<i>there is a diesel in the train: it runs everywhere</i>'
+          : btn('win', 'second', `${CONSIST.free('').includes(s) ? esc(title(s)) : 'Whatever its railways have'} ▾`)
+      }</div>`;
+    };
   function trains() {
     const own = stable(),
       set = k =>
@@ -382,7 +409,7 @@ const DEPOT = (() => {
         list.length ? list[0].name : 'sov-electric',
         'Always mine',
         'The train stays as you put it together. Another locomotive stands in only where yours cannot run: an electric without wires.'
-      )}</div><h3>Your own trains</h3><div class="pair">${own.map(kept).join('')}${
+      )}</div>${standIn()}<h3>Your own trains</h3><div class="pair">${own.map(kept).join('')}${
         own.length < STABLE ? btn('keep', '', '＋ Keep the train as it is now', !list.length, 'dim') : ''
       }</div></div></div>`
     );
@@ -503,6 +530,9 @@ const DEPOT = (() => {
     if (win.kind === 'paint') {
       head = `Paint of the ${title(v.name).toLowerCase()}`;
       items = choices(v);
+    } else if (win.kind === 'second') {
+      head = 'What pulls the train where there are no wires';
+      items = seconds();
     } else if (win.kind === 'name') {
       head = 'The name on the nameplate';
       items = FLAIR.names().map(n => btn('name', n, esc(n), false, n === FLAIR.name() ? 'on' : ''));
@@ -514,12 +544,13 @@ const DEPOT = (() => {
         return `<button data-act="flag" data-arg="${iso}"${iso === FLAIR.flag() ? ' class="on"' : ''}><canvas width="45" height="30" data-flag="${iso}"></canvas>${esc(c ? c.name : iso)}</button>`;
       });
     }
-    const per = win.kind === 'paint' ? TILES : LINES,
+    const tiled = win.kind === 'paint' || win.kind === 'second',
+      per = tiled ? TILES : LINES,
       last = Math.max(0, Math.ceil(items.length / per) - 1);
     win.page = Math.min(win.page, last);
     return (
       `<div class="veil"><div class="win"><div class="line top"><h3>${esc(head)}</h3><span class="gap"></span>${btn('shut', '', '✕', false, 'x')}</div>` +
-      `<div class="${win.kind === 'paint' ? 'paints' : 'names'}">${items.slice(win.page * per, win.page * per + per).join('')}</div>${
+      `<div class="${tiled ? 'paints' : 'names'}">${items.slice(win.page * per, win.page * per + per).join('')}</div>${
         last ? pager('turnover', win.page, last) : ''
       }</div></div>`
     );
