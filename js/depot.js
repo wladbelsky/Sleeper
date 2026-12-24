@@ -385,7 +385,7 @@ const DEPOT = (() => {
     if (!v) return '';
     const now = target === 'all' ? FLAIR.paint() : FLAIR.coat(v),
       bare = target === 'all' ? !now : !FLAIR.wears(v.name, now),
-      all = Object.keys(AWARDS.PAINTS),
+      all = AWARDS.told(),
       // the colours it was built in: this vehicle's; for the whole train those its locomotive and its coaches come in
       own = new Map();
     for (const q of target === 'all' ? [v, ...list.filter(q => D()[q.name].kind === 'pass')] : [v])
@@ -464,7 +464,7 @@ const DEPOT = (() => {
           bare && liveryOf(v) === k
         )
       ),
-      ...Object.keys(AWARDS.PAINTS)
+      ...AWARDS.told()
         .filter(k => FLAIR.wears(v.name, k) && !secret(k))
         .sort((a, b) => AWARDS.paint(b) - AWARDS.paint(a))
         .map(k => swatch('coat', k, shown(v, k), AWARDS.PAINTS[k].name, v.paint === k, AWARDS.paint(k) ? '' : how(k))),

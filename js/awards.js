@@ -78,6 +78,17 @@ const AWARDS = (() => {
     // (`stars`: strewn over it by js/flair.js)
     stars: { name: 'Starry night', body: 0x161f4a, belt: 0x101738, band: 0x33479c, roof: 0x0f1530, trim: 0xe8d58a, stars: true },
     space: { name: 'Lift-off', body: 0xe6e9ec, belt: 0x1a1e27, band: 0xf0561d, roof: 0x3a3f47, trim: 0xf0561d },
+    // (in the manner of a country, js/art-lands.js. `soon`: no award opens it yet, and nobody is told of it — take the
+    // mark away when a row of LIST does)
+    khokhloma: { name: 'Khokhloma', body: 0x15100e, belt: 0x9c1c15, band: 0x15100e, roof: 0x6e1712, trim: 0xe0ab38, soon: true },
+    sakura: { name: 'Wave and Blossom', body: 0xefdfc0, belt: 0xefdfc0, band: 0xefdfc0, roof: 0x27406f, trim: 0x27406f, soon: true },
+    palace: { name: 'Palace', body: 0xcf7f68, belt: 0xf1dcbc, band: 0xcf7f68, roof: 0xa5553f, trim: 0x15807d, soon: true },
+    artdeco: { name: 'Art Deco', body: 0x101d3c, belt: 0xefe3c6, band: 0xd0a245, roof: 0x232c45, trim: 0xdcae4e, soon: true },
+    route: { name: 'Route', body: 0x2fa7a3, belt: 0x2fa7a3, band: 0x2fa7a3, roof: 0xc4492c, trim: 0xf7ead0, soon: true },
+    ornament: { name: 'Steppe Ornament', body: 0x1c9ad0, belt: 0x1c9ad0, band: 0x1c9ad0, roof: 0xe9eef0, trim: 0xf7c62f, soon: true },
+    porcelain: { name: 'Porcelain', body: 0xf4f7f9, belt: 0xf4f7f9, band: 0xf4f7f9, roof: 0x1d3f96, trim: 0x17399a, soon: true },
+    pharaoh: { name: 'Pharaoh', body: 0xe6cb91, belt: 0xe6cb91, band: 0xe6cb91, roof: 0x1f3f8a, trim: 0xb5401f, soon: true },
+    muertos: { name: 'Day of the Dead', body: 0x2a1046, belt: 0x2a1046, band: 0x2a1046, roof: 0x180a28, trim: 0xf58a12, soon: true },
   };
   const EXTRAS = {
     plate: 'Nameplate',
@@ -166,6 +177,8 @@ const AWARDS = (() => {
     extra: k => open('extra', k),
     car: k => open('car', k),
     cars: () => Object.keys(CARS).filter(k => open('car', k)),
+    /* those there is a way to */
+    told: () => Object.keys(PAINTS).filter(k => !PAINTS[k].soon),
     paints: () => Object.keys(PAINTS).filter(k => open('paint', k)),
     extras: () => Object.keys(EXTRAS).filter(k => open('extra', k)),
     /* what an award opens, in words */

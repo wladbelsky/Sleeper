@@ -97,6 +97,8 @@ const FLAIR = (() => {
     put('art1', P.body);
     put('art2', P.body);
     put('art3', P.belt ?? P.body);
+    // (the front of a suburban set)
+    put('face', P.body);
     PAINTED.set(key, l);
     return l;
   }
