@@ -31,7 +31,7 @@ async function begin(page, wp, query) {
   await page.waitForTimeout(400);
   expect(asked).toEqual([]);
   await page.mouse.click(400, 500);
-  await expect.poll(() => wp.eval(() => SOUND.loaded.length), { timeout: 30000 }).toBe(22);
+  await expect.poll(() => wp.eval(() => SOUND.whole), { timeout: 30000 }).toBe(true);
   return asked;
 }
 
@@ -99,6 +99,7 @@ test('at a station, on leaving, under way, coming to a stand: each is heard when
   expect(r.knocks).toBeLessThan(0.8);
   expect(r.phase).toBe('arrived');
   expect(r.stop.filter(k => k === 'brake').length).toBeGreaterThan(0);
+  expect(r.stop.filter(k => k.startsWith('groan')).length).toBe(r.stop.filter(k => k === 'brake').length);
   expect(r.stop.filter(k => k === 'hiss').length).toBeGreaterThan(0);
   expect(r.stop.lastIndexOf('door-open')).toBeGreaterThan(r.stop.lastIndexOf('hiss'));
   expect(r.fine).toBe(1);

@@ -7,17 +7,17 @@
    - **Once**: the brakes as it comes to a stand, their air, the doors, a horn now and then as it leaves or before a road,
      thunder some seconds after its flash, a ship.
    - **Made here** (`make`): a bogie over a rail's joint — so each is heard when a wheel really is there, at any speed —,
-     couplings drawn out one after another, an electric's hum, the doors.
+     couplings drawn out one after another, an electric's hum, the brakes' rubbing, the doors.
    Nothing is asked for before the first click; the page hidden, they are silent. `?sound=0` never, `?sound=1` in a test too. */
 const SOUND = (() => {
   const LOOPS = ['roll', 'pass-freight', 'pass-fast', 'diesel', 'bell', 'station', 'crickets', 'rain', 'wind', 'sea'],
-    ONCE = ['brake', 'hiss', 'horn', 'thunder-1', 'thunder-2', 'thunder-3', 'ship-horn'],
+    ONCE = ['groan-1', 'groan-2', 'hiss', 'horn', 'thunder-1', 'thunder-2', 'thunder-3', 'ship-horn'],
     JOINT = 25, // m between two joints of the rails
     NEAR = 48, // m from the frame's middle a joint is heard
     EVERY = 0.12, // s between two looks at the scene
     BLEND = 0.5, // s a loop's end lies over its beginning
     LOUD = 2.7, // all of it, at the settings' most (measured beside the radio: some 8 dB under it as both are at first)
-    BRAKE = 13.4; // s: the brakes' recording, the train stands at its end
+    BRAKE = 13.4; // s: the brakes' rubbing, the train stands at its end
   const can =
     !CFG.we && location.protocol !== 'file:' && URLQ.get('sound') !== '0' && (!URLQ.has('noloop') || URLQ.has('sound'));
   let ctx = null,
@@ -34,6 +34,7 @@ const SOUND = (() => {
     ship0 = false,
     flash0 = 0,
     braking = null,
+    braked = false, // … at this stop already
     hornAt = -1e9;
   const B = {}, // decoded
     L = {}, // the loops that play: { src, gain, pan, g, idle }
@@ -125,6 +126,7 @@ const SOUND = (() => {
     const thud = dull(170),
       iron = dull(420),
       fan = dull(260),
+      rub = dull(620),
       air = dull(1500),
       air2 = dull(1500),
       soft = (t, a, b) => smoothstep(0, a, t) * (1 - smoothstep(b * 0.35, b, t));
@@ -148,8 +150,13 @@ const SOUND = (() => {
     B.hum = round(
       noise(4.62, (t, n) => {
         const w = f => Math.sin(2 * Math.PI * f * t);
-        return 0.12 * w(50) + 0.15 * w(100) + 0.04 * w(150) + 0.03 * w(200) + 0.3 * fan(n);
+        return 0.12 * w(50) + 0.2 * w(100) + 0.07 * w(150) + 0.08 * w(200) + 0.035 * w(300) + 0.34 * fan(n);
       })
+    );
+    // blocks on the wheels: a soft rubbing that ends as the train stands
+    B.brake = noise(
+      BRAKE,
+      (t, n) => 0.5 * rub(n) * (1 + 0.25 * Math.sin(t * 5.1)) * (1 - smoothstep(BRAKE - 1.3, BRAKE, t))
     );
     // doors from across the platform: air, then a dull stop
     B['door-open'] = noise(
@@ -218,6 +225,8 @@ const SOUND = (() => {
         pan: clamp(0.2 - i * 0.12, -0.8, 0.8),
       });
   }
+  const groan = g =>
+    once(rnd() < 0.5 ? 'groan-1' : 'groan-2', g * (0.7 + 0.5 * rnd()), { rate: 0.72 + 0.2 * rnd(), pan: rnd() - 0.5 });
   function horn(g) {
     if (T - hornAt < 70) return;
     hornAt = T;
@@ -229,16 +238,20 @@ const SOUND = (() => {
       v = st.v,
       a = (v - v0) / dt,
       goods = TRAIN.kind() !== 'pass';
-    // coming to a stand: the end of the recording is where it stands
-    if (!braking && a < -0.1 && v < 7 && v > 1.2) {
-      const left = v / -a;
-      if (left < BRAKE) {
-        braking = once('brake', 0.2, { from: Math.max(0, BRAKE - left - 0.4) });
-        if (braking) braking.till = T + left + 1;
-      }
+    // coming to a stand: a rubbing that comes in slowly (the recording that began at once was a noise nobody could tell) and
+    // ends with the train, iron that groans in the last seconds (both the user's, 2026-12-24); once a stop
+    if (v > 8) braked = false;
+    if (!braked && a < -0.1 && v < 7 && v > 1.2 && v / -a < BRAKE - 3) {
+      braked = true;
+      braking = once('brake', 0.0041, { from: Math.max(0, BRAKE - 3 - v / -a) });
+      if (braking) braking.g.setTargetAtTime(0.075, ctx.currentTime, 1.4);
     }
-    if (braking && (T > braking.till || a > 0.05)) {
-      if (a > 0.05) braking.g.setTargetAtTime(0, ctx.currentTime, 0.3);
+    if (braking && !braking.groan && a < -0.05 && v / -a < 3.4) {
+      braking.groan = true;
+      groan(0.1);
+    }
+    if (braking && (v < 0.005 || a > 0.05)) {
+      braking.g.setTargetAtTime(0, ctx.currentTime, 0.25);
       braking = null;
     }
     // (by whether it ran, not by its last step: at 60 frames a second that one is next to nothing)
@@ -247,8 +260,10 @@ const SOUND = (() => {
       ran = false;
       once('hiss', 0.13, { pan: -0.1 });
     }
+    if (v0 < 0.005 && v > 0.005) braked = false;
     if (v0 < 0.005 && v > 0.005 && !TRAIN.shunting) {
       drawn(goods ? 8 : 2);
+      if (rnd() < (goods ? 0.7 : 0.35)) later.push([T + 1.5 + 2 * rnd(), () => groan(0.05)]);
       if (rnd() < 0.7) horn(0.16);
     }
     if (st.doors > doors0 && doors0 < 0.01 && !goods) {
@@ -297,7 +312,7 @@ const SOUND = (() => {
       const d = st.x + q.mesh.position.x - ear,
         w = clamp(q.work ?? 0.1, 0, 1);
       if (q.electric) {
-        if (q.panto > 0.5) hum = Math.max(hum, (0.02 + 0.06 * w) * far(d));
+        if (q.panto > 0.5) hum = Math.max(hum, (0.045 + 0.15 * w) * far(d));
       } else diesel = Math.max(diesel, (0.13 + 0.26 * Math.sqrt(w)) * far(d, 50));
       load = Math.max(load, w);
       dp = side(d);
@@ -399,6 +414,10 @@ const SOUND = (() => {
     /* what is heard now: { loop: how loud }; what was played once */
     levels: () => Object.fromEntries(Object.entries(L).map(([k, q]) => [k, q.is])),
     log,
+    /* have all its files been read */
+    get whole() {
+      return [...LOOPS, ...ONCE].every(n => B[n]);
+    },
     get loaded() {
       return Object.keys(B);
     },
