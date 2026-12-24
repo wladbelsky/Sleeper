@@ -13,7 +13,8 @@ test('the list: ids are one of a kind, every paint and every ornament is opened 
       ids: L.map(a => a.id),
       twice: L.length - new Set(L.map(a => a.id)).size,
       gifts: gifts.slice().sort(),
-      all: [...Object.keys(AWARDS.PAINTS), ...Object.keys(AWARDS.EXTRAS), ...Object.keys(AWARDS.CARS)].sort(),
+      // (but for a paint marked `soon`)
+      all: [...AWARDS.told(), ...Object.keys(AWARDS.EXTRAS), ...Object.keys(AWARDS.CARS)].sort(),
       bad: L.filter(a => !(a.of > 0) || !AWARDS.gift(a) || typeof a.get(LOG.S) !== 'number').map(a => a.id),
       got: L.filter(a => AWARDS.has(a.id)).map(a => a.id),
       open: [AWARDS.paints(), AWARDS.extras(), AWARDS.cars()],
@@ -190,6 +191,9 @@ test('the pictures of a paint lie on every vehicle: on its walls, no window unde
   test.setTimeout(400000);
   await wp.boot({ query: 'hour=12&from=Tver,RU' });
   const r = await wp.eval(() => {
+    // (a paint no award opens yet gets one of its own here)
+    for (const k in AWARDS.PAINTS)
+      if (AWARDS.PAINTS[k].soon) AWARDS.LIST.push({ id: 'soon-' + k, name: k, of: 1, get: () => 1, paint: k });
     for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
     const out = { bad: [], n: 0, sets: Object.keys(ART.SETS), unknown: [] };
     out.unknown = out.sets.filter(k => !AWARDS.PAINTS[k]);
@@ -199,8 +203,9 @@ test('the pictures of a paint lie on every vehicle: on its walls, no window unde
       names = STOCK.names().filter(
         n => (['loco', 'pass'].includes(STOCK.DEFS[n].kind) || FLAIR.SHUT.test(n)) && !STOCK.DEFS[n].part
       );
-    for (const [i, name] of names.entries())
-      for (const [j, k] of out.sets.entries()) {
+    // (paint by paint: its canvas is drawn once)
+    for (const [j, k] of out.sets.entries())
+      for (const [i, name] of names.entries()) {
         CFG.train.paint = k;
         TRAIN.set({ custom: [{ name, flip: (i + j) % 2 > 0 }, { name: 'eur-diesel' }], made: true, auto: false });
         const v = TRAIN.vehicles()[0],
@@ -301,6 +306,9 @@ test('the plate and the boards take the colours of what they hang on, and can be
 }) => {
   await wp.boot({ query: 'hour=12&from=Tver,RU' });
   const r = await wp.eval(() => {
+    // (a paint no award opens yet gets one of its own here)
+    for (const k in AWARDS.PAINTS)
+      if (AWARDS.PAINTS[k].soon) AWARDS.LIST.push({ id: 'soon-' + k, name: k, of: 1, get: () => 1, paint: k });
     for (const a of AWARDS.LIST) LOG.S.awards[a.id] = 1;
     const light = c => {
         const [r, g, b] = c.match(/\d+/g).map(v => (v / 255) ** 2.2);

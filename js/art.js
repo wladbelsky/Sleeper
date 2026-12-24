@@ -16,7 +16,7 @@ const ART = (() => {
     GAP = 8, // px between two pictures
     OFF = 0.006, // m over the wall
     SOLE = 0.4, // m a picture's lowest row goes on down
-    WALLS = ['body', 'belt', 'band', 'wall', 'art1', 'art2', 'art3'],
+    WALLS = ['body', 'belt', 'band', 'wall', 'face', 'art1', 'art2', 'art3'],
     TAU = Math.PI * 2;
 
   /* ---------- drawing ---------- */
@@ -1351,6 +1351,12 @@ const ART = (() => {
       g.setTransform(pw / w, 0, 0, -ph / h, x, y + ph);
       fn(g, w, h);
       g.restore();
+      // (its first and last columns go on into the gap: no line where one is laid beside another)
+      for (const [a, b] of [
+        [x, x - GAP / 2],
+        [x + pw - 1, x + pw],
+      ])
+        g.drawImage(g.canvas, a, y, 1, ph, b, y, GAP / 2, ph);
       x += pw + GAP;
       row = Math.max(row, ph);
     }
@@ -1430,6 +1436,8 @@ const ART = (() => {
     has: k => !!SETS[k],
     SETS,
     SHEETS,
+    // (for the sets of other files: js/art-lands.js)
+    PEN: { poly, disc, under, top, WALLS },
     walls,
   };
 })();
