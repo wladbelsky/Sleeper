@@ -77,6 +77,14 @@ test('at a station, on leaving, under way, coming to a stand: each is heard when
     out.phase = JOURNEY.st.phase;
     __t.sim(4);
     out.stop = SOUND.log.slice();
+    // … and the same in the small steps of a fast screen
+    JOURNEY.go(WORLD.byName('Tver', 'RU').id);
+    for (let i = 0; i < 300 && TRAIN.st.v < 5; i++) __t.sim(1);
+    SOUND.log.length = 0;
+    JOURNEY.go(WORLD.byName('Podolsk', 'RU').id);
+    for (let i = 0; i < 600 && TRAIN.st.v > 1; i++) __t.sim(1);
+    for (let i = 0; i < 6000 && TRAIN.st.v > 0; i++) step(1 / 144);
+    out.fine = SOUND.log.filter(k => k === 'hiss').length;
     out.end = SOUND.levels();
     return out;
   });
@@ -93,6 +101,7 @@ test('at a station, on leaving, under way, coming to a stand: each is heard when
   expect(r.stop.filter(k => k === 'brake').length).toBeGreaterThan(0);
   expect(r.stop.filter(k => k === 'hiss').length).toBeGreaterThan(0);
   expect(r.stop.lastIndexOf('door-open')).toBeGreaterThan(r.stop.lastIndexOf('hiss'));
+  expect(r.fine).toBe(1);
   expect(r.end.roll || 0).toBe(0);
 });
 

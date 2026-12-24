@@ -28,6 +28,7 @@ const SOUND = (() => {
     NEAR = 48, // m from the frame's middle a joint is heard
     EVERY = 0.12, // s between two looks at the scene
     BLEND = 0.5, // s a loop's end lies over its beginning
+    LOUD = 2.7, // all of it, at the settings' most (measured beside the radio: some 8 dB under it as both are at first)
     BRAKE = 13.4; // s: the brakes' recording, the train stands at its end
   const can =
     !CFG.we && location.protocol !== 'file:' && URLQ.get('sound') !== '0' && (!URLQ.has('noloop') || URLQ.has('sound'));
@@ -38,6 +39,7 @@ const SOUND = (() => {
     ear = 0,
     lastX = null,
     v0 = 0,
+    ran = false,
     doors0 = 0,
     shut = true, // the doors were heard shutting
     stage0 = '',
@@ -51,7 +53,7 @@ const SOUND = (() => {
     log = []; // what was played once (tests)
   const rnd = seeded(CFG.seed * 101 + 31);
 
-  const level = () => (CFG.sounds ? Math.pow(clamp(CFG.soundsVolume / 100, 0, 1), 1.6) : 0);
+  const level = () => (CFG.sounds ? LOUD * Math.pow(clamp(CFG.soundsVolume / 100, 0, 1), 1.6) : 0);
   /* how loud a thing d metres from the ear is */
   const far = (d, r = 42) => 1 / (1 + (d / r) * (d / r));
   const side = d => clamp(d / 70, -0.8, 0.8);
@@ -218,7 +220,12 @@ const SOUND = (() => {
       if (a > 0.05) braking.g.setTargetAtTime(0, ctx.currentTime, 0.3);
       braking = null;
     }
-    if (v0 > 0.02 && v < 0.005) once('hiss', 0.13, { pan: -0.1 });
+    // (by whether it ran, not by its last step: at 60 frames a second that one is next to nothing)
+    if (v > 0.5) ran = true;
+    if (ran && v < 0.005) {
+      ran = false;
+      once('hiss', 0.13, { pan: -0.1 });
+    }
     if (v0 < 0.005 && v > 0.005 && !TRAIN.shunting) {
       drawn(goods ? 9 : 3);
       if (rnd() < 0.7) horn(0.16);
