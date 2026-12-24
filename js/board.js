@@ -10,6 +10,9 @@
    the cities the line's graph really joins to this one (their hours from a stream of the city's own, so that a
    train is there till it has left).
 
+   While music plays the last row is the track's (js/media.js; stage 12): its title and its artist by turns, a long one
+   in pieces.
+
    The flaps are drawn on a canvas: a cell that is to change turns through a few letters, one flap falling after
    another; writing whose letters join (Arabic, the scripts of India, Thai…) is on one long flap for the whole name.
    The model of the posts and the case is a thing in the register (`station-flap`); the face is a plane before it. */
@@ -25,7 +28,9 @@ const BOARD = (() => {
     JOINED = /[֐-ࣿऀ-႟ក-៿יִ-ﻼ]/,
     ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
     INK = '#f3f1e6',
-    OWN = '#ffd23f';
+    OWN = '#ffd23f',
+    TUNE = '#8fd6ff', // the track that plays
+    PAGE = 6; // s each piece of it is shown
   /* by the station (js/city.js: a town's size): its columns and rows, its scale, its foot over the ground; `name`: the columns
      of the station's name, `to`: of a train's destination; `tracks`: how many the station has — the line's two and its own
      (the user, 2026-12-23: a small one with two sent a train from its sixth) */
@@ -54,6 +59,9 @@ const BOARD = (() => {
     asked = '',
     native = false,
     swapAt = 0,
+    tune = false, // the last row is the track's
+    tuneAt = 0,
+    tuneSig = -1,
     drawAt = 0,
     rnd = null;
 
@@ -279,12 +287,71 @@ const BOARD = (() => {
     const cut = s.lastIndexOf(' ', w);
     return s.slice(0, cut > 5 ? cut : w).toUpperCase();
   };
+  /* the track in pieces no longer than w: its title, then its artist; words whole where they fit */
+  function pages(w) {
+    const out = [];
+    for (const text of [MEDIA.title, MEDIA.artist]) {
+      if (!text) continue;
+      if (JOINED.test(text)) {
+        out.push(text);
+        continue;
+      }
+      let line = '';
+      for (const word of text.toUpperCase().split(/\s+/)) {
+        let rest = [...word];
+        const long = [...line].length;
+        if (line && long + 1 + rest.length <= w) {
+          line += ' ' + word;
+          continue;
+        }
+        if (line) out.push(line);
+        while (rest.length > w) {
+          out.push(rest.slice(0, w).join(''));
+          rest = rest.slice(w);
+        }
+        line = rest.join('');
+      }
+      if (line) out.push(line);
+    }
+    return out;
+  }
+  /* the row the track has, or gives back to the trains; → is it the track's */
+  function playing() {
+    const r = size.rows - 1,
+      on = MEDIA.on;
+    if (on !== tune) {
+      tune = on;
+      if (on)
+        for (const [c, w] of [
+          [0, 5],
+          [6, size.to],
+          [size.cols - 3, 3],
+        ])
+          write(r, c, w, '');
+      else
+        for (const [c, w] of [
+          [0, 2],
+          [3, size.cols - 3],
+        ])
+          write(r, c, w, '');
+    }
+    if (!on) return false;
+    if (tuneSig !== MEDIA.sig) {
+      tuneSig = MEDIA.sig;
+      tuneAt = t;
+    }
+    const l = pages(size.cols - 3);
+    write(r, 0, 2, '♪', TUNE);
+    write(r, 3, size.cols - 3, l[Math.floor((t - tuneAt) / PAGE) % l.length], TUNE);
+    return true;
+  }
   function say(p) {
     const { city, list } = lines(p),
       tz = city.tz;
     write(0, 0, size.name, name(city, size.name));
     write(0, size.cols - 5, 5, STRIP.hour(Date.now(), tz), INK, true);
-    for (let i = 0; i < size.rows - 1; i++) {
+    const n = size.rows - (playing() ? 2 : 1);
+    for (let i = 0; i < n; i++) {
       const o = list[i],
         col = o && o.own ? OWN : INK;
       write(i + 1, 0, 5, o ? STRIP.hour(o.ms, tz) : '', col);
@@ -321,6 +388,7 @@ const BOARD = (() => {
     face.geometry = o.face;
     face.position.y = o.y + o.h / 2;
     plates = [];
+    tune = false;
     for (const q of cells) Object.assign(q, { now: ' ', to: ' ', n: 0 });
     paint(true);
   }

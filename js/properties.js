@@ -99,6 +99,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "nowplaying": {
+  "order": 11,
+  "text": "Show the track on boards and hoardings",
+  "type": "bool",
+  "value": true
+ },
  "mapview": {
   "order": 30,
   "text": "Mini map",

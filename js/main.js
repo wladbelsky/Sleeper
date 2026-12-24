@@ -62,6 +62,9 @@ const PROP = {
   reaction: v => {
     CFG.reaction = !!v;
   },
+  nowplaying: v => {
+    CFG.nowPlaying = !!v;
+  },
   postcards: v => {
     CFG.postcards = !!v;
     if (!v && ready) BOOK.hide();
@@ -395,6 +398,7 @@ function anew(towns) {
   LAND.renew();
   if (towns) LINE.reset();
   COUNTRY.reset();
+  ADVERT.reset();
   DRESS.reset();
   TRAFFIC.reset();
   LOOP.reset();
@@ -460,6 +464,7 @@ function step(dt) {
   T += dt;
   KIT.U.time.value = T;
   AUDIO.step(dt);
+  MEDIA.step();
   lodgers(dt);
   dials();
   JOURNEY.step(dt);
@@ -477,6 +482,7 @@ function step(dt) {
   DRESS.update(CAM.view);
   WIRES.update(dt, CAM.view);
   BOARD.update(dt);
+  ADVERT.update(dt, CAM.view);
   BOOK.update();
   FLAIR.update();
   notice(dt);
@@ -570,6 +576,7 @@ function init() {
   COUNTRY.init(scene);
   DRESS.init(scene);
   BOARD.init(scene);
+  ADVERT.init(scene);
   FLAIR.init(scene);
   SMOKE.init(scene);
   HERD.init(scene);
@@ -577,6 +584,7 @@ function init() {
   WONDER.init(scene);
   SPARKS.init(scene);
   AUDIO.init();
+  MEDIA.init();
   CAM.init();
   MAP.init();
   HUD.init();
