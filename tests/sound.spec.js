@@ -79,11 +79,10 @@ test('at a station, on leaving, under way, coming to a stand: each is heard when
     out.stop = SOUND.log.slice();
     // … and the same in the small steps of a fast screen
     JOURNEY.go(WORLD.byName('Tver', 'RU').id);
-    for (let i = 0; i < 300 && TRAIN.st.v < 5; i++) __t.sim(1);
+    for (let i = 0; i < 400 && TRAIN.st.v < 12; i++) __t.sim(1);
+    for (let i = 0; i < 6000 && TRAIN.st.v > 7.4; i++) __t.sim(0.2);
     SOUND.log.length = 0;
-    JOURNEY.go(WORLD.byName('Podolsk', 'RU').id);
-    for (let i = 0; i < 600 && TRAIN.st.v > 1; i++) __t.sim(1);
-    for (let i = 0; i < 6000 && TRAIN.st.v > 0; i++) step(1 / 144);
+    for (let i = 0; i < 12000 && TRAIN.st.v > 0; i++) step(1 / 144);
     out.fine = SOUND.log.filter(k => k === 'hiss').length;
     out.end = SOUND.levels();
     return out;
@@ -98,11 +97,11 @@ test('at a station, on leaving, under way, coming to a stand: each is heard when
   expect(r.knocks).toBeGreaterThan(0.08);
   expect(r.knocks).toBeLessThan(0.8);
   expect(r.phase).toBe('arrived');
-  expect(r.stop.filter(k => k === 'brake').length).toBeGreaterThan(0);
-  expect(r.stop.filter(k => k.startsWith('groan')).length).toBe(r.stop.filter(k => k === 'brake').length);
+  expect(r.stop.filter(k => k.startsWith('groan')).length).toBeGreaterThan(0);
   expect(r.stop.filter(k => k === 'hiss').length).toBeGreaterThan(0);
   expect(r.stop.lastIndexOf('door-open')).toBeGreaterThan(r.stop.lastIndexOf('hiss'));
-  expect(r.fine).toBe(1);
+  // (the brakes' air, and all of it let go as it stands)
+  expect(r.fine).toBe(2);
   expect(r.end.roll || 0).toBe(0);
 });
 
