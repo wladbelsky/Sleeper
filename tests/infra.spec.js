@@ -522,7 +522,14 @@ test('the railway places: every cargo has its terminal, what loads moves with th
   // (a station's throat and a wagon with the yard's three)
   expect(r.groups.yard.length).toBe(5);
   expect(r.groups.depot.length).toBe(5);
-  expect(r.groups.border.sort()).toEqual(['border-guard', 'border-open', 'border-post', 'gauge-shed', 'gauge-tug']);
+  expect(r.groups.border.sort()).toEqual([
+    'border-guard',
+    'border-land',
+    'border-open',
+    'border-post',
+    'gauge-shed',
+    'gauge-tug',
+  ]);
   // (an office for every style)
   expect(r.offices).toBe(0);
   for (const d of r.joined) expect(Math.abs(d)).toBeLessThan(0.01);

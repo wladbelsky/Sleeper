@@ -169,13 +169,43 @@ const WORLD = (() => {
   }
 
   /* What a border between two countries (indices into `countries`) is: `open` — nobody stops there (Schengen, the
-     common travel areas) —, `gate` — closely guarded —, `post`: the train is looked at */
+     common travel areas) —, `light` — a formality: customs unions, neighbours whose people cross with a card —, `gate`
+     — closely guarded —, `post`: the train is looked at */
   const OPEN = [
       'AT BE BG HR CZ DK EE FI FR DE GR HU IS IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH MC SM VA',
       'GB IE',
       'BY RU',
       'IN NP',
       'IN BT',
+    ].map(s => new Set(s.split(' '))),
+    // (each a set of countries that are easy with one another: the Eurasian union, Mercosur, the East African Community,
+    // the Gulf states, the Central American Four, the southern African customs union, the Andean and the ASEAN pairs…)
+    LIGHT = [
+      'RU BY KZ KG AM',
+      'AR BR UY PY',
+      'KE UG TZ RW',
+      'TZ BI',
+      'SA AE QA KW BH OM',
+      'GT SV HN NI',
+      'ZA NA BW SZ LS',
+      'CO EC PE',
+      'US CA',
+      'MY SG BN',
+      'MY TH',
+      'TH LA',
+      'LA VN',
+      'KH LA',
+      'KH VN',
+      'RS ME MK AL BA',
+      'GE AZ',
+      'GE TR',
+      'GE AM',
+      'UA MD',
+      'FR AD',
+      'ES AD',
+      'ES GI',
+      'CI GH TG BJ',
+      'SN GM',
     ].map(s => new Set(s.split(' '))),
     GATE = new Set(
       (
@@ -188,7 +218,7 @@ const WORLD = (() => {
       y = (DATA_COUNTRIES[b] || {}).iso;
     if (OPEN.some(s => s.has(x) && s.has(y))) return 'open';
     if ([x, y].some(c => c === 'KP' || c === 'IL') || GATE.has([x, y].sort().join('-'))) return 'gate';
-    return 'post';
+    return LIGHT.some(s => s.has(x) && s.has(y)) ? 'light' : 'post';
   }
 
   /* The gauge of a country's railways, mm: what most of its lines are of. (1520 and Finland's 1524, 1668 and 1676 run

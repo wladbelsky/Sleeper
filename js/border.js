@@ -1,19 +1,26 @@
 'use strict';
 /* Where the line comes out of one country into another (stage 6): a place of the line, like a town (js/line.js lays
-   it at its metres and asks here for all else). Two kinds, by `WORLD.borderKind`:
+   it at its metres and asks here for all else). By `WORLD.borderKind`:
    - an **open** border (Schengen and the like): only a sign, two flags, the boundary's posts — run past at speed;
+   - a **light** one (a customs union): a booth under a canopy, a boom, one officer, no fence; a short stop;
    - a **post**: the train stops before the barrier (`NOSE`), two guards walk along it, one each side, and look at
      every wagon; a few seconds before its time is up the barrier lifts and the signal turns green. It stays up till
-     the last wagon is through — and goes up for whatever comes the other way.
+     the last wagon is through — and goes up for whatever comes the other way;
+   - a **gate**, closely guarded.
+   No two look the same (the user, 2026-12-23), two in a row least of all — `what`: the houses are of the country one
+   enters (`MANNER`: the family of js/place-border.js and its paints, by the style of its towns), about them stands what
+   its land wants (`landOf`: a pass, a desert, woods; trees of the place, boulders), and where a river runs by the line
+   the boundary lies in the middle of its bridge, flags and posts at the near end (`WATER.along`).
    From a post a **fence** runs away on both sides of the line, over the hills to the horizon (the user, 2026-12-22):
    wire on posts — and at a guarded border (`gate`) a wall of steel, a raked strip and a second fence beside it, lamps
-   and towers along it. Trees and fields keep off it (`clear`).
+   and towers along it; on a river: along its bank. Trees and fields keep off it (`clear`).
    What says which countries they are — two flags on their masts, the striped posts, the board with the names (the
    country's own first) — is one mesh over the model with a picture of its own, painted when the place is built
    (`js/flags.js`): four of them (`SETS`), used again and again. */
 const BORDER = (() => {
   const NOSE = 32, // where the train's nose stands, metres from the post's middle; the barrier is at BOOM
     BOOM = 38,
+    BOOM2 = 47,
     HALF = { post: 160, open: 60 },
     SETS = 4,
     LIFT = 4, // s: how long the barrier takes
@@ -29,8 +36,9 @@ const BORDER = (() => {
   let sets = null,
     scene = null;
   /* d = { flags: [[x, top, z], …2], fw (a flag's width, m), posts: [[x, z, side 0 | 1, height], …],
-     board: { x, y (its middle), z, w, h, one: only the country ahead }} → the geometry, one for each model */
-  function geometry(key, d) {
+     board: { x, y (its middle), z, w, h, one: only the country ahead }} → the geometry, one for each arrangement */
+  function geometry(d) {
+    const key = JSON.stringify(d);
     let g = GEO.get(key);
     if (g) return g;
     const P = [],
@@ -210,12 +218,12 @@ const BORDER = (() => {
   }
   /* the flags and the names for a thing that has a place for them (`def.build` → { dress }), each
      country as { iso, name }: a set of its own, or null */
-  function hoist(key, d, from, to) {
+  function hoist(d, from, to) {
     const s = sets.find(q => !q.used);
     if (!s) return null;
     s.used = true;
     paint(s, from, to);
-    s.mesh.geometry = geometry(key, d);
+    s.mesh.geometry = geometry(d);
     s.mesh.visible = true;
     return s;
   }
@@ -230,8 +238,10 @@ const BORDER = (() => {
      left. `R`: from … to, on the far side and on the camera's */
   const R = { far: [-35, -3200], near: [PE + 9, 138] },
     WIDE = 13, // m: how far off the second fence of a guarded border stands
-    fences = []; // { x (world), gate }
-  const trail = z => {
+    fences = []; // { x (world), gate, river }
+  /* `f`: whose fence — a post's own claim */
+  const trail = (z, f) => {
+    if (f.river) return WATER.bankOf(f.river, z) - f.x - (f.gate ? WIDE + 9 : 7);
     const d = z < 0 ? -z + R.far[0] : z - R.near[0];
     if (d <= 0) return 0;
     return z < 0 ? 0.2 * d + 24 * Math.sin(d / 210) * smoothstep(0, 260, d) : -0.3 * d;
@@ -240,7 +250,7 @@ const BORDER = (() => {
   function clear(x, z, m) {
     for (const f of fences) {
       if (z < R.far[1] || Math.abs(x - f.x) > 900) continue;
-      const d = x - f.x - trail(z);
+      const d = x - f.x - trail(z, f);
       if (d > -m - 5 && d < m + (f.gate ? WIDE + 6 : 5)) return false;
     }
     return true;
@@ -255,7 +265,7 @@ const BORDER = (() => {
   ];
   /* a piece's own geometry, laid on the land as it is, in the post's metres */
   function fenceMesh(p, [from, to]) {
-    const gate = p.variant === 'gate',
+    const gate = p.kind === 'gate',
       K = KIT.open(17),
       far = z => 230 - z, // m from the camera, as it stands at a stop
       thick = (r, z) => Math.max(r, 0.00013 * far(z)), // (nothing thinner than a third of a pixel)
@@ -265,7 +275,7 @@ const BORDER = (() => {
         let a = null;
         for (let z = from, end = false; !end;) {
           end = z === to;
-          const x = trail(z) + off,
+          const x = trail(z, p.claim) + off,
             y = ground(x, z),
             b = { x, y, z };
           // (not through a river or a sea)
@@ -371,7 +381,7 @@ const BORDER = (() => {
     return m;
   }
   /* the land under it at a few points: when it has changed (a village laid beside it) the fence is laid anew */
-  const lie = p => [-45, -90, -170, -300, -480, -800, 40, 110].map(z => LAND.height(p.x + trail(z), z));
+  const lie = p => [-45, -90, -170, -300, -480, -800, 40, 110].map(z => LAND.height(p.x + trail(z, p.claim), z));
   function fence(p, dt) {
     if (p.fence && p.fence.length < PIECES.length) {
       const m = fenceMesh(p, PIECES[p.fence.length]);
@@ -400,33 +410,124 @@ const BORDER = (() => {
   /* the ground a border takes, from the moment it is laid till it is let go (js/line.js) */
   function claim(p) {
     if (!p.stops) return;
-    p.claim = { x: p.x, gate: p.variant === 'gate' };
+    const b = p.brook;
+    if (b) p.river = WATER.along(p.id, p.x + BRIDGE, b.w, b.name, b.seed);
+    // (a formality has none)
+    if (p.kind === 'light') return;
+    p.claim = { x: p.x, gate: p.kind === 'gate', river: p.river };
     fences.push(p.claim);
-    LAND.relay(p.x - 60, p.x + 700);
+    LAND.relay(p.x - (b ? 900 : 60), p.x + 700);
   }
   function leave(p) {
     unbuild(p);
     if (p.claim) fences.splice(fences.indexOf(p.claim), 1);
-    p.claim = null;
+    if (WATER.rivers.includes(p.river)) WATER.drop(p.river);
+    p.claim = p.river = null;
   }
 
   /* ---------- a place of the line ---------- */
-  const guarded = (a, b) => WORLD.borderKind(a, b) === 'gate';
-  /* what stands at a border event: { name, variant } */
-  function what(ev) {
-    if (!ev.check) return { name: 'border-open', variant: '' };
-    if (guarded(ev.from, ev.to)) return { name: 'border-post', variant: 'gate' };
-    // (far from any city: a hut and a lookout; the same whichever way it is crossed)
-    const near = Math.min(...JOURNEY.route.events.filter(e => e.kind === 'city').map(e => Math.abs(e.km - ev.km))),
-      h = ((ev.from + ev.to) * 131 + ev.from * ev.to * 7) % 10;
-    return { name: 'border-post', variant: near > 45 && h < 6 ? 'halt' : 'house' };
+  /* Whose houses: by the style of a country's towns (js/line.js `styleOf`) the family its posts are built in, the paints
+     they come in there (`border-post`'s liveries), its guards' coats. A style that is not here builds in `ANY` */
+  const ANY = ['slab', 'concrete green', 'green'],
+    MANNER = {
+      russian: ['slab', 'concrete green ochre blue', 'green'],
+      northern: ['gable', 'brick plaster red', 'navy'],
+      mediterranean: ['south', 'ochre rose', 'navy'],
+      american: ['american', 'stone brick', 'black'],
+      latin: ['south', 'blue rose ochre', 'khaki'],
+      chinese: ['east', 'red gold', 'green'],
+      japanese: ['east', 'wood', 'navy'],
+      indian: ['indian', 'sandstone honey', 'khaki'],
+      arabian: ['desert', 'white sand', 'khaki'],
+      african: ['desert', 'earth sand', 'khaki'],
+      tropical: ['east', 'teak gold', 'khaki'],
+      brazilian: ['south', 'white rose', 'grey'],
+      british: ['gable', 'stone red', 'black'],
+      turan: ['desert', 'turquoise white', 'green'],
+    },
+    BRIDGE = 52, // m from a post's middle to the bridge of the river the boundary runs in
+    NEAR = 9; // km: a river this near to a boundary is the boundary
+  const mix = (a, b, c = 0) => {
+    let h = (Math.imul(a + 0x51ed, 0x9e3779b1) ^ Math.imul(b + c * 977 + 0x2f6e, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    return (h ^ (h >>> 12)) >>> 0;
+  };
+  /* (the same number whichever way it is crossed) */
+  const pairOf = (ev, c) => mix(Math.min(ev.from, ev.to), Math.max(ev.from, ev.to), c);
+  /* the land a boundary lies in: '' | 'pass' | 'desert' | 'woods' */
+  const DRY = ['desert', 'colddesert', 'redland'];
+  function landOf(P) {
+    const key = P.t < 0.5 ? P.a : P.b;
+    if ((P.near > 420 && P.elev > 700) || (P.near > 260 && P.elev > 1500)) return 'pass';
+    if (DRY.includes(key)) return 'desert';
+    return BIOME.ROWS[key].wood >= 0.4 ? 'woods' : '';
+  }
+  /* the river a boundary runs in: a real one that the line crosses near it, or — not in a dry land, nor in the mountains
+     — one by chance; null: none. `real`: the route's own { km, river } */
+  function brookOf(r, ev, P, land) {
+    // (nor where the train comes out of a tunnel or off a bridge)
+    if (!ev.land || r.seas.some(s => ev.km > s.km0 - 6 && ev.km < s.km1 + 6)) return null;
+    let real = null;
+    for (const q of r.rivers)
+      if (Math.abs(q.km - ev.km) < NEAR && (!real || Math.abs(q.km - ev.km) < Math.abs(real.km - ev.km))) real = q;
+    const seed = pairOf(ev, 3);
+    if (real) return { real, w: DATA_WATER.width[real.river], name: DATA_WATER.names[real.river], seed };
+    if (land === 'desert' || P.near > 260 || BIOME.ROWS[P.a].bare > 0.3 || WORLD.borderKind(ev.from, ev.to) === 'gate')
+      return null;
+    return pairOf(ev, 4) % 100 < 22 ? { real: null, w: 16 + (seed % 40), name: '', seed } : null;
+  }
+  /* What stands at a border event: { name, variant, livery, kind, coat, land, brook }. How strict it is, how far from
+     anywhere, its land, its river are the border's, whichever way it is crossed; the houses are the country's one
+     enters. Two in a row on a route that would be alike: the second is painted otherwise and laid out the other way
+     round. (Kept with the event: `what` is asked every step) */
+  const SEEN = new WeakMap();
+  function what(ev, r = JOURNEY.route) {
+    if (!ev.check) return { name: 'border-open', variant: '', kind: 'open' };
+    let w = SEEN.get(ev);
+    if (w) return w;
+    const kind = WORLD.borderKind(ev.from, ev.to),
+      c = WORLD.countries[ev.to],
+      [family, paints, coat] = MANNER[LINE.styleOf(c.iso, c.cont)] || ANY,
+      P = BIOME.at(r, ev.km),
+      // (far from any city: a hut and a lookout)
+      far = Math.min(...r.events.filter(e => e.kind === 'city').map(e => Math.abs(e.km - ev.km))) > 45,
+      list = paints.split(' ');
+    let paint = mix(ev.to, 7) % list.length,
+      turned = pairOf(ev, 1) % 2 === 1;
+    w = { name: 'border-post', kind: kind === 'post' ? (far && pairOf(ev, 2) % 10 < 6 ? 'halt' : 'house') : kind };
+    w.land = landOf(P);
+    w.brook = brookOf(r, ev, P, w.land);
+    const i = r.events.indexOf(ev),
+      before = i > 0 ? r.events.slice(0, i).findLast(e => e.kind === 'border' && e.check) : null;
+    if (before) {
+      const q = what(before, r);
+      if (q.kind === w.kind && q.family === family) turned = !q.turned;
+      if (q.livery === family + '-' + list[paint]) paint = (paint + 1) % list.length;
+    }
+    Object.assign(w, {
+      family,
+      turned,
+      coat,
+      livery: family + '-' + list[paint],
+      variant: [w.kind, family, ...(turned ? ['b'] : []), ...(w.brook ? ['r'] : [])].join('-'),
+    });
+    SEEN.set(ev, w);
+    return w;
+  }
+  /* is a river of the route (js/water.js) one that a border of it runs along */
+  function takes(q) {
+    return JOURNEY.route.events.some(
+      e => e.kind === 'border' && e.check && Math.abs(e.km - q.km) < NEAR && (what(e).brook || {}).real === q
+    );
   }
   const idOf = ev => 'b' + ev.from + '-' + ev.to + '@' + Math.round(ev.km * 10);
   const halfOf = ev => (ev.check ? HALF.post : HALF.open);
   /* the post on a ferry's quay (`quay`): a part of the harbour, not a place of its own */
   function onQuay(ev, x) {
     const p = draft({ kind: 'border', check: true, km: ev.km, ...ev.sea.cross }, x);
-    return Object.assign(p, { quay: true, variant: p.variant === 'halt' ? 'house' : p.variant });
+    // (never a hut, nor laid out the other way round: the quay is set out for it; neither land nor river)
+    p.kind = p.kind === 'gate' ? 'gate' : 'house';
+    return Object.assign(p, { quay: true, variant: p.kind + '-' + p.family, land: '', brook: null });
   }
   function draft(ev, x) {
     const w = what(ev);
@@ -438,6 +539,13 @@ const BORDER = (() => {
       half: halfOf(ev),
       name: w.name,
       variant: w.variant,
+      livery: w.livery,
+      kind: w.kind,
+      family: w.family,
+      turned: w.turned,
+      coat: w.coat,
+      land: w.land,
+      brook: w.brook,
       stops: !!ev.check,
       group: new THREE.Group(),
       lay: { rows: [], people: [] },
@@ -449,27 +557,98 @@ const BORDER = (() => {
       set: null,
     };
   }
+  /* its trees and boulders: what grows there (js/flora.js), two kinds, off the post's ground on both sides of it and
+     behind its fence — the level land round a place is bare otherwise —, date palms at a desert's well */
+  function planted(p) {
+    if (!p.stops || p.quay) return [];
+    const P = CLIME.at(p.x),
+      row = P.t < 0.5 ? P.A : P.B,
+      list = [...new Set((P.lon < -30 ? row.west : row.trees).filter(s => s !== 'shrub' && INFRA.DEFS['tree-' + s]))],
+      seed = pairOf(p.border, 5),
+      kinds =
+        p.land === 'desert' ? ['date'] : [list[seed % list.length], list[(seed + 1) % list.length]].filter(Boolean),
+      out = [...new Set(kinds)].map((s, i) => {
+        const w = FLORA.wear(s, P, 0.2 + 0.4 * i, i ? 0.7 : 0.2);
+        return { name: 'tree-' + s, ...w, n: p.land === 'desert' ? 11 : Math.round((10 + 34 * P.wood) / kinds.length) };
+      });
+    if (p.land === 'pass' || p.land === 'desert') {
+      const livery = p.land === 'pass' ? 'grey' : P.a === 'redland' ? 'red' : 'sand';
+      out.push({ name: 'land-rock', variant: 'b', livery, n: 22, rock: true });
+    }
+    return out;
+  }
+  function plant(p) {
+    const M = new THREE.Matrix4(),
+      Q = new THREE.Quaternion(),
+      V = new THREE.Vector3(),
+      S = new THREE.Vector3(),
+      UP = new THREE.Vector3(0, 1, 0);
+    return planted(p).map((k, i) => {
+      const d = INFRA.DEFS[k.name],
+        rnd = seeded(pairOf(p.border, 11 + i)),
+        m = KIT.instances(INFRA.template(k.name, k.variant), d.liveries[k.livery], k.n, 0.3 + 0.3 * i);
+      let n = 0;
+      for (let t = 0; t < k.n * 6 && n < k.n; t++) {
+        const u = rnd(),
+          // (some behind the fence, most to the two sides; boulders on the camera's side too)
+          x = u < 0.35 ? (rnd() - 0.5) * 96 : (u < 0.68 ? -1 : 1) * (56 + 98 * rnd()),
+          fore = k.rock && rnd() < 0.3,
+          z = fore ? 13 + 34 * rnd() : u < 0.35 ? -41 - 27 * rnd() : -13 - 54 * rnd(),
+          s = k.rock ? 0.5 + rnd() * rnd() * 1.6 : 0.72 + 0.5 * rnd(),
+          y = LAND.height(p.x + x, z);
+        if (y < -0.8 || !clear(p.x + x, z, k.rock ? 2 : 4)) continue;
+        // (the bridge and its banks are free)
+        if (p.river && x > BRIDGE - 8 && z > -40) continue;
+        m.setMatrixAt(n++, M.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, rnd() * 6.283), S.set(s, s, s)));
+      }
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+      m.userData.kitA.z = d.clean ?? 1;
+      m.frustumCulled = false;
+      return m;
+    });
+  }
+  const landVariant = p => p.land + (p.turned ? '-b' : '');
   function prepare(p) {
     INFRA.template(p.name, p.variant);
-    if (p.stops) for (const v of INFRA.DEFS['border-guard'].variants) INFRA.template('border-guard', v);
+    if (!p.stops) return;
+    for (const v of INFRA.DEFS['border-guard'].variants) INFRA.template('border-guard', v);
+    if (p.land) INFRA.template('border-land', landVariant(p));
+    for (const k of planted(p)) INFRA.template(k.name, k.variant);
   }
+  /* where the guards stand: on the platforms' height, how far back along the train they go, how many there are */
+  const WATCH = { house: [YP, -42, 2], gate: [YP, -42, 2], halt: [0.1, -42, 2], light: [YP, 8, 1] };
   function build(p) {
-    const u = INFRA.make(p.name, { variant: p.variant });
+    const u = INFRA.make(p.name, { variant: p.variant, livery: p.livery });
     p.units = [u];
     p.group.add(u.mesh);
-    p.set = hoist(p.name + '|' + p.variant, u.dress, ...[p.border.from, p.border.to].map(c => WORLD.countries[c]));
+    p.set = hoist(u.dress, ...[p.border.from, p.border.to].map(c => WORLD.countries[c]));
     p.guards = [];
-    if (p.stops)
+    p.green = [];
+    if (p.stops) {
       for (const [z, variant] of [
+        [PE + 1.2, p.kind === 'light' ? 'guard' : 'dog'],
         [-PE - 1.1, 'guard'],
-        [PE + 1.2, 'dog'],
-      ]) {
-        const g = INFRA.make('border-guard', { variant });
+      ].slice(0, WATCH[p.kind][2])) {
+        const g = INFRA.make('border-guard', { variant, livery: p.coat });
         g.at = { x: NOSE + 4 - p.guards.length * 3, z, dir: -1, t: 0, walk: 0, gone: 0, ry: 0, i: -1 };
         p.guards.push(g);
         p.units.push(g);
         p.group.add(g.mesh);
       }
+      if (p.land) {
+        const P = CLIME.at(p.x),
+          key = P.t < 0.5 ? P.a : P.b,
+          l = INFRA.make('border-land', {
+            variant: landVariant(p),
+            livery: p.land === 'pass' ? 'grey' : key === 'redland' ? 'red' : 'sand',
+          });
+        p.units.push(l);
+        p.group.add(l.mesh);
+      }
+      p.green = plant(p);
+      for (const m of p.green) p.group.add(m);
+    }
     // (a post is floodlit by night)
     if (p.stops) for (const q of p.units) q.mesh.userData.kitA.y = 1.6;
     if (typeof SKY.fresh === 'function') SKY.fresh();
@@ -479,27 +658,32 @@ const BORDER = (() => {
       p.group.remove(u.mesh);
       forget(u.mesh);
     }
+    for (const m of p.green || []) {
+      p.group.remove(m);
+      forget(m);
+      m.dispose();
+    }
     strike(p.set);
     unfence(p);
     p.look = 0;
-    p.units = p.set = null;
+    p.units = p.set = p.green = null;
     p.guards = [];
   }
   /* the guards: along the standing train, a stop at the middle of every wagon to look at it — to the end of the
      post's platforms and back —; with no train there they stand by the barrier */
-  const BEAT = 44,
-    PACE = 1.25,
+  const PACE = 1.25,
     LOOK = 3.2;
   function walk(p, g, dt, here) {
     const a = g.at,
-      home = NOSE + 4 - p.guards.indexOf(g) * 3;
+      home = NOSE + 4 - p.guards.indexOf(g) * 3,
+      [y, back] = WATCH[p.kind];
     let to = home,
       stop = false;
     if (here) {
       // the wagons beside the platform: their middles, from the nose back
       const mids = TRAIN.vehicles()
         .map(v => TRAIN.st.x + v.x - p.x)
-        .filter(x => x > -BEAT + 2 && x < NOSE);
+        .filter(x => x > back && x < NOSE);
       if (a.i < 0) ((a.i = 0), (a.way = 1));
       if (mids.length) {
         a.i = Math.min(a.i, mids.length - 1);
@@ -526,7 +710,7 @@ const BORDER = (() => {
     if (turn > Math.PI) turn -= 2 * Math.PI;
     if (turn < -Math.PI) turn += 2 * Math.PI;
     a.ry += turn * Math.min(1, dt * 5);
-    g.mesh.position.set(a.x, p.variant === 'halt' ? 0.1 : YP, a.z);
+    g.mesh.position.set(a.x, y, a.z);
     g.mesh.rotation.y = a.ry;
     g.tick(dt, { t: T, walk: a.walk, gone: a.gone });
   }
@@ -540,14 +724,16 @@ const BORDER = (() => {
     if (p.set) p.set.mesh.position.x = p.x - ORIGIN.x;
     if (!p.stops) return p.units[0].tick(dt, { t: T });
     // (on a ferry's quay it has fences of its own: js/strait.js)
-    if (!p.quay) fence(p, dt);
+    if (p.claim) fence(p, dt);
     const nose = TRAIN.st.x - p.x,
       tail = nose - TRAIN.length(),
+      // (a gate has a second boom beyond the first)
+      last = p.kind === 'gate' ? BOOM2 : BOOM,
       ours = o.coming
         ? o.standing && (o.go ?? (JOURNEY.st.phase === 'dwell' && JOURNEY.st.wait < READY))
-        : nose > -500 && tail < BOOM + 4,
+        : nose > -500 && tail < last + 4,
       q = TRAFFIC.span(),
-      other = !!q && q[0] - p.x < BOOM + 420 && q[1] - p.x > BOOM - 4,
+      other = !!q && q[0] - p.x < last + 420 && q[1] - p.x > BOOM - 4,
       // (a locomotive that is changed runs out through it, the other comes in)
       swap = !!TRAIN.shunting && Math.abs(nose) < 100,
       up = ours || other || swap;
@@ -586,10 +772,7 @@ const BORDER = (() => {
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
-      const mesh = new THREE.Mesh(
-        geometry('warm', { flags: [[0, 12, -9]], fw: 4, posts: [], board: null }),
-        material(tex)
-      );
+      const mesh = new THREE.Mesh(geometry({ flags: [[0, 12, -9]], fw: 4, posts: [], board: null }), material(tex));
       mesh.visible = false;
       mesh.frustumCulled = false;
       mesh.castShadow = true;
@@ -606,6 +789,9 @@ const BORDER = (() => {
     halfOf,
     draft,
     onQuay,
+    what,
+    takes,
+    MANNER,
     READY,
     prepare,
     claim,

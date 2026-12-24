@@ -675,7 +675,8 @@ const LINE = (() => {
       ev.kind === 'border' ? BORDER.NOSE - (JOURNEY.swap(ev) ? 17 : 0) : kindOf(ev).noseAt(ev, p),
     snap = (ev, x) => (ev.kind === 'border' ? x : kindOf(ev).snap(ev, x));
   /* the rivers and the hills with a tunnel that are laid: { x, L } */
-  const inTheWay = () => [...WATER.rivers, ...TUBE.hills],
+  // (a border's own river lies in the border's own ground)
+  const inTheWay = () => [...WATER.rivers.filter(r => !r.own), ...TUBE.hills],
     clear = q => (q.kind === 'hill' ? TUBE : WATER).drop(q);
   function planBorder(ev, d, here) {
     const id = idOf(ev),

@@ -51,6 +51,13 @@ test('which borders the train is stopped at', async ({ wp }) => {
       under = WORLD.route(WORLD.byName('London', 'GB').id, WORLD.byName('Paris', 'FR').id);
     return {
       kinds: [kind('FR', 'DE'), kind('BY', 'PL'), kind('KP', 'CN'), kind('KZ', 'CN'), kind('IN', 'NP')],
+      light: 'RU-KZ AR-BR KE-UG AE-OM US-CA FR-AD TH-LA ZA-BW'.split(' ').flatMap(s => kind(...s.split('-'))),
+      post: 'AR-CL KZ-UZ GB-FR CO-VE TH-MM HR-RS'.split(' ').flatMap(s => kind(...s.split('-'))),
+      gate: 'US-MX IN-PK KR-KP RU-FI'.split(' ').flatMap(s => kind(...s.split('-'))),
+      // (as wide as the world: a formality is no rarity, nor the rule)
+      n: WORLD.edges
+        .flatMap(e => e.bx.map(b => WORLD.borderKind(b[1], b[2])))
+        .reduce((o, k) => ((o[k] = (o[k] || 0) + 1), o), {}),
       route: route.events
         .filter(e => e.kind === 'border')
         .map(e => WORLD.countries[e.to].iso + (e.check ? '!' : '') + (e.land ? '' : '~')),
@@ -65,6 +72,11 @@ test('which borders the train is stopped at', async ({ wp }) => {
     ['post', 'post'],
     ['open', 'open'],
   ]);
+  expect(new Set(r.light)).toEqual(new Set(['light']));
+  expect(new Set(r.post)).toEqual(new Set(['post']));
+  expect(new Set(r.gate)).toEqual(new Set(['gate']));
+  expect(r.n.light).toBeGreaterThan(30);
+  expect(r.n.post).toBeGreaterThan(r.n.light);
   expect(r.route[r.route.length - 1]).toBe('BY!');
   expect(r.route.slice(0, -1).some(c => c.endsWith('!'))).toBe(false);
   // (in the middle of a sea there is nothing to stop at)
@@ -72,6 +84,204 @@ test('which borders the train is stopped at', async ({ wp }) => {
   // (… nor in a tunnel: it is looked at where it comes out)
   expect(r.under).toEqual([[true, true, true]]);
 });
+
+test('a post for every manner of building: its families, its paints, the lands about it', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const D = INFRA.DEFS['border-post'],
+      M = BORDER.MANNER,
+      paints = Object.keys(D.liveries),
+      out = { without: STYLES.filter(s => !M[s]), bad: [], used: new Set(), tris: {} };
+    for (const s of [...STYLES, 'tropical', 'brazilian', 'british', 'turan']) {
+      const [family, list, coat] = M[s];
+      out.used.add(family);
+      if (!INFRA.DEFS['border-guard'].liveries[coat]) out.bad.push(s + ' coat ' + coat);
+      for (const p of list.split(' ')) if (!paints.includes(family + '-' + p)) out.bad.push(s + ' ' + family + '-' + p);
+    }
+    for (const f of out.used)
+      for (const k of ['house', 'gate', 'halt', 'light'])
+        for (const e of ['', '-b', '-r', '-b-r']) if (!D.variants.includes(k + '-' + f + e)) out.bad.push(k + f + e);
+    // what each is of: made once, its flags on their masts, the barrier's bone, a gate's searchlights that turn
+    for (const f of out.used)
+      for (const k of ['house', 'gate', 'halt', 'light']) {
+        const u = INFRA.make('border-post', { variant: k + '-' + f }),
+          bones = u.mesh.userData.tpl.bones.map(b => b.name),
+          lamps = LAMPS.of(u.mesh.userData.tpl).filter(l => l.k === 'search').length;
+        out.tris[k + '-' + f] = u.tris;
+        if (u.dress.flags.length !== 2 || !bones.includes('boom')) out.bad.push(k + f);
+        if (lamps !== (k === 'gate' ? 2 : 0) || bones.includes('boom2') !== (k === 'gate'))
+          out.bad.push(k + f + ' lamps');
+        const far = Math.max(...u.dress.flags.map(p => Math.abs(p[0]))),
+          q = INFRA.make('border-post', { variant: k + '-' + f + '-r' }).dress;
+        // (over a river: at the bridge's end)
+        if (far > 10 || Math.min(...q.flags.map(p => p[0]), ...q.posts.map(p => p[0])) < 40)
+          out.bad.push(k + f + ' flags');
+      }
+    out.used = [...out.used];
+    return out;
+  });
+  expect(r.without).toEqual([]);
+  expect(r.bad).toEqual([]);
+  expect(r.used.length).toBe(7);
+  // (seven of a kind are seven models)
+  for (const k of ['house', 'gate', 'halt', 'light'])
+    expect(new Set(r.used.map(f => r.tris[k + '-' + f])).size).toBeGreaterThan(5);
+});
+
+test('no two posts in a row look alike; what a border is it is from either side', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    const id = (n, c) => WORLD.byName(n, c).id,
+      iso = c => WORLD.countries[c].iso,
+      look = (a, b) => {
+        const q = WORLD.route(id(...a), id(...b));
+        return q.events
+          .filter(e => e.kind === 'border' && e.check)
+          .map(e => ({ e: iso(e.from) + '-' + iso(e.to), ...BORDER.what(e, q) }));
+      },
+      out = { rows: [], twins: [], sides: [], lands: {}, kinds: {} };
+    for (const [a, b] of [
+      [
+        ['Berlin', 'DE'],
+        ['Almaty', 'KZ'],
+      ],
+      [
+        ['Istanbul', 'TR'],
+        ['Beijing', 'CN'],
+      ],
+      [
+        ['Cairo', 'EG'],
+        ['Cape Town', 'ZA'],
+      ],
+      [
+        ['Tehran', 'IR'],
+        ['Hanoi', 'VN'],
+      ],
+      [
+        ['Lagos', 'NG'],
+        ['Dakar', 'SN'],
+      ],
+    ]) {
+      const l = look(a, b);
+      out.rows.push(l.map(w => w.e + ' ' + w.variant + ' ' + w.livery));
+      for (let i = 1; i < l.length; i++) {
+        const [p, q] = [l[i - 1], l[i]];
+        // (the family or the kind is another, or both the paint and the lie of the houses)
+        if (p.kind === q.kind && p.family === q.family && (p.turned === q.turned || p.livery === q.livery))
+          out.twins.push(p.e + ' ' + q.e);
+      }
+    }
+    // every border there is, from both sides
+    for (const e of WORLD.edges) {
+      if (!e.bx.length || e.kind !== 'land') continue;
+      const [p, q] = [WORLD.route(e.a, e.b), WORLD.route(e.b, e.a)];
+      if (p.legs.length !== 1 || q.legs.length !== 1 || p.legs[0].e !== e || q.legs[0].e !== e) continue;
+      const A = p.events.filter(v => v.kind === 'border' && v.check),
+        B = q.events.filter(v => v.kind === 'border' && v.check).reverse();
+      A.forEach((v, i) => {
+        const [x, y] = [BORDER.what(v, p), BORDER.what(B[i], q)],
+          of = w => [w.kind, w.land, w.brook && w.brook.w, w.brook && w.brook.name].join();
+        if (of(x) !== of(y)) out.sides.push(iso(v.from) + '-' + iso(v.to) + ' ' + of(x) + ' / ' + of(y));
+        out.lands[x.land] = (out.lands[x.land] || 0) + 1;
+        out.kinds[x.kind + (x.brook ? '-r' : '')] = (out.kinds[x.kind + (x.brook ? '-r' : '')] || 0) + 1;
+      });
+    }
+    return out;
+  });
+  console.log(JSON.stringify([r.rows, r.lands, r.kinds]));
+  expect(r.rows[0].length).toBeGreaterThan(1);
+  expect(r.twins).toEqual([]);
+  expect(r.sides).toEqual([]);
+  for (const k of ['pass', 'desert', 'woods', '']) expect(r.lands[k], 'land ' + k).toBeGreaterThan(5);
+  for (const k of ['house', 'halt', 'gate', 'light', 'house-r', 'light-r']) expect(r.kinds[k], k).toBeGreaterThan(3);
+});
+
+/* the train comes to a post of each kind, stands as long as it is to, and goes on through it — over its river too */
+for (const [name, query, to, kind, river] of [
+  ['a formality', 'from=Orenburg,RU', ['Oral', 'KZ'], 'light', false],
+  ['a formality on a river', 'from=Udon Thani,TH', ['Vinh', 'VN'], 'light', true],
+  ['a post on a pass', 'hemi=W&from=Colina,CL', ['Mendoza', 'AR'], 'house', false],
+  ['a halt in the desert', 'from=Qyzylorda,KZ', ['Nukus', 'UZ'], 'halt', false],
+  ['a post on a river', 'from=Edirne,TR', ['Stara Zagora', 'BG'], 'house', true],
+  ['a gate on a river', 'hemi=W&from=Heroica Matamoros,MX', ['McAllen', 'US'], 'gate', true],
+])
+  test(`the train stops and goes on: ${name}`, async ({ wp }) => {
+    test.setTimeout(240000);
+    await wp.boot({ query: 'ts=20&' + query });
+    const r = await wp.eval(
+      ([to]) => {
+        JOURNEY.go(WORLD.byName(...to).id);
+        const ev = JOURNEY.route.events.find(e => e.kind === 'border' && e.check),
+          out = { all: JOURNEY.checkTime(), stood: 0, guards: [] };
+        skip(Math.max(0, ((ev.km - 5 - JOURNEY.st.km) / JOURNEY.speed()) * 3600));
+        const at = () => LINE.places.find(p => p.border === ev);
+        for (let i = 0; i < 2400 && !(JOURNEY.st.phase === 'dwell' && LINE.standing()); i++) __t.sim(0.25);
+        const p = at(),
+          w = BORDER.what(ev),
+          b = p.river;
+        out.kind = p.kind;
+        out.nose = TRAIN.st.x - p.x + (JOURNEY.swap(ev) ? 17 : 0);
+        out.swap = !!JOURNEY.swap(ev);
+        out.guards = p.guards.length;
+        out.sets = BORDER.used();
+        __t.sim(8);
+        out.fence = p.fence ? p.fence.length : 0;
+        out.river = !!b;
+        out.brook = !!w.brook;
+        if (b) {
+          __t.sim(6);
+          out.bed = LAND.height(b.x, 0);
+          out.banks = [b.x0 - p.x, b.x1 - p.x, p.half];
+          out.spans = b.units.length - b.n - 2;
+          out.trees = p.green.reduce((n, m) => {
+            const M = new THREE.Matrix4();
+            for (let i = 0; i < m.count; i++) {
+              m.getMatrixAt(i, M);
+              if (Math.abs(M.elements[14]) < 40 && M.elements[12] > b.x0 - p.x && M.elements[12] < b.x1 - p.x) n++;
+            }
+            return n;
+          }, 0);
+          // (the boundary lies in the river: flags and posts before it)
+          out.dress = Math.min(...p.units[0].dress.flags.map(f => f[0]));
+        }
+        while (JOURNEY.st.phase === 'dwell') {
+          __t.sim(0.25);
+          out.stood += 0.25;
+        }
+        out.lift = p.lift;
+        let low = 1;
+        for (let i = 0; i < 1200 && TRAIN.st.x - TRAIN.length() < p.x + 170; i++) {
+          __t.sim(0.25);
+          if (TRAIN.st.x - TRAIN.length() < p.x + BORDER.BOOM) low = Math.min(low, p.lift);
+        }
+        out.low = low;
+        for (let i = 0; i < 700 && LINE.places.includes(p); i++) __t.sim(2);
+        out.left = [LINE.places.includes(p), !!p.set, !!p.units, !!p.green, WATER.rivers.includes(b)];
+        return out;
+      },
+      [to]
+    );
+    expect(r.kind).toBe(kind);
+    expect(Math.abs(r.nose - 32)).toBeLessThan(0.6);
+    expect(r.river).toBe(river);
+    expect(r.brook).toBe(river);
+    expect(r.sets).toBe(1);
+    expect(r.guards).toBe(kind === 'light' ? 1 : 2);
+    expect(r.fence).toBe(kind === 'light' ? 0 : 5);
+    if (river) {
+      expect(r.bed).toBeLessThan(-9);
+      expect(r.banks[0]).toBeGreaterThan(49);
+      expect(r.banks[1]).toBeLessThanOrEqual(r.banks[2]);
+      expect(r.spans).toBe(0);
+      expect(r.trees).toBe(0);
+      expect(r.dress).toBeGreaterThan(40);
+    }
+    // (a formality: half as long as elsewhere, unless the locomotive is changed there)
+    if (kind === 'light' && !r.swap) expect(r.stood).toBeLessThan(r.all * 0.62);
+    if (kind !== 'light') expect(r.stood).toBeGreaterThan(r.all * 0.7);
+    expect([r.lift, r.low]).toEqual([1, 1]);
+    expect(r.left).toEqual([false, false, false, false, false]);
+  });
 
 test('at a border post: a stand before the barrier, the guards along the train, up it goes, and on', async ({ wp }) => {
   test.setTimeout(240000);

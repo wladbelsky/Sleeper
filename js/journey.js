@@ -11,7 +11,8 @@ const JOURNEY = (() => {
     [5e6, 10],
     [Infinity, 20],
   ]; // population up to → minutes at 1×
-  const CHECK = 5; // minutes at 1× a train stands at a border post
+  /* minutes at 1× a train stands at a border post, seconds at the least: by how strict it is (`WORLD.borderKind`) */
+  const CHECK = { light: [2, 30], post: [5, 60], gate: [5, 60] };
   const SWAP = 8; // … where its locomotive is changed
   const PORT = 8; // … on to a ferry, and off it (js/strait.js)
   const BOGIES = 10; // … where it is lifted off its bogies (js/gauge.js)
@@ -30,7 +31,7 @@ const JOURNEY = (() => {
     return Math.max(60, (min * 60) / Math.sqrt(Math.max(1, ts)));
   };
 
-  const checkFor = ts => Math.max(60, (CHECK * 60) / Math.sqrt(Math.max(1, ts)));
+  const checkFor = (ts, kind = 'post') => Math.max(CHECK[kind][1], (CHECK[kind][0] * 60) / Math.sqrt(Math.max(1, ts)));
   /* … where its locomotive is changed: about 80 s of it are to be seen (js/train.js) */
   const swapFor = ts => Math.max(100, (SWAP * 60) / Math.sqrt(Math.max(1, ts)));
   /* … where its bogies are changed too: about 130 s */
@@ -62,7 +63,7 @@ const JOURNEY = (() => {
         ev.kind === 'gauge'
           ? gaugeFor(CFG.timeScale)
           : ev.kind === 'border'
-            ? checkFor(CFG.timeScale)
+            ? checkFor(CFG.timeScale, ev.check ? WORLD.borderKind(ev.from, ev.to) : 'post')
             : ev.kind === 'shore'
               ? portFor(CFG.timeScale)
               : stopSet.has(ev.city)
