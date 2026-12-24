@@ -623,6 +623,22 @@ body[data-map='full'] #ask {
   bottom: 16px;
   z-index: 3;
 }
+/* the radio, on and off (js/music.js) */
+#notebtn {
+  position: fixed;
+  left: 70px;
+  bottom: 16px;
+  z-index: 3;
+}
+#notebtn .no {
+  display: none;
+}
+#notebtn.mute .no {
+  display: block;
+}
+#notebtn.mute svg {
+  opacity: 0.55;
+}
 #settings {
   position: fixed;
   left: 16px;
@@ -664,7 +680,8 @@ body.depot #mapbtn,
 body.depot #btns,
 body.depot #card,
 body.depot #medal,
-body.depot #gear {
+body.depot #gear,
+body.depot #notebtn {
   visibility: hidden;
 }
 #depot {
@@ -1598,7 +1615,10 @@ body.depot #gear {
   #b-clock .fl {
     justify-content: flex-end;
   }
-  /* the foot */
+  /* the foot (the radio's button has no room there: the settings have it) */
+  #notebtn {
+    display: none;
+  }
   #mapbtn,
   body[data-map='hidden'] #mapbtn,
   body[data-map='full'] #mapbtn,

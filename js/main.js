@@ -65,6 +65,15 @@ const PROP = {
   nowplaying: v => {
     CFG.nowPlaying = !!v;
   },
+  /* (a browser's own: js/settings.js `OWN`) */
+  music: v => {
+    CFG.music = !!v;
+    if (ready) MUSIC.heed();
+  },
+  musicvolume: v => {
+    CFG.musicVolume = clamp(+v || 0, 0, 100);
+    if (ready) MUSIC.heed();
+  },
   postcards: v => {
     CFG.postcards = !!v;
     if (!v && ready) BOOK.hide();
@@ -463,6 +472,7 @@ function lodgers(dt) {
 function step(dt) {
   T += dt;
   KIT.U.time.value = T;
+  MUSIC.step();
   AUDIO.step(dt);
   MEDIA.step();
   lodgers(dt);
@@ -590,6 +600,7 @@ function init() {
   HUD.init();
   STRIP.init();
   SETTINGS.init();
+  MUSIC.init();
   resize();
   TRAIN.update(0);
   CLIME.update(0);

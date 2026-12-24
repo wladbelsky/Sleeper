@@ -21,3 +21,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# the radio of a browser (js/music.js): 62 mp3, 139 MB; kept apart, never in the Workshop package
+/music

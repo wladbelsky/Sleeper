@@ -136,6 +136,14 @@ const MEDIA = (() => {
     setCover(TRACKS[k].ink ? sleeve(TRACKS[k]) : null);
   }
 
+  /* a track of the wallpaper's own (js/music.js: { title, artist, cover: a canvas }), or none */
+  function own(o) {
+    if (!o) return properties({});
+    properties(o);
+    setCover(o.cover || null);
+    playback({});
+  }
+
   function init() {
     const on = (name, f) => typeof window[name] === 'function' && window[name](f);
     on('wallpaperRegisterMediaPropertiesListener', properties);
@@ -147,6 +155,7 @@ const MEDIA = (() => {
     properties,
     thumbnail,
     playback,
+    own,
     step() {
       if (demo) play();
     },
