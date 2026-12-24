@@ -177,3 +177,42 @@ test('hoardings stand clear of all else, are set down and changed as they should
   expect(r.done[1]).toBe(1);
   expect(r.prog).toBe(0);
 });
+
+test('at a station a hoarding stands beside the departure board, on the platform, whatever the train', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  for (const query of ['from=Reims,FR', 'from=Tver,RU', 'from=Kazan,RU&train=soviet:bulk:12', 'from=Tokyo,JP']) {
+    await wp.boot({ query: query + '&hour=12' });
+    const r = await wp.eval(() => {
+      __t.props({ nowplaying: true });
+      MEDIA.playback({});
+      MEDIA.properties({ title: 'Night Over the Steppe', artist: 'Paper Lanterns' });
+      __t.sim(4);
+      const b = ADVERT.stand,
+        p = BOARD.at,
+        row = p.lay.rows.find(q => q.kind === 'station'),
+        half = b.face.geometry.parameters.width / 2,
+        gap = Math.abs(b.x - (p.x + p.lay.board)) - half - BOARD.size.w / 2,
+        out = {
+          size: [b.k, p.size],
+          key: b.key,
+          turned: b.u,
+          seen: b.mesh.visible && b.face.visible,
+          gap,
+          on: b.x - half > p.x + row.x0 && b.x + half < p.x + row.x1,
+          same: b.mesh.position.x === b.face.position.x,
+          others: Object.keys(BOARD.SIZES).length,
+        };
+      __t.props({ nowplaying: false });
+      __t.sim(3);
+      out.after = b.key;
+      return out;
+    });
+    expect(r.size[0], query).toBe(r.size[1]);
+    expect(r.key, query).toContain('track Night Over the Steppe');
+    expect(r, query).toMatchObject({ turned: 1, seen: true, on: true, same: true });
+    expect(r.gap, query).toBeGreaterThan(1);
+    expect(r.after, query).toMatch(/^city \d+$/);
+  }
+});

@@ -5,7 +5,10 @@
 
    There are two, for as long as the wallpaper runs: one that has left the frame is set down again ahead of it, out of
    sight, where there is room (`room`): not in a town, a village at the line, by a road, a river, a loop. The face is a
-   canvas; its picture is changed as such boards do it — in upright slats that turn one after another. */
+   canvas; its picture is changed as such boards do it — in upright slats that turn one after another.
+
+   A third stands at the station, beside the departure board and of its height (`stand`; the user, 2026-12-24): a train is there for
+   a long time, on the line a hoarding goes by in seconds. */
 const ADVERT = (() => {
   const W = 14.4, // m: the face
     H = 7.2,
@@ -18,7 +21,15 @@ const ADVERT = (() => {
     TURN = 1.1, // s a slat takes to the next, all of them
     ONE = 0.45, // … and one
     WAIT = 1.2; // s after the last word about a track: its cover comes a little later than its title
+  /* at a station, by its size (js/board.js `SIZES`): its foot over the ground, its height; it is twice as wide */
+  const STAND = {
+    metropolis: { y: 6.8, h: 7.6 },
+    big: { y: 6.8, h: 6.8 },
+    city: { y: 6.8, h: 5.6 },
+    town: { y: 4.5, h: 5 },
+  };
   let scene,
+    stand = null,
     boards = [],
     last = -1e9, // where the last one was set down
     gap = GAP[0],
@@ -31,22 +42,27 @@ const ADVERT = (() => {
     len: W + 1,
     budget: 500,
     clean: 1,
-    build(K) {
-      const w = W / 2,
-        top = FOOT + H,
+    variants: ['', ...Object.keys(STAND)],
+    build(K, { variant }) {
+      const o = STAND[variant],
+        w = o ? o.h : W / 2,
+        foot = o ? o.y : FOOT,
+        top = foot + (o ? o.h : H),
         STEEL = 0x4a5054;
       for (const s of [-1, 1]) {
-        const x = s * (w - 2.6);
-        K.ink(0x8a8a84).slab(x - 0.6, x + 0.6, -1.6, 0.25, -1.0, 0.2, { skip: '-y' });
+        const x = s * (w - (o ? 1.4 : 2.6));
+        K.ink(0x8a8a84).slab(x - 0.6, x + 0.6, o ? 0 : -1.6, o ? 0.35 : 0.25, -1.0, o ? -0.2 : 0.2, { skip: '-y' });
         K.ink(STEEL, KIND.metal).slab(x - 0.17, x + 0.17, 0.25, top - 0.4, -0.75, -0.4, { skip: '-y' });
-        for (let y = FOOT + 0.9; y < top; y += 2.2) K.slab(x - 0.1, x + 0.1, y, y + 0.16, -0.42, -0.2);
+        for (let y = foot + 0.9; y < top; y += 2.2) K.slab(x - 0.1, x + 0.1, y, y + 0.16, -0.42, -0.2);
       }
       // the case, its rim, the walk under it with its rail
-      K.ink(0x2a2e31).slab(-w - 0.18, w + 0.18, FOOT - 0.18, top + 0.18, -0.24, -0.02);
+      K.ink(0x2a2e31).slab(-w - 0.18, w + 0.18, foot - 0.18, top + 0.18, -0.24, -0.02);
       K.ink(0xc9ccca);
       K.slab(-w - 0.18, w + 0.18, top, top + 0.18, -0.02, 0.08);
-      K.slab(-w - 0.18, w + 0.18, FOOT - 0.18, FOOT, -0.02, 0.08);
-      for (const s of [-1, 1]) K.slab(s * (w + 0.09) - 0.09, s * (w + 0.09) + 0.09, FOOT, top, -0.02, 0.08);
+      K.slab(-w - 0.18, w + 0.18, foot - 0.18, foot, -0.02, 0.08);
+      for (const s of [-1, 1]) K.slab(s * (w + 0.09) - 0.09, s * (w + 0.09) + 0.09, foot, top, -0.02, 0.08);
+      // (at a station it is lit from within, and nobody climbs it over a platform)
+      if (o) return { len: 2 * w + 1 };
       K.ink(STEEL, KIND.metal).slab(-w, w, FOOT - 0.62, FOOT - 0.54, -0.2, 0.85);
       // the lamps on their arms, over the walk, looking up at the face
       for (const x of [-5, 0, 5]) {
@@ -56,7 +72,7 @@ const ADVERT = (() => {
           skip: '-y',
         });
       }
-      return { len: W + 1 };
+      return { len: W + 1, under: 1.6 }; // (its feet go down: the land is not level)
     },
   });
 
@@ -264,7 +280,59 @@ const ADVERT = (() => {
     show(b, true);
     SKY.fresh();
   }
+  /* the one at the station: to the right of the departure board, to its left where the platform ends there */
+  function atStation(dt) {
+    const p = BOARD.at,
+      k = p && (STAND[p.size] ? p.size : 'town'),
+      b = stand;
+    if (!p) {
+      b.on = b.mesh.visible = b.face.visible = false;
+      b.p = null;
+      return;
+    }
+    if (b.k !== k) {
+      const o = STAND[k];
+      b.k = k;
+      b.mesh.visible = false;
+      if (!o.mesh) {
+        o.mesh = INFRA.make('side-hoarding', { variant: k }).mesh;
+        o.geo = new THREE.PlaneGeometry(2 * o.h, o.h);
+        scene.add(o.mesh);
+      }
+      b.mesh = o.mesh;
+      b.face.geometry = o.geo;
+    }
+    const o = STAND[k],
+      d = BOARD.size.w / 2 + 1.6 + o.h,
+      row = p.lay.rows.find(r => r.kind === 'station'),
+      at = p.x + p.lay.board,
+      x = p.x + row.x1 > at + d + o.h ? at + d : at - d;
+    if (b.p !== p || b.x !== x) {
+      const fresh = b.p !== p;
+      b.p = p;
+      b.x = x;
+      b.on = true;
+      if (fresh) b.city = someCity();
+      show(b, true);
+      SKY.fresh();
+    }
+    b.mesh.visible = b.face.visible = true;
+    b.mesh.position.set(x - ORIGIN.x, 0, BOARD.Z);
+    b.face.position.set(x - ORIGIN.x, o.y + o.h / 2, BOARD.Z + 0.02);
+    turning(b, dt, false);
+  }
+  /* its picture kept up, and turned */
+  function turning(b, dt, atOnce) {
+    show(b, atOnce);
+    if (b.u < 1) {
+      b.u = Math.min(1, b.u + dt / TURN);
+      compose(b);
+    }
+    // (by day too: it often stands with its back to the sun)
+    b.mat.emissiveIntensity = lerp(0.24, 0.62, KIT.U.night.value);
+  }
   function update(dt, cam) {
+    atStation(dt);
     const cx = cam.position.x + ORIGIN.x,
       half = (cam.position.z - Z) * Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect + W / 2 + OUT;
     if (last > cx + 4 * half + GAP[1]) last = cx; // (the line was laid anew)
@@ -274,12 +342,7 @@ const ADVERT = (() => {
       if (!b.on) continue;
       b.mesh.position.set(b.x - ORIGIN.x, b.y, Z);
       b.face.position.set(b.x - ORIGIN.x, b.y + FOOT + H / 2, Z + 0.02);
-      show(b, Math.abs(b.x - cx) > half - OUT);
-      if (b.u < 1) {
-        b.u = Math.min(1, b.u + dt / TURN);
-        compose(b);
-      }
-      b.mat.emissiveIntensity = lerp(0.24, 0.62, KIT.U.night.value); // (by day too: it often stands with its back to the sun)
+      turning(b, dt, Math.abs(b.x - cx) > half - OUT);
     }
     const b = boards.find(q => !q.on);
     if (!b) return;
@@ -299,7 +362,7 @@ const ADVERT = (() => {
     scene = sc;
     rnd = seeded(CFG.seed * 53 + 19);
     const geo = new THREE.PlaneGeometry(W, H);
-    boards = [0, 1].map(() => {
+    const one = mesh => {
       const cv = sheet(),
         tex = new THREE.CanvasTexture(cv),
         mat = new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.85, metalness: 0 });
@@ -314,7 +377,7 @@ const ADVERT = (() => {
         next: sheet(),
         tex,
         mat,
-        mesh: INFRA.make('side-hoarding').mesh,
+        mesh,
         face: new THREE.Mesh(geo, mat),
         on: false,
         x: 0,
@@ -326,7 +389,13 @@ const ADVERT = (() => {
       b.mesh.visible = b.face.visible = false;
       scene.add(b.mesh, b.face);
       return b;
-    });
+    };
+    boards = [0, 1].map(() => one(INFRA.make('side-hoarding').mesh));
+    STAND.metropolis.mesh = INFRA.make('side-hoarding', { variant: 'metropolis' }).mesh;
+    STAND.metropolis.geo = new THREE.PlaneGeometry(2 * STAND.metropolis.h, STAND.metropolis.h);
+    stand = one(STAND.metropolis.mesh);
+    stand.face.geometry = STAND.metropolis.geo;
+    stand.k = 'metropolis';
   }
   return {
     init,
@@ -342,6 +411,10 @@ const ADVERT = (() => {
     },
     get boards() {
       return boards;
+    },
+    /* the one at the station */
+    get stand() {
+      return stand;
     },
   };
 })();

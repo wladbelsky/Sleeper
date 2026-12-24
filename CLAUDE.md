@@ -95,7 +95,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `set(d, k, near)`: blurred less (65 %) by a city's landmark — which is out of focus like all round it (the user: kept sharp it looked pasted on); `CFG.dof`, `?dof=0` |
 | `js/terminal.js` | `TERMINAL`: which freight terminal a wagon belongs to (`of`, by its cargo or its kind: container / bulk / grain / oil / timber / cars / goods), what happens to the loads there (`turn`: the loaded unloaded, or the empty loaded), a terminal's units, a yard's row of modules by a place's size and by chance (`yard`) |
 | `js/board.js` | `BOARD`: a station's departure board of split flaps (`station-flap` + a canvas): the name in two scripts by turns, one's own train, trains to cities the graph joins; as large as the station (`SIZES`) |
-| `js/advert.js` | `ADVERT`: two hoardings beside the line, set down ahead by turns (`room`): the album's cover and the track, or a poster of a city the train goes to; the picture turns in slats |
+| `js/advert.js` | `ADVERT`: two hoardings beside the line, set down ahead by turns (`room`): the album's cover and the track, or a poster of a city the train goes to; the picture turns in slats; a third at the station, beside its board (`stand`) |
 | `js/dress.js` | `DRESS`: what only some countries have — the models `dress-*` (rice terraces, mesa, reeds, yurt, termites' mound, an oasis' pool) and where each belongs: `kindOf` (a stretch's own kind: terraces, oasis, camp), `trees` (eucalyptus, baobab, olive, date in place of a biome's), `mesas` (far off, instanced, over cells of the line) |
 | `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
 | `js/crossing.js` | `CROSSING`: level crossings at work — `bar` (the barriers, for trains on either track), a pool of 12 cars at the crossing nearest the frame: `way` (its two ways), `free` (none goes onto the rails or the road without room for all of it beyond) |
@@ -143,7 +143,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=113`.
+  (WE's CEF caches aggressively). Current: `v=114`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -914,7 +914,7 @@ what was done, and what comes next — and wait for their word before the next s
       To come: the title on the departure board and the cover on a billboard; the browser's music; the train's sounds; the
       announcements.
     - **Part 2** (same branch, to be looked at by the user): the track that plays (js/media.js) — the last row of a station's board,
-      its title and its artist by turns —, and two hoardings (js/advert.js): the cover with the title, a record where there is
+      its title and its artist by turns —, and hoardings (js/advert.js; two on the line, one beside every station's board): the cover with the title, a record where there is
       no cover, posters of the route's cities where nothing plays. The cover's colour on shop signs was tried and taken out:
       by the line there are next to no shops in the frame.
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how

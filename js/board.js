@@ -475,8 +475,12 @@ const BOARD = (() => {
         );
       }),
     turning: () => cells.some(q => q.n > 0) || plates.some(p => p.n > 0),
+    Z,
     get at() {
       return at;
+    },
+    get size() {
+      return size;
     },
     get mesh() {
       return mesh;
