@@ -107,7 +107,7 @@ const BOOK = (() => {
     if (card >= 0) {
       const i = all.indexOf(card);
       return (
-        `<div class="one"><canvas data-card="${card}"></canvas></div>` +
+        `<div class="one wait"><canvas data-card="${card}"></canvas></div>` +
         `<div class="pager">${btn('newer', '', '‹', i <= 0)}${btn('all', '', 'All postcards')}${
           canGo(card) ? btn('go', card, 'Go there') : ''
         }${btn('older', '', '›', i >= all.length - 1)}</div>`
@@ -119,7 +119,7 @@ const BOOK = (() => {
       '<div class="grid">' +
       all
         .slice(page * n, page * n + n)
-        .map(id => btn('card', id, `<canvas data-card="${id}"></canvas>`, false, 'pc'))
+        .map(id => btn('card', id, `<canvas data-card="${id}"></canvas>`, false, 'pc wait'))
         .join('') +
       '</div>' +
       foot
@@ -379,6 +379,7 @@ const BOOK = (() => {
       const id = +c.dataset.card;
       await CARD.draw(c, id, LOG.cities.get(id), c.clientWidth || 300);
       if (mine !== turn) return;
+      c.parentElement.classList.remove('wait');
     }
   }
   const step = d => {
@@ -418,8 +419,11 @@ const BOOK = (() => {
       if (to) ACT.tab(to);
     }
     el.hidden = !on;
-    if (on) draw();
-    else {
+    if (on) {
+      // (the postcards' pictures: on their way before their page is asked for)
+      if (LOG.cities.size) CARD.ready();
+      draw();
+    } else {
       turn++;
       el.innerHTML = '';
     }

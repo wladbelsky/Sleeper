@@ -213,3 +213,28 @@ test('the log is leafed through by clicks; from the atlas one may ask to go to a
   await page.click('#book button[data-act="close"]');
   expect(await page.textContent('#bookbtn .n')).toMatch(/^1?$/);
 });
+
+test('a postcard whose pictures are still on their way shows that it waits', async ({ wp }) => {
+  const page = wp.page;
+  let go;
+  const held = new Promise(r => (go = r));
+  await page.route('**/js/data/cards.js*', async r => {
+    await held;
+    await r.continue();
+  });
+  await wp.boot({ query: 'from=Tver,RU' });
+  await wp.eval(() => {
+    for (const n of ['Moscow', 'Tver', 'Kazan']) LOG.stop(WORLD.byName(n, 'RU').id, false, 1, Date.now(), []);
+    BOOK.open(true, null, 'cards');
+  });
+  expect(await page.locator('#book .wait').count()).toBe(3);
+  expect(
+    await page
+      .locator('#book .wait')
+      .first()
+      .evaluate(e => getComputedStyle(e, '::after').animationName)
+  ).toBe('postmark');
+  go();
+  await page.waitForFunction(() => !document.querySelector('#book .wait'), null, { timeout: 60000 });
+  expect(await page.locator('#book canvas[data-card]').count()).toBe(3);
+});
