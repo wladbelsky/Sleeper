@@ -280,6 +280,19 @@ const JOURNEY = (() => {
     if (from === to) return false;
     return begin(from, to);
   }
+  /* a city on the way ahead becomes a stop, or is one no more (a click on the line strip; the user, 2026-12-24) →
+     'on' | 'off' | 'late': too near for the train to brake | '': no such thing (it is behind, or the trip's end) */
+  function halt(city) {
+    const ev = route && route.events.find(e => e.kind === 'city' && e.city === city && e.km > st.km + 1e-6);
+    if (!ev || city === st.to) return '';
+    if (!LINE.canHalt(ev)) return 'late';
+    const on = !stopSet.has(city);
+    st.stops = on ? [...st.stops, city] : st.stops.filter(c => c !== city);
+    stopSet = new Set(st.stops);
+    findNext();
+    save();
+    return on ? 'on' : 'off';
+  }
   /* the route ends at a city on it */
   function shorten(ev) {
     st.to = ev.city;
@@ -400,6 +413,8 @@ const JOURNEY = (() => {
     },
     KMH,
     halts,
+    /* is a city one of the stops of this trip */
+    calls: city => stopSet.has(city),
     swap,
     /* the train is another: where it stops may be too */
     refresh() {
@@ -409,6 +424,7 @@ const JOURNEY = (() => {
     step: tick,
     advance,
     go,
+    halt,
     origin,
     save,
     load,

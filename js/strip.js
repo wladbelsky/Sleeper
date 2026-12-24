@@ -5,6 +5,7 @@
    script and the hour the train is there; a border a bar with the two countries' codes and flags (longer where the
    train is stopped and looked at); a bridge and a ferry drawn
    on the line itself. The end of the line is pinned at the right while it is out of sight.
+   A click on a city ahead makes it a stop, or no stop any more (`JOURNEY.halt`).
    Drawn on a canvas of its own, only when the line has moved by a third of a pixel or something on it has changed. */
 const STRIP = (() => {
   const H = 74, // px
@@ -26,7 +27,10 @@ const STRIP = (() => {
     dpr = 1,
     nodes = [],
     of = null,
-    last = '';
+    last = '',
+    geo = null, // as it was drawn last: { x0, u, step, R }
+    hot = -1, // the city under the mouse
+    note = null; // what a click came to: { city, text, till }
 
   /* the route's events as nodes in a row: { ev, km, x: its place in units of a city's step } — a border or a
      crossing between two cities takes no step of its own */
@@ -111,11 +115,14 @@ const STRIP = (() => {
       of = r;
       last = '';
     }
+    if (note && RT() > note.till) note = null;
     const step = Math.max(92, Math.min(150, W / 9)),
       x0 = Math.round(W * AT),
       u = unit(st.km),
       px = n => x0 + (n.x - u) * step,
-      sig = [Math.round(u * step * 3), Math.floor(Date.now() / 60000), st.phase, CFG.timeMode, CFG.timeScale].join();
+      sig = [Math.round(u * step * 3), Math.floor(Date.now() / 60000), st.phase, CFG.timeMode, CFG.timeScale, hot]
+        .concat(note ? note.text : '')
+        .join();
     if (!force && sig === last) return false;
     last = sig;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -125,6 +132,7 @@ const STRIP = (() => {
       R = pin ? W - 170 : W,
       a = Math.max(-20, px(nodes[0])),
       b = Math.min(R, px(end));
+    geo = { x0, u, step, R };
     // the line: what is behind the train, what is ahead
     g.lineCap = 'round';
     const run = (xa, xb, col, w = 5, dash = []) => {
@@ -202,6 +210,12 @@ const STRIP = (() => {
       g.font = (n.stop ? '600 14px' : '12px') + ' "Segoe UI", system-ui, sans-serif';
       g.fillStyle = past ? COL.done : n.stop ? COL.ink : COL.dim;
       g.fillText(fit(c.name, w), x, LINE_Y + (n.stop ? 25 : 22));
+      if (note && note.city === n.ev.city) {
+        g.font = '12px "Segoe UI", system-ui, sans-serif';
+        g.fillStyle = COL.train;
+        g.fillText(fit(note.text, w), x, LINE_Y + 41);
+        return;
+      }
       if (!n.stop || n.km === 0) return;
       g.font = '12px "Segoe UI", system-ui, sans-serif';
       g.fillStyle = past ? COL.done : COL.dim;
@@ -210,6 +224,12 @@ const STRIP = (() => {
     };
     const dot = (n, x) => {
       const past = n.km < st.km - 1e-6;
+      if (n.ev.city === hot) {
+        g.beginPath();
+        g.arc(x, LINE_Y, 12, 0, 7);
+        g.fillStyle = '#ffd23f55';
+        g.fill();
+      }
       g.beginPath();
       g.arc(x, LINE_Y, n.stop ? 7 : 4, 0, 7);
       g.fillStyle = n.stop ? COL.dot : past ? COL.done : COL.ink;
@@ -249,6 +269,37 @@ const STRIP = (() => {
   function init() {
     cv = document.getElementById('strip');
     g = cv.getContext('2d');
+    /* the city ahead at a place of the canvas, one the train can be told to stop in or not to */
+    const at = e => {
+      const r = JOURNEY.route;
+      if (!geo || !r) return null;
+      const x = e.clientX - cv.getBoundingClientRect().left;
+      if (x > geo.R) return null;
+      let best = null,
+        d = geo.step / 2;
+      for (const n of nodes) {
+        if (n.ev.kind !== 'city' || n.km < JOURNEY.st.km + 1e-6 || n.ev.city === JOURNEY.st.to) continue;
+        const k = Math.abs(geo.x0 + (n.x - geo.u) * geo.step - x);
+        if (k < d) ((d = k), (best = n));
+      }
+      return best;
+    };
+    cv.addEventListener('click', e => {
+      const n = at(e);
+      if (!n) return;
+      const is = JOURNEY.halt(n.ev.city);
+      if (is === 'late') note = { city: n.ev.city, text: 'Too near to change', till: RT() + 3 };
+      else if (is) note = { city: n.ev.city, text: is === 'on' ? 'The train will stop' : 'No stop', till: RT() + 2 };
+      HUD.update(true);
+      draw(true);
+    });
+    cv.addEventListener('pointermove', e => {
+      const n = e.pointerType === 'touch' ? null : at(e);
+      hot = n ? n.ev.city : -1;
+      cv.style.cursor = n ? 'pointer' : '';
+      cv.title = n ? (n.stop ? 'Do not stop in ' : 'Stop in ') + WORLD.cities[n.ev.city].name : '';
+    });
+    cv.addEventListener('pointerleave', () => (hot = -1));
   }
   return { init, draw, hour, unit: km => (nodes.length ? unit(km) : 0), nodes: () => nodes };
 })();
