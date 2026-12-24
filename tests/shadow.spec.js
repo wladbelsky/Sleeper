@@ -40,7 +40,7 @@ test('what moves is in the moving map only, what stands in the still one, and th
       car = STOCK.make('sov-sleeper').mesh,
       tree = LAND.slots.find(s => s.track).track,
       town = CITY.make({ style: 'russian', size: 'city', seed: 1 }, -2, 1),
-      driving = new Set(town.movers.map(c => c.key)).size,
+      driving = new Set(town.movers.map(c => c.mesh)).size,
       onMove = town.meshes.filter(m => m.layers.mask === 1 << SKY.SHADOW.MOVE).length;
     const out = {
       car: [car.layers.test(L('still')), car.layers.test(L('move')), car.layers.test(CAM.view.layers)],
