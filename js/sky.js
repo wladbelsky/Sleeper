@@ -37,8 +37,8 @@ const SKY = (() => {
     STILL: 2560, // the maps' sizes: a texel of 7 cm in both
     MOVING: 2048,
     EVERY: 1, // s
-    STOOD: 0.04, // s: … while the train stands or crawls (`SLOW` m/s): one sees the trees sway, and their shadows lagged a
-    // second behind them (the user, 2026-12-23); under way nobody does
+    // … while the train stands or crawls (`SLOW` m/s) as often as the preset says (js/quality.js `still`): one sees the
+    // trees sway, and their shadows lagged a second behind them (the user, 2026-12-23); under way nobody does
     SLOW: 6,
     JUMP: Math.cos(0.005), // rad
     MOVE: 1, // the layer
@@ -102,7 +102,7 @@ const SKY = (() => {
     L.shadow.updateMatrices(L);
     L.shadow.needsUpdate = true;
   }
-  const every = () => (typeof TRAIN !== 'undefined' && TRAIN.st.v > SHADOW.SLOW ? SHADOW.EVERY : SHADOW.STOOD);
+  const every = () => (typeof TRAIN !== 'undefined' && TRAIN.st.v > SHADOW.SLOW ? SHADOW.EVERY : QUALITY.p.still);
   function shadows(target) {
     const K = CAST.still,
       M = SHADOW.MARGIN;
@@ -176,8 +176,8 @@ const SKY = (() => {
       return r;
     };
     // (1 | 1 << 30: three takes a mask of layer 0 alone for "the camera's own")
-    CAST.still = caster(scene, SHADOW.box + SHADOW.MARGIN, SHADOW.STILL, 1 | (1 << 30));
-    CAST.move = caster(scene, SHADOW.box, SHADOW.MOVING, 1 << SHADOW.MOVE);
+    CAST.still = caster(scene, SHADOW.box + SHADOW.MARGIN, Math.round(SHADOW.STILL * QUALITY.p.shadow), 1 | (1 << 30));
+    CAST.move = caster(scene, SHADOW.box, Math.round(SHADOW.MOVING * QUALITY.p.shadow), 1 << SHADOW.MOVE);
     /* the still map reaches further than the box round the camera's target, and not evenly: it is read only inside
        that box (the moving map's, laid anew every frame), fading out at its edge — else the shadows' far edge would
        jump each time the map is drawn */

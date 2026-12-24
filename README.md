@@ -27,6 +27,7 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 | Weather | *By the climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
 | Temperature in | °C or °F, for the bar along the top: no report, but what is likely there on that day and at that hour |
 | Choose the next city by itself | Off: the train stands where it has arrived until you pick a city on the map. On: it goes on by itself a minute after arriving |
+| Picture quality | *Automatic*, by the graphics card: low on graphics built into the processor, high on all others (a card too slow for it gets low from the next start on); or always one of them. Low: no smoothing of edges, plainer light and shadows, 30 frames a second, fewer pixels where that is still too much |
 | Zoom | The camera's distance |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Postcard on arrival | A card of the city slides in when the train stops there for the first time, or at a trip's end |
@@ -39,7 +40,7 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 
 **Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (the depot's *Paints* and *Ornaments*). Stop in all the great cities of Russia, Japan, India, France, the United States, Kazakhstan, China, Egypt or Mexico that its award names, and the train may wear a paint in that country's manner; six of these open a car as well: a dining car with a samovar, a panorama car, a maharaja's state car, an Art Deco saloon, a dome car, a yurt on wheels. Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
 
-In a browser — a phone's too, upright or on its side —: the settings' button at the lower left, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?seed=N`.
+In a browser — a phone's too, upright or on its side —: the settings' button at the lower left, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?q=low`, `?seed=N`.
 
 ## Running it
 

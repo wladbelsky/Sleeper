@@ -149,6 +149,26 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": false
  },
+ "quality": {
+  "order": 9,
+  "text": "Picture quality",
+  "type": "combo",
+  "value": "auto",
+  "options": [
+   {
+    "label": "Automatic",
+    "value": "auto"
+   },
+   {
+    "label": "High",
+    "value": "high"
+   },
+   {
+    "label": "Low",
+    "value": "low"
+   }
+  ]
+ },
  "degrees": {
   "order": 7,
   "text": "Temperature in",

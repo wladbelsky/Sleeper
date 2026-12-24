@@ -45,6 +45,15 @@ const PROP = {
   degrees: v => {
     CFG.degrees = v === 'F' ? 'F' : 'C';
   },
+  /* (the renderer is made for one of them: the page begins again) */
+  quality: v => {
+    const q = v === 'high' || v === 'low' ? v : 'auto';
+    if (q === CFG.quality) return;
+    CFG.quality = q;
+    if (!ready || URLQ.has('q')) return;
+    JOURNEY.save();
+    location.reload();
+  },
   weather: v => {
     CFG.weather = String(v);
     WEATHER.reset();
@@ -138,13 +147,15 @@ function initRenderer() {
   renderer = new THREE.WebGPURenderer({
     canvas,
     antialias: false,
+    trackTimestamp: PERF.timing(),
     powerPreference: 'high-performance',
     forceWebGL: GL === 'webgl2',
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.p.dpr));
+  RES.init();
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = QUALITY.p.soft ? THREE.PCFShadowMap : THREE.BasicShadowMap;
   scene = new THREE.Scene();
   scene.background = new THREE.Color('#000000');
 }
@@ -153,7 +164,7 @@ function initRenderer() {
 const PIPE = { rp: null, scene: null };
 function initPipeline() {
   const { Fn, vec3, vec4, uint, floatBitsToUint, select, min, max, dot, mix, smoothstep: smooth } = THREE.TSL;
-  PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: 4 });
+  PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: QUALITY.p.samples });
   PIPE.rp = new THREE.RenderPipeline(renderer);
   // the lens (js/lens.js): the distance out of focus
   const pic = CFG.dof ? LENS.build(PIPE.scene) : PIPE.scene;
@@ -462,25 +473,29 @@ function step(dt) {
   }
 }
 
-const FRAME = { fps: 0, last: 0, due: 0, map: 0 };
-function frame() {
+const FRAME = { fps: 0, last: 0, map: 0 };
+function frame(ms) {
   const now = RT();
-  if (FRAME.fps > 0 && now < FRAME.due) return;
-  FRAME.due = Math.max(FRAME.due + 1 / FRAME.fps, now - 0.1);
+  VSYNC.tick(ms);
+  if (VSYNC.skip(ms)) return;
   let dt = now - FRAME.last;
   FRAME.last = now;
   if (paused) return;
+  AUTOQ.tick(dt);
+  RES.tick(dt);
   // a long gap (hidden, asleep, paused by WE) is made up at once, capped
   if (dt > 30) {
     skip(Math.min(dt, CFG.maxAway * 3600));
     dt = 0;
   }
   dt = Math.min(dt, 0.25);
+  const t0 = performance.now();
   for (let t = dt; t > 1e-6; t -= 0.05) step(Math.min(0.05, t));
   if (now - lastSave > 10) {
     lastSave = now;
     JOURNEY.save();
   }
+  const t1 = performance.now();
   renderFrame();
   STRIP.draw();
   HUD.flip(now);
@@ -489,6 +504,10 @@ function frame() {
     if (document.body.dataset.map !== 'hidden') MAP.draw();
     HUD.update();
   }
+  const t2 = performance.now();
+  AUTOQ.probe(t2 - t0);
+  if (PERF.recs.length) PERF.sample(ms, t1 - t0, t2 - t1);
+  PERF.read(ms);
 }
 
 function init() {
@@ -496,6 +515,7 @@ function init() {
   if (we) for (const k in we) if (PROP[k] && k !== 'hemisphere') PROP[k](we[k].value);
   if (we && !URLQ.has('hemi')) CFG.hemi = hemiOf(we.hemisphere ? we.hemisphere.value : 'E');
   SETTINGS.preload();
+  QUALITY.init();
   // (the train put together in the depot panel is kept; ?train= wins)
   const kept = STORE.get('train');
   if (kept && !URLQ.has('train')) {

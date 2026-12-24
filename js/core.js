@@ -47,6 +47,7 @@ const CFG = {
   autoNext: false, // the next destination is chosen by itself, a minute after arriving
   degrees: 'C', // the temperature in the bar (js/hud.js): C | F
   zoom: 100, // % (the camera's distance)
+  quality: 'auto', // auto | high | low (js/quality.js)
   dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
   mapView: 'mini', // the map over the scene: mini | hidden (the full map opens on a click)
   postcards: true, // one slides in when the train stops somewhere (js/book.js)

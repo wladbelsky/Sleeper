@@ -1062,13 +1062,20 @@ const KIT = (() => {
         .add(0.1);
     /* a wheel: its tread bright, its face brown with the brakes' dust, and marks on it that turn as it rolls */
     const wr = K.w.sub(floor(K.w.div(16)).mul(16)),
-      spokes = floor(K.w.div(16)),
       wd = vec2(P.x.sub(K.y), P.y.sub(K.z)),
       wl = length(wd).div(max(wr, 0.01)),
-      wa = atan(wd.y, wd.x).add(A.x.div(max(wr, 0.01))),
-      wn = texture(NOISE, vec2(wa.div(TAU), wl.mul(0.37))).r,
-      spoke = ss(0.2, 0.3, abs(fract(wa.div(TAU).mul(max(spokes, 1))).sub(0.5))).mul(step(0.5, spokes)),
-      between = spoke.mul(ss(0.3, 0.34, wl)).mul(one(ss(0.8, 0.84, wl)));
+      wLod = log2(max(fwidth(P.x).add(fwidth(P.y)).div(max(wr, 0.01)).mul(10), 1)),
+      wheel = c => {
+        const spokes = floor(K.w.div(16)),
+          wa = atan(wd.y, wd.x).add(A.x.div(max(wr, 0.01))),
+          wn = texture(NOISE, vec2(wa.div(TAU), wl.mul(0.37))).level(wLod).r,
+          spoke = ss(0.2, 0.3, abs(fract(wa.div(TAU).mul(max(spokes, 1))).sub(0.5))).mul(step(0.5, spokes)),
+          between = spoke.mul(ss(0.3, 0.34, wl)).mul(one(ss(0.8, 0.84, wl))),
+          face = c
+            .mul(wn.mul(0.5).add(0.6))
+            .mul(one(ss(0.5, 0.9, texture(NOISE, vec2(wa.div(TAU).mul(2), 0.13)).level(wLod.add(1)).g).mul(0.35)));
+        return mix(mix(face, vec3(0.015, 0.014, 0.013), between), vec3(0.42, 0.42, 0.44), ss(0.86, 0.9, wl));
+      };
 
     /* a clock: two hands, a mark an hour (gone where they would be finer than a pixel; the hands never are) */
     const dq = vec2(K.y, K.z),
@@ -1089,7 +1096,7 @@ const KIT = (() => {
         .mul(ss(0.76, 0.79, dl))
         .mul(one(ss(0.91, 0.94, dl)))
         .mul(one(ss(0.05, 0.12, da))),
-      hands = max(max(hand(U.clock.x, 0.52, 0.12, 0.055), hand(U.clock.y, 0.84, 0.16, 0.035)), marks.mul(0.85)),
+      handsAt = () => max(max(hand(U.clock.x, 0.52, 0.12, 0.055), hand(U.clock.y, 0.84, 0.16, 0.035)), marks.mul(0.85)),
       handC = mix(vec3(0.6, 0.42, 0.13), vec3(0.012, 0.012, 0.014), step(0.12, C.g));
 
     const lampLevel = () => {
@@ -1212,7 +1219,8 @@ const KIT = (() => {
     };
 
     // (how deep a puddle stands at this pixel: worked out with the colour, asked for by the rest)
-    const pool = THREE.TSL.property('float', 'vPool');
+    const pool = THREE.TSL.property('float', 'vPool'),
+      hands = THREE.TSL.property('float', 'vHands');
     m.colorNode = Fn(() => {
       const c = vec3(C).toVar();
       // (nothing that rolls, no roof)
@@ -1230,11 +1238,9 @@ const KIT = (() => {
       c.assign(mix(c, vec3(0.195, 0.168, 0.133), tieOn.mul(one(tie))));
       c.mulAssign(one(tFoot.mul(0.35)));
       // a wheel
-      const face = c
-        .mul(wn.mul(0.5).add(0.6))
-        .mul(one(ss(0.5, 0.9, texture(NOISE, vec2(wa.div(TAU).mul(2), 0.13)).g).mul(0.35)));
-      const wheel = mix(mix(face, vec3(0.015, 0.014, 0.013), between), vec3(0.42, 0.42, 0.44), ss(0.86, 0.9, wl));
-      c.assign(mix(c, wheel, isWheel));
+      If(isWheel.greaterThan(0.5), () => {
+        c.assign(wheel(c));
+      });
       // worn: uneven, streaked down its sides, sooty on top, dusty low down
       c.mulAssign(one(n1.r.sub(0.5).mul(0.12).mul(wear)));
       c.mulAssign(one(ss(0.6, 0.95, streak).mul(upright).mul(0.11).mul(wear)));
@@ -1255,21 +1261,26 @@ const KIT = (() => {
       const leafOn = isPaint.mul(step(0.8, K.w)).mul(one(step(0.001, K.y))),
         lw = abs(G).mul(abs(G)),
         lp = P.mul(0.17).add(A.w.add(iSeed).mul(7.3)),
-        lt = texture(LEAF, lp.zy)
-          .mul(lw.x)
-          .add(texture(LEAF, lp.xz).mul(lw.y))
-          .add(texture(LEAF, lp.xy).mul(lw.z))
-          .div(max(lw.x.add(lw.y).add(lw.z), 0.001)),
-        lv = lt.r.mul(0.6).add(lt.g.mul(0.4));
-      c.assign(
-        mix(
-          c,
+        lx = dFdx(P).mul(0.17),
+        ly = dFdy(P).mul(0.17);
+      If(leafOn.greaterThan(0.5), () => {
+        // (a side that hardly looks that way is not read)
+        const lt = vec4(0).toVar(),
+          side = (w, a, b, d) =>
+            If(w.greaterThan(0.01), () => {
+              lt.addAssign(texture(LEAF, a).grad(b, d).mul(w));
+            });
+        side(lw.x, lp.zy, lx.zy, ly.zy);
+        side(lw.y, lp.xz, lx.xz, ly.xz);
+        side(lw.z, lp.xy, lx.xy, ly.xy);
+        lt.divAssign(max(lw.x.add(lw.y).add(lw.z), 0.001));
+        const lv = lt.r.mul(0.6).add(lt.g.mul(0.4));
+        c.assign(
           c
             .mul(pow(mix(float(0.42), float(1.14), lv), float(2.2)))
-            .mul(mix(vec3(1.07, 0.96, 0.9), vec3(0.92, 1.04, 1.07), lt.b)),
-          leafOn
-        )
-      );
+            .mul(mix(vec3(1.07, 0.96, 0.9), vec3(0.92, 1.04, 1.07), lt.b))
+        );
+      });
       // rain: what looks up is darker while it is wet
       c.mulAssign(
         one(
@@ -1282,41 +1293,50 @@ const KIT = (() => {
       c.mulAssign(one(pool.mul(0.55)));
       // (what stands still has it in patches while there is little of it; on what moves they would swim)
       const thin = float(U.snow).toVar();
-      THREE.TSL.If(U.snow.greaterThan(0.01), () => {
+      If(U.snow.greaterThan(0.01), () => {
         thin.assign(mix(U.snow, cover(positionWorld, U.snow), step(0.5, A.z).mul(step(A.z, 1.5))));
-      });
-      // snow: on roofs, on the ground, on a tree's boughs, on a train's and a car's roof (a little less of it on
-      // what moves)
-      c.assign(
-        mix(
-          c,
-          vec3(0.86, 0.89, 0.92),
-          // (a field is under it whole, its sides too: green walls stood in the snow — the user, 2026-12-23)
-          max(ss(0.45, 0.85, G.y), isCrop.mul(0.95))
-            .mul(A.z.mul(0.3).add(0.7))
-            .mul(isPaint.add(isCrop.mul(0.9)))
-            .mul(mix(thin.mul(n1.g.mul(0.25).add(0.72)), trackSnow(n1.r, tie.mul(tieOn)), isPaint.mul(step(2.5, K.z))))
-            // (a roadway: its edges and a patch here and there; only paint is one: a meadow's kit.c is 0.8 too, and on
-            // some cards it came out a hair under that — green pixels all over the snow: the user, 2026-12-23)
-            .mul(
-              mix(
-                float(1),
-                max(ss(K.w.mul(16).sub(1.0), K.w.mul(16).sub(0.25), abs(P.z)), ss(0.8, 0.95, n1.r)),
-                step(0.05, K.w)
-                  .mul(one(step(0.7, K.w)))
-                  .mul(isPaint)
-                  .mul(one(step(0.001, K.y)))
+        // snow: on roofs, on the ground, on a tree's boughs, on a train's and a car's roof (a little less of it on
+        // what moves)
+        c.assign(
+          mix(
+            c,
+            vec3(0.86, 0.89, 0.92),
+            // (a field is under it whole, its sides too: green walls stood in the snow — the user, 2026-12-23)
+            max(ss(0.45, 0.85, G.y), isCrop.mul(0.95))
+              .mul(A.z.mul(0.3).add(0.7))
+              .mul(isPaint.add(isCrop.mul(0.9)))
+              .mul(
+                mix(thin.mul(n1.g.mul(0.25).add(0.72)), trackSnow(n1.r, tie.mul(tieOn)), isPaint.mul(step(2.5, K.z)))
               )
-            )
-        )
-      );
+              // (a roadway: its edges and a patch here and there; only paint is one: a meadow's kit.c is 0.8 too, and on
+              // some cards it came out a hair under that — green pixels all over the snow: the user, 2026-12-23)
+              .mul(
+                mix(
+                  float(1),
+                  max(ss(K.w.mul(16).sub(1.0), K.w.mul(16).sub(0.25), abs(P.z)), ss(0.8, 0.95, n1.r)),
+                  step(0.05, K.w)
+                    .mul(one(step(0.7, K.w)))
+                    .mul(isPaint)
+                    .mul(one(step(0.001, K.y)))
+                )
+              )
+          )
+        );
+      });
       // glass by day: the dark inside, curtains drawn here and there, a frosted pane milky
-      const inside = mix(c, vec3(0.42, 0.4, 0.34), curtain.mul(0.55));
-      c.assign(mix(c, mix(inside, vec3(0.5, 0.52, 0.52), frosted), isGlass));
+      If(isGlass.greaterThan(0.5), () => {
+        const inside = mix(c, vec3(0.42, 0.4, 0.34), curtain.mul(0.55));
+        c.assign(mix(inside, vec3(0.5, 0.52, 0.52), frosted));
+      });
       // a lamp's lens, dull when it is off
-      const lev = lampLevel();
-      c.assign(mix(c, c.mul(lev.mul(0.7).add(0.3)), isLamp));
-      c.assign(mix(c, handC, hands.mul(isDial)));
+      If(isLamp.greaterThan(0.5), () => {
+        c.mulAssign(lampLevel().mul(0.7).add(0.3));
+      });
+      hands.assign(0);
+      If(isDial.greaterThan(0.5), () => {
+        hands.assign(handsAt());
+        c.assign(mix(c, handC, hands));
+      });
       return c;
     })();
     // (a building, a road, a leaf, a field are dull: with a vehicle's gloss a low sun turned them white)
@@ -1335,24 +1355,15 @@ const KIT = (() => {
           .mul(pool.mul(0.55).add(0.2))
       );
     m.metalnessNode = isMetal.mul(0.35).add(isWheel.mul(0.3).mul(ss(0.86, 0.9, wl)));
-    m.emissiveNode = Fn(() => {
-      const e = vec3(0).toVar();
-      // the sky in the glass (not in a frosted pane, not in an open doorway)
-      e.addAssign(
-        sky
-          .mul(fres)
-          .mul(isGlass)
-          .mul(one(frosted))
-          .mul(one(doorway))
-          .mul(one(curtain.mul(0.6)))
-      );
+    /* the panes by night */
+    const panes = e => {
       /* a lit saloon window: warm light, the seats' backs along its foot, a head here and there, a paler pane where
          the curtains are drawn */
       const u = P.x.mul(1.75),
         cell = floor(u),
         fu = fract(u).sub(0.5),
         vv = P.y.sub(K.w),
-        who = texture(NOISE, vec2(cell.add(0.5).div(64), A.w.mul(0.37).add(0.3))).r,
+        who = texture(NOISE, vec2(cell.add(0.5).div(64), A.w.mul(0.37).add(0.3))).level(0).r,
         seat = one(ss(0.2, 0.26, vv.add(fu.mul(fu).mul(0.5)))),
         hd = vec2(fu.mul(0.57), vv.sub(0.46)),
         head = one(ss(0.1, 0.13, length(hd))).mul(step(0.62, who)),
@@ -1361,14 +1372,6 @@ const KIT = (() => {
         warm = mix(vec3(1.0, 0.7, 0.36), vec3(0.9, 0.78, 0.58), curtain).mul(mix(float(0.9), float(0.5), curtain));
       e.addAssign(warm.mul(one(people)).mul(litS).mul(U.night));
       e.addAssign(vec3(0.8, 0.66, 0.46).mul(0.2).mul(frosted).mul(U.night));
-      // a landmark by night: floodlights at its foot (`kitA.y` over 1: no vehicle's), the front the most
-      e.addAssign(
-        C.mul(vec3(1.0, 0.78, 0.5))
-          .mul(max(A.y.sub(1), 0).mul(0.42))
-          .mul(abs(G.z).mul(0.7).add(0.3))
-          .mul(one(max(max(isGlass, isLamp), isDark)))
-          .mul(U.night)
-      );
       // a room: its lamp's warm light, or a screen's
       e.addAssign(
         mix(vec3(1.0, 0.72, 0.4), vec3(0.62, 0.78, 1.0), step(0.86, fract(gr.mul(11.7))))
@@ -1380,12 +1383,44 @@ const KIT = (() => {
       // an open door: the lamp is in the ceiling, the floor stays dark
       const dv = ss(0.1, 1.9, vv);
       e.addAssign(vec3(1.0, 0.74, 0.44).mul(dv.mul(dv).mul(0.13).add(0.012)).mul(doorway).mul(U.night));
-      e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(max(A.y, 0)));
+    };
+    m.emissiveNode = Fn(() => {
+      const e = vec3(0).toVar();
+      // the sky in the glass (not in a frosted pane, not in an open doorway)
+      If(isGlass.greaterThan(0.5), () => {
+        e.addAssign(
+          sky
+            .mul(fres)
+            .mul(one(frosted))
+            .mul(one(doorway))
+            .mul(one(curtain.mul(0.6)))
+        );
+        If(U.night.greaterThan(0.001), () => {
+          panes(e);
+        });
+        e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(max(A.y, 0)));
+      });
+      If(A.y.greaterThan(1).and(U.night.greaterThan(0.001)), () => {
+        // a landmark by night: floodlights at its foot (`kitA.y` over 1: no vehicle's), the front the most
+        e.addAssign(
+          C.mul(vec3(1.0, 0.78, 0.5))
+            .mul(max(A.y.sub(1), 0).mul(0.42))
+            .mul(abs(G.z).mul(0.7).add(0.3))
+            .mul(one(max(max(isGlass, isLamp), isDark)))
+            .mul(U.night)
+        );
+      });
       // lamps
-      e.addAssign(C.mul(lampLevel()).mul(K.w).mul(5).mul(isLamp));
-      e.addAssign(mix(C, handC, hands).mul(K.w).mul(U.night).mul(isDial));
+      If(isLamp.greaterThan(0.5), () => {
+        e.addAssign(C.mul(lampLevel()).mul(K.w).mul(5));
+      });
+      If(isDial.greaterThan(0.5).and(U.night.greaterThan(0.001)), () => {
+        e.addAssign(mix(C, handC, hands).mul(K.w).mul(U.night));
+      });
       // the sky on wet ground
-      e.addAssign(mirror(normalWorldGeometry, V, pool).mul(isPaint));
+      If(U.wet.greaterThan(0.001), () => {
+        e.addAssign(mirror(normalWorldGeometry, V, pool).mul(isPaint));
+      });
       // the light of the lamps about it (js/lamps.js); on wet ground they are seen again
       const near = LAMPS.shine(positionWorld, normalWorld, V);
       e.addAssign(diffuseColor.rgb.mul(near.d).mul(one(isLamp)));

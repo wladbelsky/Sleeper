@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
+  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → quality → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -35,6 +35,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/sun.js` | **pure** `SUN.at(ms, lat, lon)` → elevation / azimuth; `SUN.dir(s, heading)` → the sun in the scene's axes |
 | `js/splash.js` | `SPLASH`: the loading screen, loaded first: the window of a sleeping car by night (SVG tiles moved by the compositor alone), `say(text, done)`, `off()` = through the window into the scene (style.css "the loading screen"; `--through`) |
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
+| `js/quality.js` | how good the picture is and how fast it comes: `QUALITY` (presets `high` / `low` in the table `PRESET`, read as `QUALITY.p`; `auto` by the card's name, property `quality`), `RES` (on low the resolution follows the frame rate), `VSYNC` (the limit of frames), `AUTOQ` (an unknown card is measured), `perfReport` |
 | `js/log.js` | `LOG` (pure but for STORE): what the train has seen — `run` (km, by night, at sea, by country, borders, lines and cities passed, extremes), `stop` (a city's record: all a postcard is drawn from), `S`, `cities`, `line`, `passed`; read back it is checked, never trusted |
 | `js/awards.js` | `AWARDS` (pure: reads `LOG`): `LIST` — a row an award: what for, how much, its medal, the paint or the ornament it opens —, `PAINTS`, `EXTRAS`; `check(ms)` → those just earned |
 | `js/save.js` | `SAVE`: all that is kept as one line of text (`code`, `copy`), read back checked (`read`, `load`; Wallpaper Engine's property `savecode`: `offer`) |
@@ -137,7 +138,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=106`.
+  (WE's CEF caches aggressively). Current: `v=107`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -254,6 +255,19 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Camera: `?cam=cruise|high` forces a pose. Stage 1 rises while the train stands (dwell / arrived); stage 4 rises ahead
   of stations, junctions and borders.
 - Tests run the WebGL 2 backend with `?noloop` (no frame loop; `__t.sim` steps, `__t.render` draws a frame).
+
+**How fast it runs** (js/quality.js; measured on the user's Intel UHD 770 at 1920 × 1080, 2026-12-24, in the town with
+the most in sight, Belo Horizonte, standing). The scene pass is nine tenths of a frame, and nearly all of that is what a
+pixel of `KIT.material` computes — not triangles (5 ms of a million), not overdraw, not the lens. So:
+- **what is not for every pixel lies in an `If` of its own** (a wheel, a clock, leaves, panes, lamps, snow, wet ground):
+  the picture is the same, the pass a third cheaper. Inside a branch by a face's kind a texture is read with `.level()` or
+  `.grad()`, their derivatives taken outside it; a new effect of the material comes in a branch too;
+- `low` (24–28 ms of the card there, `high` 40–55, before this 60–80): `samples` 1, three's Lambert model instead of the
+  physical one in every `MeshStandardNodeMaterial`, one reading of each shadow map instead of five, smaller maps, 30 frames
+  a second, and `RES` where that is not enough;
+- to measure: `perfReport(60)` with the pane in sight (a hidden page gets a frame a second), `?gputime=1` for the card's own
+  time, `?q-<key>=` for one entry of the preset (`?q=high&q-gloss=0`). A card left idle between frames clocks down and
+  looks slower than it is, a busy PC doubles everything: compare two builds in turn, not one number with another day's.
 
 ## The models (stage 2; the brief and the catalogue: `MODELS.md`)
 - `KIT.instances(template, livery, n)`: many of one template in one draw call (a town's buildings; js/city.js) — an
@@ -900,7 +914,7 @@ what was done, and what comes next — and wait for their word before the next s
       ten town styles: `styleOf` may pick). Weather is no matter of tracks: rain is heard as rain, fog muffles the music.
       The tracks are made by the helper session, the user picks; they do not go into the Workshop package.
 13. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
-    - **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
+    - ✅ (js/quality.js, 2026-12-24) **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
       auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.
     - **A shorter detailed town** (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
