@@ -12,11 +12,13 @@ const LENS = {
   TAPS: 18,
   R: 0.014, // the widest disc, of the picture's height
   f: null,
+  fires: null,
   /* pass: the scene's pass → the picture's node */
   build(pass) {
     const { uniform, rtt, Fn, uv, vec2, vec4, float, smoothstep: ss, step, mix, max, min, screenSize } = THREE.TSL,
       { perspectiveDepthToViewZ } = THREE.TSL,
-      f = (this.f = uniform(new THREE.Vector4(1e5, 0, 0, 0))),
+      f = (this.f = uniform(new THREE.Vector3(1e5, 0, 0))),
+      fires = (this.fires = uniform(0)),
       S = pass.getTextureNode(),
       D = pass.getTextureNode('depth'),
       // how far out of focus what is seen at p is, 0 … 1
@@ -71,7 +73,7 @@ const LENS = {
         // (nor, while there are fireworks, whatever lies behind them: clouds)
         dp = D.sample(uv()).r,
         off = perspectiveDepthToViewZ(dp, pass._cameraNear, pass._cameraFar).negate(),
-        sharp = float(1).sub(max(step(0.9999999, dp).mul(max(f.y, f.w)), ss(2200, 3400, off).mul(f.w)));
+        sharp = float(1).sub(max(step(0.9999999, dp).mul(max(f.y, fires)), ss(2200, 3400, off).mul(fires)));
       return vec4(
         mix(
           S.rgb,
@@ -88,6 +90,8 @@ const LENS = {
      how close the camera is to a landmark (`LINE.markNear`); stars: 0 … 1, how much of them is seen (js/wonder.js);
      fires: … of fireworks (js/fireworks.js) */
   set(d, k, near = 0, stars = 0, fires = 0) {
-    if (this.f) this.f.value.set(d, stars, CFG.dof ? k * (1 - 0.65 * near) : 0, fires);
+    if (!this.f) return;
+    this.f.value.set(d, stars, CFG.dof ? k * (1 - 0.65 * near) : 0);
+    this.fires.value = fires;
   },
 };
