@@ -238,3 +238,20 @@ test('a postcard whose pictures are still on their way shows that it waits', asy
   await page.waitForFunction(() => !document.querySelector('#book .wait'), null, { timeout: 60000 });
   expect(await page.locator('#book canvas[data-card]').count()).toBe(3);
 });
+
+test('on a phone the postcard that slid in goes away whole', async ({ wp }) => {
+  const page = wp.page;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await wp.boot({ query: 'from=Tver,RU' });
+  const card = page.locator('#card');
+  await wp.eval(() => document.getElementById('card').classList.add('on'));
+  await page.waitForTimeout(1200);
+  await expect(card).toBeVisible();
+  const on = await card.boundingBox();
+  expect(on.y + on.height).toBeLessThan(844);
+  await wp.eval(() => document.getElementById('card').classList.remove('on'));
+  await page.waitForTimeout(1200);
+  await expect(card).toBeHidden();
+  const y = await card.evaluate(e => e.getBoundingClientRect().top);
+  expect(y).toBeGreaterThanOrEqual(844);
+});
