@@ -697,8 +697,7 @@ const LINE = (() => {
         if (Math.abs(x - q.x) < 0.5) x += 1;
         if (!q.border && x > q.x) {
           // (not what of it stands already)
-          const built = Math.max(0, ...[...q.chunks.keys()].map(k => (k + 1) * SEG * CHUNK)),
-            room = Math.max(q.halt ? 600 : 250, x - q.x - h - 50, built);
+          const room = Math.max(q.halt ? 600 : 250, x - q.x - h - 50, built(q));
           if (q.half > room) shrink(q, room);
         }
         if (Math.abs(x - q.x) < q.half + h + 40 && !here) {
@@ -722,12 +721,22 @@ const LINE = (() => {
       return null;
     return Object.assign(addBorder(ev, x), { of: JOURNEY.route, km: ev.km });
   }
+  /* does the camera see something of a stretch of a town, or will it in a moment */
+  const eyed = (p, k) => {
+    const x = p.x + k * SEG * CHUNK - CAM.view.position.x - ORIGIN.x;
+    return x > -700 - SEG * CHUNK && x < 1000;
+  };
+  /* how long a town has to be for what is seen of it already, m each way (and a stretch more, for its streets to end in):
+     it ends as far off on both sides, and one cut short for the sake of the next lost the houses on this side, which
+     the train was running past */
+  const built = q =>
+    Math.max(0, ...[...q.chunks.keys()].filter(k => eyed(q, k)).map(k => (Math.max(-k, k + 1) + 1) * SEG * CHUNK));
   function shrink(q, room) {
     q.half = q.o.half = room;
     JUNCTION.trim(q);
     // (what of it stands already at its new end, or beyond that, is laid again: its streets are to end there)
     for (const [k, c] of q.chunks)
-      if (Math.max(-k, k + 1) * SEG * CHUNK > room) {
+      if (Math.max(-k, k + 1) * SEG * CHUNK >= room && !eyed(q, k)) {
         dropChunk(q, c);
         q.chunks.delete(k);
       }
@@ -763,7 +772,10 @@ const LINE = (() => {
         stops = ev.kind !== 'city' ? held(ev) : here || ev.city === target,
         // (a stop, if not the next one yet: it is given the room of one)
         // (… and where the wires end or begin)
-        halt = stops || JOURNEY.halts(ev) || !!chg;
+        halt = stops || JOURNEY.halts(ev) || !!chg,
+        // (a city is laid for the train to stop in from the first, whatever stop comes before it: Moscow behind Podolsk
+        // was laid as a city run through, and anew before one's eyes as the train left Podolsk — the user, 2026-12-24)
+        will = stops || (ev.kind === 'city' && JOURNEY.calls(ev.city));
       if (!here && !(kmh > 0)) break;
       // (what there was no room for once is not squeezed in later, behind what has been laid since)
       if (!halt && places.some(q => q.of === r && q.km > ev.km + 1e-6) && !places.some(q => q.id === id)) continue;
@@ -771,7 +783,7 @@ const LINE = (() => {
       let d = here ? 0 : late ? 1500 : metres(dk);
       // (never nearer than the train can brake: a gap made up may end a kilometre before a border, at full speed, and
       // it ran past the barrier — the user, 2026-12-23. The journey's clock waits for it)
-      if (!here && stops) d = Math.max(TRAIN.needs() + 20, d - (w * w) / (2 * TRAIN.brake()));
+      if (!here && will) d = Math.max(TRAIN.needs() + 20, d - (w * w) / (2 * TRAIN.brake()));
       if (ev.kind !== 'city') {
         // (as far ahead as any town is laid: the places are laid in the order of the route)
         if (d > CITY.HALF.metropolis + MARGIN) break;
@@ -785,7 +797,7 @@ const LINE = (() => {
       const size = sizeOf(WORLD.cities[ev.city].pop);
       if (d > CITY.HALF[size] + MARGIN) break;
       // (the nose stands half a train ahead of the station's middle)
-      let x = TRAIN.st.x + d - (stops ? half : 0);
+      let x = TRAIN.st.x + d - (will ? half : 0);
       // (its place, if it has one — not the one behind the train: a city come back to at a high time scale; however
       // far on it was moved, by a sea before it)
       let p = places.find(
@@ -807,17 +819,25 @@ const LINE = (() => {
         // or two — but not where it is all but there; `now`: the first picture, all of it at once)
         if (
           d > (now ? CITY.HALF[size] : 1500) &&
-          !INFRA.staged(() => prepare(draft(ev.city, x, stops, CITY.HALF[size])))
+          !INFRA.staged(() => prepare(draft(ev.city, x, will, CITY.HALF[size])))
         )
           break;
         /* how long it may be: its size's length — but at a high time scale the metres between two cities are few
            (the stretch between them is compressed), and a town takes at most 45 % of the way to its neighbour;
            one that is already laid gives way too. A town left with no room and no stop is run past unseen */
-        let h = CITY.HALF[size];
-        for (const q of places) h = Math.min(h, q.border ? Math.abs(x - q.x) - q.half - 40 : Math.abs(x - q.x) * 0.45);
-        if (h < 250 && !halt) continue;
         // (where the train stops there is a town to stop in: 600 m each way at the least)
         const least = halt ? 600 : 250;
+        let h = CITY.HALF[size];
+        // (what stands of the town before it is not taken away: this one stands further on, `hurry`)
+        if (!here)
+          for (const q of places)
+            if (!q.border && q.x < x && q.chunks.size) {
+              const end = q.x + Math.max(q.halt ? 600 : 250, built(q)) + 50;
+              x = Math.max(x, end + least);
+              h = Math.min(h, x - end);
+            }
+        for (const q of places) h = Math.min(h, q.border ? Math.abs(x - q.x) - q.half - 40 : Math.abs(x - q.x) * 0.45);
+        if (h < 250 && !halt) continue;
         // (a river laid before it: the town ends at its bank — or, where it has no room, there is no river)
         for (const q of inTheWay()) {
           const gap = Math.abs(x - q.x) - q.L / 2 - 130;
@@ -826,15 +846,15 @@ const LINE = (() => {
         }
         h = Math.max(h, least);
         for (const q of places) {
-          const room = Math.max(q.halt ? 600 : 250, Math.abs(x - q.x) - h - 50);
+          const room = Math.max(q.halt ? 600 : 250, Math.abs(x - q.x) - h - 50, x > q.x && !here ? built(q) : 0);
           if (!q.border && q.half > room) shrink(q, room);
         }
-        p = Object.assign(add(ev.city, x, stops, h), { of: r, km: ev.km, halt });
+        p = Object.assign(add(ev.city, x, will, h), { of: r, km: ev.km, halt });
       }
-      // (laid as a city run through, and now the train is to stop there — the next stop in a row of near cities:
-      // its station is laid for the train)
-      if (stops && !p.stops) {
-        p.stops = true;
+      // (laid as a city run through, and now the train is to stop there — by a click on the line strip: its station is
+      // laid for the train, if it is out of sight yet)
+      if (will && !p.stops) {
+        p.stops = p.halt = true;
         p.crowd = 1;
         relay(p);
       }
@@ -932,7 +952,8 @@ const LINE = (() => {
           p.chunks.delete(k);
         }
       for (let k = a; k <= b && budget > 0; k++) {
-        if (p.chunks.has(k)) continue;
+        const old = p.chunks.get(k);
+        if (old && !old.stale) continue;
         // (the models of a country not seen before are made one a step: all at once they are a hitch)
         const lay = () => CITY.make(p.o, k * CHUNK, k * CHUNK + CHUNK - 1),
           c = budget === Infinity ? lay() : INFRA.staged(lay);
@@ -940,6 +961,7 @@ const LINE = (() => {
           budget = 0;
           break;
         }
+        if (old) dropChunk(p, old);
         p.chunks.set(k, c);
         p.group.add(c.group);
         if (typeof SKY.fresh === 'function') SKY.fresh();
@@ -1029,24 +1051,40 @@ const LINE = (() => {
     p.job.gen = TRAIN.gen();
   }
   /* a place laid anew where it stands, if that changes what stands there */
-  function relay(p) {
+  /* (nothing is laid anew before one's eyes: where the camera sees what would change, it stays as it is. `soft`: the
+     station the train stands at, when the depot made it another train: its town stands till each new stretch is built) */
+  function relay(p, soft = false) {
     const l = layout(p);
     if (l.sig === p.lay.sig) return;
+    const cx = CAM.view.position.x + ORIGIN.x,
+      seen = (a, b) => b > cx - BEHIND && a < cx + AHEAD,
+      rows = [...l.rows, ...p.lay.rows];
+    if (
+      !soft &&
+      (p.units || p.chunks.size) &&
+      seen(p.x + Math.min(...rows.map(r => r.x0)), p.x + Math.max(...rows.map(r => r.x1)))
+    )
+      return;
     p.lay = l;
     p.o = { ...p.o, clear: l.clear };
     sight(p);
     JUNCTION.trim(p);
     JUNCTION.plan(p, JOURNEY.route, p.units ? CAM.target.x + ORIGIN.x : undefined);
     dropStation(p);
-    for (const c of p.chunks.values()) dropChunk(p, c);
-    p.chunks.clear();
+    for (const [k, c] of p.chunks)
+      if (seen(p.x + k * SEG * CHUNK, p.x + (k + 1) * SEG * CHUNK)) c.stale = soft;
+      else {
+        dropChunk(p, c);
+        p.chunks.delete(k);
+      }
     // (the town far off stands till its new stretch is built)
     for (const c of p.fars.values()) c.stale = true;
   }
   /* the train is another (js/train.js): the stations ahead are laid for it anew — also the one it stands at
      (`ahead`: not that one, only its locomotive was changed) */
   function refit(ahead) {
-    for (const p of places) if (!p.job && !p.border && !(ahead && stop && stop.id === p.id)) relay(p);
+    for (const p of places)
+      if (!p.job && !p.border && !(ahead && stop && stop.id === p.id)) relay(p, !ahead && isHere(p));
     if (ahead) return;
     const p = stop && places.find(q => q.id === stop.id);
     if (p && !isHere(p) && (!p.border || p.gauge || p.sea))
@@ -1082,6 +1120,14 @@ const LINE = (() => {
       };
     }
     return null;
+  }
+  /* can the train still be told to stop at a city of its route, or not to (js/journey.js `halt`): it has to have the
+     metres to brake in, and nothing that comes after that city may lie along the line already */
+  function canHalt(ev) {
+    const r = JOURNEY.route,
+      p = places.find(q => q.of === r && q.city === ev.city && Math.abs(q.km - ev.km) < 1e-6);
+    if (p) return p.x + Math.min(TRAIN.length(), 400) / 2 - TRAIN.st.x > TRAIN.needs() + 200;
+    return !places.some(q => q.of === r && q.km > ev.km + 1e-6) && metres(ev.km - JOURNEY.st.km) > TRAIN.needs() + 600;
   }
   /* the way is another from km `k` on (js/journey.js): what is laid before it stays, what is laid beyond it goes */
   function joined(old, r, k) {
@@ -1124,6 +1170,7 @@ const LINE = (() => {
     update,
     reset,
     refit,
+    canHalt,
     joint,
     joined,
     /* the train stands at its stop; its cars are being loaded there; its nose is `d` metres further on (another

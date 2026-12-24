@@ -387,3 +387,99 @@ test('the doors: open while the train stands at a station, shut before it moves;
   });
   expect(g).toEqual({ start: 0, kind: 'goods', most: 1 });
 });
+
+test('nothing of a town is laid anew before one’s eyes: from Tula by Podolsk and Moscow at 20×', async ({ wp }) => {
+  test.setTimeout(420000);
+  await wp.boot({ query: 'from=Tula,RU&ts=20&train=soviet:express:9' });
+  const r = await wp.eval(() => {
+    const moscow = WORLD.byName('Moscow', 'RU').id,
+      out = { gone: [], changed: [], stood: false, passed: false };
+    JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
+    for (const c of [WORLD.byName('Podolsk', 'RU').id, moscow]) if (!JOURNEY.calls(c)) JOURNEY.halt(c);
+    out.calls = JOURNEY.calls(moscow);
+    out.way = JOURNEY.route.events
+      .filter(e => e.kind === 'city')
+      .map(e => WORLD.cities[e.city].name)
+      .slice(0, 9);
+    let was = new Map(),
+      sig = new Map();
+    for (let i = 0; i < 20 * 60 * 20 && !out.passed; i++) {
+      __t.sim(0.05);
+      const cx = CAM.view.position.x + ORIGIN.x,
+        now = new Map();
+      for (const p of LINE.places) {
+        if (p.border) continue;
+        // (400 m a stretch: those the camera has before it)
+        for (const [k, c] of p.chunks)
+          if (p.x + (k + 1) * 400 > cx - 500 && p.x + k * 400 < cx + 900) now.set(p.id + ':' + k, c);
+        if (Math.abs(p.x - cx) < 1500 && p.units) {
+          if (sig.has(p.id) && sig.get(p.id) !== p.lay.sig) out.changed.push([p.id, i]);
+          sig.set(p.id, p.lay.sig);
+        }
+        if (p.id === moscow && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - p.x) < 300) out.stood = true;
+        if (p.id === moscow && out.stood && TRAIN.st.x - p.x > 1500) out.passed = true;
+      }
+      for (const k of was.keys()) {
+        const [id, n] = k.split(':').map(Number),
+          p = LINE.places.find(q => q.id === id);
+        if (p && !p.chunks.has(n) && p.x + (n + 1) * 400 > cx - 500 && p.x + n * 400 < cx + 900) out.gone.push([k, i]);
+      }
+      was = now;
+    }
+    return out;
+  });
+  expect(r.way).toContain('Podolsk');
+  expect(r.calls).toBe(true);
+  expect(r.stood).toBe(true);
+  expect(r.gone).toEqual([]);
+  expect(r.changed).toEqual([]);
+});
+
+test('a click on a city of the line strip: the train is to stop there, another click: not any more', async ({ wp }) => {
+  test.setTimeout(300000);
+  await wp.page.setViewportSize({ width: 1600, height: 900 });
+  await wp.boot({ query: 'from=Moscow,RU&ts=60' });
+  const first = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Novosibirsk', 'RU').id);
+    __t.sim(40);
+    HUD.update(true);
+    STRIP.draw(true);
+    // the third city ahead that is no stop yet
+    const n = STRIP.nodes().filter(q => q.ev.kind === 'city' && q.km > JOURNEY.st.km + 1 && !q.stop)[1],
+      cv = document.getElementById('strip').getBoundingClientRect(),
+      step = Math.max(92, Math.min(150, cv.width / 9));
+    return {
+      city: n.ev.city,
+      x: cv.left + Math.round(cv.width * 0.2) + (n.x - STRIP.unit(JOURNEY.st.km)) * step,
+      y: cv.top + 25,
+      stops: JOURNEY.st.stops.length,
+      eta: JOURNEY.eta(),
+    };
+  });
+  await wp.page.mouse.click(first.x, first.y);
+  const on = await wp.eval(
+    c => ({ calls: JOURNEY.calls(c), n: JOURNEY.st.stops.length, eta: JOURNEY.eta() }),
+    first.city
+  );
+  expect(on.calls).toBe(true);
+  expect(on.n).toBe(first.stops + 1);
+  expect(on.eta).toBeGreaterThan(first.eta);
+  // (kept over a restart)
+  expect(await wp.eval(c => STORE.get('journey.E').stops.includes(c), first.city)).toBe(true);
+  await wp.page.mouse.click(first.x, first.y);
+  expect(await wp.eval(c => JOURNEY.calls(c), first.city)).toBe(false);
+  // … and it does stop there
+  await wp.page.mouse.click(first.x, first.y);
+  const got = await wp.eval(c => {
+    for (let i = 0; i < 400; i++) {
+      __t.sim(5);
+      if (JOURNEY.st.phase === 'dwell' && LOG.cities.has(c)) {
+        const p = LINE.places.find(q => q.city === c);
+        for (let k = 0; k < 60 && TRAIN.st.v > 0.01; k++) __t.sim(2);
+        return { stood: TRAIN.st.v < 0.01, near: Math.abs(TRAIN.st.x - p.x) < 260, late: JOURNEY.halt(c) };
+      }
+    }
+    return null;
+  }, first.city);
+  expect(got).toEqual({ stood: true, near: true, late: '' });
+});
