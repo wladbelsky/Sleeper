@@ -933,3 +933,19 @@ what was done, and what comes next — and wait for their word before the next s
       to nothing of the time (it is the pixels that cost). As it was meant (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
       could end sooner and the quarters of little detail (`CITY.far`) begin nearer.
     - **Measure it on Intel UHD 770** (the PC this session runs on): the target there is 30 fps.
+    - **An app one can install** (the user, 2026-12-25; to be done after the sound is merged): the public page as a PWA —
+      no store, no wrapper; "Install" in Chrome and Edge, "Add to Home Screen" on a phone.
+      - `manifest.webmanifest`: name, icons (192, 512, a maskable one, Apple's 180; a drawing of our own), `display`
+        fullscreen with standalone to fall back on, any orientation, the splash's colours. Relative paths: the page lives
+        in a folder of the site, not at its root.
+      - `sw.js` (a service worker): the page, `js/`, `style.css` and `sounds/` kept for running **without a network** (some
+        17 MB). The store's name carries the cache-buster `v=N`: a new version is fetched whole beside the old one, then
+        "A new version is ready" with a click to load it — never in the middle of a journey by itself, never half of each.
+        The radio's tracks are kept only once played, up to a limit.
+      - a row "Install" in the browser's drawer where the browser offers it (`beforeinstallprompt`); on an iPhone, which
+        offers nothing, a line on how to; neither once installed.
+      - the screen stays awake while the app is in sight (Wake Lock), with a switch: it drains a phone.
+      - an iPhone keeps an app's data apart from Safari's: the journey goes over by the save code (js/save.js); say so there.
+      - never in Wallpaper Engine nor over `file://`: the manifest and the worker are asked for only over https (and
+        localhost by a URL parameter), and stay out of the Workshop's package.
+      - tests: every file of `index.html` is in the worker's list, its version is the page's, the page starts offline.
