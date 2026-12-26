@@ -60,7 +60,9 @@ test('Wallpaper Engine’s numbers: silence is nothing, a tune has beats, a quie
   expect(r.off).toBe(0);
 });
 
-test('the wind and the lightning go by the music, and by themselves without it; the windows heed no music', async ({ wp }) => {
+test('the wind and the lightning go by the music, and by themselves without it; the windows heed no music', async ({
+  wp,
+}) => {
   test.setTimeout(240000);
   const run = async q => {
     await wp.boot({ query: 'hour=23&weather=storm' + q });
