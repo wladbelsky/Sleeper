@@ -515,15 +515,48 @@ test('the loading screen names the journey, and its window leaves nothing of its
   }
 });
 
-test('on a phone there is no torch: the page by night is of one light, a little darker than by day', async ({ wp }) => {
-  await wp.page.setViewportSize({ width: 390, height: 844 });
+test('the books by night are of one light, a little darker than by day: on a phone and on a desk', async ({ wp }) => {
   await wp.boot({ query: 'hour=23&from=Moscow,RU' });
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 720],
+  ]) {
+    await wp.page.setViewportSize({ width, height });
+    const r = await wp.eval(() => {
+      __t.sim(2);
+      HUD.update(true);
+      BOOK.open(true, null, 'atlas');
+      const c = getComputedStyle(document.getElementById('book'), '::after');
+      return [c.backgroundImage, c.backgroundColor, +c.opacity > 0.9];
+    });
+    expect(r).toEqual(['none', 'rgb(204, 198, 188)', true]);
+  }
+});
+
+test('the taskbar’s room: in Wallpaper Engine all that is read or pressed ends above it, the picture does not', async ({
+  wp,
+}) => {
+  await wp.boot({ we: true, query: 'from=Moscow,RU' });
   const r = await wp.eval(() => {
-    __t.sim(2);
-    HUD.update(true);
+    __t.props({ taskbar: 48 });
+    const foot = q => innerHeight - document.querySelector(q).getBoundingClientRect().bottom,
+      out = { scene: foot('#c') };
+    HUD.mapView('full');
+    out.map = foot('#map');
+    out.pad = foot('#pad .arrows') >= 48;
+    HUD.mapView('back');
     BOOK.open(true, null, 'atlas');
-    const c = getComputedStyle(document.getElementById('book'), '::after');
-    return [c.backgroundImage, c.backgroundColor, +c.opacity > 0.9];
+    out.book = foot('#book') >= 48;
+    BOOK.open(false);
+    DEPOT.open(true);
+    // (its paper goes on under the taskbar, what is on the paper does not)
+    out.paper = foot('#depot .book');
+    out.pages = foot('#depot .two') >= 48;
+    DEPOT.open(false);
+    __t.props({ taskbar: 0 });
+    HUD.mapView('full');
+    out.none = foot('#map');
+    return out;
   });
-  expect(r).toEqual(['none', 'rgb(204, 198, 188)', true]);
+  expect(r).toEqual({ scene: 0, map: 48, pad: true, book: true, paper: 0, pages: true, none: 0 });
 });

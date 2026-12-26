@@ -1,3 +1,8 @@
+/* the room at the foot for Windows' taskbar, which lies over a wallpaper (property `taskbar`, js/main.js `setTaskbar`): the
+   picture goes on under it, whatever is to be read or pressed ends above it */
+:root {
+  --tb: 0px;
+}
 html,
 body {
   margin: 0;
@@ -31,9 +36,9 @@ body[data-map='mini'] #map {
   cursor: pointer;
 }
 body[data-map='full'] #map {
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--tb));
   border: 0;
   border-radius: 0;
 }
@@ -247,7 +252,7 @@ body[data-map='full'] #pad {
   align-items: flex-end;
   gap: 8px;
   right: 16px;
-  bottom: 24px;
+  bottom: calc(24px + var(--tb));
 }
 #pad .arrows {
   display: none;
@@ -255,7 +260,7 @@ body[data-map='full'] #pad {
 .we #pad .arrows {
   position: fixed;
   left: 16px;
-  bottom: 24px;
+  bottom: calc(24px + var(--tb));
   display: grid;
   grid-template-columns: repeat(3, 40px);
   gap: 2px;
@@ -315,7 +320,7 @@ button:hover {
 #ask {
   position: fixed;
   left: 50%;
-  bottom: 64px;
+  bottom: calc(64px + var(--tb));
   transform: translateX(-50%);
   background: #12161bf5;
   border: 1px solid #2b343d;
@@ -328,7 +333,7 @@ button:hover {
 body[data-map='full'] #ask {
   left: auto;
   right: 78px;
-  bottom: 24px;
+  bottom: calc(24px + var(--tb));
   transform: none;
 }
 #ask canvas {
@@ -620,14 +625,14 @@ body[data-map='full'] #ask {
 #gear {
   position: fixed;
   left: 16px;
-  bottom: 16px;
+  bottom: calc(16px + var(--tb));
   z-index: 3;
 }
 /* the radio, on and off (js/music.js) */
 #notebtn {
   position: fixed;
   left: 70px;
-  bottom: 16px;
+  bottom: calc(16px + var(--tb));
   z-index: 3;
 }
 #notebtn .no {
@@ -642,10 +647,10 @@ body[data-map='full'] #ask {
 #settings {
   position: fixed;
   left: 16px;
-  bottom: 68px;
+  bottom: calc(68px + var(--tb));
   z-index: 3;
   width: 300px;
-  max-height: 70vh;
+  max-height: calc(70vh - var(--tb));
   overflow: auto;
   background: #0b1724f2;
   border: 1px solid #36536b;
@@ -760,7 +765,7 @@ body.depot #notebtn {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 0 26px 14px;
+  padding: 0 26px calc(14px + var(--tb));
   overflow: hidden;
   background: #f5eddb;
   box-shadow: 0 -8px 28px #0008;
@@ -1049,10 +1054,36 @@ body.depot #notebtn {
 #depot .foot {
   margin-top: auto;
 }
+/* (a low screen with the taskbar's room taken off it: the ornaments closer together, or the page's foot is lost) */
+@media (max-height: 960px) and (min-height: 481px) and (min-width: 761px) {
+  #depot .wear {
+    gap: 5px 10px;
+    margin-bottom: 4px;
+  }
+  #depot .w {
+    padding: 3px 12px;
+  }
+  #depot .w span {
+    margin-bottom: 0;
+  }
+  #depot .w span:empty {
+    display: none;
+  }
+  #depot .w button {
+    padding-top: 2px;
+    padding-bottom: 2px;
+    min-height: 0;
+  }
+  #depot .book > h3 {
+    margin: 6px 0 4px;
+  }
+}
 /* the small window */
 #depot .veil {
   position: fixed;
   inset: 0;
+  box-sizing: border-box;
+  padding-bottom: var(--tb);
   display: grid;
   place-items: center;
   background: #0b172488;
@@ -1060,7 +1091,7 @@ body.depot #notebtn {
 #depot .win {
   box-sizing: border-box;
   width: min(1080px, 94vw);
-  max-height: 88vh;
+  max-height: calc(88vh - var(--tb));
   padding: 6px 22px 18px;
   overflow: hidden;
   background: #f5eddb;
@@ -1106,10 +1137,10 @@ body.depot #notebtn {
 #book {
   position: fixed;
   z-index: 5;
-  inset: 0;
+  inset: 0 0 var(--tb);
   margin: auto;
   width: min(1120px, 96vw);
-  height: min(740px, 92vh);
+  height: min(740px, 92vh - var(--tb));
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1288,7 +1319,7 @@ body.depot #notebtn {
 }
 #book .grid canvas {
   /* (six on a page, by the height there is as well) */
-  width: min(100%, calc((min(740px, 92vh) - 190px) / 2 * 1.5));
+  width: min(100%, calc((min(740px, 92vh - var(--tb)) - 190px) / 2 * 1.5));
 }
 #book .grid .pc:hover canvas {
   box-shadow: 0 4px 16px #0009;
@@ -1301,7 +1332,7 @@ body.depot #notebtn {
   justify-content: center;
 }
 #book .one canvas {
-  width: min(100%, calc((min(740px, 92vh) - 170px) * 1.5));
+  width: min(100%, calc((min(740px, 92vh - var(--tb)) - 170px) * 1.5));
 }
 #book .pager {
   display: flex;
@@ -1393,7 +1424,7 @@ body.depot #notebtn {
   position: fixed;
   z-index: 3;
   right: 22px;
-  bottom: 26px;
+  bottom: calc(26px + var(--tb));
   width: min(400px, 40vw);
   aspect-ratio: 3 / 2;
   cursor: pointer;
@@ -1480,7 +1511,7 @@ body.depot #notebtn {
   position: fixed;
   z-index: 3;
   left: 22px;
-  bottom: 70px;
+  bottom: calc(70px + var(--tb));
   display: flex;
   gap: 14px;
   align-items: center;
@@ -1515,8 +1546,8 @@ body.depot #notebtn {
 }
 
 /* ---------- by night ----------
-   The paper is dark but for a torch's round of light at the mouse (js/hud.js `dusk`, `torch`): a sheet over the page,
-   multiplied into it. What lies outside the light can still be read. */
+   The books are a little darker than by day, all of them evenly (js/hud.js `dusk`): a sheet over the page, multiplied into
+   it. (There was a torch's round of light at the mouse; taken out: the user, 2026-12-26) */
 #book::after,
 #depot::after,
 #depot .win::after {
@@ -1528,16 +1559,7 @@ body.depot #notebtn {
   border-radius: inherit;
   mix-blend-mode: multiply;
   opacity: var(--dusk, 0);
-  background: radial-gradient(
-      circle clamp(210px, 21vw, 420px) at var(--mx, 50vw) var(--my, 55vh),
-      #fffaf0 0,
-      #fff1cf 30%,
-      #f3d9a4 52%,
-      #b9a98f 68%,
-      #717892 86%,
-      #59617e 100%
-    )
-    fixed;
+  background: #ccc6bc;
 }
 #depot .veil {
   z-index: 2;
@@ -1546,24 +1568,11 @@ body.depot #notebtn {
   position: relative;
 }
 #depot .tabs button {
-  filter: brightness(calc(1 - 0.5 * var(--dusk, 0)));
+  filter: brightness(calc(1 - 0.22 * var(--dusk, 0)));
 }
 #card canvas,
 #medal {
   filter: brightness(calc(1 - 0.25 * var(--dusk, 0)));
-}
-
-/* (on a phone, or wherever there is no mouse to hold it: no torch, the paper only a little darker than by day — the
-   user, 2026-12-24) */
-@media (max-width: 760px), (max-height: 480px), (hover: none) {
-  #book::after,
-  #depot::after,
-  #depot .win::after {
-    background: #ccc6bc;
-  }
-  #depot .tabs button {
-    filter: brightness(calc(1 - 0.22 * var(--dusk, 0)));
-  }
 }
 
 /* ---------- phones (stage 10, part 5) ----------
@@ -1571,7 +1580,7 @@ body.depot #notebtn {
    nothing is anywhere else (Wallpaper Engine passes no wheel; a phone has fingers). Upright: narrow; on its side: low. */
 @media (max-width: 760px), (max-height: 480px) {
   :root {
-    --foot: calc(58px + env(safe-area-inset-bottom, 0px));
+    --foot: calc(58px + var(--tb) + env(safe-area-inset-bottom, 0px));
   }
   body:not([data-map='full']) #map {
     display: none;
@@ -1720,7 +1729,7 @@ body.depot #notebtn {
     inset: 30vh 0 0;
   }
   #depot .book {
-    padding: 0 12px calc(14px + env(safe-area-inset-bottom, 0px));
+    padding: 0 12px calc(14px + var(--tb) + env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
   }

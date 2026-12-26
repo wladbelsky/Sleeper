@@ -133,6 +133,14 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "taskbar": {
+  "order": 33,
+  "text": "Taskbar space, px",
+  "type": "slider",
+  "value": 48,
+  "min": 0,
+  "max": 120
+ },
  "savecode": {
   "order": 90,
   "text": "Load a save code (the log's “Copy save code”)",

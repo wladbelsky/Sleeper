@@ -44,7 +44,8 @@ const SETTINGS = (() => {
 
   function build(panel) {
     const rows = Object.entries(all())
-      .filter(([, d]) => d.type !== 'color')
+      // (nothing lies over a browser's page: `taskbar` is Wallpaper Engine's alone)
+      .filter(([k, d]) => d.type !== 'color' && k !== 'taskbar')
       .sort((a, b) => a[1].order - b[1].order);
     panel.innerHTML = '<div class="h">Settings</div>';
     for (const [k, d] of rows) {

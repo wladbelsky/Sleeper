@@ -145,7 +145,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=122`.
+  (WE's CEF caches aggressively). Current: `v=123`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -803,8 +803,11 @@ what was done, and what comes next — and wait for their word before the next s
       - **the log**: Journey, Map, Postcards, Atlas, Awards, in the same paper;
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
-    By night the books are dark but for a torch's light at the mouse (the user, 2026-12-23; `HUD.dusk`, style.css "by
-    night"); on a phone, where there is no mouse, only a little darker than by day (the user, 2026-12-24).
+    By night the books are a little darker than by day, evenly (`HUD.dusk`, style.css "by night"; the torch at the mouse
+    was taken out: the user, 2026-12-26).
+    **The taskbar's room** (the user, 2026-12-26; as in Earth Fleet Task Force): the property `taskbar` (48 px, Wallpaper
+    Engine's alone; `?tb=48` in a browser) → `setTaskbar`, js/main.js → `--tb`: whatever stands at the screen's foot adds
+    it to its `bottom`; the picture, and the depot's paper, go on under it.
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
     (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) ✅ the journey: a new destination at once, the next one not by
     itself; (5) ✅ phones; (6) ✅ the ground's gaps, the zoom at 50 %, biomes at high speeds.

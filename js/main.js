@@ -23,6 +23,16 @@ function startCity() {
 
 /* ---------- Wallpaper Engine properties ---------- */
 let codeGiven = '';
+/* the room at the foot for Windows' taskbar: the map, the books, the buttons end above it, the picture stays whole (style.css
+   `--tb`). Wallpaper Engine's alone; `?tb=48` shows it in a browser */
+function setTaskbar(v) {
+  const px = clamp(+v || 0, 0, 200) + 'px',
+    s = document.documentElement.style;
+  if (s.getPropertyValue('--tb') === px) return;
+  s.setProperty('--tb', px);
+  if (ready) MAP.rebuild();
+}
+if (URLQ.has('tb')) setTaskbar(URLQ.get('tb'));
 const PROP = {
   schemecolor: () => {},
   hemisphere: v => setHemi(hemiOf(v)),
@@ -88,6 +98,9 @@ const PROP = {
   },
   linestrip: v => {
     CFG.strip = !!v;
+  },
+  taskbar: v => {
+    if (CFG.we && !URLQ.has('tb')) setTaskbar(v);
   },
   /* another computer's log (js/save.js): the listener is called before the page is ready, a code waits for it */
   savecode: v => {
