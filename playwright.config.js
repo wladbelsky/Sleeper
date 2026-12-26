@@ -1,6 +1,10 @@
 // Playwright Test config — run in the Playwright Docker image (tools/test.ps1 locally, GitHub Actions in CI)
 const { defineConfig } = require('@playwright/test');
 
+// GPU=1: drawn by the graphics card (Windows without Docker, Direct3D), twice as fast; else by the processor, the
+// same on every machine
+const GPU = !!process.env.GPU;
+
 module.exports = defineConfig({
   testDir: 'tests',
   timeout: 5 * 60 * 1000,
@@ -19,7 +23,9 @@ module.exports = defineConfig({
     trace: 'retain-on-failure',
     browserName: 'chromium',
     launchOptions: {
-      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+      args: GPU
+        ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']
+        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     },
   },
   webServer: {

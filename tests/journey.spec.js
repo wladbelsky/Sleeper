@@ -386,55 +386,6 @@ for (const [name, width, height] of [
     expect(r.wide).toBe(true);
   });
 
-test('by night the books are dark but for a round of light at the mouse; by day they are paper', async ({ wp }) => {
-  const page = wp.page;
-  await page.setViewportSize({ width: 1280, height: 720 });
-  // (the mean of a small square of the page)
-  const light = async (x, y) => {
-    const shot = await page.screenshot({ clip: { x: x - 4, y: y - 4, width: 8, height: 8 } });
-    return page.evaluate(async b => {
-      const i = new Image();
-      i.src = 'data:image/png;base64,' + b;
-      await i.decode();
-      const c = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }),
-        g = c.getContext('2d');
-      g.drawImage(i, 0, 0);
-      const d = g.getImageData(0, 0, 8, 8).data;
-      let s = 0;
-      for (let k = 0; k < d.length; k += 4) s += (d[k] + d[k + 1] + d[k + 2]) / 3;
-      return s / (d.length / 4);
-    }, shot.toString('base64'));
-  };
-  for (const [hour, night] of [
-    [23, true],
-    [13, false],
-  ]) {
-    await wp.boot({ query: `hour=${hour}&from=Moscow,RU` });
-    await wp.eval(() => (__t.sim(2), HUD.update(true), DEPOT.open(true)));
-    // (bare paper by the lower edge, far apart)
-    await page.mouse.move(150, 690);
-    const near = await light(150, 690),
-      far = await light(620, 700);
-    if (night) {
-      expect(near).toBeGreaterThan(200);
-      expect(far).toBeLessThan(130);
-      // (still to be read)
-      expect(far).toBeGreaterThan(60);
-      await page.mouse.move(620, 690);
-      expect(await light(620, 700)).toBeGreaterThan(200);
-    } else expect(Math.abs(near - far)).toBeLessThan(3);
-    await wp.eval(() => (DEPOT.open(false), BOOK.open(true, null, 'atlas')));
-    await page.mouse.move(200, 100);
-    const [a, b] = [await light(640, 712 - 60), await light(170, 60)];
-    if (night) expect(a).toBeLessThan(150);
-    else expect(Math.abs(a - b)).toBeLessThan(12);
-    await wp.eval(() => {
-      STORE.shut = true;
-      localStorage.clear();
-    });
-  }
-});
-
 test('a long name is on the flaps whole: on narrower ones, or a part after another', async ({ wp }) => {
   await wp.boot({ query: 'hour=12&from=Moscow,RU&weather=clear' });
   const r = await wp.eval(() => {
@@ -515,15 +466,48 @@ test('the loading screen names the journey, and its window leaves nothing of its
   }
 });
 
-test('on a phone there is no torch: the page by night is of one light, a little darker than by day', async ({ wp }) => {
-  await wp.page.setViewportSize({ width: 390, height: 844 });
+test('the books by night are of one light, a little darker than by day: on a phone and on a desk', async ({ wp }) => {
   await wp.boot({ query: 'hour=23&from=Moscow,RU' });
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 720],
+  ]) {
+    await wp.page.setViewportSize({ width, height });
+    const r = await wp.eval(() => {
+      __t.sim(2);
+      HUD.update(true);
+      BOOK.open(true, null, 'atlas');
+      const c = getComputedStyle(document.getElementById('book'), '::after');
+      return [c.backgroundImage, c.backgroundColor, +c.opacity > 0.9];
+    });
+    expect(r).toEqual(['none', 'rgb(204, 198, 188)', true]);
+  }
+});
+
+test('the taskbar’s room: in Wallpaper Engine all that is read or pressed ends above it, the picture does not', async ({
+  wp,
+}) => {
+  await wp.boot({ we: true, query: 'from=Moscow,RU' });
   const r = await wp.eval(() => {
-    __t.sim(2);
-    HUD.update(true);
+    __t.props({ taskbar: 48 });
+    const foot = q => innerHeight - document.querySelector(q).getBoundingClientRect().bottom,
+      out = { scene: foot('#c') };
+    HUD.mapView('full');
+    out.map = foot('#map');
+    out.pad = foot('#pad .arrows') >= 48;
+    HUD.mapView('back');
     BOOK.open(true, null, 'atlas');
-    const c = getComputedStyle(document.getElementById('book'), '::after');
-    return [c.backgroundImage, c.backgroundColor, +c.opacity > 0.9];
+    out.book = foot('#book') >= 48;
+    BOOK.open(false);
+    DEPOT.open(true);
+    // (its paper goes on under the taskbar, what is on the paper does not)
+    out.paper = foot('#depot .book');
+    out.pages = foot('#depot .two') >= 48;
+    DEPOT.open(false);
+    __t.props({ taskbar: 0 });
+    HUD.mapView('full');
+    out.none = foot('#map');
+    return out;
   });
-  expect(r).toEqual(['none', 'rgb(204, 198, 188)', true]);
+  expect(r).toEqual({ scene: 0, map: 48, pad: true, book: true, paper: 0, pages: true, none: 0 });
 });

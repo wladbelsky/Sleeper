@@ -247,7 +247,15 @@ const SMOKE = (() => {
     hint = 0;
     const cx = cam.position.x + ORIGIN.x,
       tan = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect,
-      wind = WEATHER.cur.wind * 4.5;
+      wind = WEATHER.wind * 4.5,
+      // (a diesel puffs on the low notes of what is played: js/audio.js)
+      low = AUDIO.bass,
+      puffs = {
+        rate: AUDIO.mix(0.3, 2.4, low),
+        big: AUDIO.mix(0.65, 1.5, low),
+        jet: AUDIO.mix(0.8, 1.7, low),
+        dense: AUDIO.mix(0.45, 1.4, low),
+      };
     let active = 0,
       hearths = 0;
     for (const s of list) {
@@ -295,7 +303,13 @@ const SMOKE = (() => {
       const E = diesel ? exhaust(S.v, S.load) : D,
         w = diesel ? 0 : Math.abs(S.v),
         life = E.life / (1 + w / 20),
-        rate = E.rate * (1 + w / 6);
+        rate = E.rate * (1 + w / 6) * (diesel ? puffs.rate : 1);
+      if (diesel) {
+        E.r1 *= puffs.big;
+        E.jet *= puffs.jet;
+        E.dense = Math.min(0.8, E.dense * puffs.dense);
+        if (AUDIO.beat) S.next = Math.min(S.next, clock);
+      }
       S.next = Math.max(S.next, clock - life * 0.98);
       while (S.next <= clock) {
         const ago = clock - S.next,

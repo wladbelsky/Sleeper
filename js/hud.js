@@ -227,20 +227,14 @@ const HUD = (() => {
     const trip = !r.legs.length ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`;
     if ($('hud').title !== trip) $('hud').title = trip;
   }
-  /* The books — the log, the depot — are read in the dark while it is night where the train is, by the light of a torch
-     that is held where the mouse is (the user, 2026-12-23); a finger holds it where it last touched, and before either
-     has moved it lies in the middle. `--dusk` 0 … 1, `--mx`, `--my`: style.css, "by night" */
+  /* The books — the log, the depot — are a little darker while it is night where the train is. `--dusk` 0 … 1:
+     style.css, "by night" */
   let dark = -1;
   function dusk() {
     const d = Math.round(KIT.U.night.value * 50) / 50;
     if (d === dark) return;
     dark = d;
     document.documentElement.style.setProperty('--dusk', d);
-  }
-  function torch(e) {
-    const s = document.documentElement.style;
-    s.setProperty('--mx', e.clientX + 'px');
-    s.setProperty('--my', e.clientY + 'px');
   }
   /* mini (or hidden, by the property) over the scene; full to choose where to go. 'back': from full to the setting */
   function mapView(v) {
@@ -266,7 +260,6 @@ const HUD = (() => {
     };
     $('mapbtn').addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     mapView(CFG.mapView);
-    for (const k of ['pointermove', 'pointerdown']) addEventListener(k, torch, { passive: true });
     DEPOT.init();
     BOOK.init();
     // a click on a vehicle of one's own train: the camera goes to it (again on it: it stays there — the user,

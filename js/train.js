@@ -542,12 +542,14 @@ const TRAIN = (() => {
        2026-12-23: never saw one open; they did at the stops on the way only) — and close before it leaves; a goods
        train's vans, while they are loaded */
     const js = JOURNEY.st,
+      // (at the journey's end nothing leaves by itself unless it is asked to: the clock there goes round and round)
+      leaves = (js.phase !== 'arrived' || CFG.autoNext) && js.wait > 0 && js.wait < 1.2 / DOORS,
       open =
         st.v < 0.01 &&
         LINE.standing() &&
         !LINE.border() &&
         !sh.all &&
-        (kind === 'pass' ? js.phase !== 'run' && !(js.wait > 0 && js.wait < 1.2 / DOORS) : LINE.job() === 'goods');
+        (kind === 'pass' ? js.phase !== 'run' && !leaves : LINE.job() === 'goods');
     wheels();
     st.doors = open ? Math.min(1, st.doors + DOORS * dt) : Math.max(0, st.doors - DOORS * dt);
     train.tick(dt, { v: st.v, night: KIT.U.night.value, doors: st.doors });

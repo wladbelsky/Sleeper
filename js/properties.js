@@ -93,6 +93,18 @@ const WE_PROPERTIES = {
   "step": 5,
   "fraction": false
  },
+ "reaction": {
+  "order": 10,
+  "text": "The scene answers to your music",
+  "type": "bool",
+  "value": true
+ },
+ "nowplaying": {
+  "order": 11,
+  "text": "Show the track on boards and hoardings",
+  "type": "bool",
+  "value": true
+ },
  "mapview": {
   "order": 30,
   "text": "Mini map",
@@ -120,6 +132,14 @@ const WE_PROPERTIES = {
   "text": "Postcard on arrival",
   "type": "bool",
   "value": true
+ },
+ "taskbar": {
+  "order": 33,
+  "text": "Taskbar space, px",
+  "type": "slider",
+  "value": 48,
+  "min": 0,
+  "max": 120
  },
  "savecode": {
   "order": 90,

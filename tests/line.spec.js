@@ -483,3 +483,18 @@ test('a click on a city of the line strip: the train is to stop there, another c
   }, first.city);
   expect(got).toEqual({ stood: true, near: true, late: '' });
 });
+
+test('at the end of the journey the doors stay open while no city is asked for', async ({ wp }) => {
+  await wp.boot({ query: 'from=Tver,RU&hour=12' });
+  const least = await wp.eval(() => {
+    __t.props({ autonext: false });
+    __t.sim(4);
+    let d = TRAIN.st.doors;
+    for (let i = 0; i < 260; i++) {
+      __t.sim(0.5);
+      d = Math.min(d, TRAIN.st.doors);
+    }
+    return { d, phase: JOURNEY.st.phase };
+  });
+  expect(least).toEqual({ d: 1, phase: 'arrived' });
+});

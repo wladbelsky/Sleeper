@@ -690,7 +690,7 @@ for (const [name, from, to, o = {}] of [
       console.log(name, said.join(' → '), i, JSON.stringify(at));
     }
   });
-/* the books by night, by the torch's light (review/night-*.png) */
+/* the books by night (review/night-*.png) */
 test('books by night', async ({ wp }) => {
   test.setTimeout(300000);
   await wp.page.setViewportSize({ width: 1600, height: 900 });

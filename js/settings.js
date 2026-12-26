@@ -4,6 +4,14 @@
 
 const SETTINGS = (() => {
   const KEY = 'settings';
+  /* what only a browser has: Wallpaper Engine's window has no such row, and no music of ours (js/music.js) */
+  const OWN = {
+    music: { order: 9.5, text: 'Music', type: 'bool', value: true },
+    musicvolume: { order: 9.6, text: 'Music volume', type: 'slider', value: 60, min: 0, max: 100, step: 5 },
+    sounds: { order: 9.7, text: 'Sounds of the train', type: 'bool', value: true },
+    soundsvolume: { order: 9.8, text: 'Their volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
+  };
+  const all = () => ({ ...WE_PROPERTIES, ...OWN });
   const URL_KEYS = { hemisphere: 'hemi', timescale: 'ts' };
   const kept = () => STORE.get(KEY) || {};
 
@@ -25,16 +33,19 @@ const SETTINGS = (() => {
 
   function set(k, v) {
     const s = kept(),
-      d = WE_PROPERTIES[k];
+      d = all()[k];
     if (String(v) === String(d.value)) delete s[k];
     else s[k] = v;
     STORE.set(KEY, s);
     applyUserProperties({ [k]: { value: v } });
+    const el = document.getElementById('set-' + k);
+    if (el && el.type === 'checkbox') el.checked = !!v;
   }
 
   function build(panel) {
-    const rows = Object.entries(WE_PROPERTIES)
-      .filter(([, d]) => d.type !== 'color')
+    const rows = Object.entries(all())
+      // (nothing lies over a browser's page: `taskbar` is Wallpaper Engine's alone)
+      .filter(([k, d]) => d.type !== 'color' && k !== 'taskbar')
       .sort((a, b) => a[1].order - b[1].order);
     panel.innerHTML = '<div class="h">Settings</div>';
     for (const [k, d] of rows) {

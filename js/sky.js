@@ -236,11 +236,15 @@ const SKY = (() => {
     shadows(target);
     hemi.color.copy(P.sky);
     if (typeof WONDER !== 'undefined' && WONDER.glow > 0.02) hemi.color.lerp(AURORA, 0.1 * WONDER.glow);
+    // (fireworks over the town: js/fireworks.js)
+    const bang = typeof FIREWORKS === 'undefined' ? 0 : FIREWORKS.glow;
+    if (bang > 0.02) hemi.color.lerp(FIREWORKS.color, 0.16 * bang);
     hemi.groundColor.copy(P.gnd);
     // (under cloud the light comes from all of the sky; lightning is all over it too)
     hemi.intensity =
       lerp(LIGHT.NIGHT_SKY, LIGHT.SKY, state.day) * lerp(lerp(2.2, 1.45, state.day), 1, WEATHER.cur.sun) +
-      3.2 * WEATHER.flash * WEATHER.flash;
+      3.2 * WEATHER.flash * WEATHER.flash +
+      0.25 * bang * (1 - state.day);
     hemi.intensity *= 1 - 0.45 * lerp(0.5 * under, under, deep);
     // the fill: the bright sky behind the camera, lighting the side of the train it sees
     fill.target.position.copy(target);

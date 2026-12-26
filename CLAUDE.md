@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → quality → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → camera → lens → map → strip → hud → card → book → properties → settings → main`
+  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → quality → audio → media → music → sound → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → advert → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → spark → fireworks → camera → lens → map → strip → hud → card → book → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -36,6 +36,10 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/splash.js` | `SPLASH`: the loading screen, loaded first: the window of a sleeping car by night (SVG tiles moved by the compositor alone), `say(text, done)`, `off()` = through the window into the scene (style.css "the loading screen"; `--through`) |
 | `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
 | `js/quality.js` | how good the picture is and how fast it comes: `QUALITY` (presets `high` / `low` in the table `PRESET`, read as `QUALITY.p`; `auto` by the card's name, property `quality`), `RES` (on low the resolution follows the frame rate), `VSYNC` (the limit of frames), `AUTOQ` (an unknown card is measured), `perfReport` |
+| `js/audio.js` | `AUDIO`: the music that plays (Wallpaper Engine's 128 numbers, `feed`) → `on`, `bass`, `high`, `loud`, `calm`, and for one step each `beat`, `strong`, `tick`; `mix(lo, hi, x)`: 1 with no music; `?music=demo`; property `reaction` |
+| `js/media.js` | `MEDIA`: the track that plays, as Wallpaper Engine's media integration tells it (`title`, `artist`, `cover`, its `color`, `on`, `sig`); all of it comes from outside: cut short, only drawn; `?media=demo`; property `nowplaying` |
+| `js/music.js` | `MUSIC`: the radio of a browser, never in Wallpaper Engine: what comes next by the region, the sun, the season and what is about (`pick`, pure), two decks fading over, dull in fog, its sleeves; the files are in `music/` (git-ignored), named `region-when-…`; `?radio=0\|1` |
+| `js/sound.js` | `SOUND`: the sounds of the train and of the land, in a browser only: loops by what is in the frame (`mix`), what is heard once (`events`), rail joints and couplings made here; `sounds/*.mp3` (CC0, `sounds/sources.md`); a page opened from the disk may not fetch them and loads `js/data/sounds.js` instead (**after any change of an mp3: `python tools/gen_sounds.py`**); `?sound=0\|1` |
 | `js/log.js` | `LOG` (pure but for STORE): what the train has seen — `run` (km, by night, at sea, by country, borders, lines and cities passed, extremes), `stop` (a city's record: all a postcard is drawn from), `S`, `cities`, `line`, `passed`; read back it is checked, never trusted |
 | `js/awards.js` | `AWARDS` (pure: reads `LOG`): `LIST` — a row an award: what for, how much, its medal, the paint or the ornament it opens —, `PAINTS`, `EXTRAS`; `check(ms)` → those just earned |
 | `js/save.js` | `SAVE`: all that is kept as one line of text (`code`, `copy`), read back checked (`read`, `load`; Wallpaper Engine's property `savecode`: `offer`) |
@@ -93,6 +97,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `set(d, k, near)`: blurred less (65 %) by a city's landmark — which is out of focus like all round it (the user: kept sharp it looked pasted on); `CFG.dof`, `?dof=0` |
 | `js/terminal.js` | `TERMINAL`: which freight terminal a wagon belongs to (`of`, by its cargo or its kind: container / bulk / grain / oil / timber / cars / goods), what happens to the loads there (`turn`: the loaded unloaded, or the empty loaded), a terminal's units, a yard's row of modules by a place's size and by chance (`yard`) |
 | `js/board.js` | `BOARD`: a station's departure board of split flaps (`station-flap` + a canvas): the name in two scripts by turns, one's own train, trains to cities the graph joins; as large as the station (`SIZES`) |
+| `js/advert.js` | `ADVERT`: two hoardings beside the line, set down ahead by turns (`room`): the album's cover and the track, or a poster of a city the train goes to; the picture turns in slats; a third at the station, beside its board (`stand`) |
 | `js/dress.js` | `DRESS`: what only some countries have — the models `dress-*` (rice terraces, mesa, reeds, yurt, termites' mound, an oasis' pool) and where each belongs: `kindOf` (a stretch's own kind: terraces, oasis, camp), `trees` (eucalyptus, baobab, olive, date in place of a biome's), `mesas` (far off, instanced, over cells of the line) |
 | `js/country.js` | `COUNTRY`: the line between the towns in stretches of 400 m — fields, meadows, villages, woods, turbines, level crossings —, the camera's side, the road beside the line and its cars |
 | `js/crossing.js` | `CROSSING`: level crossings at work — `bar` (the barriers, for trains on either track), a pool of 12 cars at the crossing nearest the frame: `way` (its two ways), `free` (none goes onto the rails or the road without room for all of it beyond) |
@@ -127,6 +132,8 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/herd.js` | `HERD`: animals that live — `wild(P)` (who lives wild where), `graze` (groups that stand in wild stretches, for js/country.js), one herd at a time beside the line: `run` / `walk` / `start` (grazes, then flees the train), `GAIT`, `room(a, b)` (free ground), `ask(kind, how)` |
 | `js/aloft.js` | `ALOFT`: what flies over, one kind at a time — birds, an airliner by a city with an airport, a helicopter, balloons on a still morning or evening; `chances()`, `ask(kind)` |
 | `js/wonder.js` | `WONDER`: the night sky and the rare things — `stars` (turned as the sky is at the place and hour), the northern lights (`lights(ms, lat, lon, heading)`), aurora|meteor|rocket`s, a launch near a launch site (`SITES`); `text()` for the HUD, `clear`, `glow`, `ask(kind)`, `?wonder=aurora\|meteor\|rocket\|ghost` |
+| `js/spark.js` | `SPARKS`: one pool of glowing points moved by the shader (`fly`), and the arcs of pantographs, whose flash is a lamp (`flash`, js/lamps.js) |
+| `js/fireworks.js` | `FIREWORKS`: over a town by night on New Year and on the country's national day (`DAY`, `kept`); `ask(sec)`, `?feast=newyear\|national` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
@@ -138,7 +145,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=112`.
+  (WE's CEF caches aggressively). Current: `v=123`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -427,6 +434,9 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
 ## Testing
 - Playwright Test in Docker: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]`
   (`$env:SEED = N` for another seed). The first run writes `package-lock.json`.
+- By default the processor draws (SwiftShader: the same on every machine, and all its cores busy: more workers than cores
+  allow are slower than one). `GPU=1` (playwright.config.js; Playwright on Windows itself, not in Docker) draws by the
+  graphics card: RTX 5080, one worker, all 248 tests in 24 minutes, the same results.
 - `tests/support/harness.js`: seeded `Math.random`, a fixed clock (`__t.clock(ms)` moves it, survives a reload), no
   `requestAnimationFrame` (`__t.sim(sec)` = `step(0.05)` per tick), storage cleared on the first load, any page error
   fails the test.
@@ -796,8 +806,11 @@ what was done, and what comes next — and wait for their word before the next s
       - **the log**: Journey, Map, Postcards, Atlas, Awards, in the same paper;
     - *small windows* with a list: a name for the plate, a flag, a paint;
     - *a phone*: the bar in two lines, four buttons along the foot (map, depot, log, settings), a book one page wide.
-    By night the books are dark but for a torch's light at the mouse (the user, 2026-12-23; `HUD.dusk`, style.css "by
-    night"); on a phone, where there is no mouse, only a little darker than by day (the user, 2026-12-24).
+    By night the books are a little darker than by day, evenly (`HUD.dusk`, style.css "by night"; the torch at the mouse
+    was taken out: the user, 2026-12-26).
+    **The taskbar's room** (the user, 2026-12-26; as in Earth Fleet Task Force): the property `taskbar` (48 px, Wallpaper
+    Engine's alone; `?tb=48` in a browser) → `setTaskbar`, js/main.js → `--tb`: whatever stands at the screen's foot adds
+    it to its `bottom`; the picture, and the depot's paper, go on under it.
     The wording is to be gone over with the user later. Built in parts: (1) ✅ the bar, the buttons, the weather's degrees;
     (2) ✅ the map; (3) ✅ the depot, a paint a vehicle; (4) ✅ the journey: a new destination at once, the next one not by
     itself; (5) ✅ phones; (6) ✅ the ground's gaps, the zoom at 50 %, biomes at high speeds.
@@ -901,10 +914,26 @@ what was done, and what comes next — and wait for their word before the next s
     lie; meanwhile this one works on stage 13's performance. The helper works on a branch `s12-sound` cut from `main`, in
     files of its own as far as it goes (the music's answer in js/audio.js, small hooks elsewhere), and says before it changes
     what draws much (the town, the land, the trees); merged into `main` when the whole suite passes.
+    - **Part 1** (branch `s12-sound`, to be looked at by the user): the answer to the music — `AUDIO` (js/audio.js), sparks,
+      exhaust, wind, lightning, fireworks. Whoever is moved by the music writes `AUDIO.mix(lo, hi, x)` — 1 with none —
+      or waits for `AUDIO.beat` with what is due anyway; windows go on and off by `KIT.U.turn`, whatever plays (as many on as off, a step
+      every few seconds by itself). Fireworks cost next to nothing (one pool, js/spark.js); while they last the camera at a
+      stop looks up as for a landmark and the lens leaves the sky sharp. Kazakhstan's day is 25 October, Russia's 12 June.
+      To come: the title on the departure board and the cover on a billboard; the browser's music; the train's sounds.
+    - **Part 2** (same branch, to be looked at by the user): the track that plays (js/media.js) — the last row of a station's board,
+      its title and its artist by turns —, and hoardings (js/advert.js; two on the line, one beside every station's board): the cover with the title, a record where there is
+      no cover, posters of the route's cities where nothing plays. The cover's colour on shop signs was tried and taken out:
+      by the line there are next to no shops in the frame.
+    - **Part 3** (same branch, to be looked at by the user): the radio of a browser (js/music.js), 62 tracks in `music/` — git-ignored;
+      a copy of `D:\ace_step\sleeper\final` on the PC with the RTX 5080; where they live for the public page is not decided; the
+      folder must not go into the Workshop's package. By night without snow a region has five tracks (20 minutes).
+    - **Part 4** (same branch, to be listened to by the user): the sounds of the train in a browser (js/sound.js). The cuts in `sounds/`
+      are made by `D:\ace_step\sleeper\sounds_cut.py` on the PC with the RTX 5080 from whole recordings beside it. **No station
+      announcements** (the user, 2026-12-27: tried with synthetic voices, given up).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
       much; everything stays believable; with no music it all goes at its own pace.
       - sparks from the pantograph on the high notes, best seen by night and in frost;
-      - the town's windows going on and off to the beat, a few at a time;
+      - ~~the town's windows going on and off to the beat~~ (taken out: the user, 2026-12-26);
       - a diesel's exhaust in puffs on the bass;
       - wind by the loudness: trees, grass, drifting snow, slanting rain;
       - lightning on a strong beat, only in a thunderstorm, at least 8 s apart;
@@ -917,8 +946,7 @@ what was done, and what comes next — and wait for their word before the next s
       lights, ripples on the water, birds, fireflies. Title and cover come from WE's media integration
       (`wallpaperRegisterMediaPropertiesListener`, `wallpaperRegisterMediaThumbnailListener`); a player may send neither,
       and without a cover the data URL is empty after its comma: board and billboard need something of their own then.
-    - **In a browser**: the train's sounds and calm music, a switch each. Station announcements by synthetic speech with
-      the hall's echo: a trial.
+    - **In a browser**: the train's sounds and calm music, a switch each.
       Music: lo-fi with the region's instruments, by night the same, slower and nearer to ambient; about 60 tracks,
       ~140 MB of mp3 — 36 regional (9 regions × 2 day + 2 night), 12 for anywhere, 12 winter remixes for regions with
       snow; the merry New Year ones from mid-December to 10 January only. Regions: Russia and CIS, Europe,

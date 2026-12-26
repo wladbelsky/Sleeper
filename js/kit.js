@@ -894,6 +894,7 @@ const KIT = (() => {
   function uniforms() {
     const { uniform } = THREE.TSL;
     U.night = uniform(0); // 0 by day … 1 by night: windows and lamps
+    U.turn = uniform(0); // rooms' lamps go on and off as it grows, as many on as off (js/main.js `lodgers`)
     U.lit = uniform(0.82); // the share of saloon windows lit by night (late at night, fewer)
     U.skyUp = uniform(new THREE.Color('#2e66b4')); // what the glass mirrors
     U.skyLow = uniform(new THREE.Color('#c4dcef'));
@@ -1142,7 +1143,7 @@ const KIT = (() => {
       doorway = gIs(GLASS.doorway),
       vestibule = gIs(GLASS.vestibule),
       room = gIs(GLASS.room),
-      litR = step(fract(gr.mul(5.31)), U.lit.mul(0.72)).mul(room),
+      litR = step(fract(gr.mul(5.31).add(U.turn)), U.lit.mul(0.72)).mul(room),
       curtain = step(0.8, fract(gr.mul(7.31))).mul(saloon),
       litS = max(step(gr, U.lit).mul(saloon), gIs(GLASS.bright)),
       V = normalize(cameraPosition.sub(positionWorld)),
