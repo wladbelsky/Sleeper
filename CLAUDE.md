@@ -434,6 +434,9 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
 ## Testing
 - Playwright Test in Docker: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]`
   (`$env:SEED = N` for another seed). The first run writes `package-lock.json`.
+- By default the processor draws (SwiftShader: the same on every machine, and all its cores busy: more workers than cores
+  allow are slower than one). `GPU=1` (playwright.config.js; Playwright on Windows itself, not in Docker) draws by the
+  graphics card: RTX 5080, one worker, all 248 tests in 24 minutes, the same results.
 - `tests/support/harness.js`: seeded `Math.random`, a fixed clock (`__t.clock(ms)` moves it, survives a reload), no
   `requestAnimationFrame` (`__t.sim(sec)` = `step(0.05)` per tick), storage cleared on the first load, any page error
   fails the test.
@@ -916,8 +919,7 @@ what was done, and what comes next — and wait for their word before the next s
       or waits for `AUDIO.beat` with what is due anyway; windows go on and off by `KIT.U.turn`, whatever plays (as many on as off, a step
       every few seconds by itself). Fireworks cost next to nothing (one pool, js/spark.js); while they last the camera at a
       stop looks up as for a landmark and the lens leaves the sky sharp. Kazakhstan's day is 25 October, Russia's 12 June.
-      To come: the title on the departure board and the cover on a billboard; the browser's music; the train's sounds; the
-      announcements.
+      To come: the title on the departure board and the cover on a billboard; the browser's music; the train's sounds.
     - **Part 2** (same branch, to be looked at by the user): the track that plays (js/media.js) — the last row of a station's board,
       its title and its artist by turns —, and hoardings (js/advert.js; two on the line, one beside every station's board): the cover with the title, a record where there is
       no cover, posters of the route's cities where nothing plays. The cover's colour on shop signs was tried and taken out:
@@ -926,8 +928,8 @@ what was done, and what comes next — and wait for their word before the next s
       a copy of `D:\ace_step\sleeper\final` on the PC with the RTX 5080; where they live for the public page is not decided; the
       folder must not go into the Workshop's package. By night without snow a region has five tracks (20 minutes).
     - **Part 4** (same branch, to be listened to by the user): the sounds of the train in a browser (js/sound.js). The cuts in `sounds/`
-      are made by `D:\ace_step\sleeper\sounds_cut.py` on the PC with the RTX 5080 from whole recordings beside it. The station's
-      announcer is **not** in the game for now (the user, 2026-12-24).
+      are made by `D:\ace_step\sleeper\sounds_cut.py` on the PC with the RTX 5080 from whole recordings beside it. **No station
+      announcements** (the user, 2026-12-27: tried with synthetic voices, given up).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
       much; everything stays believable; with no music it all goes at its own pace.
       - sparks from the pantograph on the high notes, best seen by night and in frost;
@@ -944,11 +946,7 @@ what was done, and what comes next — and wait for their word before the next s
       lights, ripples on the water, birds, fireflies. Title and cover come from WE's media integration
       (`wallpaperRegisterMediaPropertiesListener`, `wallpaperRegisterMediaThumbnailListener`); a player may send neither,
       and without a cover the data URL is empty after its comma: board and billboard need something of their own then.
-    - **In a browser**: the train's sounds and calm music, a switch each. Station announcements by synthetic speech with
-      the hall's echo: a trial.
-      The voices picked by the user (2026-12-24; `D:\ace_step\sleeper\voice\cast` on the PC with the RTX 5080, each with
-      its words and its model): Russian — the strict dispatcher, French, Spanish: Qwen3-TTS VoiceDesign (Apache 2.0);
-      English, Japanese: Ming-3.0-tts (MIT); German: either. Qwen's young Japanese voices sound like children: not those.
+    - **In a browser**: the train's sounds and calm music, a switch each.
       Music: lo-fi with the region's instruments, by night the same, slower and nearer to ambient; about 60 tracks,
       ~140 MB of mp3 — 36 regional (9 regions × 2 day + 2 night), 12 for anywhere, 12 winter remixes for regions with
       snow; the merry New Year ones from mid-December to 10 January only. Regions: Russia and CIS, Europe,
