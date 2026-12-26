@@ -145,7 +145,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=121`.
+  (WE's CEF caches aggressively). Current: `v=122`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -909,8 +909,8 @@ what was done, and what comes next — and wait for their word before the next s
     files of its own as far as it goes (the music's answer in js/audio.js, small hooks elsewhere), and says before it changes
     what draws much (the town, the land, the trees); merged into `main` when the whole suite passes.
     - **Part 1** (branch `s12-sound`, to be looked at by the user): the answer to the music — `AUDIO` (js/audio.js), sparks,
-      exhaust, wind, lightning, windows, fireworks. Whoever is moved by the music writes `AUDIO.mix(lo, hi, x)` — 1 with none —
-      or waits for `AUDIO.beat` with what is due anyway; windows go on and off by `KIT.U.turn` (as many on as off, a step
+      exhaust, wind, lightning, fireworks. Whoever is moved by the music writes `AUDIO.mix(lo, hi, x)` — 1 with none —
+      or waits for `AUDIO.beat` with what is due anyway; windows go on and off by `KIT.U.turn`, whatever plays (as many on as off, a step
       every few seconds by itself). Fireworks cost next to nothing (one pool, js/spark.js); while they last the camera at a
       stop looks up as for a landmark and the lens leaves the sky sharp. Kazakhstan's day is 25 October, Russia's 12 June.
       To come: the title on the departure board and the cover on a billboard; the browser's music; the train's sounds; the
@@ -928,7 +928,7 @@ what was done, and what comes next — and wait for their word before the next s
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
       much; everything stays believable; with no music it all goes at its own pace.
       - sparks from the pantograph on the high notes, best seen by night and in frost;
-      - the town's windows going on and off to the beat, a few at a time;
+      - ~~the town's windows going on and off to the beat~~ (taken out: the user, 2026-12-26);
       - a diesel's exhaust in puffs on the bass;
       - wind by the loudness: trees, grass, drifting snow, slanting rain;
       - lightning on a strong beat, only in a thunderstorm, at least 8 s apart;

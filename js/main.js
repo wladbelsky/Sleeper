@@ -466,16 +466,15 @@ function notice(dt) {
   const won = AWARDS.check(Date.now());
   if (won.length) BOOK.won(won);
 }
-/* the people of the towns put their lamps on and out: a window or two in the frame every few seconds — by itself, or on
-   a beat of the music —, as many on as out (`KIT.U.turn`) */
+/* the people of the towns put their lamps on and out: a window or two in the frame every few seconds, as many on
+   as out (`KIT.U.turn`). By themselves: to the beat of the music they flickered (the user, 2026-12-26) */
 const LODGERS = { wait: 5, rnd: seeded(61), n: 0 };
 function lodgers(dt) {
   LODGERS.wait -= dt;
-  const beat = AUDIO.on > 0.3 ? AUDIO.beat : 0;
-  if (!beat && LODGERS.wait > 0) return;
+  if (LODGERS.wait > 0) return;
   LODGERS.wait = 4 + 5 * LODGERS.rnd();
   LODGERS.n++;
-  KIT.U.turn.value = (KIT.U.turn.value + (beat ? 0.004 + 0.012 * beat : 0.004)) % 1;
+  KIT.U.turn.value = (KIT.U.turn.value + 0.004) % 1;
 }
 function step(dt) {
   T += dt;
