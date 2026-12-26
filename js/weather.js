@@ -337,7 +337,7 @@ const WEATHER = (() => {
         x = u * 1150 + (r() - 0.5) * 90,
         y = 30 + 60 * r() * big,
         z = (r() - 0.5) * 220,
-        g = new THREE.IcosahedronGeometry(R, 2).toNonIndexed(),
+        g = new THREE.IcosahedronGeometry(R, 2),
         q = g.attributes.position;
       const put = (v, j) => {
         v.fromBufferAttribute(q, j);

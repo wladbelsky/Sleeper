@@ -5,9 +5,12 @@
      are drawn by __t.render() (three's own waits for compiled shaders still get their animation frames);
    - localStorage is cleared on the first load of a page (a reload keeps it — persistence tests);
    - { we: true } boots as Wallpaper Engine would (wallpaperRegisterAudioListener defined).
+   - { disk: true } opens the page from the disk (file://), as a double click on index.html does;
    - { page: 'models.html' } boots the showroom instead (the same globals: renderer, step, renderFrame).
    Every test using `wp` fails if the page logged an error or threw. */
 const base = require('@playwright/test');
+
+const DISK = require('url').pathToFileURL(require('path').join(__dirname, '../../')).href;
 
 const SEED = Number(process.env.SEED || 1);
 if (!Number.isInteger(SEED)) throw new Error(`SEED must be an integer, got '${process.env.SEED}'`);
@@ -111,7 +114,7 @@ const test = base.test.extend({
         // (a journey starts where the tests expect it: Moscow or Chicago — the wallpaper itself draws a city by chance)
         const from = /(^|&)from=/.test(opts.query || '') ? '' : '&from=default',
           q = 'gl=webgl2&noloop' + from + (opts.query ? '&' + opts.query : '');
-        await page.goto('/' + (opts.page || 'index.html') + '?' + q, { timeout: 120000 });
+        await page.goto((opts.disk ? DISK : '/') + (opts.page || 'index.html') + '?' + q, { timeout: 120000 });
         await page.waitForFunction(() => typeof shadersReady !== 'undefined' && shadersReady, null, {
           timeout: 120000,
           polling: 50,

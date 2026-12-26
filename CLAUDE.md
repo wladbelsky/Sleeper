@@ -39,7 +39,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/audio.js` | `AUDIO`: the music that plays (Wallpaper Engine's 128 numbers, `feed`) → `on`, `bass`, `high`, `loud`, `calm`, and for one step each `beat`, `strong`, `tick`; `mix(lo, hi, x)`: 1 with no music; `?music=demo`; property `reaction` |
 | `js/media.js` | `MEDIA`: the track that plays, as Wallpaper Engine's media integration tells it (`title`, `artist`, `cover`, its `color`, `on`, `sig`); all of it comes from outside: cut short, only drawn; `?media=demo`; property `nowplaying` |
 | `js/music.js` | `MUSIC`: the radio of a browser, never in Wallpaper Engine: what comes next by the region, the sun, the season and what is about (`pick`, pure), two decks fading over, dull in fog, its sleeves; the files are in `music/` (git-ignored), named `region-when-…`; `?radio=0\|1` |
-| `js/sound.js` | `SOUND`: the sounds of the train and of the land, in a browser only: loops by what is in the frame (`mix`), what is heard once (`events`), rail joints and couplings made here; `sounds/*.mp3` (CC0, `sounds/sources.md`); `?sound=0\|1` |
+| `js/sound.js` | `SOUND`: the sounds of the train and of the land, in a browser only: loops by what is in the frame (`mix`), what is heard once (`events`), rail joints and couplings made here; `sounds/*.mp3` (CC0, `sounds/sources.md`); a page opened from the disk may not fetch them and loads `js/data/sounds.js` instead (**after any change of an mp3: `python tools/gen_sounds.py`**); `?sound=0\|1` |
 | `js/log.js` | `LOG` (pure but for STORE): what the train has seen — `run` (km, by night, at sea, by country, borders, lines and cities passed, extremes), `stop` (a city's record: all a postcard is drawn from), `S`, `cities`, `line`, `passed`; read back it is checked, never trusted |
 | `js/awards.js` | `AWARDS` (pure: reads `LOG`): `LIST` — a row an award: what for, how much, its medal, the paint or the ornament it opens —, `PAINTS`, `EXTRAS`; `check(ms)` → those just earned |
 | `js/save.js` | `SAVE`: all that is kept as one line of text (`code`, `copy`), read back checked (`read`, `load`; Wallpaper Engine's property `savecode`: `offer`) |
@@ -145,7 +145,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=120`.
+  (WE's CEF caches aggressively). Current: `v=121`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.

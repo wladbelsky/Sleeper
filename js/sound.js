@@ -8,6 +8,7 @@
      thunder some seconds after its flash, a ship.
    - **Made here** (`make`): a bogie over a rail's joint — so each is heard when a wheel really is there, at any speed —,
      couplings drawn out one after another, an electric's hum, the doors.
+   A page opened from the disk may not fetch the recordings: there they come as a script (js/data/sounds.js, `packed`).
    Nothing is asked for before the first click; the page hidden, they are silent. `?sound=0` never, `?sound=1` in a test too. */
 const SOUND = (() => {
   const LOOPS = ['roll', 'pass-freight', 'pass-fast', 'diesel', 'bell', 'station', 'crickets', 'rain', 'wind', 'sea'],
@@ -17,8 +18,7 @@ const SOUND = (() => {
     EVERY = 0.12, // s between two looks at the scene
     BLEND = 0.5, // s a loop's end lies over its beginning
     LOUD = 2.7; // all of it, at the settings' most (measured beside the radio: some 8 dB under it as both are at first)
-  const can =
-    !CFG.we && location.protocol !== 'file:' && URLQ.get('sound') !== '0' && (!URLQ.has('noloop') || URLQ.has('sound'));
+  const can = !CFG.we && URLQ.get('sound') !== '0' && (!URLQ.has('noloop') || URLQ.has('sound'));
   let ctx = null,
     master = null,
     begun = false,
@@ -175,12 +175,34 @@ const SOUND = (() => {
     }
     return o;
   }
+  /* all the recordings as one script: { name: base64 } */
+  const packed = () =>
+    new Promise(done => {
+      const s = document.createElement('script'),
+        own = document.querySelector('script[src*="js/sound.js"]');
+      s.src = 'js/data/sounds.js' + ((own && own.getAttribute('src').match(/\?.*$/)) || [''])[0];
+      s.onload = () => done(typeof DATA_SOUNDS === 'undefined' ? {} : DATA_SOUNDS);
+      s.onerror = () => done({});
+      document.head.append(s);
+    });
+  /* the bytes of one, null if there is none; `D`: the script's, where there is no fetching */
+  async function bytes(name, D) {
+    if (D) {
+      if (!D[name]) return null;
+      const b = Uint8Array.from(atob(D[name]), c => c.charCodeAt(0)).buffer;
+      delete D[name];
+      return b;
+    }
+    const r = await fetch(`sounds/${name}.mp3`);
+    return r.ok ? r.arrayBuffer() : null;
+  }
   async function load() {
+    const D = location.protocol === 'file:' ? await packed() : null;
     for (const name of [...LOOPS, ...ONCE]) {
       try {
-        const r = await fetch(`sounds/${name}.mp3`);
-        if (!r.ok) continue;
-        const b = await ctx.decodeAudioData(await r.arrayBuffer());
+        const raw = await bytes(name, D);
+        if (!raw) continue;
+        const b = await ctx.decodeAudioData(raw);
         B[name] = LOOPS.includes(name) ? round(b) : b;
       } catch (e) {
         /* (a browser that cannot read it does without) */

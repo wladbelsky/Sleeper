@@ -143,6 +143,36 @@ test('a warm night has its crickets, a storm rain and thunder after its flash; o
   expect(r.off).toBe(0);
 });
 
+test('a page opened from the disk has them all, out of a script made of the very files', async ({ page, wp }) => {
+  const fs = require('fs'),
+    path = require('path'),
+    dir = path.join(__dirname, '../sounds'),
+    D = new Function(fs.readFileSync(path.join(__dirname, '../js/data/sounds.js'), 'utf8') + ';return DATA_SOUNDS')();
+  // (else: python tools/gen_sounds.py)
+  expect(Object.keys(D).map(k => k + '.mp3')).toEqual(
+    fs
+      .readdirSync(dir)
+      .filter(f => f.endsWith('.mp3'))
+      .sort()
+  );
+  for (const k in D) expect(D[k] === fs.readFileSync(path.join(dir, k + '.mp3')).toString('base64'), k).toBe(true);
+  await wp.boot({ disk: true, query: 'from=Tver,RU&hour=12&month=6&weather=fair&sound=1' });
+  // (the tests' browser reads no mp3: a hum for each)
+  await wp.eval(() => {
+    window.__bytes = [];
+    BaseAudioContext.prototype.decodeAudioData = async function (raw) {
+      window.__bytes.push(raw.byteLength);
+      const b = this.createBuffer(1, 15 * this.sampleRate, this.sampleRate);
+      b.getChannelData(0).fill(0.1);
+      return b;
+    };
+  });
+  await page.mouse.click(400, 500);
+  await expect.poll(() => wp.eval(() => SOUND.whole), { timeout: 30000 }).toBe(true);
+  const names = await wp.eval(() => [...SOUND.LOOPS, ...SOUND.ONCE]);
+  expect(await wp.eval(() => window.__bytes)).toEqual(names.map(n => fs.statSync(path.join(dir, n + '.mp3')).size));
+});
+
 test('in Wallpaper Engine there are none', async ({ page, wp }) => {
   const asked = [];
   page.on('request', q => q.url().includes('/sounds/') && asked.push(q.url()));
