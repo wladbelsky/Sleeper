@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → quality → audio → media → music → sound → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → advert → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → spark → fireworks → camera → lens → map → strip → hud → card → book → properties → settings → main`
+  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → world → biome → sun → core → quality → audio → media → music → sound → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → advert → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → spark → fireworks → camera → lens → map → strip → hud → card → book → app → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -135,6 +135,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/spark.js` | `SPARKS`: one pool of glowing points moved by the shader (`fly`), and the arcs of pantographs, whose flash is a lamp (`flash`, js/lamps.js) |
 | `js/fireworks.js` | `FIREWORKS`: over a town by night on New Year and on the country's national day (`DAY`, `kept`); `ask(sec)`, `?feast=newyear\|national` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
+| `js/app.js`, `sw.js` | `APP`: the page as an app, on the web only — its worker, the browser's Install, the word of a new version, the screen kept on, the radio's tracks kept (stage 13) |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
 | `js/main.js` | WE property listener (+ cache: WE sends properties once), the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
@@ -145,7 +146,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively). Current: `v=123`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=124`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -961,19 +962,18 @@ what was done, and what comes next — and wait for their word before the next s
       to nothing of the time (it is the pixels that cost). As it was meant (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
       could end sooner and the quarters of little detail (`CITY.far`) begin nearer.
     - **Measure it on Intel UHD 770** (the PC this session runs on): the target there is 30 fps.
-    - **An app one can install** (the user, 2026-12-25; to be done after the sound is merged): the public page as a PWA —
-      no store, no wrapper; "Install" in Chrome and Edge, "Add to Home Screen" on a phone.
-      - `manifest.webmanifest`: name, icons (192, 512, a maskable one, Apple's 180; a drawing of our own), `display`
-        fullscreen with standalone to fall back on, any orientation, the splash's colours. Relative paths: the page lives
-        in a folder of the site, not at its root.
-      - `sw.js` (a service worker): the page, `js/`, `style.css` and `sounds/` kept for running **without a network** (some
-        17 MB). The store's name carries the cache-buster `v=N`: a new version is fetched whole beside the old one, then
-        "A new version is ready" with a click to load it — never in the middle of a journey by itself, never half of each.
-        The radio's tracks are kept only once played, up to a limit.
-      - a row "Install" in the browser's drawer where the browser offers it (`beforeinstallprompt`); on an iPhone, which
-        offers nothing, a line on how to; neither once installed.
-      - the screen stays awake while the app is in sight (Wake Lock), with a switch: it drains a phone.
-      - an iPhone keeps an app's data apart from Safari's: the journey goes over by the save code (js/save.js); say so there.
-      - never in Wallpaper Engine nor over `file://`: the manifest and the worker are asked for only over https (and
-        localhost by a URL parameter), and stay out of the Workshop's package.
-      - tests: every file of `index.html` is in the worker's list, its version is the page's, the page starts offline.
+    - ✅ (v=124, 2026-12-27) **An app one can install** (the user, 2026-12-25): the public page as a PWA — js/app.js, sw.js,
+      `manifest.webmanifest`, `icons/` (all drawn from `icons/icon.svg`: `tools/test.ps1 -c tools/icons.config.js`).
+      - *Where*: on the web only (`APP.web`); not in Wallpaper Engine, not from the disk (a page there may ask for no
+        file), nor on localhost or in a test unless `?app`; `?app=0` never.
+      - *A version is kept whole or not at all*: `V` in sw.js is the cache-buster; a new worker reads the files out of the
+        page and fetches them, the sounds and the icons into a store of its own (`sleeper-vN`), then takes over; the
+        store before stays, for a page still open. The page itself comes from the network (so a start with one is always
+        the newest), from the store with none, or none in 4 s. **A new sound goes into `PLAIN` in sw.js** (tested).
+      - A page open for weeks looks once an hour; the word of a new version (`#fresh`, then a row in the settings) waits
+        for a click.
+      - The radio's tracks are kept only in the installed app, 20 s after they begin, the last 24 (`APP.track`); with no
+        network the radio draws from them alone (`APP.only`).
+      - The screen is held (Wake Lock) while the app is in sight: the row "Keep the screen on", there only when installed. A
+        browser's full screen (F11) counts as installed: the two cannot be told apart.
+      - The other wallpapers' pages share the site's origin, so its stores too: only `sleeper-…` is ever deleted.

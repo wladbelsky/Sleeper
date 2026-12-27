@@ -13,9 +13,9 @@ borders, as within the Schengen area, are only a sign it runs past.
 The main lines of the world are under wires about as they really are. Where the wires end, or another country's railways
 begin, the locomotive is changed while the coaches wait.
 
-**Status: stage 11, the world's variety** — trains of five themes, cities with their stations and landmarks, the land,
+**Status: nearly done, before the release** — trains of five themes, cities with their stations and landmarks, the land,
 its rivers and its weather are there, at a break of gauge the cars get other bogies, and the train crosses the sea by a long bridge or aboard a ferry (with passport control on both quays when the other shore is another country);
-marshalling yards are at work, other lines branch off and join; lamps, traffic, animals and aircraft are in. Music and sound come next (see `CLAUDE.md`, "Plan").
+marshalling yards are at work, other lines branch off and join; lamps, traffic, animals and aircraft are in. The scene answers to your music, and fireworks go up on New Year and on national days.
 
 ## Properties
 
@@ -28,6 +28,9 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 | Temperature in | °C or °F, for the bar along the top: no report, but what is likely there on that day and at that hour |
 | Choose the next city by itself | Off: the train stands where it has arrived until you pick a city on the map. On: it goes on by itself a minute after arriving |
 | Picture quality | *Automatic*, by the graphics card: low on graphics built into the processor, high on all others (a card too slow for it gets low from the next start on); or always one of them. Low: no smoothing of edges, plainer light and shadows, 30 frames a second, fewer pixels where that is still too much |
+| The scene answers to your music | Sparks from the wires, exhaust, wind and lightning go with what plays; it is believable with no music as well |
+| Show the track on boards and hoardings | The track's title on a station's departure board, its cover on the hoardings beside the line; with nothing playing, posters of the cities on the way |
+| Taskbar space | Wallpaper Engine only: how much room, in pixels, is left at the foot for Windows' taskbar |
 | Zoom | The camera's distance |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Postcard on arrival | A card of the city slides in when the train stops there for the first time, or at a trip's end |
@@ -43,6 +46,17 @@ marshalling yards are at work, other lines branch off and join; lamps, traffic, 
 **Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (the depot's *Paints* and *Ornaments*). Stop in all the great cities of Russia, Japan, India, France, the United States, Kazakhstan, China, Egypt or Mexico that its award names, and the train may wear a paint in that country's manner; six of these open a car as well: a dining car with a samovar, a panorama car, a maharaja's state car, an Art Deco saloon, a dome car, a yurt on wheels. Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
 
 In a browser — a phone's too, upright or on its side —: the settings' button at the lower left, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?q=low`, `?seed=N`.
+
+In a browser there is also a radio (62 quiet tracks, chosen by where the train is, the sun and the season) and the sounds of the train and of the land. Both begin with your first click and have switches in the settings. In Wallpaper Engine there are none: your own music plays there.
+
+## As an app
+
+[The page](https://wladbelsky.github.io/Sleeper/) can be installed, on a computer as on a phone:
+
+- Chrome, Edge: the settings' **Install**, or the browser's own button in the address bar or menu.
+- iPhone, iPad: *Share* → *Add to Home Screen*. The app begins a log of its own there: copy the save code from the log in Safari and paste it into the app's settings.
+
+It starts without a network; of the radio, the last 24 tracks you heard in the app are there then. The screen stays on while the app is in sight (a switch in the settings). A new version is fetched in the background and says so; it is loaded when you click, or at the next start.
 
 ## Running it
 

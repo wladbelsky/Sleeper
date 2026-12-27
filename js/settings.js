@@ -10,6 +10,7 @@ const SETTINGS = (() => {
     musicvolume: { order: 9.6, text: 'Music volume', type: 'slider', value: 60, min: 0, max: 100, step: 5 },
     sounds: { order: 9.7, text: 'Sounds of the train', type: 'bool', value: true },
     soundsvolume: { order: 9.8, text: 'Their volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
+    awake: { order: 99, text: 'Keep the screen on', type: 'bool', value: true },
   };
   const all = () => ({ ...WE_PROPERTIES, ...OWN });
   const URL_KEYS = { hemisphere: 'hemi', timescale: 'ts' };
@@ -46,6 +47,8 @@ const SETTINGS = (() => {
     const rows = Object.entries(all())
       // (nothing lies over a browser's page: `taskbar` is Wallpaper Engine's alone)
       .filter(([k, d]) => d.type !== 'color' && k !== 'taskbar')
+      // (a page in the browser leaves the screen alone: js/app.js)
+      .filter(([k]) => k !== 'awake' || APP.installed())
       .sort((a, b) => a[1].order - b[1].order);
     panel.innerHTML = '<div class="h">Settings</div>';
     for (const [k, d] of rows) {
@@ -86,6 +89,7 @@ const SETTINGS = (() => {
       row.append(el);
       panel.append(row);
     }
+    APP.rows(panel);
   }
 
   function init() {

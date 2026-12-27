@@ -122,10 +122,11 @@ const MUSIC = (() => {
     if (t.when === 'evening') return !c.rising && c.el > -8 && c.el < 12;
     return t.when === 'any' || t.when === (c.el < -4 ? 'night' : 'day');
   }
-  /* c: { region, el (the sun's elevation), rising, winter, newyear, and what WITH names }; past: ids, the last one heard
+  /* have: a Set of ids there is a choice of (no network: those that are kept), or none.
+     c: { region, el (the sun's elevation), rising, winter, newyear, and what WITH names }; past: ids, the last one heard
      at the end; rnd: 0 … 1 → a track */
-  function pick(c, past, rnd) {
-    const all = LIST.filter(t => fits(t, c)).map(t => {
+  function pick(c, past, rnd, have) {
+    const all = LIST.filter(t => fits(t, c) && (!have || have.has(t.id))).map(t => {
       const w = WITH[t.id];
       return [t, (t.region === 'any' ? 1 : 3) * (t.newyear || t.winter ? 1.6 : 1) * (w ? (c[w[0]] ? w[1] : w[2]) : 1)];
     });
@@ -348,6 +349,9 @@ const MUSIC = (() => {
       a.addEventListener('ended', () => i === on && next());
       a.addEventListener('playing', () => {
         failed = 0;
+        const { t, src } = { t: cur, src: a.src };
+        // (kept for a day without a network, once it is listened to)
+        setTimeout(() => t && t === cur && APP.track(src), 20e3);
         if (i === on && CFG.music) MEDIA.own({ title: cur.title, artist: BY, cover: sleeve(cur) });
       });
       a.addEventListener('error', () => {
@@ -371,8 +375,8 @@ const MUSIC = (() => {
     button();
   }
   function next() {
-    const t = pick(now(), past, Math.random);
-    if (!t) return;
+    const t = pick(now(), past, Math.random, APP.only);
+    if (!t) return hush();
     const old = decks[on];
     on = 1 - on;
     const d = decks[on];
@@ -452,6 +456,8 @@ const MUSIC = (() => {
     b.hidden = false;
     b.onclick = click;
     addEventListener('pointerdown', begin);
+    // (the network is back, there is something to play again)
+    addEventListener('online', () => ((failed = 0), !cur && heed()));
     button();
   }
 

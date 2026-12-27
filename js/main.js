@@ -92,6 +92,10 @@ const PROP = {
     CFG.soundsVolume = clamp(+v || 0, 0, 100);
     if (ready) SOUND.heed();
   },
+  awake: v => {
+    CFG.awake = !!v;
+    if (ready) APP.wake();
+  },
   postcards: v => {
     CFG.postcards = !!v;
     if (!v && ready) BOOK.hide();
@@ -663,6 +667,7 @@ function init() {
         FRAME.last = RT();
         // (?noloop: the tests draw their own frames)
         if (!URLQ.has('noloop')) renderer.setAnimationLoop(frame);
+        APP.start();
       },
       e => {
         console.error('renderer could not start', e);
