@@ -1,7 +1,9 @@
 // The radio of a browser (stage 12, part 3): what comes next, the decks, its switch; nothing of it in Wallpaper Engine
+const fs = require('fs'),
+  path = require('path');
 const { test, expect } = require('./support/harness');
 
-/* 40 s of a quiet beat, 8 kHz, as a file of its own: the tracks are not in the repository */
+/* 40 s of a quiet beat, 8 kHz, as a file of its own: the tracks themselves run for minutes */
 function wav(sec = 40, sr = 8000) {
   const n = sec * sr,
     b = Buffer.alloc(44 + n * 2);
@@ -29,6 +31,21 @@ const files = async (page, body, asked) =>
     return r.fulfill({ status: 200, contentType: 'audio/wav', body });
   });
 
+test('music/ holds the tracks js/music.js names, no more and no less', () => {
+  const root = path.resolve(__dirname, '..'),
+    src = fs.readFileSync(path.join(root, 'js/music.js'), 'utf8'),
+    table = src.slice(src.indexOf('const TITLES = {'), src.indexOf('const LIST =')),
+    named = [...table.matchAll(/^\s+'([\w-]+)':/gm)].map(m => m[1] + '.mp3').sort(),
+    there = fs.readdirSync(path.join(root, 'music')).sort();
+  expect(named.length).toBeGreaterThan(50);
+  expect(there).toEqual(named);
+  // (an mp3 begins with its tag or with a frame: never a page of text in its place)
+  const bad = there.filter(f => {
+    const b = fs.readFileSync(path.join(root, 'music', f));
+    return b.length < 5e5 || !(b.toString('latin1', 0, 3) === 'ID3' || (b[0] === 0xff && b[1] >= 0xe0));
+  });
+  expect(bad).toEqual([]);
+});
 test('what comes next: of the place, the sun and the season; none soon again', async ({ wp }) => {
   await wp.boot({ query: 'from=default' });
   const r = await wp.eval(() => {

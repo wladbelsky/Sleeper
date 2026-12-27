@@ -38,7 +38,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/quality.js` | how good the picture is and how fast it comes: `QUALITY` (presets `high` / `low` in the table `PRESET`, read as `QUALITY.p`; `auto` by the card's name, property `quality`), `RES` (on low the resolution follows the frame rate), `VSYNC` (the limit of frames), `AUTOQ` (an unknown card is measured), `perfReport` |
 | `js/audio.js` | `AUDIO`: the music that plays (Wallpaper Engine's 128 numbers, `feed`) → `on`, `bass`, `high`, `loud`, `calm`, and for one step each `beat`, `strong`, `tick`; `mix(lo, hi, x)`: 1 with no music; `?music=demo`; property `reaction` |
 | `js/media.js` | `MEDIA`: the track that plays, as Wallpaper Engine's media integration tells it (`title`, `artist`, `cover`, its `color`, `on`, `sig`); all of it comes from outside: cut short, only drawn; `?media=demo`; property `nowplaying` |
-| `js/music.js` | `MUSIC`: the radio of a browser, never in Wallpaper Engine: what comes next by the region, the sun, the season and what is about (`pick`, pure), two decks fading over, dull in fog, its sleeves; the files are in `music/` (git-ignored), named `region-when-…`; `?radio=0\|1` |
+| `js/music.js` | `MUSIC`: the radio of a browser, never in Wallpaper Engine: what comes next by the region, the sun, the season and what is about (`pick`, pure), two decks fading over, dull in fog, its sleeves; the files are in `music/` (in the repository, never in the Workshop's package), named `region-when-…`; `?radio=0\|1` |
 | `js/sound.js` | `SOUND`: the sounds of the train and of the land, in a browser only: loops by what is in the frame (`mix`), what is heard once (`events`), rail joints and couplings made here; `sounds/*.mp3` (CC0, `sounds/sources.md`); a page opened from the disk may not fetch them and loads `js/data/sounds.js` instead (**after any change of an mp3: `python tools/gen_sounds.py`**); `?sound=0\|1` |
 | `js/log.js` | `LOG` (pure but for STORE): what the train has seen — `run` (km, by night, at sea, by country, borders, lines and cities passed, extremes), `stop` (a city's record: all a postcard is drawn from), `S`, `cities`, `line`, `passed`; read back it is checked, never trusted |
 | `js/awards.js` | `AWARDS` (pure: reads `LOG`): `LIST` — a row an award: what for, how much, its medal, the paint or the ornament it opens —, `PAINTS`, `EXTRAS`; `check(ms)` → those just earned |
@@ -924,9 +924,9 @@ what was done, and what comes next — and wait for their word before the next s
       its title and its artist by turns —, and hoardings (js/advert.js; two on the line, one beside every station's board): the cover with the title, a record where there is
       no cover, posters of the route's cities where nothing plays. The cover's colour on shop signs was tried and taken out:
       by the line there are next to no shops in the frame.
-    - **Part 3** (same branch, to be looked at by the user): the radio of a browser (js/music.js), 62 tracks in `music/` — git-ignored;
-      a copy of `D:\ace_step\sleeper\final` on the PC with the RTX 5080; where they live for the public page is not decided; the
-      folder must not go into the Workshop's package. By night without snow a region has five tracks (20 minutes).
+    - **Part 3** (same branch, to be looked at by the user): the radio of a browser (js/music.js), 62 tracks in `music/`, in the
+      repository (the user, 2026-12-27: as in the other wallpapers), exactly those js/music.js names (a test); the folder must
+      not go into the Workshop's package. By night without snow a region has five tracks (20 minutes).
     - **Part 4** (same branch, to be listened to by the user): the sounds of the train in a browser (js/sound.js). The cuts in `sounds/`
       are made by `D:\ace_step\sleeper\sounds_cut.py` on the PC with the RTX 5080 from whole recordings beside it. **No station
       announcements** (the user, 2026-12-27: tried with synthetic voices, given up).

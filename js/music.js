@@ -1,6 +1,6 @@
 'use strict';
 /* The radio (stage 12, part 3): quiet music in a browser — never in Wallpaper Engine, where the user's own plays. Sixty-two
-   tracks of ours (lo-fi with the instruments of where the train is), a file each in `music/`: not in the repository nor in
+   tracks of ours (lo-fi with the instruments of where the train is), a file each in `music/`: in the repository, never in
    the Workshop's package; without them nothing is heard and nothing is said.
    - **What comes next** (`pick`, pure): of the region the train is in, or of none (`any`); by the sun there — day, night, and
      one for a dawn, one for an evening —; winter's where snow lies, New Year's from the 15th of December to the 10th of
