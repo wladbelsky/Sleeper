@@ -36,6 +36,13 @@ test('js/properties.js is project.json’s properties, and the listener reads ev
   expect(gen, 'run python tools/gen_properties.py').toEqual(props);
   for (const k of Object.keys(props)) expect(main, `the listener reads '${k}'`).toContain(`  ${k}: `);
 });
+test('the thumbnail is there, and no bigger than Wallpaper Engine takes', () => {
+  const b = fs.readFileSync(path.join(root, JSON.parse(read('project.json')).preview));
+  expect(b.subarray(0, 6).toString()).toBe('GIF89a');
+  expect(b.length).toBeLessThan(1024 * 1024);
+  expect(b.readUInt16LE(6)).toBeLessThanOrEqual(256);
+  expect(b.readUInt16LE(8)).toBeLessThanOrEqual(256);
+});
 /* Wallpaper Engine cuts a dropdown's label off in its list */
 test('Wallpaper Engine’s dropdown labels are short', () => {
   const props = JSON.parse(read('project.json')).general.properties,

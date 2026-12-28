@@ -61,6 +61,7 @@ const SETTINGS = (() => {
         el = document.createElement('select');
         for (const o of d.options) el.add(new Option(o.label, o.value));
         el.value = value(k, d);
+        if (el.selectedIndex < 0) el.selectedIndex = el.options.length - 1; // (a choice kept that is offered no more)
         el.onchange = () => set(k, el.value);
       } else if (d.type === 'slider') {
         el = Object.assign(document.createElement('input'), {

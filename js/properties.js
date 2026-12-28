@@ -44,10 +44,6 @@ const WE_PROPERTIES = {
    {
     "label": "60× faster",
     "value": "60"
-   },
-   {
-    "label": "240× faster",
-    "value": "240"
    }
   ]
  },

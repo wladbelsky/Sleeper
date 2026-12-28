@@ -142,11 +142,12 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` |
 | `tools/build_world.py` / `.ps1` | the world bake (sources → `data_src/`, git-ignored; runs in Docker `python:3.12-slim`) |
 | `tools/test.ps1`, `tools/format.ps1`, `tools/serve.py` | tests in Docker, Prettier in Docker, no-cache preview server |
+| `tools/shots.spec.js` / `.config.js`, `tools/gif.js` | what the wallpaper is shown by: `docs/*.jpg` (README, Workshop) and `preview.gif` (the Workshop's thumbnail, ≤ 256 px, < 1 MB: four places, the train at the same spot), by the real clock of the place; the text for the Workshop is `docs/workshop.txt` |
 | `tests/` | Playwright Test (see "Testing") |
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=124`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=125`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -424,7 +425,7 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
 
 ## Journey (stage 0 state; the two clocks proper come in stage 3)
 - Geographic progress: km at the edge's speed (land 70, bridge 60, ferry 28 km/h; themes bring their own in stage 5)
-  × `CFG.timeScale` (property `timescale`: 1, 5, 20, 60, 240). Routes are shortest in hours (border posts +6 h, so
+  × `CFG.timeScale` (property `timescale`: 1, 5, 20, 60; `?ts=` takes any, the tests run at 240). Routes are shortest in hours (border posts +6 h, so
   routes keep to one country where they reasonably can; ferry loading +3 h).
 - Stops: the destination always; on the way by chance (`pickStops`: 150k ≈ 10 %, 5M+ ≈ 70 %, ≥ `STOP_GAP` 150 km
   apart), seeded per trip. Dwell (visible time): 2 / 5 / 10 / 20 min by population, ÷ √timeScale, at least 60 s.
@@ -857,7 +858,7 @@ what was done, and what comes next — and wait for their word before the next s
       scene shows —, the same for the same place and day; °C or °F.
     After it, before stage 11: ✅ (measured: at 5×, 20×, 60× and 240× no colour, no height of the land under the train
     goes over by more than 5 % of its range in half a second) **biomes at high speeds** (the user, 2026-12-23: at 240× they change at once, most of all
-    on the way to a stop). 240× goes from the settings before the release; at 60×, 20× and 5× it is to be measured and
+    on the way to a stop). 240× went from the settings before the release; at 60×, 20× and 5× it is to be measured and
     looked at that the land goes over gradually on the screen, whatever the kilometres run (`CLIME`, js/clime.js).
 11. **More content** — picked by the user from a list on 2026-12-23 (not picked: Scandinavia, Korea, Turkey and Iran as
     styles; a railcar, an Indian multiple unit, an American electric, a train of Africa's own; trams; **no mopeds**).
@@ -962,6 +963,9 @@ what was done, and what comes next — and wait for their word before the next s
       to nothing of the time (it is the pixels that cost). As it was meant (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
       could end sooner and the quarters of little detail (`CITY.far`) begin nearer.
     - **Measure it on Intel UHD 770** (the PC this session runs on): the target there is 30 fps.
+    - ✅ (v=125, 2026-12-28) 240× out of the settings (a kept one runs at 60×; `?ts=240` still works), the thumbnail, the
+      screenshots, README, the Workshop's text. **Left**: the frame rate inside Wallpaper Engine itself; the upload, which
+      the user makes and takes `music/` out of by hand.
     - ✅ (v=124, 2026-12-27) **An app one can install** (the user, 2026-12-25): the public page as a PWA — js/app.js, sw.js,
       `manifest.webmanifest`, `icons/` (all drawn from `icons/icon.svg`: `tools/test.ps1 -c tools/icons.config.js`).
       - *Where*: on the web only (`APP.web`); not in Wallpaper Engine, not from the disk (a page there may ask for no

@@ -36,8 +36,9 @@ if (URLQ.has('tb')) setTaskbar(URLQ.get('tb'));
 const PROP = {
   schemecolor: () => {},
   hemisphere: v => setHemi(hemiOf(v)),
+  // (240× was there before the release: who has it kept runs at 60×)
   timescale: v => {
-    CFG.timeScale = Math.max(1, +v || 1);
+    CFG.timeScale = clamp(+v || 1, 1, 60);
   },
   maxaway: v => {
     CFG.maxAway = Math.max(0, +v || 0);

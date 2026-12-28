@@ -1,0 +1,31 @@
+[b]A train that crosses the real world, city to city, while you work.[/b]
+
+Pick a city on the map and the train finds its way there over the lines of the world: 5,027 cities in 170 countries. By default it travels in real time — Moscow to Vladivostok takes about six days — or up to 60 times faster.
+
+[h1]On the way[/h1]
+[list]
+[*]The land is the land where the train really is: steppe, taiga, desert, rice terraces, savanna, mountains and coasts, with the season, the weather, the sun and the stars of that place and hour.
+[*]Cities by their real size and style, 280 of them with a landmark of their own.
+[*]Borders with their guards and flags, locomotives changed where the wires end, bogies changed where the gauge does.
+[*]Seas crossed by long bridges, tunnels and train ferries.
+[*]Other trains, level crossings, marshalling yards, animals, aircraft, northern lights, and once in a while something rare.
+[/list]
+
+[h1]Your train[/h1]
+[list]
+[*]Put it together vehicle by vehicle: electrics, diesels, coaches and wagons in five themes — Soviet, European, North American, East Asian, Indian —, or take a whole one with a click.
+[*]Abroad the country's own locomotive takes over, or yours goes all the way: as you like.
+[*]44 awards open paints, ornaments and special cars. No money, nothing to manage.
+[*]A postcard of every city you have stopped in, a map of every line you have run on, an atlas to fill.
+[/list]
+
+[h1]Good to know[/h1]
+[list]
+[*]The scene answers to your music, quietly: sparks on the wires, smoke, wind. The track that plays can show on the station's board.
+[*]The train runs on while the wallpaper is closed (8 hours at most, or as you set it).
+[*]Picture quality is set by itself for your graphics card; there is a low one for graphics built into the processor.
+[*]Map, depot and log work with clicks on the desktop. Everything can be hidden.
+[*]In a browser, or on a phone as an app, with a radio and sounds of its own: https://wladbelsky.github.io/Sleeper/
+[/list]
+
+City data: GeoNames (CC BY 4.0). Climate: Beck et al. 2023 (CC BY 4.0). Land, rivers and borders: Natural Earth.

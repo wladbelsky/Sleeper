@@ -76,7 +76,7 @@ Loaded once, before the splash ends; pure (`world` file rule: no THREE / DOM / D
 - **Two clocks.**
   - *Geographic progress*: km along the route at the theme's average speed (Soviet 65 km/h, European 95, North
     American freight 50 / passenger 80, East Asian 160–260, South 45) × the **time scale** (Realistic 1× / 5× / 20×
-    / 60× / 240×). Moscow → Vladivostok at 1× ≈ 6 days, at 60× ≈ 2.5 h.
+    / 60×). Moscow → Vladivostok at 1× ≈ 6 days, at 60× ≈ 2.5 h.
   - *The visible train* always runs at a believable 40–160 km/h (300 for high-speed). The ratio between the two is
     the **compression** `k` = geographic km per visible km. At 1× `k ≈ 1` (honest distances); at 60× the stretch
     between two stations is shortened, and what is shown is a representative sample of the land under the current

@@ -1,28 +1,49 @@
-# Sleeper
+# Sleeper — a train across the real world, for Wallpaper Engine
 
-A Wallpaper Engine web wallpaper: a train crosses the real world, city to city, while you work.
+A live wallpaper: a train crosses the real world, city to city, while you work.
 
-Pick any point on your hemisphere and the train finds its way to the nearest city over a network of the world's
-cities of 100,000 people and more — stopping on the way now and then, crossing borders, and crossing the seas by
-train ferry. By default it travels in real time (Moscow to Vladivostok takes about six days); it can go faster.
+![The train in London, by red mesas, on a bridge at sunset, in the snow by dusk](preview.gif)
 
-At a border the train stops before the barrier, under the two countries' flags, and guards walk along it, with a fence running off
-to the horizon on both sides; free
-borders, as within the Schengen area, are only a sign it runs past.
+**[Watch it in a browser](https://wladbelsky.github.io/Sleeper/)** — nothing to install, though it can be, as an app.
 
-The main lines of the world are under wires about as they really are. Where the wires end, or another country's railways
-begin, the locomotive is changed while the coaches wait.
+Pick any point on your hemisphere and the train finds its way to the nearest city over a network of the world's 5,000
+cities of 100,000 people and more, stopping on the way now and then. By default it travels in real time (Moscow to
+Vladivostok takes about six days); it can go faster.
 
-**Status: nearly done, before the release** — trains of five themes, cities with their stations and landmarks, the land,
-its rivers and its weather are there, at a break of gauge the cars get other bogies, and the train crosses the sea by a long bridge or aboard a ferry (with passport control on both quays when the other shore is another country);
-marshalling yards are at work, other lines branch off and join; lamps, traffic, animals and aircraft are in. The scene answers to your music, and fireworks go up on New Year and on national days.
+- **The land is the land where it really is**, with the season, the weather, the sun and the stars of that place and hour.
+- **Cities by their real size and style**, 280 of them with a landmark of their own.
+- **Borders**: the train stops before the barrier, under the two countries' flags, and guards walk along it, with a fence
+  running off to the horizon on both sides; free borders, as within the Schengen area, are only a sign it runs past.
+- **Railways as they are**: the main lines are under wires about as they really are; where the wires end, or another
+  country's railways begin, the locomotive is changed while the coaches wait; at a break of gauge the cars get other bogies.
+- **Seas** are crossed by a long bridge, a tunnel or aboard a ferry, with passport control on both quays when the other
+  shore is another country.
+- **Life along the line**: other trains, marshalling yards at work, junctions, traffic, animals, aircraft, and fireworks
+  on New Year and on national days.
+- **Your own train**, put together vehicle by vehicle in five themes; a log with postcards, an atlas, and awards that open
+  paints, ornaments and special cars.
+
+<p>
+  <img src="docs/london.jpg" width="49%" alt="Leaving London, Westminster behind the terraces">
+  <img src="docs/bridge.jpg" width="49%" alt="A blue electric on a stayed bridge over the sea at sunset">
+  <img src="docs/mesas.jpg" width="49%" alt="A streamliner among the mesas of Arizona">
+  <img src="docs/winter.jpg" width="49%" alt="A winter evening in a Russian town, lights in the windows">
+  <img src="docs/border.jpg" width="49%" alt="At the border of Mongolia and China">
+  <img src="docs/tokyo.jpg" width="49%" alt="Arrived in Tokyo by night">
+  <img src="docs/ferry.jpg" width="49%" alt="Aboard a train ferry from Glasgow to Belfast at dusk">
+  <img src="docs/storm.jpg" width="49%" alt="A thunderstorm on the way to Saint Petersburg">
+  <img src="docs/camp.jpg" width="49%" alt="Yurts and horses in the Kazakh steppe">
+  <img src="docs/map.jpg" width="49%" alt="The map, Almaty chosen: how far, how long, how many borders">
+  <img src="docs/depot.jpg" width="49%" alt="The depot: the train above, the catalogue under it">
+  <img src="docs/log.jpg" width="49%" alt="The log: postcards of the cities the train has stopped in">
+</p>
 
 ## Properties
 
 | Property | What it does |
 |---|---|
 | Hemisphere | East (Eurasia, Africa, Oceania) or West (the Americas); each keeps its own journey |
-| Journey speed | Real time, or 5× / 20× / 60× / 240× faster |
+| Journey speed | Real time, or 5× / 20× / 60× faster |
 | Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My PC's clock*: your own hour, wherever the train is |
 | Weather | *By the climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
 | Temperature in | °C or °F, for the bar along the top: no report, but what is likely there on that day and at that hour |
@@ -64,6 +85,11 @@ It starts without a network; of the radio, the last 24 tracks you heard in the a
 - Browser: `python tools/serve.py 8779`, then `http://localhost:8779/`.
 - The models on their own (rolling stock, loads, liveries, day and night): `http://localhost:8779/models.html` —
   drag to turn, wheel to zoom, buttons for the hour, doors, pantograph, load.
+
+## Pictures
+
+`preview.gif` and `docs/*.jpg` are filmed by `tools/shots.spec.js` (its head says how); the Workshop's text is
+`docs/workshop.txt`.
 
 ## Building the world data
 

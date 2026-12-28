@@ -2,6 +2,7 @@
  "title": "Sleeper",
  "description": "A train that crosses the real world, city to city, while you work.\n\nPick any city on your hemisphere and the train finds its way there over a network of the world's cities, stopping on the way, crossing borders and seas by train ferry.",
  "file": "index.html",
+ "preview": "preview.gif",
  "type": "web",
  "version": 1,
  "visibility": "private",
@@ -57,10 +58,6 @@
      {
       "label": "60× faster",
       "value": "60"
-     },
-     {
-      "label": "240× faster",
-      "value": "240"
      }
     ]
    },

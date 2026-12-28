@@ -174,7 +174,7 @@ test('the scene is never laid anew before one’s eyes: at 20× with a heavy tra
         LAND.renew = () => (out.anew++, was());
         let stood = 0;
         for (const [ts, sec] of plan) {
-          __t.props({ timescale: ts });
+          CFG.timeScale = ts;
           for (let i = 0; i < sec * 10; i++) {
             const x = TRAIN.st.x;
             step(0.1);
@@ -239,7 +239,7 @@ for (const from of ['Lyon,FR', 'Almaty,KZ', 'Innsbruck,AT'])
       };
       // (the paces that did it: up to 5 m apart)
       for (let i = 0; i < 40; i++) {
-        __t.props({ timescale: [20, 20, 240, 20, 60, 5][i % 6] });
+        CFG.timeScale = [20, 20, 240, 20, 60, 5][i % 6];
         for (let j = 0; j < 24; j++) {
           __t.sim(0.5);
           if (j % 4 === 0) check(` ${i}.${j}`);

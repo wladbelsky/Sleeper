@@ -310,7 +310,7 @@ test('sent from place to place all the way, at any speed: the places stand in th
         'Paris,FR',
       ];
     for (const [i, q] of cities.entries()) {
-      __t.props({ timescale: [20, 60, 240][i % 3] });
+      CFG.timeScale = [20, 60, 240][i % 3];
       const to = WORLD.byName(...q.split(',')).id,
         run = JOURNEY.st.phase === 'run',
         was = JOURNEY.route;
@@ -510,4 +510,18 @@ test('the taskbar’s room: in Wallpaper Engine all that is read or pressed ends
     return out;
   });
   expect(r).toEqual({ scene: 0, map: 48, pad: true, book: true, paper: 0, pages: true, none: 0 });
+});
+
+/* a speed that is offered no more (240× went before the release): whoever has it kept runs at the fastest left */
+test('a kept journey speed that is gone from the settings becomes the fastest there is', async ({ wp }) => {
+  await wp.boot();
+  const offered = await wp.eval(() => {
+    STORE.set('settings', { timescale: '240' });
+    return WE_PROPERTIES.timescale.options.map(o => +o.value);
+  });
+  expect(Math.max(...offered)).toBe(60);
+  await wp.boot();
+  expect(await wp.eval(() => CFG.timeScale)).toBe(60);
+  await wp.page.click('#gear');
+  expect(await wp.page.locator('#set-timescale').inputValue()).toBe('60');
 });
