@@ -47,7 +47,7 @@ Vladivostok takes about six days); it can go faster.
 | Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My PC's clock*: your own hour, wherever the train is |
 | Weather | *By the climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
 | Temperature in | °C or °F, for the bar along the top: no report, but what is likely there on that day and at that hour |
-| Choose the next city by itself | Off: the train stands where it has arrived until you pick a city on the map. On: it goes on by itself a minute after arriving |
+| Choose the next destination by itself | Off: the train stands where it has arrived until you pick a city on the map. On: the next destination shows as soon as the train has arrived, and it sets off after a stop of five minutes (shorter at a faster journey speed) |
 | Picture quality | *Automatic*, by the graphics card: low on graphics built into the processor, high on all others (a card too slow for it gets low from the next start on); or always one of them. Low: no smoothing of edges, plainer light and shadows, 30 frames a second, fewer pixels where that is still too much |
 | The scene answers to your music | Sparks from the wires, exhaust, wind and lightning go with what plays; it is believable with no music as well |
 | Show the track on boards and hoardings | The track's title on a station's departure board, its cover on the hoardings beside the line; with nothing playing, posters of the cities on the way |

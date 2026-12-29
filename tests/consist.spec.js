@@ -336,3 +336,34 @@ test('the locomotive that stands in for one’s own electric without wires: chos
   await click('tab', 'whole');
   expect(await page.locator('#depot [data-act="win"][data-arg="second"]').count()).toBe(0);
 });
+
+/* (the user, 2026-12-30: the train runs to the right and its pages are counted from the head) */
+test('the depot: the few vehicles of the last page stand at the right, next to those before them', async ({ wp }) => {
+  await wp.boot({ query: 'train=soviet:mixed:28&from=Tver,RU' });
+  for (const [w, h] of [
+    [1920, 1080],
+    [1280, 720],
+    [390, 844],
+  ]) {
+    await wp.page.setViewportSize({ width: w, height: h });
+    const r = await wp.eval(() => {
+      resize();
+      DEPOT.open(false);
+      DEPOT.open(true);
+      const next = () => document.querySelector('#depot .row [data-act="next"]'),
+        cars = () => [...document.querySelectorAll('#depot .cars .car')].map(c => c.getBoundingClientRect()),
+        full = cars();
+      for (let i = 0; i < 40 && !next().disabled; i++) next().click();
+      const box = document.querySelector('#depot .cars').getBoundingClientRect(),
+        last = cars();
+      return {
+        n: [full.length, last.length],
+        gap: box.right - Math.max(...last.map(b => b.right)),
+        wide: [full[0].width, last[0].width],
+      };
+    });
+    expect(r.n[1], `${w}: a page that is not full`).toBeLessThan(r.n[0]);
+    expect(Math.abs(r.gap), `${w}: at the right`).toBeLessThan(2);
+    expect(Math.abs(r.wide[1] - r.wide[0]), `${w}: as wide as on the other pages`).toBeLessThan(2);
+  }
+});

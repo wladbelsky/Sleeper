@@ -161,7 +161,7 @@ const WE_PROPERTIES = {
  },
  "autonext": {
   "order": 8,
-  "text": "Choose the next city by itself, a minute after arriving",
+  "text": "Choose the next destination by itself",
   "type": "bool",
   "value": false
  },

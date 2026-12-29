@@ -72,6 +72,32 @@ test('the train runs at the time scale, stops on the way, arrives, and the autop
   expect(out.next).toBe(true);
 });
 
+test('a destination chosen by itself shows as soon as the train has arrived; it leaves after five minutes', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'from=Tver,RU&hour=12&ts=1' });
+  const r = await wp.eval(() => {
+    __t.props({ autonext: true });
+    const tver = WORLD.byName('Tver', 'RU').id,
+      js = JOURNEY.st;
+    // (it stands at a journey's end from the first)
+    __t.sim(6);
+    HUD.update(true);
+    const at = { phase: js.phase, from: js.from === tver, on: js.to !== tver, km: js.km, wait: js.wait },
+      to = WORLD.cities[js.to].name,
+      said = HUD.said().left;
+    __t.sim(240);
+    const late = { phase: js.phase, km: js.km, doors: TRAIN.st.doors };
+    __t.sim(75);
+    return { at, to, said, late, gone: { phase: js.phase, moves: js.km > 0, to: WORLD.cities[js.to].name } };
+  });
+  expect(r.at).toMatchObject({ phase: 'dwell', from: true, on: true, km: 0 });
+  expect(r.at.wait).toBeGreaterThan(285);
+  expect(r.said).toContain(r.to);
+  expect(r.late).toEqual({ phase: 'dwell', km: 0, doors: 1 });
+  expect(r.gone).toEqual({ phase: 'run', moves: true, to: r.to });
+});
+
 test('a closed wallpaper is caught up on its return, no more than the cap', async ({ wp }) => {
   await wp.boot();
   await wp.eval(() => {

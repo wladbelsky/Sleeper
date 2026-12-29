@@ -167,14 +167,10 @@ const HUD = (() => {
       then = st.pendingTo !== undefined ? `, then ${C[st.pendingTo].name}` : '',
       left = !waits
         ? `${fmtKm(Math.max(0, r.length - st.km))} to ${C[r.to].name}${then}`
-        : CFG.autoNext && r.legs.length
-          ? 'The next city in'
+        : CFG.autoNext
+          ? 'Choosing where to go next'
           : 'Choose a city on the map',
-      eta = !waits
-        ? fmtDur(JOURNEY.eta()).replace('min', 'm').replace('days', 'd')
-        : CFG.autoNext && r.legs.length
-          ? `${Math.max(0, Math.ceil(st.wait))} s`
-          : '',
+      eta = !waits ? fmtDur(JOURNEY.eta()).replace('min', 'm').replace('days', 'd') : '',
       // (the last word of it: whose time it is)
       clock = clockText(),
       sky = WEATHER.text(),

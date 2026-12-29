@@ -4,7 +4,10 @@
    or hidden wallpaper's time is made up when it comes back, at most CFG.maxAway hours (the train "always runs"). */
 
 const JOURNEY = (() => {
-  const AUTO_WAIT = 60; // s after arriving before the next city is chosen, if it is to be by itself (`CFG.autoNext`)
+  /* `CFG.autoNext`: the next destination is chosen by itself, PICK s after the train has come to its stand — so that all
+     show at once where it goes —, and the new trip begins with a stop of REST minutes at 1× (the user, 2026-12-30) */
+  const PICK = 2,
+    REST = 5;
   const DWELL = [
     [300000, 2],
     [1e6, 5],
@@ -21,6 +24,7 @@ const JOURNEY = (() => {
      (the trip that ends at `to` began at the last of them) */
   const st = { from: -1, to: -1, km: 0, stops: [], visited: [], phase: 'idle', wait: 0, trip: 0, via: [], at: [] };
   let haste = 1; // … and faster: the scene ahead was laid at a higher time scale (js/line.js)
+  let stood = 0; // s it has stood where it arrived
   let back = 0; // s: how long ago what is reckoned now was (a gap being made up)
   let route = null,
     stopSet = new Set(),
@@ -32,6 +36,7 @@ const JOURNEY = (() => {
   };
 
   const checkFor = (ts, kind = 'post') => Math.max(CHECK[kind][1], (CHECK[kind][0] * 60) / Math.sqrt(Math.max(1, ts)));
+  const restFor = ts => Math.max(60, (REST * 60) / Math.sqrt(Math.max(1, ts)));
   /* … where its locomotive is changed: about 80 s of it are to be seen (js/train.js) */
   const swapFor = ts => Math.max(100, (SWAP * 60) / Math.sqrt(Math.max(1, ts)));
   /* … where its bogies are changed too: about 130 s */
@@ -85,7 +90,8 @@ const JOURNEY = (() => {
       return ev && ev.kind === kind ? ev : null;
     };
 
-  function begin(from, to, keep) {
+  /* `rest`: s it stands before it sets off */
+  function begin(from, to, keep, rest = 0) {
     if (!keep) Object.assign(st, { via: [], at: [] });
     const r = WORLD.route(from, to, st.via);
     if (!r) return false;
@@ -98,11 +104,13 @@ const JOURNEY = (() => {
       st.trip++;
       st.stops = [...WORLD.pickStops(r, seeded(CFG.seed * 7919 + from * 104729 + to * 31 + st.trip))];
       st.phase = from === to ? 'arrived' : 'run';
-      st.wait = from === to ? AUTO_WAIT : 0;
+      st.wait = 0;
+      stood = 0;
+      if (from !== to && rest) Object.assign(st, { phase: 'dwell', wait: rest });
       // (the way there is another railway than the way here was: first the locomotive is changed, or the train)
       if (from !== to && TRAIN.ready() && TRAIN.wrong()) {
         st.phase = 'dwell';
-        st.wait = swapFor(CFG.timeScale);
+        st.wait = Math.max(rest, swapFor(CFG.timeScale));
       }
     }
     stopSet = new Set(st.stops);
@@ -156,17 +164,19 @@ const JOURNEY = (() => {
   /* dt seconds of visible time */
   function step(dt) {
     if (!route) return;
-    if (st.phase === 'dwell' || st.phase === 'arrived') {
+    if (st.phase === 'arrived') {
+      // (the train stands where it has arrived till it is sent on — the user, 2026-12-23. It may roll its last metres
+      // still; a gap being made up has no train to wait for)
+      stood = !back && TRAIN.st.v > 0.01 ? 0 : stood + dt;
+      if (!CFG.autoNext || stood < PICK || st.pendingTo !== undefined) return;
+      const nx = pickNext();
+      if (nx >= 0) begin(st.to, nx, false, restFor(CFG.timeScale));
+      return;
+    }
+    if (st.phase === 'dwell') {
       st.wait -= dt;
       if (st.wait > 0) return;
-      if (st.phase === 'dwell') st.phase = 'run';
-      else {
-        // (the train stands where it has arrived till it is sent on — the user, 2026-12-23 —, or a minute)
-        if (!CFG.autoNext) return void (st.wait = AUTO_WAIT);
-        const nx = pickNext();
-        if (nx >= 0) go(nx);
-        return;
-      }
+      st.phase = 'run';
     }
     if (st.phase !== 'run') return;
     const target = nextStop ? nextStop.km : route.length;
@@ -189,7 +199,7 @@ const JOURNEY = (() => {
       noted(city, city === st.to && st.pendingTo === undefined);
       if (city === st.to) {
         st.phase = 'arrived';
-        st.wait = AUTO_WAIT;
+        st.wait = stood = 0;
       } else {
         st.phase = 'dwell';
         st.wait = waitAt(nextStop);
@@ -412,6 +422,8 @@ const JOURNEY = (() => {
       pace = k;
     },
     KMH,
+    /* s: how long the train will stand where it stands now (at a journey's end nobody knows: a minute) */
+    stays: () => (st.phase === 'arrived' ? (CFG.autoNext ? restFor(CFG.timeScale) : 60) : Math.max(0, st.wait)),
     halts,
     /* is a city one of the stops of this trip */
     calls: city => stopSet.has(city),

@@ -147,7 +147,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=125`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=126`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -429,7 +429,9 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
   routes keep to one country where they reasonably can; ferry loading +3 h).
 - Stops: the destination always; on the way by chance (`pickStops`: 150k ≈ 10 %, 5M+ ≈ 70 %, ≥ `STOP_GAP` 150 km
   apart), seeded per trip. Dwell (visible time): 2 / 5 / 10 / 20 min by population, ÷ √timeScale, at least 60 s.
-- After arriving, the autopilot picks the next city after 60 s (unvisited first, 800–6000 km, bigger likelier).
+- After arriving the train stands till a city is asked for. With the property `autonext` the next one is picked at once
+  (`pickNext`: unvisited first, 800–6000 km, bigger likelier) and shown, and the new trip begins with a stop of 5 min
+  (/ √timeScale, at least 60 s; the user, 2026-12-30).
 - Saved every 10 s, on pagehide / hidden / WE pause, one journey per hemisphere (`sleeper.journey.E|W`). On load, and
   after a frame gap > 30 s, the time away is made up (`JOURNEY.advance`), at most `CFG.maxAway` hours.
 
@@ -847,8 +849,8 @@ what was done, and what comes next — and wait for their word before the next s
     - ✅ ("Locomotive change", two cards) **"Follow the country"** (the depot's button, `CFG.train.auto`; the user, 2026-12-22: "not obvious what it does"):
       the choice made plain — what it means for the train one has, in words or a picture, not an on / off;
     - ✅ (`CFG.autoNext`, property `autonext`) **the next destination is not chosen by itself** unless one asks for it (the user, 2026-12-23): a setting, **off
-      by default** — the train stands where it arrived until a city is picked —; on: a minute after arriving
-      (`AUTO_WAIT`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
+      by default** — the train stands where it arrived until a city is picked —; on: at once, then a stop of 5 minutes
+      (`PICK`, `REST`, js/journey.js; now it always does). A property in `project.json`, the settings and the HUD say so;
     - ✅ the top bar: more styled, with icons — in the manner of the departure board, split flaps (the user,
       2026-12-22, on seeing js/board.js) —, and **one strip with the line of the route** (the user, 2026-12-23): the
       trip, the clock, the weather and the metro line (js/strip.js) in one row, the line no longer as wide as the

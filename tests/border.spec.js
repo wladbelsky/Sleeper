@@ -505,6 +505,8 @@ test('setting out from its terminal: the frame goes along the train to the locom
       if (LINE.standing() && JOURNEY.st.phase !== 'run') {
         out.stood++;
         out.off = TRAIN.st.x - x;
+        // (a minute of its five is enough)
+        if (out.stood === 1200) JOURNEY.st.wait = 2;
       } else if (out.stood) left++;
     }
     CAM.view.updateMatrixWorld();

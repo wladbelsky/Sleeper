@@ -44,7 +44,7 @@ const CFG = {
   seed: 1,
   timeMode: 'local', // the sky's hour: 'local' where the train is, 'pc' the PC's clock
   weather: 'auto', // by the climate, or always one kind (js/weather.js: `KINDS`)
-  autoNext: false, // the next destination is chosen by itself, a minute after arriving
+  autoNext: false, // the next destination is chosen by itself, as soon as the train has arrived
   degrees: 'C', // the temperature in the bar (js/hud.js): C | F
   zoom: 100, // % (the camera's distance)
   quality: 'auto', // auto | high | low (js/quality.js)

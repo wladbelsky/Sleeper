@@ -300,7 +300,7 @@ const DEPOT = (() => {
       const i = page * N + k;
       return `<button class="car${i === sel ? ' sel' : ''}" data-act="pick" data-arg="${i}" title="${esc(D()[v.name].title)}">${pic(v, i)}<span>${esc(title(v.name))}</span></button>`;
     };
-    return `<div class="row">${btn('next', '', '‹', page >= pages - 1)}<div class="cars">${list
+    return `<div class="row">${btn('next', '', '‹', page >= pages - 1)}<div class="cars" style="--n: ${N}">${list
       .slice(page * N, page * N + N)
       .map(car)
       .join('')}</div>${btn('prev', '', '›', page === 0)}</div>`;

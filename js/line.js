@@ -1032,7 +1032,7 @@ const LINE = (() => {
     p.done = true;
     const list = TRAIN.list(),
       ops = TERMINAL.turn(list, p.lay.term.kind, seeded(p.o.seed + list.length), p.lay.term.cargo),
-      wait = JOURNEY.st.wait > 0 ? JOURNEY.st.wait : 55,
+      wait = JOURNEY.stays() || 55,
       dur = Math.max(20, Math.min(120, wait - 12)),
       per = Math.max(5, Math.min(14, (dur - 4) / Math.max(1, ops.length / 2)));
     p.job = { t: 0, dur, per, ops, gen: 0 };
