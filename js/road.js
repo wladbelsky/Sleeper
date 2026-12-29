@@ -91,6 +91,9 @@ const ROADS = (() => {
     wheels(K, [2.2, -2.1], 1.03, 0.38);
     lamps(K, -3.2, 3.2, 0.9, 0.9);
   });
+  /* a bus's glass from y up: all of it with one number, so that its windows and its doors are lit together (the user,
+     2026-12-30: the doors alone shone in a dark bus) */
+  const busGlass = (K, y, n = 0.37) => K.ink(0x0c1418, KIND.glass, n, GLASS.room, y);
   /* a bus: a skirt, a band of dark glass parted by pillars, a roof thick enough to be told from it (the user,
      2026-12-23: "it seems to have no windows"); doors on the kerb's side, a board over the windscreen */
   vehicle(
@@ -101,7 +104,7 @@ const ROADS = (() => {
     K => {
       const [y0, y1, hw] = [1.3, 2.5, 1.25];
       K.ink('body').slab(-5.8, 5.8, 0.4, y0, -hw, hw, { t: [0.03, 0.02] });
-      K.glass(GLASS.room, y0, 0x0c1418).slab(-5.72, 5.74, y0, y1, -hw + 0.06, hw - 0.06, {
+      busGlass(K, y0).slab(-5.72, 5.74, y0, y1, -hw + 0.06, hw - 0.06, {
         t: [0.05, 0.02],
         skip: '-y+y',
       });
@@ -117,7 +120,7 @@ const ROADS = (() => {
       K.ink(0x14181b).slab(5.74, 5.79, y1 + 0.06, y1 + 0.36, -0.85, 0.85, { skip: '-x' });
       K.lampInk(0xffb648, LAMP.night, 1.2).slab(5.79, 5.8, y1 + 0.13, y1 + 0.29, -0.6, 0.6, { skip: '-x' });
       // the doors: glass down to the step
-      K.glass(GLASS.room, 0.55, 0x0c1418);
+      busGlass(K, 0.55);
       for (const x of [4.75, -0.75])
         for (const z of [-1, 1]) K.slab(x - 0.5, x + 0.5, 0.5, y0, z * hw - 0.02, z * hw + 0.02);
       K.ink(DARK).slab(-5.86, 5.86, 0.4, 0.62, -1.18, 1.18);
@@ -134,15 +137,14 @@ const ROADS = (() => {
     10.9,
     { red: 0xb8261e, crimson: 0x8f1f22, green: 0x2f6648 },
     K => {
-      const [a, b, hw] = [-5.35, 5.35, 1.25],
-        PANE = 0x0c1418;
+      const [a, b, hw] = [-5.35, 5.35, 1.25];
       K.ink('body').slab(a, b, 0.36, 1.2, -hw, hw, { t: [0.02, 0.01] });
       // each deck: glass, its pillars, the panels over it
       for (const [y0, y1, y2, front] of [
         [1.2, 2.15, 2.72, 0.02],
         [2.72, 3.6, 3.98, 0.12],
       ]) {
-        K.glass(GLASS.room, y0, PANE).slab(a + 0.08, b - 0.05, y0, y1, -hw + 0.06, hw - 0.06, {
+        busGlass(K, y0).slab(a + 0.08, b - 0.05, y0, y1, -hw + 0.06, hw - 0.06, {
           t: [front, 0.02],
           skip: '-y+y',
         });
@@ -160,7 +162,7 @@ const ROADS = (() => {
       // the board over the windscreen
       K.ink(0x14181b).slab(b - 0.03, b + 0.02, 2.24, 2.64, -0.8, 0.8, { skip: '-x' });
       K.lampInk(0xffb648, LAMP.night, 1.2).slab(b + 0.02, b + 0.03, 2.32, 2.54, -0.6, 0.6, { skip: '-x' });
-      K.glass(GLASS.room, 0.5, PANE).slab(3.75, 4.75, 0.46, 1.2, -hw - 0.012, -hw + 0.02);
+      busGlass(K, 0.5).slab(3.75, 4.75, 0.46, 1.2, -hw - 0.012, -hw + 0.02);
       K.ink(DARK).slab(a - 0.05, b + 0.05, 0.36, 0.56, -1.18, 1.18);
       wheels(K, [2.75, -2.9], 1.26, 0.48, 0.3);
       lamps(K, a, b, 0.84, 1.1, 0.18);

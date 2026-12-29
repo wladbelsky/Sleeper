@@ -94,7 +94,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/junction.js` | `JUNCTION`: another line of the graph leaves ours at a town's end, or joins it — `of(route, city)` (which edges: only those to the left of the way, the one to the largest city), a place's `p.forks` { out, in } and `p.o.cuts` (what js/city.js keeps clear, through `near`), `plan` (when a place is laid or a trip begins at it), `trim` (the town gave way), `update` / `drop` (the unit `junction-throat` and two signals), `text` (the display), `shown` (the camera's pose 'high') |
 | `js/line.js` | `LINE`: the towns of the route laid along the visible track — a city of the route becomes a **place** (its metres `x`, its size by its people, its style by its country: `styleOf`) when the journey says it is near; its town in stretches of 400 m (`CITY.make`, built ahead of the camera, let go behind), its station (a row of the style's units by the size), the land level under it (`LAND.zone`); `stopX()`: where the nose is to stand — the train brakes to it; `p.wire`: the wires change at this place |
 | `js/wires.js` | `WIRES`: the overhead line over the track where the line is electrified — instanced parts round the camera, the kind by the country, a support only where it has room (`stands`), its ends (`at(x)`: a wire there?) |
-| `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `set(d, k, near)`: blurred less (65 %) by a city's landmark — which is out of focus like all round it (the user: kept sharp it looked pasted on); `CFG.dof`, `?dof=0` |
+| `js/lens.js` | `LENS`: the distance out of focus (Pit Wall's lens: a quarter-size picture of the far part spread over a disc, laid under the sharp one); `set(d, k, near)`: blurred less (65 %) by a city's landmark — which is out of focus like all round it (the user: kept sharp it looked pasted on); a clear night's sky stays sharp, what is blurred before it runs out into it; `CFG.dof`, `?dof=0` |
 | `js/terminal.js` | `TERMINAL`: which freight terminal a wagon belongs to (`of`, by its cargo or its kind: container / bulk / grain / oil / timber / cars / goods), what happens to the loads there (`turn`: the loaded unloaded, or the empty loaded), a terminal's units, a yard's row of modules by a place's size and by chance (`yard`) |
 | `js/board.js` | `BOARD`: a station's departure board of split flaps (`station-flap` + a canvas): the name in two scripts by turns, one's own train, trains to cities the graph joins; as large as the station (`SIZES`) |
 | `js/advert.js` | `ADVERT`: two hoardings beside the line, set down ahead by turns (`room`): the album's cover and the track, or a poster of a city the train goes to; the picture turns in slats; a third at the station, beside its board (`stand`) |
@@ -147,7 +147,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=126`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=127`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -532,7 +532,10 @@ what was done, and what comes next — and wait for their word before the next s
    **A city's own landmark** (280 cities, the helper session builds them: js/landmarks.js + js/landmark-*.js,
    `LANDMARKS.of(city)` → a thing's name; true size in metres, front toward +z, any width): one mesh far behind the
    town (`LINE` `sightOf` / `buildLandmark`): nine times its height off, or its width / 0.6; what would stand over
-   3600 m off stands there, smaller by as much. Floodlit by night (`kitA.y` = 2) but the hills (`HILLS`). Before it
+   3600 m off stands there, smaller by as much. Floodlit by night (`kitA.y` = 2: a dark one as brightly as a pale one), but not the
+   hill it stands on (`LMK.hill` → `K.ground`); what stands on a hill (`HILLS`) is drawn larger than it is where it would be a dot (Rio,
+   Cochabamba, Bogotá, Los Angeles) and further off, so that its top is clear of the bar. All 280 were looked at in
+   their cities by day, under way and by night (2026-12-30): no cost to be measured, cables under 0.3 m flicker. Before it
    only what is low (`CITY.SIGHT.cap`) and, by turns and by chance (`s.built`), a park and quarters of low houses —
    a park all the way looked strange (the user). Round it the town goes on (`CITY.far`). **A bridge spans water**
    (`bay`: `s.water`, a headland at each end as high as its deck); told by the word "Bridge" in its title.
@@ -786,8 +789,8 @@ what was done, and what comes next — and wait for their word before the next s
    was changed, at 20× after any slow start — and `anew()` did all of it at once. Now the land from `HIDDEN` (6 km) on is
    checked every second and laid again out of sight; `lost()` is for a train that is at once somewhere else. When the time
    scale is turned down the journey hurries (`JOURNEY.haste`, js/line.js `hurry`) to the places already laid.
-9. **Landmarks ✅** (2026-12-22, built by the helper session, merged) — see "A city's own landmark" in stage 4. Not yet
-   checked: their cost and shimmer on a real GPU, most of the 280 in their place.
+9. **Landmarks ✅** (2026-12-22, built by the helper session, merged; all 280 checked in their place 2026-12-30) — see
+   "A city's own landmark" in stage 4.
 10. **A review of the interface** (the user, 2026-12-22: the depot panel "looks even too plain" — review it near the
     end of the plan, before the optimisations): every panel — the depot, the map, the HUD, the settings — for looks,
     for fit on small and large screens (the depot covers the train under ~900 px of height), for what a click does.
@@ -932,7 +935,7 @@ what was done, and what comes next — and wait for their word before the next s
       repository (the user, 2026-12-27: as in the other wallpapers), exactly those js/music.js names (a test); the folder must
       not go into the Workshop's package. By night without snow a region has five tracks (20 minutes).
     - **Part 4** (same branch, to be listened to by the user): the sounds of the train in a browser (js/sound.js). The cuts in `sounds/`
-      are made by `D:\ace_step\sleeper\sounds_cut.py` on the PC with the RTX 5080 from whole recordings beside it. **No station
+      are made by `D:\projects\ace_step\sleeper\sounds_cut.py` on the PC with the RTX 5080 from whole recordings beside it. **No station
       announcements** (the user, 2026-12-27: tried with synthetic voices, given up).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
       much; everything stays believable; with no music it all goes at its own pace.

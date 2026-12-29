@@ -242,7 +242,8 @@
   LMK.def('los-angeles', {
     city: 'Los Angeles|US',
     title: 'the Griffith Observatory',
-    h: 258,
+    // (its real height is 258: the observatory is drawn 2.2 times its size, to be seen)
+    h: 289.2,
     w: 700,
     build: K => {
       const W = 0xf0ece0,
@@ -260,10 +261,10 @@
           [1, 0],
           [0.86, 50],
           [0.66, 120],
-          [0.44, 185],
-          [0.25, 221],
-          [0.17, 230],
-          [0.165, 230.2],
+          [0.5, 185],
+          [0.4, 221],
+          [0.35, 230],
+          [0.345, 230.2],
         ],
         0x8c8a5c,
         { n: 16, rough: 0.08 }
@@ -299,39 +300,41 @@
         { n: 10, rough: 0.14, seed: 5 }
       );
       // the terrace on its walls, the wings, the hall under the great dome
-      K.ink(SH).slab(-54, 54, 218, Y, -24, 26);
-      const wg = box(0, 0, 76, 15),
-        m = box(0, 1, 33, 30);
-      B.walls(K, wg, Y, Y + 9.5, W);
-      B.band(K, wg, Y + 8.6, 0.9, SH, 0.3);
-      wins(K, wg, 'f', Y + 2, Y + 8, 1, 14, 1.1, 5, { mode: GLASS.room });
-      B.walls(K, m, Y, Y + 12.5, W);
-      B.band(K, m, Y + 11.4, 1.1, SH, 0.3);
-      B.face(K, m, 'f', () => {
-        for (const x of [-8, 0, 8]) LMK.hole(K, x, Y + 0.4, 3.6, 8.6, null, 0.2, DK);
-        for (const x of [-13.6, 13.6]) LMK.hole(K, x, Y + 3, 1.4, 6, null, 0.2, DK);
+      K.at([0, Y - Y * 2.2, 0, 0, 0, 0, 2.2], () => {
+        K.ink(SH).slab(-54, 54, 224, Y, -24, 26);
+        const wg = box(0, 0, 76, 15),
+          m = box(0, 1, 33, 30);
+        B.walls(K, wg, Y, Y + 9.5, W);
+        B.band(K, wg, Y + 8.6, 0.9, SH, 0.3);
+        wins(K, wg, 'f', Y + 2, Y + 8, 1, 14, 1.1, 5, { mode: GLASS.room });
+        B.walls(K, m, Y, Y + 12.5, W);
+        B.band(K, m, Y + 11.4, 1.1, SH, 0.3);
+        B.face(K, m, 'f', () => {
+          for (const x of [-8, 0, 8]) LMK.hole(K, x, Y + 0.4, 3.6, 8.6, null, 0.2, DK);
+          for (const x of [-13.6, 13.6]) LMK.hole(K, x, Y + 3, 1.4, 6, null, 0.2, DK);
+        });
+        drum(K, 0, 1, Y + 12.5, 12.9, 3, 20, W);
+        dome(K, 0, 1, Y + 15.5, 12.6, 9.6, 20, CU);
+        K.ink(CU).cyl([0, Y + 25, 1], [0, Y + 26, 1], 0.5, 0.2, 5);
+        for (const s of [-1, 1]) {
+          drum(K, s * 41, 0, Y, 7, 10.4, 12, W);
+          B.turned(
+            K,
+            s * 41,
+            0,
+            Y + 10.4,
+            [
+              [7, 0],
+              [7.5, 0.2],
+              [7.5, 0.9],
+              [5.4, 1],
+            ],
+            12,
+            SH
+          );
+          dome(K, s * 41, 0, Y + 11.4, 5.3, 5.2, 12, CU);
+        }
       });
-      drum(K, 0, 1, Y + 12.5, 12.9, 3, 20, W);
-      dome(K, 0, 1, Y + 15.5, 12.6, 9.6, 20, CU);
-      K.ink(CU).cyl([0, Y + 25, 1], [0, Y + 26, 1], 0.5, 0.2, 5);
-      for (const s of [-1, 1]) {
-        drum(K, s * 41, 0, Y, 7, 10.4, 12, W);
-        B.turned(
-          K,
-          s * 41,
-          0,
-          Y + 10.4,
-          [
-            [7, 0],
-            [7.5, 0.2],
-            [7.5, 0.9],
-            [5.4, 1],
-          ],
-          12,
-          SH
-        );
-        dome(K, s * 41, 0, Y + 11.4, 5.3, 5.2, 12, CU);
-      }
     },
   });
 
@@ -766,8 +769,8 @@
             const yt = 53 + i * 2,
               xm = x - s * (14 + i * 9.4),
               xb = x + s * (12 + i * 8.6);
-            for (const q of [-1, 1]) K.ink(WH).cyl([x, yt, q * 1.4], [xm, DY + 0.4, q * 18.6], 0.28, 0.28, 3, false);
-            K.cyl([x, yt, 0], [xb, DY + 0.4, 0], 0.28, 0.28, 3, false);
+            for (const q of [-1, 1]) K.ink(WH).cyl([x, yt, q * 1.4], [xm, DY + 0.4, q * 18.6], 0.5, 0.5, 4, false);
+            K.cyl([x, yt, 0], [xb, DY + 0.4, 0], 0.5, 0.5, 4, false);
           }
           for (const xp of [s * 166, s * 216]) K.ink(C).slab(xp - 1.6, xp + 1.6, 0, DY - 1.8, -17, 17, { skip: '-y' });
         }

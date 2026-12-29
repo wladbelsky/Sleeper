@@ -5,14 +5,20 @@
    lens shows seven degrees of sky, no more), and is let go. */
 const ALOFT = (() => {
   const WAIT = [30, 95], // s between them
+    /* … and before another of the same kind, min (the user, 2026-12-30: four airliners in five minutes, where by night
+       there is nothing else to come); by a city of HUB people and more two thirds of it */
+    QUIET = { airliner: [6, 12], helicopter: [8, 16] },
+    HUB = 5e6,
     CITY = 5e5, // people: a city with an airport
     REACH = 75; // km from it
   let scene = null,
     rnd = null,
     wait = 14,
     force = '',
+    clock = 0, // s
     job = null; // what is to be made, a mesh a step
   const list = [], // { u, kind, x, y, z, vx, vy, … }
+    due = { airliner: 0, helicopter: 0 }, // by that clock: none before
     count = {};
   function init(sc) {
     scene = sc;
@@ -35,8 +41,8 @@ const ALOFT = (() => {
       big = !!city() && W.fog < 0.4;
     return {
       birds: el > -2 && !foul ? (P.S.bare > 0.6 ? 1.5 : 3.5) : 0,
-      airliner: big && W.storm < 0.4 ? 3 : 0,
-      helicopter: big && !foul ? 0.9 : 0,
+      airliner: big && W.storm < 0.4 && clock >= due.airliner ? 3 : 0,
+      helicopter: big && !foul && clock >= due.helicopter ? 0.9 : 0,
       balloon:
         el > 1 && el < 24 && W.cover < 0.55 && W.rain < 0.02 && W.fog < 0.2 && W.wind < 1.3 && P.near < 350 ? 1.1 : 0,
     };
@@ -157,6 +163,10 @@ const ALOFT = (() => {
       list.push({ ...q, u, kind: j.kind, x, y: y - (q.vy || 0) * t, t: rnd() * 9, gone: 0 });
     });
     count[j.kind] = (count[j.kind] || 0) + 1;
+    if (QUIET[j.kind] && !force) {
+      const c = city();
+      due[j.kind] = clock + 60 * lerp(...QUIET[j.kind], rnd()) * (c && c.pop >= HUB ? 0.67 : 1);
+    }
     force = '';
     for (const b of list) stand(b);
   }
@@ -173,6 +183,7 @@ const ALOFT = (() => {
     list.splice(list.indexOf(b), 1);
   }
   function update(dt, cam) {
+    clock += dt;
     if (!list.length) call(dt, cam);
     const cx = cam.position.x + ORIGIN.x,
       tan = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
@@ -201,6 +212,7 @@ const ALOFT = (() => {
     chances,
     list,
     count,
+    due,
     /* none from now on (tests that count what is in the scene) */
     rest() {
       reset();

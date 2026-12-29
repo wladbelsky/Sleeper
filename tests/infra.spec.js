@@ -680,3 +680,28 @@ test('the land kit: a turbine turns, a pumpjack nods, a crane slews; vehicles, b
   // every style has its fleet
   expect(r.fleets).toEqual(r.styles);
 });
+
+/* (the user, 2026-12-30: by night the doors alone shone in a dark bus) */
+test('a bus’s windows and doors are lit together; no floodlight falls on the hill under a landmark', async ({ wp }) => {
+  await wp.boot({ page: 'models.html', query: 'm=none' });
+  const r = await wp.eval(() => {
+    const faces = name => {
+        const a = INFRA.template(name).attr.kit.array,
+          out = [];
+        for (let i = 0; i < a.length; i += 4) out.push([Math.round(a[i]) % 16, a[i + 1], a[i + 2]]);
+        return out;
+      },
+      panes = name =>
+        new Set(faces(name).flatMap(([k, n, b]) => (k === KIND.glass && b === GLASS.room ? [n] : []))).size,
+      hill = name => faces(name).filter(([k, , b]) => k === KIND.paint && b === -1).length / faces(name).length;
+    return {
+      bus: panes('car-bus'),
+      decker: panes('car-decker'),
+      rio: hill('landmark-redeemer'),
+      eiffel: hill('landmark-eiffel'),
+    };
+  });
+  expect(r).toMatchObject({ bus: 1, decker: 1, eiffel: 0 });
+  expect(r.rio).toBeGreaterThan(0.1);
+  expect(r.rio).toBeLessThan(0.95);
+});

@@ -15,7 +15,23 @@ const LENS = {
   fires: null,
   /* pass: the scene's pass → the picture's node */
   build(pass) {
-    const { uniform, rtt, Fn, uv, vec2, vec4, float, smoothstep: ss, step, mix, max, min, screenSize } = THREE.TSL,
+    const {
+        uniform,
+        rtt,
+        Fn,
+        uv,
+        vec2,
+        vec3,
+        vec4,
+        dot,
+        float,
+        smoothstep: ss,
+        step,
+        mix,
+        max,
+        min,
+        screenSize,
+      } = THREE.TSL,
       { perspectiveDepthToViewZ } = THREE.TSL,
       f = (this.f = uniform(new THREE.Vector3(1e5, 0, 0))),
       fires = (this.fires = uniform(0)),
@@ -57,7 +73,10 @@ const LENS = {
           ]) {
             const q = p.add(px.mul(vec2(x, y))),
               w = softAt(q).toVar();
-            s.addAssign(vec4(min(S.sample(q).rgb, 8).mul(w), w));
+            // (the stars are left out of it: each would have a smudge round it)
+            const c = min(S.sample(q).rgb, 8),
+              dark = min(c, SKY.U.hor.mul(1.6).add(0.01));
+            s.addAssign(vec4(mix(c, dark, step(0.9999999, D.sample(q).r).mul(f.y)).mul(w), w));
           }
           return s.mul(0.25);
         })(),
@@ -71,13 +90,20 @@ const LENS = {
       const c = C.sample(uv()),
         // (a clear night's sky is not blurred: the stars would be gone)
         // (nor, while there are fireworks, whatever lies behind them: clouds)
+        // (but what is blurred before that sky runs out into it, or it ends at a knife's edge: an airliner by night, a
+        // tower — the user, 2026-12-30: of the two the brighter one, so the stars stay)
         dp = D.sample(uv()).r,
         off = perspectiveDepthToViewZ(dp, pass._cameraNear, pass._cameraFar).negate(),
-        sharp = float(1).sub(max(step(0.9999999, dp).mul(max(f.y, fires)), ss(2200, 3400, off).mul(fires)));
+        sky = step(0.9999999, dp),
+        sharp = float(1).sub(max(sky.mul(fires), ss(2200, 3400, off).mul(fires))),
+        soft = c.rgb.div(max(c.a, 0.004)).toVar(),
+        // (close to a lit thing the blur alone: through a tower's lattice bits of its own bars would be seen sharp)
+        lum = vec3(0.2, 0.7, 0.1),
+        by = ss(0, 0.03, dot(soft, lum).sub(dot(SKY.U.hor, lum).mul(1.6).add(0.01)));
       return vec4(
         mix(
           S.rgb,
-          c.rgb.div(max(c.a, 0.004)),
+          mix(soft, max(S.rgb, soft), sky.mul(f.y).mul(by.oneMinus())),
           ss(0.03, 0.3, softAt(uv()))
             .mul(ss(0.004, 0.03, c.a))
             .mul(sharp)

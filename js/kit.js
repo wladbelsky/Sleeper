@@ -163,6 +163,10 @@ const KIT = (() => {
   function ballast(col) {
     return ink(col, KIND.paint, 0, 3, 0);
   }
+  /* the ground a landmark stands on, a part of its model: no floodlight falls on it (kit.b = −1, no ribs) */
+  function ground(col) {
+    return ink(col, KIND.paint, 0, -1, 0);
+  }
   /* sleepers drawn on a flat face (a track far from the camera: one quad a length of it, not a box a sleeper): the
      colour is the sleepers', ballast between them; `angle` the way the track runs in the model's frame (from +x
      toward +z), `pitch` m from sleeper to sleeper */
@@ -1496,11 +1500,18 @@ const KIT = (() => {
       });
       If(A.y.greaterThan(1).and(U.night.greaterThan(0.001)), () => {
         // a landmark by night: floodlights at its foot (`kitA.y` over 1: no vehicle's), the front the most
+        // (the light comes back in the colour of what it falls on; a landmark — 2 — of dark iron, red stone or black
+        // rock would stay dark with that: its lamps are the stronger the darker it is. The hill under it has none)
+        const lum = tdot(C, vec3(0.3, 0.59, 0.11)),
+          lift = mix(C, vec3(lum), 0.2).div(max(lum, 0.004)).mul(lum.mul(0.34).add(0.11)),
+          mark = step(1.9, A.y);
         e.addAssign(
-          C.mul(vec3(1.0, 0.78, 0.5))
-            .mul(max(A.y.sub(1), 0).mul(0.42))
+          mix(C.mul(0.42), lift, mark)
+            .mul(vec3(1.0, 0.78, 0.5))
+            .mul(max(A.y.sub(1), 0))
             .mul(abs(G.z).mul(0.7).add(0.3))
             .mul(one(max(max(isGlass, isLamp), isDark)))
+            .mul(one(isPaint.mul(step(K.z, -0.5))))
             .mul(U.night)
         );
       });
@@ -1614,6 +1625,7 @@ const KIT = (() => {
     smoke,
     road,
     ballast,
+    ground,
     trackSnow,
     cover,
     crop,

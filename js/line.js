@@ -324,7 +324,8 @@ const LINE = (() => {
     if (!p.landmark) return null;
     const t = INFRA.template(p.landmark),
       w0 = t.max[0] - t.min[0],
-      d0 = Math.max(650, t.max[1] * 9, w0 / 0.6) + Math.max(0, t.max[2]),
+      // (what stands on a hill's top is all there is to know it by: lower in the frame, clear of the bar)
+      d0 = Math.max(650, t.max[1] * (HILLS.has(p.landmark) ? 10.8 : 9), w0 / 0.6) + Math.max(0, t.max[2]),
       k = Math.min(1, FAR / d0),
       d = d0 * k,
       w = w0 * k,
@@ -427,8 +428,8 @@ const LINE = (() => {
     u.mesh.position.set(s.x, y, -s.d);
     u.mesh.scale.setScalar(s.k);
     u.mesh.frustumCulled = false;
-    // (floodlit by night)
-    if (!HILLS.has(p.landmark)) u.mesh.userData.kitA.y = 2;
+    // (floodlit by night, but not the hill it may stand on: `LMK.hill`)
+    u.mesh.userData.kitA.y = 2;
     u.mesh.castShadow = false;
     p.group.add(u.mesh);
     p.mark = u;
@@ -437,7 +438,7 @@ const LINE = (() => {
     for (const m of u.trees) p.group.add(m);
     if (typeof SKY.fresh === 'function') SKY.fresh();
   }
-  /* those that are mostly a hill (the helper's list): no floodlights on them, no trees at their foot */
+  /* those that are mostly a hill (the helper's list): no trees at their foot */
   const HILLS = new Set(
     'cape-town bogota cochabamba redeemer seoul los-angeles antananarivo haifa yerevan guayaquil vilnius volgograd'
       .split(' ')

@@ -174,7 +174,9 @@ const LMK = (() => {
       R = Math.max(rx, rz),
       s = R >= SKIRT.from && Math.abs(prof[0][1]) < 0.01 ? Math.min(SKIRT.max, Math.round(R * SKIRT.k)) : 0;
     sunk = Math.max(sunk, s);
-    ink(K, col);
+    // (not in the floodlights that light what stands on it)
+    if (Array.isArray(col)) ink(K, col);
+    else K.ground(col);
     return K.loft(
       (s ? [[prof[0][0], -s], ...prof] : prof).map(([k, y], q) => ({
         pts: Array.from({ length: n }, (_, j) => {

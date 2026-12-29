@@ -1479,9 +1479,10 @@
       LMK.sweep(K, LMK.path(16, spar), u => 1.7 - 1.25 * u, WH, 8);
       K.ink(0xd3d6d8);
       for (let i = 0; i < 25; i++)
-        K.cyl(spar(0.3 + (0.7 * i) / 24), [px + 12 + (76 * i) / 24, 6.5, 0], 0.16, 0.16, 3, false);
+        K.cyl(spar(0.3 + (0.7 * i) / 24), [px + 12 + (76 * i) / 24, 6.5, 0], 0.34, 0.34, 4, false);
       for (const s of [-1, 1])
-        for (let j = 0; j < 3; j++) K.cyl(spar(0.84 + 0.07 * j), [px - 19 - 3 * j, 6.5, s * 12.6], 0.2, 0.2, 3, false);
+        for (let j = 0; j < 3; j++)
+          K.cyl(spar(0.84 + 0.07 * j), [px - 19 - 3 * j, 6.5, s * 12.6], 0.36, 0.36, 4, false);
     },
   });
 

@@ -159,6 +159,8 @@ test('what flies: each in its hour and its weather, seen in the sky, and let go'
       out[kind] = { inside: inside > 12, under, left: all.some(b => b.u.mesh.parent), empty: !ALOFT.list.length };
     }
     SKY.state.el = -30;
+    // (one has just been: no pause for once)
+    ALOFT.due.airliner = 0;
     out.night = ALOFT.chances();
     return out;
   });
@@ -282,4 +284,17 @@ test('a launch is seen near a launch site only', async ({ wp }) => {
     WONDER.SITES.every(s => Math.abs(s[1]) < 90 && Math.abs(s[2]) < 180),
   ]);
   expect(r).toEqual(['Baikonur', 'Cape Canaveral', null, true]);
+});
+
+/* (the user, 2026-12-30: "the fourth airliner in five minutes") */
+test('by a great city at night airliners are minutes apart', async ({ wp }) => {
+  await wp.boot({ query: 'hour=23&ts=1&from=Johannesburg,ZA' });
+  const n = await wp.eval(() => {
+    // (an hour of them alone, the sky's clock run by itself)
+    const before = ALOFT.count.airliner || 0;
+    for (let i = 0; i < 14400; i++) ALOFT.update(0.25, CAM.view);
+    return (ALOFT.count.airliner || 0) - before;
+  });
+  expect(n).toBeGreaterThan(3);
+  expect(n).toBeLessThan(11);
 });

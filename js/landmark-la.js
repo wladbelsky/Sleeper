@@ -315,16 +315,16 @@
       for (const s of [-1, 1])
         K.ink(0x9a968c).slab(s * hw - 2, s * hw + 2, 0, 2.4, -2.4, 2.4, { skip: '-y', t: [0.5, 0.5] });
       K.ink(0xc6cbd0, KIND.metal);
-      sweep(K, path(28, at), 1, null, 8);
+      sweep(K, path(28, at), 1.3, null, 8);
       // the clock and what holds it
       K.ink(0x34383c).slab(-5, 5, 19, 26, -0.8, 0.8);
       K.glass(GLASS.bright, 19).rect(-4.4, 19.6, 4.4, 25.4, 0.96);
       K.ink(0xb9bec4, KIND.metal);
       for (let i = 2; i <= 26; i += 2) {
         const p = at(i / 28);
-        K.cyl(p, [i < 14 ? -5 : i > 14 ? 5 : 0, 26, 0], 0.14, 0.14, 3, false);
+        K.cyl(p, [i < 14 ? -5 : i > 14 ? 5 : 0, 26, 0], 0.32, 0.32, 4, false);
       }
-      for (const s of [-1, 1]) K.cyl([s * 5, 19, 0], [s * 21, 6, 0], 0.14, 0.14, 3, false);
+      for (const s of [-1, 1]) K.cyl([s * 5, 19, 0], [s * 21, 6, 0], 0.32, 0.32, 4, false);
     },
   });
 
@@ -1396,7 +1396,8 @@
   LMK.def('cochabamba', {
     city: 'Cochabamba|BO',
     title: 'Cristo de la Concordia',
-    h: 305.4,
+    // (its real height is 305: the statue is drawn three times its 34 m, to be seen)
+    h: 389.4,
     w: 945,
     build: K => {
       hill(
@@ -1411,9 +1412,9 @@
           [0.68, 120],
           [0.46, 190],
           [0.26, 236],
-          [0.11, 260],
-          [0.05, 265],
-          [0.045, 265.2],
+          [0.13, 260],
+          [0.075, 265],
+          [0.07, 265.2],
         ],
         0x8a8a5a,
         { n: 18, rough: 0.09 }
@@ -1433,9 +1434,9 @@
         0x7f8456,
         { n: 12, rough: 0.1, seed: 4 }
       );
-      mass(K, box(0, 0, 9, 9), 265, 271.24, 0xb9b5a8);
-      mass(K, box(0, 0, 16, 16), 265, 266.4, 0xa9a598);
-      LMK.figure(K, 0, 271.24, 0, 34.2, 0xecebe4, {
+      mass(K, box(0, 0, 24, 20), 262, 284.4, 0xb9b5a8);
+      mass(K, box(0, 0, 44, 34), 262, 268, 0xa9a598);
+      LMK.figure(K, 0, 284.4, 0, 105, 0xecebe4, {
         arms: [
           [1, -0.06, 0.05],
           [-1, -0.06, 0.05],
@@ -1999,7 +2000,8 @@
   LMK.def('bogota', {
     city: 'Bogotá|CO',
     title: 'the church on Monserrate',
-    h: 542,
+    // (its real height is 542: what stands on the top is drawn 2.6 times its size, to be seen)
+    h: 588,
     w: 1660,
     build: K => {
       const GRN = 0x4a6844,
@@ -2019,10 +2021,10 @@
           [0.68, 200],
           [0.48, 320],
           [0.3, 410],
-          [0.16, 478],
-          [0.08, 506],
-          [0.062, 512],
-          [0.058, 512.2],
+          [0.21, 478],
+          [0.16, 506],
+          [0.145, 512],
+          [0.14, 512.2],
         ],
         GRN,
         { n: 18, rough: 0.1 }
@@ -2059,19 +2061,21 @@
         { n: 12, rough: 0.12, seed: 5 }
       );
       // the terrace, the church along it (its tower at the left end), the station
-      mass(K, box(X, 0, 66, 30), 500, 512.8, 0xb9b3a4, { t: [2, 2] });
-      const nv = box(X + 4, -2, 36, 14),
-        t = box(X - 18, -2, 8, 8);
-      mass(K, nv, 512.8, 524, WH);
-      B.roof(K, nv, 524, P.gable(5), RD, { ov: 0.6, gable: true, ridge: 'x', wall: WH });
-      wins(K, nv, 'f', 515, 523, 1, 6, 1.6, 5, { arch: 'round', off: 0.3 });
-      mass(K, t, 512.8, 531, WH);
-      B.band(K, t, 531, 0.6, 0xd6d2c6, 0.4);
-      holes(K, t, 'flr', 525, 1, 2.4, 4.6, 'round', 0x3a342e);
-      LMK.pyramid(K, X - 18, -2, 531.6, 8.4, 8.6, RD);
-      cross(K, X - 18, 540, -2, 2, 0x55504a);
-      mass(K, box(X + 26, 6, 10, 9), 512.8, 518, 0xe6e2d6);
-      K.ink(RD).slab(X + 20.4, X + 31.6, 518, 518.6, 0.9, 11.1);
+      K.at([X - X * 2.6, 512.8 - 512.8 * 2.6, 0, 0, 0, 0, 2.6], () => {
+        mass(K, box(X, 0, 66, 30), 506, 512.8, 0xb9b3a4, { t: [2, 2] });
+        const nv = box(X + 4, -2, 36, 14),
+          t = box(X - 18, -2, 8, 8);
+        mass(K, nv, 512.8, 524, WH);
+        B.roof(K, nv, 524, P.gable(5), RD, { ov: 0.6, gable: true, ridge: 'x', wall: WH });
+        wins(K, nv, 'f', 515, 523, 1, 6, 1.6, 5, { arch: 'round', off: 0.3 });
+        mass(K, t, 512.8, 531, WH);
+        B.band(K, t, 531, 0.6, 0xd6d2c6, 0.4);
+        holes(K, t, 'flr', 525, 1, 2.4, 4.6, 'round', 0x3a342e);
+        LMK.pyramid(K, X - 18, -2, 531.6, 8.4, 8.6, RD);
+        cross(K, X - 18, 540, -2, 2, 0x55504a);
+        mass(K, box(X + 26, 6, 10, 9), 512.8, 518, 0xe6e2d6);
+        K.ink(RD).slab(X + 20.4, X + 31.6, 518, 518.6, 0.9, 11.1);
+      });
     },
   });
 

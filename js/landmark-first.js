@@ -1184,7 +1184,8 @@
   LMK.def('redeemer', {
     city: 'Rio de Janeiro|BR',
     title: 'Christ the Redeemer on Corcovado',
-    h: 742,
+    // (its real height is 742: the statue is drawn 3.6 times its 30 m — at its own size one saw a bare rock)
+    h: 834,
     w: 1330,
     build: K => {
       LMK.hill(
@@ -1220,8 +1221,8 @@
         0x7d7a70,
         { n: 12, rough: 0.14, seed: 2 }
       );
-      LMK.mass(K, LMK.box(10, 0, 6, 6), 704, 712, 0xb9b5a8);
-      LMK.figure(K, 10, 712, 0, 30, 0xe9e6da, {
+      LMK.mass(K, LMK.box(10, 0, 20, 18), 700, 726, 0xb9b5a8);
+      LMK.figure(K, 10, 726, 0, 108, 0xe9e6da, {
         arms: [
           [1, 0.02, 0],
           [-1, 0.02, 0],
