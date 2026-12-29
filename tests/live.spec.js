@@ -138,6 +138,8 @@ test('what flies: each in its hour and its weather, seen in the sky, and let go'
   const r = await wp.eval(() => {
     JOURNEY.go(WORLD.byName('Paris', 'FR').id);
     __t.sim(130);
+    // (one may have been already: no pause for once)
+    ALOFT.due.airliner = 0;
     const out = { day: ALOFT.chances() },
       p = new THREE.Vector3();
     for (const kind of ALOFT.KINDS) {
@@ -159,7 +161,6 @@ test('what flies: each in its hour and its weather, seen in the sky, and let go'
       out[kind] = { inside: inside > 12, under, left: all.some(b => b.u.mesh.parent), empty: !ALOFT.list.length };
     }
     SKY.state.el = -30;
-    // (one has just been: no pause for once)
     ALOFT.due.airliner = 0;
     out.night = ALOFT.chances();
     return out;
