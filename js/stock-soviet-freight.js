@@ -7,7 +7,7 @@
   STOCK.def('sov-gondola', {
     theme: 'soviet',
     kind: 'freight',
-    title: 'Gondola',
+    title: 'Open wagon',
     gauge: G,
     cargo: ['coal', 'ore', 'gravel', 'sand', 'none'],
     liveries: {
@@ -350,7 +350,7 @@
   STOCK.def('sov-boxcar', {
     theme: 'soviet',
     kind: 'freight',
-    title: 'Boxcar',
+    title: 'Covered wagon',
     gauge: G,
     liveries: FREIGHT,
     build(K) {

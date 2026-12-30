@@ -168,14 +168,35 @@ const BORDER = (() => {
     m.emissiveNode = t.rgb.mul(shade).mul(KIT.U.night).mul(0.42);
     return m;
   }
-  /* a country's name in its own first language ('' if it is not known, or the same) */
-  const OWN = new Map([['KP', '조선']]);
+  /* a country's name in its own first language ('' if it is not known, or the same). By the browser's own tables, but
+     for those where they take another language for the first one, or write what no board says */
+  const OWN = new Map(
+    Object.entries({
+      KP: '조선',
+      KZ: 'Қазақстан',
+      HK: '香港',
+      MO: '澳門',
+      HT: 'Ayiti',
+      PG: 'Papua Niugini',
+      CF: 'Centrafrique',
+      PY: '',
+      RW: '',
+      NE: '',
+      GH: '',
+      SN: '',
+      NA: '',
+      SS: '',
+      MD: '',
+    })
+  );
   function native(code, name) {
     if (!OWN.has(code)) {
       let s = '';
       try {
         const l = new Intl.Locale('und-' + code).maximize();
-        s = new Intl.DisplayNames([l.language + '-' + l.script], { type: 'region' }).of(code) || '';
+        const d = new Intl.DisplayNames([l.language + '-' + l.script], { type: 'region' });
+        // (a language it does not have: it would answer in the PC's own)
+        s = d.resolvedOptions().locale.split('-')[0] === l.language ? d.of(code) || '' : '';
       } catch (e) {
         s = '';
       }

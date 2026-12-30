@@ -202,17 +202,20 @@ function initRenderer() {
 }
 
 /* the scene pass (multisampled), then a guard against a pixel that is not a number (bloom, later, would spread it) */
-const PIPE = { rp: null, scene: null };
+const PIPE = { rp: null, scene: null, fall: null };
 function initPipeline() {
   const { Fn, vec3, vec4, uint, floatBitsToUint, select, min, max, dot, mix, smoothstep: smooth } = THREE.TSL;
   PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: QUALITY.p.samples });
   PIPE.rp = new THREE.RenderPipeline(renderer);
   // the lens (js/lens.js): the distance out of focus
-  const pic = CFG.dof ? LENS.build(PIPE.scene) : PIPE.scene;
-  const pass = pic,
+  // … and over it what falls (js/weather.js), which the lens must not see
+  const pic = CFG.dof ? LENS.build(PIPE.scene) : PIPE.scene,
     INF = 0x7f800000;
+  PIPE.fall = WEATHER.over(PIPE.scene);
   PIPE.rp.outputNode = Fn(() => {
-    const c = pass.rgb.toVar(),
+    const under = pic.rgb.toVar(),
+      fall = PIPE.fall.getTextureNode(),
+      c = under.mul(fall.a.oneMinus()).add(fall.rgb).toVar(),
       bad = floatBitsToUint(c.r.add(c.g).add(c.b)).bitAnd(uint(INF)).equal(uint(INF));
     // (by night an eye sees few colours in the dark: what no lamp lights is paler and bluer)
     const p = select(bad, SKY.U.hor, min(max(c, 0), 1000)).toVar(),
@@ -228,7 +231,7 @@ function renderFrame() {
   // (in focus: the train and the first streets behind it; the blur grows beyond)
   // (great mountains, like a landmark, are seen through a lighter blur)
   LENS.set(
-    CAM.cur.dist * 1.3 + 60,
+    CAM.cur.dist * 1.1 + 35,
     0.8,
     Math.max(LINE.markNear(CAM.view.position.x), 0.9 * smoothstep(400, 1300, CLIME.here.far)),
     WONDER.clear,
@@ -253,13 +256,15 @@ async function warm() {
   const H = [],
     C = [],
     F = [];
-  scene.traverse(o => {
+  const each = o => {
     if (!o.visible) (H.push(o), (o.visible = true));
     if (o.isInstancedMesh && o.count === 0) (C.push(o), (o.count = 1));
     if (o.frustumCulled) (F.push(o), (o.frustumCulled = false));
-  });
+  };
+  for (const s of [scene, PIPE.fall.scene]) s.traverse(each);
   try {
     await PIPE.scene.compileAsync(renderer);
+    await PIPE.fall.compileAsync(renderer);
     renderFrame();
   } catch (e) {
     console.warn('shader warm-up failed', e);
@@ -672,7 +677,7 @@ function init() {
       },
       e => {
         console.error('renderer could not start', e);
-        SPLASH.say('No WebGPU, no WebGL 2 here: the picture cannot be drawn');
+        SPLASH.say('Neither WebGPU nor WebGL 2 is available here: the scene cannot be drawn');
       }
     );
 }

@@ -287,6 +287,6 @@ const LOOP = (() => {
     },
     /* s our train has stood in it, wholly off the line */
     stood: () => (inside() ? t : 0),
-    text: () => (own && TRAIN.st.x > own.x0 ? 'In a loop: a faster train goes first' : ''),
+    text: () => (own && TRAIN.st.x > own.x0 ? 'Letting a faster train by' : ''),
   };
 })();

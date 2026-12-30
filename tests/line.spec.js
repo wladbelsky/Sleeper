@@ -266,7 +266,7 @@ test('a city of its own landmark: it stands behind the town, only what is low be
       s = p.sight,
       eye = { x: s.x, y: 19.7, z: 132 },
       out = {
-        lost: Object.keys(LANDMARKS.BY).filter(k => !WORLD.cities.some(c => c.name + '|' + c.cc === k)),
+        lost: Object.keys(LANDMARKS.BY).filter(k => !WORLD.cities.some(c => c.key + '|' + c.cc === k)),
         name: p.landmark,
         there: p.mark && [p.mark.mesh.position.x - s.x, p.mark.mesh.position.z + s.d],
         cam: CAM.mode,

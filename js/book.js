@@ -63,14 +63,18 @@ const BOOK = (() => {
       rivers = Object.entries(S.rivers).sort((a, b) => b[1] - a[1]),
       days = S.since ? Math.floor((Date.now() - S.since) / 864e5) + 1 : 0;
     return (
-      `<div class="sum"><b>${big(S.km)} km</b><span>${(S.km / 40075).toFixed(2)} times round the Earth · ${big(S.road)} km run before your eyes${days > 0 ? ` · day ${big(days)}` : ''}</span></div>` +
+      `<div class="sum"><b>${big(S.km)} km</b><span>${(S.km / 40075).toFixed(2)} times round the Earth · ${big(S.road)} km of them on screen${days > 0 ? ` · day ${big(days)}` : ''}</span></div>` +
       '<div class="nums">' +
       row('Cities stopped in', big(LOG.cities.size), `of ${big(C.length)}`) +
       row('Countries', big(lands), `of ${LANDS.length}`) +
-      row('Trips', big(S.trips), 'to their end') +
+      row('Trips', big(S.trips), 'completed') +
       row('Longest trip', km(S.trip), at(S.trip)) +
-      row('Under way', fmtDur(S.hours), S.km ? `${big((100 * S.night) / S.km)} % of the way by night` : '') +
-      row('Borders crossed', big(S.borders), S.gauges ? `${big(S.gauges)} changes of gauge` : '') +
+      row('Under way', fmtDur(S.hours), S.km ? `${big((100 * S.night) / S.km)}% of the distance by night` : '') +
+      row(
+        'Borders crossed',
+        big(S.borders),
+        S.gauges ? `${big(S.gauges)} change${S.gauges === 1 ? '' : 's'} of gauge` : ''
+      ) +
       row(
         'Rivers crossed',
         big(rivers.reduce((a, r) => a + r[1], 0)),
@@ -86,11 +90,11 @@ const BOOK = (() => {
       row('Farthest north', lat(S.north), at(S.north)) +
       row('Farthest south', lat(S.south), at(S.south)) +
       row('Highest point', S.high ? big(S.high[0]) + ' m' : '–', at(S.high)) +
-      row('Equator', big(S.equator), S.equator === 1 ? 'time crossed' : 'times crossed') +
+      row('Equator', big(S.equator), S.equator === 1 ? 'crossing' : 'crossings') +
       row('Passengers', big(S.people), 'carried') +
       row('Freight', big(S.tonnes) + ' t', 'delivered') +
       '</div>' +
-      `<div class="pager take">${btn('save', '', 'Copy save code')}<span id="took">All that is in the log, and the train, as one line of text: put it into the settings on another computer</span></div>`
+      `<div class="pager take">${btn('save', '', 'Copy save code')}<span id="took">Your log, train and journeys as one line of text: paste it into the settings on another computer, where it replaces what is there</span></div>`
     );
   }
   function pager(n, per, what) {
@@ -131,9 +135,9 @@ const BOOK = (() => {
         q = LOG.S.countries[N[land].iso],
         foot = pager(all.length, CITIES);
       return (
-        `<div class="sum small">${flag(N[land].iso)}<b>${esc(N[land].name)}</b><span>${been(land)} of ${all.length} cities${
+        `<div class="sum small">${flag(N[land].iso)}<b>${esc(N[land].name)}</b><span>${been(land)} of ${all.length} ${all.length === 1 ? 'city' : 'cities'}${
           q && q[1] >= 1 ? ` · ${big(q[1])} km` : ''
-        }${q && q[0] ? ` · since ${new Date(q[0]).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</span>${btn(
+        }${q && q[0] ? ` · first seen ${new Date(q[0]).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</span>${btn(
           'back',
           '',
           'All countries'
@@ -357,7 +361,7 @@ const BOOK = (() => {
       n = unseen(),
       t = el.hidden && n ? String(n) : '',
       k = b.querySelector('.n');
-    HUD.pressed('bookbtn', !el.hidden, 'The log: where the train has been, its postcards', 'Close the log');
+    HUD.pressed('bookbtn', !el.hidden, 'The log: where the train has been, and its postcards', 'Close the log');
     if (k.textContent !== t) k.textContent = t;
   }
   async function draw() {
@@ -393,7 +397,9 @@ const BOOK = (() => {
       SAVE.copy().then(ok => {
         const s = document.getElementById('took');
         if (s)
-          s.textContent = ok ? 'Copied: put it into the settings on another computer' : 'No way to the clipboard here';
+          s.textContent = ok
+            ? 'Copied: now paste it into the settings on another computer'
+            : 'Could not copy to the clipboard';
       }),
     prev: () => page--,
     next: () => page++,

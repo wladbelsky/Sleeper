@@ -281,7 +281,7 @@
   STOCK.def('asia-gondola', {
     theme: 'asian',
     kind: 'freight',
-    title: 'Coal gondola',
+    title: 'Coal wagon',
     gauge: G,
     cargo: ['coal', 'ore', 'gravel', 'sand', 'none'],
     liveries: DARK,
@@ -343,7 +343,7 @@
   STOCK.def('asia-boxcar', {
     theme: 'asian',
     kind: 'freight',
-    title: 'Boxcar',
+    title: 'Covered wagon',
     gauge: G,
     liveries: DARK,
     build(K) {

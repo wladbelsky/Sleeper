@@ -4,24 +4,24 @@ A live wallpaper: a train crosses the real world, city to city, while you work.
 
 ![The train in London, by red mesas, on a bridge at sunset, in the snow by dusk](preview.gif)
 
-**[Watch it in a browser](https://wladbelsky.github.io/Sleeper/)** — nothing to install, though it can be, as an app.
+**[Watch it in a browser](https://wladbelsky.github.io/Sleeper/)** — nothing to install, though you can install it as an app.
 
-Pick any point on your hemisphere and the train finds its way to the nearest city over a network of the world's 5,000
+Pick any point in your hemisphere and the train finds its way to the nearest city across a network of the world's 5,000
 cities of 100,000 people and more, stopping on the way now and then. By default it travels in real time (Moscow to
 Vladivostok takes about six days); it can go faster.
 
-- **The land is the land where it really is**, with the season, the weather, the sun and the stars of that place and hour.
-- **Cities by their real size and style**, 280 of them with a landmark of their own.
+- **The landscape is that of wherever the train really is**, with the season, the weather, the sun and the stars of that place and hour.
+- **Cities true to their real size and style**, 280 of them with a landmark of their own.
 - **Borders**: the train stops before the barrier, under the two countries' flags, and guards walk along it, with a fence
   running off to the horizon on both sides; free borders, as within the Schengen area, are only a sign it runs past.
-- **Railways as they are**: the main lines are under wires about as they really are; where the wires end, or another
-  country's railways begin, the locomotive is changed while the coaches wait; at a break of gauge the cars get other bogies.
+- **Railways as they are**: main lines are electrified roughly as they really are; where the wires end, or another
+  country's railways begin, the locomotive is changed while the coaches wait; at a break of gauge the coaches get new bogies.
 - **Seas** are crossed by a long bridge, a tunnel or aboard a ferry, with passport control on both quays when the other
   shore is another country.
 - **Life along the line**: other trains, marshalling yards at work, junctions, traffic, animals, aircraft, and fireworks
   on New Year and on national days.
-- **Your own train**, put together vehicle by vehicle in five themes; a log with postcards, an atlas, and awards that open
-  paints, ornaments and special cars.
+- **Your own train**, put together vehicle by vehicle in five themes; a log with postcards, an atlas, and awards that unlock
+  liveries, ornaments and special cars.
 
 <p>
   <img src="docs/london.jpg" width="49%" alt="Leaving London, Westminster behind the terraces">
@@ -44,40 +44,40 @@ Vladivostok takes about six days); it can go faster.
 |---|---|
 | Hemisphere | East (Eurasia, Africa, Oceania) or West (the Americas); each keeps its own journey |
 | Journey speed | Real time, or 5× / 20× / 60× faster |
-| Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My PC's clock*: your own hour, wherever the train is |
-| Weather | *By the climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
-| Temperature in | °C or °F, for the bar along the top: no report, but what is likely there on that day and at that hour |
-| Choose the next destination by itself | Off: the train stands where it has arrived until you pick a city on the map. On: the next destination shows as soon as the train has arrived, and it sets off after a stop of five minutes (shorter at a faster journey speed) |
-| Picture quality | *Automatic*, by the graphics card: low on graphics built into the processor, high on all others (a card too slow for it gets low from the next start on); or always one of them. Low: no smoothing of edges, plainer light and shadows, 30 frames a second, fewer pixels where that is still too much |
-| The scene answers to your music | Sparks from the wires, exhaust, wind and lightning go with what plays; it is believable with no music as well |
-| Show the track on boards and hoardings | The track's title on a station's departure board, its cover on the hoardings beside the line; with nothing playing, posters of the cities on the way |
-| Taskbar space | Wallpaper Engine only: how much room, in pixels, is left at the foot for Windows' taskbar |
+| Time of day | *Where the train is*: the sky and the clock as they really are there now (riding east brings the night sooner); *My own clock*: your own hour, wherever the train is |
+| Weather | *Local climate*: it rains, snows, thunders or stays dry as often as it does there at that time of the year; or always one kind |
+| Temperature in | °C or °F, for the bar along the top: not a live report, but what is typical there on that day and at that hour |
+| Choose the next destination automatically | Off: the train stands where it has arrived until you pick a city on the map. On: the next destination shows as soon as the train has arrived, and it sets off after a stop of five minutes (shorter at a faster journey speed) |
+| Picture quality | *Automatic* goes by the graphics card: low on integrated graphics, high on all others (a card that proves too slow switches to low at the next start). Or always one of the two. Low means no edge smoothing, plainer light and shadows, 30 frames a second, and fewer pixels where that is still too much |
+| The scene responds to your music | Sparks from the wires, exhaust, wind and lightning follow what is playing; the scene looks natural without music too |
+| Show the song playing on boards and hoardings | Its title on a station's departure board, its cover on the hoardings beside the line; with nothing playing, posters of the cities on the way |
+| Taskbar space | Wallpaper Engine only: how much room, in pixels, is left at the bottom for Windows' taskbar |
 | Zoom | The camera's distance |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Postcard on arrival | A card of the city slides in when the train stops there for the first time, or at a trip's end |
 | Load a save code | The code copied from the log on another computer: it replaces the log, the train and the journeys here |
-| Runs while closed, up to | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
+| Travels while closed | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
 
-**The line strip.** The bar along the top shows the cities ahead: a ring is a stop. Click a city and the train will stop there; click a ring and it will run through.
+**The route strip.** The bar along the top shows the cities ahead: a ring is a stop. Click a city and the train will stop there; click a ring and it will run through.
 
-**Your train.** The train's button (under the mini map) opens the depot: your train above, a book under it. **Train**: the row of vehicles; choose one (there, or in the picture) to move it, turn it round, replace it, take it out, paint it — each vehicle can have a paint of its own —, load it; on the right page a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian). **Presets**: a whole train by a click (express, night train, fast train, mixed freight, coal and ore, tank train, containers), your own trains kept, and what pulls it abroad — the country's own locomotive, changed at the border, or always yours (then another stands in only where yours cannot run, an electric without wires: *Without wires* opens a list of the diesels to choose from). **Paints** and **Ornaments**: what the awards gave. The train changes at once, under way too. The trains you meet are those of the country you are in.
+**Your train.** The train's button (under the mini map) opens the depot: your train above, a book under it. **Train**: the row of vehicles; choose one (there, or in the picture) to move it, turn it round, replace it, take it out, paint it (each vehicle can have a livery of its own) or load it; on the right page a catalogue of locomotives, coaches and wagons in five themes (Soviet, European, North American, East Asian, Indian). **Presets**: a whole train by a click (express, night train, fast train, suburban train, mixed freight, coal and ore, tanker train, container train), your own trains kept, and what pulls it abroad — the country's own locomotive, changed at the border, or always yours (then another stands in only where yours cannot run, an electric without wires: *Without wires* opens a list of the diesels to choose from). **Liveries** and **Ornaments**: what the awards have unlocked. The train changes at once, even under way. The trains you meet are those of the country you are in.
 
 **The log.** The book's button opens it: the numbers of the journey, a map of every line the train has run on, a postcard of each city it has stopped in, an atlas of countries and cities (a click on a city sends the train there), and the awards. **Copy save code** puts all of it on the clipboard as one line of text.
 
-**Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and four secret things. Each opens a paint for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (the depot's *Paints* and *Ornaments*). Stop in all the great cities of Russia, Japan, India, France, the United States, Kazakhstan, China, Egypt or Mexico that its award names, and the train may wear a paint in that country's manner; six of these open a car as well: a dining car with a samovar, a panorama car, a maharaja's state car, an Art Deco saloon, a dome car, a yurt on wheels. Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
+**Awards** come by themselves, for kilometres, cities, countries, borders, mountains, landmarks… and six secret things. Each unlocks a livery for the whole train (some with pictures on the sides: palms, waves, the Earth over the Moon's horizon), an ornament or a special car — a rotary snow plough, a sightseeing car, a workshop car (the depot's *Liveries* and *Ornaments*). Stop in all the great cities of Russia, Japan, India, France, the United States, Kazakhstan, China, Egypt or Mexico that its award names, and the train may wear a livery in that country's manner; six of these unlock a car as well: a dining car with a samovar, a panorama car, a maharaja's state car, an Art Deco saloon, a dome car, a yurt on wheels. Kilometres are counted as the train really runs on the screen, so a faster journey speed earns no more of them.
 
-In a browser — a phone's too, upright or on its side —: the settings' button at the lower left, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?q=low`, `?seed=N`.
+In a browser (on a phone too, upright or on its side), use the settings button at the lower left, or `?hemi=W`, `?ts=60` (time scale), `?hour=14`, `?cam=high`, `?weather=rain`, `?q=low`, `?seed=N`.
 
 In a browser there is also a radio (62 quiet tracks, chosen by where the train is, the sun and the season) and the sounds of the train and of the land. Both begin with your first click and have switches in the settings. In Wallpaper Engine there are none: your own music plays there.
 
 ## As an app
 
-[The page](https://wladbelsky.github.io/Sleeper/) can be installed, on a computer as on a phone:
+[The page](https://wladbelsky.github.io/Sleeper/) can be installed on a computer or a phone:
 
 - Chrome, Edge: the settings' **Install**, or the browser's own button in the address bar or menu.
-- iPhone, iPad: *Share* → *Add to Home Screen*. The app begins a log of its own there: copy the save code from the log in Safari and paste it into the app's settings.
+- iPhone, iPad: *Share* → *Add to Home Screen*. The app keeps its own log: copy the save code from the log in Safari and paste it into the app's settings.
 
-It starts without a network; of the radio, the last 24 tracks you heard in the app are there then. The screen stays on while the app is in sight (a switch in the settings). A new version is fetched in the background and says so; it is loaded when you click, or at the next start.
+It starts without a network, with the last 24 radio tracks you heard in the app still available. The screen stays on while the app is visible (a switch in the settings). A new version is fetched in the background and says so; it is loaded when you click, or at the next start.
 
 ## Running it
 

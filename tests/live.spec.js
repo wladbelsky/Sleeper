@@ -269,7 +269,7 @@ test('the wonders come, are seen, and leave nothing: a meteor, a launch', async 
     stars: true,
     meteor: true,
     meteorGone: true,
-    text: 'A launch from Baikonur',
+    text: 'A rocket launch from Baikonur',
     climbs: true,
     rocketGone: true,
     compiled: 0,

@@ -209,6 +209,6 @@
     });
   def('end', 'High-speed end car', 'loco', end);
   def('car', 'High-speed car', 'pass', K => car(K));
-  def('panto', 'High-speed car with the pantograph', 'pass', K => car(K, { panto: true }));
+  def('panto', 'High-speed car with pantograph', 'pass', K => car(K, { panto: true }));
   def('bistro', 'High-speed bistro car', 'pass', K => car(K, { bistro: true }));
 })();

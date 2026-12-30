@@ -13,7 +13,7 @@
    `LMK.def(slug, { city, title, h, w, budget?, build(K) })`: `city` = name + '|' + country code as in
    js/data/cities.js (or a list of them; none: a spare), `h` its real height and `w` its width along x in metres —
    the check of the models (not shipped) holds a model to both. */
-const LANDMARKS = { BY: {}, of: c => LANDMARKS.BY[c.name + '|' + c.cc] || null };
+const LANDMARKS = { BY: {}, of: c => LANDMARKS.BY[c.key + '|' + c.cc] || null };
 
 const LMK = (() => {
   const B = BUILD,

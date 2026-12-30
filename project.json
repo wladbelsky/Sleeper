@@ -1,6 +1,6 @@
 {
  "title": "Sleeper",
- "description": "A train that crosses the real world, city to city, while you work.\n\nPick any city on your hemisphere and the train finds its way there over a network of the world's cities, stopping on the way, crossing borders and seas by train ferry.",
+ "description": "A train that crosses the real world, city to city, while you work.\n\nPick any city in your hemisphere and the train finds its way there across a network of the world's cities, stopping on the way, crossing borders, and seas by bridge, tunnel or train ferry.",
  "file": "index.html",
  "preview": "preview.gif",
  "type": "web",
@@ -63,32 +63,32 @@
    },
    "maxaway": {
     "order": 3,
-    "text": "Runs while closed, up to",
+    "text": "Travels while closed",
     "type": "combo",
     "value": "8",
     "options": [
      {
-      "label": "Not at all",
+      "label": "No",
       "value": "0"
      },
      {
-      "label": "30 minutes",
+      "label": "Up to 30 minutes",
       "value": "0.5"
      },
      {
-      "label": "2 hours",
+      "label": "Up to 2 hours",
       "value": "2"
      },
      {
-      "label": "8 hours",
+      "label": "Up to 8 hours",
       "value": "8"
      },
      {
-      "label": "1 day",
+      "label": "Up to 1 day",
       "value": "24"
      },
      {
-      "label": "3 days",
+      "label": "Up to 3 days",
       "value": "72"
      }
     ]
@@ -105,13 +105,13 @@
    },
    "reaction": {
     "order": 10,
-    "text": "The scene answers to your music",
+    "text": "The scene responds to your music",
     "type": "bool",
     "value": true
    },
    "nowplaying": {
     "order": 11,
-    "text": "Show the track on boards and hoardings",
+    "text": "Show the song playing on boards and hoardings",
     "type": "bool",
     "value": true
    },
@@ -133,7 +133,7 @@
    },
    "linestrip": {
     "order": 31,
-    "text": "Line strip",
+    "text": "Route strip",
     "type": "bool",
     "value": true
    },
@@ -153,7 +153,7 @@
    },
    "savecode": {
     "order": 90,
-    "text": "Load a save code (the log's “Copy save code”)",
+    "text": "Load a save code (“Copy save code” in the log)",
     "type": "textinput",
     "value": ""
    },
@@ -168,14 +168,14 @@
       "value": "local"
      },
      {
-      "label": "My PC's clock",
+      "label": "My own clock",
       "value": "pc"
      }
     ]
    },
    "autonext": {
     "order": 8,
-    "text": "Choose the next destination by itself",
+    "text": "Choose the next destination automatically",
     "type": "bool",
     "value": false
    },
@@ -222,7 +222,7 @@
     "value": "auto",
     "options": [
      {
-      "label": "By the climate",
+      "label": "Local climate",
       "value": "auto"
      },
      {

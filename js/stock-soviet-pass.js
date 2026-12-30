@@ -207,7 +207,7 @@
   STOCK.def('sov-sleeper', {
     theme: 'soviet',
     kind: 'pass',
-    title: 'Open sleeper',
+    title: 'Open-plan sleeper',
     gauge: G,
     liveries: LIVERIES,
     build: K =>

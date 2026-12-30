@@ -223,7 +223,7 @@ test('the full map: nearer about a point, moved by dragging, to the train by a b
   // the card
   await page.mouse.click(...(await at('Warsaw,PL')));
   await expect(page.locator('#ask .t')).toContainText('Warsaw');
-  await expect(page.locator('#ask .s')).toContainText(/^Poland · [\d.]+ M people · [+−]?\d+°, \w+/);
+  await expect(page.locator('#ask .s')).toContainText(/^Poland · [\d.]+M people · [+−]?\d+°, \w+/);
   await expect(page.locator('#ask .w')).toContainText(/^[\d,]+ km · \d borders · (\d+|no) stops?$/);
   await expect(page.locator('#ask .h')).toContainText(/at 20× · .* in real time$/);
   await page.click('#ask [data-act=no]');

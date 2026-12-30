@@ -8,11 +8,15 @@ const WORLD = (() => {
   const C = DATA_CITIES;
   const N = C.name.length;
   const cities = [];
-  for (let i = 0; i < N; i++)
+  // (`key`: the baked name, by which the log, the landmarks and the awards know it; `name`: what it is called on
+  // screen, js/names.js)
+  for (let i = 0; i < N; i++) {
+    const q = NAMES.of(C.name[i], C.cc[i], C.lat[i] / 1e4, C.nat[i]);
     cities.push({
       id: i,
-      name: C.name[i],
-      nat: C.nat[i],
+      key: C.name[i],
+      name: q.name,
+      nat: q.nat === q.name ? '' : q.nat,
       cc: C.cc[i],
       country: C.country[i],
       lat: C.lat[i] / 1e4,
@@ -22,6 +26,7 @@ const WORLD = (() => {
       hemi: C.hemi[i],
       tz: C.tzs[C.tz[i]],
     });
+  }
 
   /* an edge's polyline: delta-coded hundredths of a degree, [lat, lon, lat, lon, …] */
   function decode(p) {
@@ -457,7 +462,9 @@ const WORLD = (() => {
     return c;
   }
 
-  const byName = (name, cc) => cities.find(c => c.name === name && (!cc || c.cc === cc));
+  const byName = (name, cc) =>
+    cities.find(c => c.key === name && (!cc || c.cc === cc)) ||
+    cities.find(c => c.name === name && (!cc || c.cc === cc));
 
   return {
     cities,

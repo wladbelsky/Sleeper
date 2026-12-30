@@ -181,7 +181,7 @@
   STOCK.def('am-coach', {
     theme: 'american',
     kind: 'pass',
-    title: 'Two-deck coach',
+    title: 'Double-deck coach',
     gauge: G,
     liveries: LIVERIES,
     build: K =>
@@ -194,7 +194,7 @@
   STOCK.def('am-sleeper', {
     theme: 'american',
     kind: 'pass',
-    title: 'Two-deck sleeper',
+    title: 'Double-deck sleeper',
     gauge: G,
     liveries: LIVERIES,
     build: K =>
@@ -215,7 +215,7 @@
   STOCK.def('am-diner', {
     theme: 'american',
     kind: 'pass',
-    title: 'Two-deck dining car',
+    title: 'Double-deck dining car',
     gauge: G,
     liveries: LIVERIES,
     build: K =>

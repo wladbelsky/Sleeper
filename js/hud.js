@@ -112,7 +112,7 @@ const HUD = (() => {
   /* °C → as it is written */
   function degrees(c) {
     const t = Math.round(CFG.degrees === 'F' ? (c * 9) / 5 + 32 : c);
-    return `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)}°`;
+    return `${t < 0 ? '−' : ''}${Math.abs(t)}°`;
   }
   function update(force) {
     const st = JOURNEY.st,
@@ -124,7 +124,7 @@ const HUD = (() => {
       ns = JOURNEY.nextStop,
       here = C[JOURNEY.origin()].name,
       bogies = ev => `Changing gauge: ${ev.g[0]} → ${ev.g[1]} mm`,
-      wagons = TRAIN.exchanging && `${TRAIN.exchanging.to ? 'Leaving wagons at' : 'Taking on wagons at'} ${here}`,
+      wagons = TRAIN.exchanging && `${TRAIN.exchanging.to ? 'Leaving wagons at' : 'Picking up wagons at'} ${here}`,
       phase = {
         run: GAUGE.now()
           ? bogies(GAUGE.now())
@@ -144,7 +144,7 @@ const HUD = (() => {
                 : TRAIN.shunting || TRAIN.wrong()
                   ? `Changing ${TRAIN.shunting && TRAIN.shunting.all ? 'trains' : 'locomotives'} at ${here}`
                   : 'Stopped at ' + here,
-        arrived: TRAIN.exchanging ? wagons : r.legs.length ? 'Arrived at ' + here : 'Waiting for a destination',
+        arrived: TRAIN.exchanging ? wagons : r.legs.length ? 'Arrived in ' + here : 'Waiting for a destination',
         idle: 'Waiting',
       }[st.phase],
       // what comes next: on the flaps, over the hour it comes at
@@ -160,7 +160,7 @@ const HUD = (() => {
             : ns.kind === 'border'
               ? name(ns.to)
               : C[ns.city].name,
-      in_ = !ns ? '' : (ns.kind === 'gauge' ? 'gauge changes, ' : ns.kind === 'border' ? 'border, ' : 'in ') + far,
+      in_ = !ns ? '' : (ns.kind === 'gauge' ? 'new gauge in ' : ns.kind === 'border' ? 'border in ' : 'in ') + far,
       when = ns ? STRIP.hour(Date.now() + JOURNEY.eta(ns.km) * 3600e3, C[ns.city ?? WORLD.lastCity(r, st.km)].tz) : '',
       waits = st.phase === 'arrived' || !r.legs.length,
       // (sent elsewhere where the way could not be changed at once: from the next city on)

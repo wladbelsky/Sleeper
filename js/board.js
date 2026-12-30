@@ -282,10 +282,7 @@ const BOARD = (() => {
   }
   const name = (c, w) => {
     const s = native && c.nat ? c.nat : c.name;
-    if (JOINED.test(s) || s.length <= w) return s.toUpperCase();
-    // (too long for the row: whole words, as many as fit)
-    const cut = s.lastIndexOf(' ', w);
-    return s.slice(0, cut > 5 ? cut : w).toUpperCase();
+    return NAMES.upper(JOINED.test(s) ? s : NAMES.fit(s, w), c.cc);
   };
   /* the track in pieces no longer than w: its title, then its artist; words whole where they fit */
   function pages(w) {

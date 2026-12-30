@@ -444,6 +444,8 @@ test('what is seen on the way is noted: landmarks, a meteor, the days of a feast
     __t.sim(300);
     out.half = [LOG.S.fest.newyear, AWARDS.has('newyear1')];
     LOG.S.fest.newyear += 310;
+    // (every one of them is known again: those of a country, `land-ru`, were not)
+    for (const q of AWARDS.LIST) LOG.S.awards[q.id] = 1;
     __t.sim(1);
     LOG.flush();
     const o = LOG.write();
@@ -458,6 +460,7 @@ test('what is seen on the way is noted: landmarks, a meteor, the days of a feast
   expect(r.half[1]).toBe(false);
   expect(r.kept[0]).toEqual(r.sights);
   expect(r.kept[1]).toBe(true);
+  expect(r.kept[2].length).toBe(44);
   expect(r.kept[2]).toEqual(expect.arrayContaining(['meteor1', 'newyear1']));
 });
 
@@ -557,5 +560,5 @@ test('a country’s great cities: all of them stopped at, a paint in its manner 
   expect(r.start).toEqual(Array(9).fill(0));
   expect(r.all).toEqual(Array(9).fill(true));
   expect(r.three).toEqual([3, false, false]);
-  expect(r.four).toEqual([true, true, true, 'Paint “Steppe Ornament”, Yurt car']);
+  expect(r.four).toEqual([true, true, true, 'Livery “Steppe Ornament”, Yurt car']);
 });

@@ -509,7 +509,7 @@
   STOCK.def('am-autorack', {
     theme: 'american',
     kind: 'freight',
-    title: 'Enclosed car rack',
+    title: 'Enclosed autorack',
     gauge: G,
     liveries: {
       yellow: { body: 0xd3a21f, wall: 0xb4b8ba, frame: 0x2a2c2e, stencil: 0x2a2a2a, roof: 0xa9adaf },

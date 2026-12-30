@@ -120,6 +120,45 @@ def signed_area(ring):
     return sum(ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1] for i in range(len(ring) - 1)) / 2
 
 
+# Natural Earth's short or damaged names, as one writes them
+COUNTRY_FIX = {
+    'N. Cyprus': 'Northern Cyprus',
+    'The Netherlands': 'Netherlands',
+    'Curacao': 'Curaçao',
+    'Timor Leste': 'Timor-Leste',
+    'Aland Islands': 'Åland Islands',
+    'Sao Tome and Principe': 'São Tomé and Príncipe',
+    'Saint Barthelemy': 'Saint Barthélemy',
+    'Vatican': 'Vatican City',
+    'Cabo Verde': 'Cape Verde',
+}  # fmt: skip
+RIVER_FIX = {
+    'Syr Dar': 'Syr Darya',
+    'Lule lv': 'Lule',
+    'Stora Lule lv': 'Stora Lule',
+    'Purificacin': 'Purificación',
+    'R. des Outaouais': 'Ottawa',
+    'Red of the South': 'Red River of the South',
+    'Casiquiare canal': 'Casiquiare',
+    'S. Fork Kuskokwim': 'South Fork Kuskokwim',
+    'S. Fork Republican': 'South Fork Republican',
+    'W. Branch Susquehanna': 'West Branch Susquehanna',
+    'Clutha / Mata-Au': 'Clutha',
+    'New': 'New River',
+    'Back': 'Back River',
+    'Green': 'Green River',
+    'Lua Tributary': 'Lua',
+    'Mlzes': 'Mélèzes',
+    'Buh He': 'Buh',
+    'Gongnaisi He': 'Gongnaisi',
+    'Konqi He': 'Konqi',
+    'Qin He': 'Qin',
+    'Toxkan He': 'Toxkan',
+    'Tuotuo He': 'Tuotuo',
+    'Yurungkax He': 'Yurungkax',
+}  # fmt: skip
+
+
 def countries_grid():
     log('countries')
     sf = read_shp('ne_50m_admin_0_countries')
@@ -133,7 +172,7 @@ def countries_grid():
         if iso == '-99':
             iso = d['ADM0_A3']
         area = sum(abs(signed_area(r)) for r in rings(sr.shape))
-        recs.append((area, iso, d['NAME'], d['CONTINENT'], sr.shape))
+        recs.append((area, iso, COUNTRY_FIX.get(d['NAME'], d['NAME']), d['CONTINENT'], sr.shape))
     recs.sort(key=lambda r: -r[0])  # big first: enclaves are drawn over the country round them
     img = Image.new('I', (W, H), 0)
     dr = ImageDraw.Draw(img)
@@ -1059,7 +1098,7 @@ RIVER_BIG = {
     'Danube': 340, 'Rhine': 260, 'Nile': 380, 'Ob': 480, 'Yenisey': 500, 'Lena': 540, 'Amur': 480, 'Ganges': 440,
     'Brahmaputra': 520, 'Mekong': 420, 'Paraná': 480, 'Thames': 120, 'Seine': 130, 'Elbe': 180, 'Yellow River': 420,
     # (a great river's upper course has its rank, not its width)
-    'Madison': 70, 'Tuotuo He': 120, 'Tongtian': 180, 'Jinsha': 260, 'Za': 110, 'Maquan': 150, 'Yarlung': 220,
+    'Madison': 70, 'Tuotuo': 120, 'Tongtian': 180, 'Jinsha': 260, 'Za': 110, 'Maquan': 150, 'Yarlung': 220,
     'Ider': 80, 'Kagera': 130, 'Sengge Zangbo': 90, 'Weir': 110, 'Shire': 150, 'Teslin': 160,
 }  # fmt: skip
 
@@ -1078,6 +1117,7 @@ def rivers():
         if name in ('Yellow', 'Red', 'Orange', 'White', 'Black', 'Pearl', 'Blue'):
             name += ' River'
         name = {'Grande': 'Rio Grande', 'Yenisei': 'Yenisey', 'Dnieper': 'Dnipro'}.get(name, name)
+        name = RIVER_FIX.get(name, name)
         w = RIVER_BIG.get(name, RIVER_M.get(int(d['scalerank']), 40))
         for ring in rings(sr.shape):
             out.append((name, w, ring, d['featurecla'].startswith('River')))

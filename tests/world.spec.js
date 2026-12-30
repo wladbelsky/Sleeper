@@ -6,7 +6,7 @@ const fs = require('fs'),
 const { test, expect } = require('@playwright/test');
 const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const SRC = read('js/world.js');
+const SRC = read('js/names.js') + '\n' + read('js/world.js');
 const DATA = ['countries', 'cities', 'graph', 'water', 'outlines'].map(n => read(`js/data/${n}.js`)).join('\n');
 
 /* js/world.js alone, with nothing of a browser: no THREE, no DOM, no Date; Math.random throws */
@@ -30,7 +30,7 @@ function pureWorld() {
     Float64Array,
     Uint8Array,
   });
-  vm.runInContext(DATA + '\n' + SRC + '\nthis.WORLD = WORLD;', ctx);
+  vm.runInContext(DATA + '\n' + SRC + '\nthis.WORLD = Object.assign(WORLD, { NAMES });', ctx);
   return ctx.WORLD;
 }
 let W;
@@ -153,4 +153,38 @@ test('stops: the destination always, the rest by chance, seeded, never two close
   const km = id => r.events.find(e => e.kind === 'city' && e.city === id).km,
     ks = a.map(km).sort((x, y) => x - y);
   for (let i = 1; i < ks.length; i++) expect(ks[i] - ks[i - 1]).toBeGreaterThanOrEqual(W.STOP_GAP - 1e-6);
+});
+
+test('names: every correction has its city, what is shown reads as a name, and fits a board', () => {
+  const N = W.NAMES,
+    bad = [],
+    keys = new Set(W.cities.map(c => c.cc + '|' + c.key)),
+    deg = new Set(W.cities.map(c => `${c.cc}|${c.key}@${Math.trunc(c.lat)}`));
+  for (const [cc, f] of Object.entries(N.FIX))
+    for (const k in f) if (!(k.includes('@') ? deg : keys).has(cc + '|' + k)) bad.push(cc + ' ' + k);
+  expect(bad, 'corrections of no city').toEqual([]);
+  // no words round a name, no scholars' marks where the script is not Latin
+  const odd = W.cities.filter(
+    c => /\b(County|Province|District|Poblacion)\b|-si$|-shi$|Thị|Huyện|[/()]/.test(c.name) || !c.name.trim()
+  );
+  expect(odd.map(c => c.name)).toEqual([]);
+  const marks = W.cities.filter(
+    c => 'IR IQ EG SA IN JP KP RU'.split(' ').includes(c.cc) && /[^\x20-\x7e]/.test(c.name)
+  );
+  expect(marks.map(c => c.name)).toEqual([]);
+  // the baked names still find their cities, and so do the shown ones
+  expect(W.byName('Köln', 'DE').name).toBe('Cologne');
+  expect(W.byName('Cologne', 'DE').key).toBe('Köln');
+  expect(W.byName('Changji', 'CN').nat).toBe('昌吉');
+  for (const w of [11, 20])
+    for (const c of W.cities) {
+      const s = N.fit(c.name, w);
+      if (s.length > w || s.length < Math.min(3, c.name.length) || /[ -](de|del|of|dos|am|i)$/i.test(s)) bad.push(s);
+    }
+  expect(bad, 'cut badly').toEqual([]);
+  expect(
+    ['Rio de Janeiro', 'San Francisco', 'Santo Domingo', 'Johannesburg', 'Mar del Plata'].map(s => N.fit(s, 11))
+  ).toEqual(['Rio', 'S Francisco', 'Sto Domingo', 'Johannesbu.', 'M del Plata']);
+  expect(['Αθήνα', 'Երևան', 'თბილისი'].map(s => N.upper(s, ''))).toEqual(['ΑΘΗΝΑ', 'ԵՐԵՎԱՆ', 'თბილისი']);
+  expect(N.upper('Denizli', 'TR')).toBe('DENİZLİ');
 });

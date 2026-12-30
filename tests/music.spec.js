@@ -198,7 +198,7 @@ test('in fog it is dull; without its files it is silent and says so', async ({ p
   await page.mouse.click(400, 500);
   await expect
     .poll(() => wp.eval(() => document.getElementById('notebtn').title), { timeout: 20000 })
-    .toBe('There is no music here');
+    .toBe('The music could not be loaded');
   await page.waitForTimeout(700);
   expect(asked.length).toBeLessThanOrEqual(8);
   expect(await wp.eval(() => [MEDIA.on, MUSIC.cur])).toEqual([false, null]);

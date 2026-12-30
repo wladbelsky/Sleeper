@@ -435,7 +435,7 @@ const MUSIC = (() => {
       : cur
         ? `${cur.title} · ${BY}`
         : failed >= TRIES
-          ? 'There is no music here'
+          ? 'The music could not be loaded'
           : 'Music begins with a click';
     if (b.title !== t) b.title = t;
   }

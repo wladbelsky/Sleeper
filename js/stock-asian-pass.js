@@ -154,7 +154,7 @@
   STOCK.def('asia-hs-panto', {
     theme: 'asian',
     kind: 'pass',
-    title: 'High-speed car with the pantograph',
+    title: 'High-speed car with pantograph',
     gauge: HS.G,
     liveries: HS.LIVERIES,
     build: K => hsCar(K, true),
@@ -529,7 +529,7 @@
   STOCK.def('asia-coach', {
     theme: 'asian',
     kind: 'pass',
-    title: 'Night train seating car',
+    title: 'Night train seated coach',
     gauge: N.G,
     liveries: N.LIVERIES,
     build: K =>

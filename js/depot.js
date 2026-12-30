@@ -12,7 +12,7 @@
    Every change goes to the train at once, under way too (`TRAIN.set`) — unless nothing would pull it: then the
    book says so and the train stays as it was. The list is kept (`STORE` 'train'); an entry's own paint is in it. */
 const DEPOT = (() => {
-  const TABS = { train: 'Train', whole: 'Presets', paints: 'Paints', wear: 'Ornaments' },
+  const TABS = { train: 'Train', whole: 'Presets', paints: 'Liveries', wear: 'Ornaments' },
     STABLE = 6, // trains of one's own kept
     TILES = 12, // paints in the small window at a time
     LEAF = 24, // and on the page of paints
@@ -257,10 +257,13 @@ const DEPOT = (() => {
     const l = Object.keys(D()[v.name].liveries);
     return l.includes(v.livery) ? v.livery : l[0];
   };
+  // (keys that are no name by themselves)
+  const coat = k => ({ two: 'Blue and white' })[k] || cap(k),
+    LOAD = { swap: 'Swap bodies', tanks: 'Tank containers' };
   const paintName = v => {
     const k = FLAIR.coat(v);
-    if (!FLAIR.wears(v.name, k)) return cap(liveryOf(v));
-    return AWARDS.PAINTS[k].name + (v.paint === undefined ? ', as the whole train' : '');
+    if (!FLAIR.wears(v.name, k)) return coat(liveryOf(v));
+    return AWARDS.PAINTS[k].name + (v.paint === undefined ? ', like the whole train' : '');
   };
   /* c20x2 → 2 × 20′; the rest are words */
   const cargoName = c =>
@@ -268,7 +271,7 @@ const DEPOT = (() => {
       ? 'Empty'
       : /^c\d/.test(c)
         ? [...c.matchAll(/c(\d+)(?:x(\d))?/g)].map(m => (m[2] ? m[2] + ' × ' : '') + m[1] + '′').join(' + ')
-        : cap(c);
+        : LOAD[c] || cap(c);
   /* what it weighs, what its locomotives can do: how fast it gathers way (js/traction.js) */
   function weighs() {
     const q = TRACTION.sum(list),
@@ -281,7 +284,7 @@ const DEPOT = (() => {
     const v = TRAIN.vehicles().find(q => q.name !== 'spec-rotary');
     if (!v || !v.eng || !list.length || v.name === list[0].name) return '';
     const wire = !JOURNEY.route || RAILS.at(JOURNEY.route, JOURNEY.st.km).wire;
-    return `Pulled here by: ${v.def.title}${wire ? '' : ' (no overhead line)'}`;
+    return `Pulled here by: ${title(v.name)}${wire ? '' : ' (no wires here)'}`;
   }
   const giver = k => AWARDS.LIST.find(a => a.paint === k || a.extra === k || a.car === k),
     how = k => (giver(k) || {}).how || '',
@@ -323,9 +326,9 @@ const DEPOT = (() => {
       cargo = d.cargo || [];
     return (
       `<h3>${esc(title(v.name))} <i>${nth(sel)}</i></h3><div class="big">${pic(v, sel)}</div><p>${facts.join(' · ')}</p>${warn}` +
-      `<div class="line">${btn('right', '', '← To the tail', sel === list.length - 1)}${btn('left', '', 'To the head →', sel === 0)}` +
+      `<div class="line">${btn('right', '', '← Move back', sel === list.length - 1)}${btn('left', '', 'Move forward →', sel === 0)}` +
       `${btn('turn', '', 'Turn round')}${btn('swap', '', swap ? 'Choose one →' : 'Replace…', false, swap ? 'on' : '')}${btn('remove', '', 'Take out', false, 'red')}</div>` +
-      `<h4>Paint</h4><div class="line">${btn('win', 'paint', `${esc(paintName(v))} ▾`)}</div>` +
+      `<h4>Livery</h4><div class="line">${btn('win', 'paint', `${esc(paintName(v))} ▾`)}</div>` +
       (cargo.length
         ? `<h4>Cargo</h4><div class="line">${cargo
             .map(c => btn('cargo', c, esc(cargoName(c)), false, (v.cargo ?? cargo[0]) === c ? 'on' : ''))
@@ -347,11 +350,11 @@ const DEPOT = (() => {
           ? `<h4>${t}</h4><div class="cat">${names.map(n => tile(n, title(n), full() && !swap)).join('')}</div>`
           : '';
     return (
-      `<h3>Catalogue ${swap ? '<i>a click puts it in the place of the chosen one</i>' : ''}</h3>` +
+      `<h3>Catalogue ${swap ? '<i>click one to replace the chosen vehicle</i>' : ''}</h3>` +
       `<div class="line">${themes('theme', theme)}${special.length ? btn('theme', 'special', 'Special', false, theme === 'special' ? 'on' : '') : ''}</div>` +
       (theme === 'special'
         ? part('Special cars', special)
-        : part('Locomotives and sets', S.locos) + part('Coaches', S.pass) + part('Wagons', S.freight))
+        : part('Locomotives and driving cars', S.locos) + part('Coaches', S.pass) + part('Wagons', S.freight))
     );
   }
   /* what stands in for one's own electric where there are no wires (the user, 2026-12-24) */
@@ -362,7 +365,7 @@ const DEPOT = (() => {
         one = (k, img, t, s) =>
           `<button class="p${now === k ? ' sel' : ''}" data-act="second" data-arg="${k}">${still(img)}<b>${t}</b><span>${s}</span></button>`;
       return [
-        one('', first, 'Whatever its railways have', CONSIST.THEMES[own].title),
+        one('', first, 'Its own railways’ diesel', CONSIST.THEMES[own].title),
         ...CONSIST.free(own).map(n => one(n, n, title(n), CONSIST.THEMES[themeOf(n)].title)),
       ];
     },
@@ -372,8 +375,8 @@ const DEPOT = (() => {
         any = list.some(v => D()[v.name].power === 'diesel');
       return `<div class="line"><b>Without wires</b>${
         any
-          ? '<i>there is a diesel in the train: it runs everywhere</i>'
-          : btn('win', 'second', `${CONSIST.free('').includes(s) ? esc(title(s)) : 'Whatever its railways have'} ▾`)
+          ? '<i>your train has a diesel, which runs anywhere</i>'
+          : btn('win', 'second', `${CONSIST.free('').includes(s) ? esc(title(s)) : 'Its own railways’ diesel'} ▾`)
       }</div>`;
     };
   function trains() {
@@ -394,7 +397,7 @@ const DEPOT = (() => {
           v = c.list[0];
         if (!c.ok) return '';
         const p = AWARDS.PAINTS[q.paint] ? ', ' + AWARDS.PAINTS[q.paint].name : '';
-        return `<div class="kept"><button data-act="take" data-arg="${i}">${pic({ paint: q.paint || '', ...v })}<b>${esc(title(v.name))}</b><span>${c.list.length} vehicles${esc(p)}</span></button>${btn('drop', i, '✕', false, 'x')}</div>`;
+        return `<div class="kept"><button data-act="take" data-arg="${i}">${pic({ paint: q.paint || '', ...v })}<b>${esc(title(v.name))}</b><span>${c.list.length} vehicle${c.list.length === 1 ? '' : 's'}${esc(p)}</span></button>${btn('drop', i, '✕', false, 'x')}</div>`;
       };
     return (
       `<div class="two"><div><h3>Presets</h3><div class="line">${themes('whole', whole)}</div><div class="line many">` +
@@ -403,14 +406,14 @@ const DEPOT = (() => {
         'on',
         local,
         'The country’s own',
-        'Changed at the border, as on a real railway; the coaches stay yours. The next trip begins with a train of the country it starts in.'
+        'Changed at the border, as on a real railway; the coaches stay yours until the trip ends. The next one begins with a train of the country it starts in.'
       )}${way(
         'off',
         list.length ? list[0].name : 'sov-electric',
         'Always mine',
-        'The train stays as you put it together. Another locomotive stands in only where yours cannot run: an electric without wires.'
+        'The train stays as you put it together. Another locomotive stands in only where yours cannot run: an electric where there are no wires.'
       )}</div>${standIn()}<h3>Your own trains</h3><div class="pair">${own.map(kept).join('')}${
-        own.length < STABLE ? btn('keep', '', '＋ Keep the train as it is now', !list.length, 'dim') : ''
+        own.length < STABLE ? btn('keep', '', '＋ Save the current train', !list.length, 'dim') : ''
       }</div></div></div>`
     );
   }
@@ -433,10 +436,10 @@ const DEPOT = (() => {
     const tiles = [
         ...[...own].map(([k, q]) => {
           const on = bare && liveryOf(v) === k;
-          return [on, () => swatch('paint', 'own:' + k, pic({ name: q.name, livery: k, paint: '' }), cap(k), on)];
+          return [on, () => swatch('paint', 'own:' + k, pic({ name: q.name, livery: k, paint: '' }), coat(k), on)];
         }),
         ...all.map(k => {
-          const lock = AWARDS.paint(k) ? '' : secret(k) ? 'Not told yet' : how(k);
+          const lock = AWARDS.paint(k) ? '' : secret(k) ? 'Keep an eye on the window' : how(k);
           return [
             now === k,
             () => swatch('paint', k, shown(v, k), secret(k) ? 'A secret' : AWARDS.PAINTS[k].name, now === k, lock),
@@ -453,9 +456,9 @@ const DEPOT = (() => {
       );
     leaf = Math.min(leaf, last);
     return (
-      `<div class="line top"><b>Paint</b>${to('all', 'The whole train')}${to('loco', 'The locomotive')}` +
-      `${to('car', sel >= 0 ? `The chosen vehicle: ${esc(title(list[sel].name).toLowerCase())}` : 'A vehicle chosen in the row', sel < 0)}` +
-      `<span class="gap"></span><i>${AWARDS.paints().length} of ${all.length} paints</i></div><div class="paints">${tiles
+      `<div class="line top"><b>Livery</b>${to('all', 'The whole train')}${to('loco', 'The locomotive')}` +
+      `${to('car', sel >= 0 ? `The chosen vehicle: ${esc(title(list[sel].name).toLowerCase())}` : 'One vehicle: choose it on the Train page', sel < 0)}` +
+      `<span class="gap"></span><i>${AWARDS.paints().length} of ${all.length} liveries</i></div><div class="paints">${tiles
         .slice(leaf * LEAF, leaf * LEAF + LEAF)
         .map(q => q[1]())
         .join('')}</div>${last ? pager('leaf', leaf, last) : ''}`
@@ -474,7 +477,7 @@ const DEPOT = (() => {
                 ? btn('win', 'flag', `${esc(land.name)} ▾`)
                 : '';
         return `<div class="w${on ? ' sel' : ''}${mine ? '' : ' no'}"><b>${secret(k) ? 'A secret' : esc(AWARDS.EXTRAS[k])}</b><span>${
-          mine ? '' : secret(k) ? 'Not told yet' : esc(how(k))
+          mine ? '' : secret(k) ? 'Keep an eye on the window' : esc(how(k))
         }</span><div class="line">${mine ? btn('wear', k, on ? 'Take it off' : 'Put it on', false, on ? 'on' : '') : ''}${more}</div></div>`;
       };
     return (
@@ -503,7 +506,7 @@ const DEPOT = (() => {
               'coat',
               'train',
               shown(v, train),
-              `As the train: ${AWARDS.PAINTS[train].name}`,
+              `Same as the train: ${AWARDS.PAINTS[train].name}`,
               v.paint === undefined
             ),
           ]
@@ -513,7 +516,7 @@ const DEPOT = (() => {
           'coat',
           'own:' + k,
           pic({ name: v.name, livery: k, cargo: v.cargo, paint: '' }),
-          cap(k),
+          coat(k),
           bare && liveryOf(v) === k
         )
       ),
@@ -528,7 +531,7 @@ const DEPOT = (() => {
     if (!win || (win.kind === 'paint' && !v)) return '';
     let head, items;
     if (win.kind === 'paint') {
-      head = `Paint of the ${title(v.name).toLowerCase()}`;
+      head = `Livery of the ${title(v.name).toLowerCase()}`;
       items = choices(v);
     } else if (win.kind === 'second') {
       head = 'What pulls the train where there are no wires';
@@ -593,7 +596,7 @@ const DEPOT = (() => {
     // (the train goes up into what is left of the picture over the book)
     CAM.lower(on);
     if (!on) CAM.focus(null);
-    HUD.pressed('trainbtn', on, 'Put the train together', 'Close the depot');
+    HUD.pressed('trainbtn', on, 'The depot: put your train together', 'Close the depot');
   }
   function init() {
     el = document.getElementById('depot');

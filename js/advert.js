@@ -213,7 +213,7 @@ const ADVERT = (() => {
     g.textBaseline = 'alphabetic';
     // (the name stands on the sky: dark letters on a pale one)
     g.fillStyle = sky === '#24304f' ? ink : d;
-    const h = lines(g, c.name.toUpperCase(), 48, 34, w * 0.56, 1, [124, 52], 800);
+    const h = lines(g, NAMES.upper(c.name, c.cc), 48, 34, w * 0.56, 1, [124, 52], 800);
     if (c.nat && c.nat !== c.name) lines(g, c.nat, 52, 34 + h, w * 0.5, 1, [64, 36], 600);
   }
   /* what a board is to show now: its key, and how it is drawn */

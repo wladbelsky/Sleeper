@@ -357,3 +357,45 @@ test('how warm it is: as it is there in January and in July, by day and by night
   expect(r.bad).toEqual([]);
   expect(r.jump).toBeLessThan(0.8);
 });
+
+test('snow is laid over the blurred distance, not blurred with it; nothing of it is left when it stops', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'weather=rain&hour=12&ts=1&month=1&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    __t.sim(2);
+    const c = document.createElement('canvas'),
+      g = c.getContext('2d', { willReadFrequently: true });
+    [c.width, c.height] = [renderer.domElement.width, renderer.domElement.height];
+    // flakes over the distance, the upper third: what is brighter with them than without
+    const look = () => {
+        __t.render();
+        g.drawImage(renderer.domElement, 0, 0);
+        return g.getImageData(0, 0, c.width, Math.floor(c.height * 0.33)).data;
+      },
+      flakes = () => {
+        const a = look();
+        WEATHER.fall.visible = false;
+        const b = look(),
+          again = look();
+        WEATHER.fall.visible = true;
+        let n = 0,
+          left = 0;
+        for (let i = 1; i < a.length; i += 4) {
+          if (a[i] > b[i] + 14) n++;
+          if (Math.abs(b[i] - again[i]) > 3) left++;
+        }
+        return [n, left];
+      };
+    const own = LENS.set,
+      out = { snow: WEATHER.fall.visible && WEATHER.cur.flakes, soft: flakes() };
+    LENS.set = () => LENS.f.value.set(1e5, 0, 0);
+    out.sharp = flakes();
+    LENS.set = own;
+    return out;
+  });
+  expect(r.snow).toBeGreaterThan(0.5);
+  expect(r.sharp[0]).toBeGreaterThan(300);
+  expect(Math.abs(r.soft[0] / r.sharp[0] - 1)).toBeLessThan(0.15);
+  expect([r.soft[1], r.sharp[1]], 'the frame after the last flake is empty').toEqual([0, 0]);
+});

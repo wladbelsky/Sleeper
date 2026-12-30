@@ -288,8 +288,8 @@ const STRIP = (() => {
       const n = at(e);
       if (!n) return;
       const is = JOURNEY.halt(n.ev.city);
-      if (is === 'late') note = { city: n.ev.city, text: 'Too near to change', till: RT() + 3 };
-      else if (is) note = { city: n.ev.city, text: is === 'on' ? 'The train will stop' : 'No stop', till: RT() + 2 };
+      if (is === 'late') note = { city: n.ev.city, text: 'Too close to change', till: RT() + 3 };
+      else if (is) note = { city: n.ev.city, text: is === 'on' ? 'Will stop' : 'Will run through', till: RT() + 2 };
       HUD.update(true);
       draw(true);
     });
@@ -297,7 +297,7 @@ const STRIP = (() => {
       const n = e.pointerType === 'touch' ? null : at(e);
       hot = n ? n.ev.city : -1;
       cv.style.cursor = n ? 'pointer' : '';
-      cv.title = n ? (n.stop ? 'Do not stop in ' : 'Stop in ') + WORLD.cities[n.ev.city].name : '';
+      cv.title = n ? (n.stop ? 'Run through ' : 'Stop in ') + WORLD.cities[n.ev.city].name : '';
     });
     cv.addEventListener('pointerleave', () => (hot = -1));
   }

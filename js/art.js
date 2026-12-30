@@ -852,7 +852,7 @@ const ART = (() => {
         earth: [2.5, 2.5, earth],
         lander: [1.5, 1.5, lander],
         rover: [1.7, 1.15, rover],
-        far: [3.4, 0.34, (g, w, h) => ((g.fillStyle = '#24262c'), text(g, '384 400 KM', 0, 0.02, w, h - 0.04))],
+        far: [3.4, 0.34, (g, w, h) => ((g.fillStyle = '#24262c'), text(g, '384,400 KM', 0, 0.02, w, h - 0.04))],
         stars: [
           12,
           1.9,

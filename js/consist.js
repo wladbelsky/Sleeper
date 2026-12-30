@@ -21,8 +21,8 @@ const CONSIST = (() => {
       local: 'Suburban train',
       mixed: 'Mixed freight',
       bulk: 'Coal and ore',
-      tank: 'Tank train',
-      box: 'Containers',
+      tank: 'Tanker train',
+      box: 'Container train',
     },
     MIN = 2,
     MAX = 30;

@@ -183,7 +183,7 @@ const JUNCTION = (() => {
         const at = x - p.x - q.x,
           name = WORLD.cities[q.city].name;
         if (way === 'out' && at > -350 && at < 260) return `The line to ${name} leaves here`;
-        if (way === 'in' && at > -260 && at < 250) return `The line from ${name} joins`;
+        if (way === 'in' && at > -260 && at < 250) return `The line from ${name} joins here`;
       }
     return '';
   }

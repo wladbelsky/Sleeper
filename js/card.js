@@ -476,7 +476,7 @@ const CARD = (() => {
       g.fillText(String(d.getUTCFullYear()), 0, 9);
     } else g.fillText(F.cn.iso || '', 0, 3.5);
     // the city's name round it
-    const name = F.c.name.toUpperCase().slice(0, 20),
+    const name = NAMES.upper(NAMES.fit(F.c.name, 20), F.c.cc),
       a = Math.min(0.29, 5.4 / name.length);
     g.font = `600 ${Math.min(7.6, a * 27)}px ${FACE}`;
     [...name].forEach((ch, i) => {
@@ -489,7 +489,7 @@ const CARD = (() => {
   }
   function words(g, F, q) {
     const c = F.c,
-      title = c.name.toUpperCase(),
+      title = NAMES.upper(c.name, c.cc),
       y = 356;
     let size = 31;
     for (; size > 12; size--) {
@@ -505,20 +505,28 @@ const CARD = (() => {
     g.font = `400 12.5px ${FACE}`;
     g.fillText([c.nat, F.cn.name].filter(Boolean).join(' · '), 18, y + 25, 330);
     g.textAlign = 'right';
-    const pop = c.pop >= 1e6 ? (c.pop / 1e6).toFixed(1) + ' million' : Math.round(c.pop / 1000) + ' thousand',
+    const pop =
+        c.pop >= 999500
+          ? (c.pop / 1e6).toFixed(1).replace('.0', '') + ' million'
+          : (Math.round(c.pop / 1000) * 1000).toLocaleString('en-US'),
       d = F.date;
     g.fillStyle = INK;
     g.font = `400 13px ${FACE}`;
     g.fillText(
       F.known
         ? `${d.getUTCDate()} ${MON[d.getUTCMonth()].replace(/\B\w+/, s => s.toLowerCase())} ${d.getUTCFullYear()}, ${F.clock}`
-        : 'Before the log was kept',
+        : 'Before the log began',
       W - 18,
       344
     );
     g.fillStyle = DIM;
     g.font = `400 12px ${FACE}`;
-    if (F.known) g.fillText(WEATHER.words(F.w), W - 18, 362);
+    if (F.known)
+      g.fillText(
+        WEATHER.words(F.w).replace(/^./, s => s.toUpperCase()),
+        W - 18,
+        362
+      );
     g.fillText(`${pop} people`, W - 18, F.known ? 380 : 362);
     if (q.no) {
       g.textAlign = 'center';

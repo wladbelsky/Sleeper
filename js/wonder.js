@@ -359,7 +359,7 @@ const WONDER = (() => {
     rocket(dt, cam, open);
     text =
       F.on && F.t > 3 && F.t < 60
-        ? `A launch from ${F.name}`
+        ? `A rocket launch from ${F.name}`
         : glow > 0.3
           ? (place.lat > 0 ? 'Northern' : 'Southern') + ' lights'
           : '';

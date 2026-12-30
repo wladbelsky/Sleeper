@@ -87,7 +87,7 @@ const EUR = { G: 1.435, BUF: 0.62 };
     theme: 'european',
     kind: 'loco',
     power: 'electric',
-    title: 'Universal electric (Bo-Bo)',
+    title: 'Mixed-traffic electric (Bo-Bo)',
     gauge: G,
     liveries: LOCO,
     build(K) {

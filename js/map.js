@@ -455,7 +455,7 @@ const MAP = (() => {
     set(
       's',
       (cn ? cn.name + ' · ' : '') +
-        (c.pop / 1e6 >= 1 ? (c.pop / 1e6).toFixed(1) + ' M' : Math.round(c.pop / 1000) + 'k') +
+        (c.pop / 1e6 >= 1 ? (c.pop / 1e6).toFixed(1) + 'M' : Math.round(c.pop / 1000) + 'k') +
         ` people · ${HUD.degrees(w.deg)}, ${w.text}`
     );
     set(

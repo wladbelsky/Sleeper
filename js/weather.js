@@ -190,7 +190,7 @@ const WEATHER = (() => {
       return how + (w.flakes > 0.5 ? 'snow' : 'rain');
     }
     if (w.fog > 0.35) return 'fog';
-    if (w.dust > 0.35) return 'dust haze';
+    if (w.dust > 0.35) return 'blowing dust';
     return w.cover > 0.85 ? 'overcast' : w.cover > 0.55 ? 'cloudy' : w.cover > 0.2 ? 'fair' : 'clear';
   }
 
@@ -287,6 +287,8 @@ const WEATHER = (() => {
       size: uniform(new THREE.Vector2(0.03, 1)), // of a drop: its width, its length
       veil: uniform(0), // how much of what is behind a drop hides
       far: uniform(16000),
+      eye: uniform(130), // m from the camera to what it looks at
+      pixel: uniform(0.06), // … and a pixel there
     };
     return U;
   }
@@ -423,10 +425,16 @@ const WEATHER = (() => {
   }
 
   /* ----- rain, snow ----- */
+  /* They are drawn by themselves and laid over the picture when the lens (js/lens.js) is through with it (`over`): a
+     drop leaves no depth, so that before a far wall it was blurred with the wall and before a near one it was not — it
+     went out and lit up again on its way (the user, 2026-12-30: "in snow it ripples a lot"). What stands before a drop
+     hides it by the scene's own depth. Out of focus are those near the camera: wider, and one sees through them. */
   const DROPS = 7000,
     BOX = [120, 60, 150]; // m, round the camera's target: along the line, up, toward the camera
-  let fall = null;
-  function makeFall(scene) {
+  let fall = null,
+    sheet = null,
+    left = false; // something of them is left in their picture
+  function makeFall() {
     const g = new THREE.InstancedBufferGeometry(),
       S = new Float32Array(DROPS * 4),
       r = seeded(99);
@@ -460,25 +468,52 @@ const WEATHER = (() => {
         fract(s.y.add(U.off.y)).mul(BOX[1]).sub(5),
         s.z.mul(BOX[2]).sub(50)
       ),
-      long = mix(U.size.y.mul(s.w.mul(0.7).add(0.6)), U.size.y.mul(s.w.mul(0.8).add(0.5)), U.snow),
-      wide = mix(U.size.x, long, U.snow),
+      // (the camera looks along −z: how far off a drop is, and how much nearer than what is in focus)
+      away = U.eye.sub(at.z).max(8),
+      close = U.eye.div(away).sub(1).div(3).clamp(0, 1),
+      // (one that would be smaller than a pixel and a half is as large as that, and the paler: it would twinkle)
+      least = U.pixel.mul(away.div(U.eye)).mul(mix(1.05, 1.5, U.snow)),
+      own = mix(
+        U.size.y.mul(s.w.mul(0.7).add(0.6)),
+        U.size.y.mul(s.w.mul(0.8).add(0.5)).mul(close.mul(0.9).add(1)),
+        U.snow
+      ),
+      long = own.max(least),
+      slim = mix(U.size.x.mul(close.mul(0.6).add(1)), long, U.snow),
+      wide = slim.max(least),
+      pale = mix(slim.div(wide), own.div(long).mul(own.div(long)), U.snow),
       side = vec2(U.way.y, U.way.x.negate()),
       flat = side.mul(q.x.mul(wide)).add(U.way.mul(q.y.mul(long)));
     mat.positionNode = at.add(vec3(flat, 0));
-    const o = varying(q, 'vDrop');
+    const o = varying(q, 'vDrop'),
+      thin = varying(float(1).sub(close.mul(0.5)).mul(pale), 'vThin');
     mat.colorNode = mix(U.drop, U.flake, U.snow);
-    mat.opacityNode = mix(
-      float(1)
-        .sub(o.y.mul(o.y))
-        .mul(float(1).sub(o.x.abs().mul(0.5))),
-      ss(1, 0.35, length(o)),
-      U.snow
-    ).mul(U.veil);
+    // (soft to its very edge: there is no multisampling here)
+    mat.userData.veil = mix(float(1).sub(o.y.mul(o.y)).mul(float(1).sub(o.x.abs())), ss(1, 0.2, length(o)), U.snow)
+      .mul(U.veil)
+      .mul(thin);
+    mat.opacityNode = mat.userData.veil;
     fall = new THREE.Mesh(g, mat);
     fall.frustumCulled = false;
-    fall.renderOrder = 20;
     fall.visible = false;
-    scene.add(fall);
+    sheet = new THREE.Scene();
+    sheet.add(fall);
+  }
+  /* the picture of what falls, to be laid over the scene's (`pass`): its pass; × its alpha already */
+  function over(pass) {
+    const { perspectiveDepthToViewZ, positionView, screenUV, smoothstep: ss } = THREE.TSL,
+      d = perspectiveDepthToViewZ(pass.getTextureNode('depth').sample(screenUV).r, pass._cameraNear, pass._cameraFar),
+      p = THREE.TSL.pass(sheet, pass.camera, { samples: 0, depthBuffer: false }),
+      own = p.updateBefore;
+    fall.material.opacityNode = fall.material.userData.veil.mul(ss(0, 0.5, positionView.z.sub(d)));
+    // (nothing falls: nothing is drawn, once it is empty)
+    p.updateBefore = function (frame) {
+      if (!fall.visible && !left) return;
+      left = fall.visible;
+      this.camera = CAM.view;
+      own.call(this, frame);
+    };
+    return p;
   }
 
   /* ----- a bolt: a ribbon with a branch, drawn anew each time ----- */
@@ -536,7 +571,7 @@ const WEATHER = (() => {
   function init(scene) {
     uniforms();
     makeHeaps(scene);
-    makeFall(scene);
+    makeFall();
     makeBolt(scene);
   }
   function update(dt, cam, target) {
@@ -578,15 +613,19 @@ const WEATHER = (() => {
         vx = snow ? wind * 0.3 - v * 0.14 : wind * 0.45 - v * 0.38,
         vy = snow ? -1.5 : -10.5,
         l = Math.hypot(vx, vy),
-        px = (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(target)) / Math.max(1, innerHeight);
+        // (a pixel of the picture as it is drawn: on a weak card it is smaller than the window)
+        px =
+          (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(target)) /
+          Math.max(1, Math.min(innerHeight, renderer.domElement.height));
       U.way.value.set(vx / l, vy / l);
       U.off.value.x = (((U.off.value.x + (vx * dt) / BOX[0]) % 1) + 1) % 1;
       U.off.value.y = (((U.off.value.y + (vy * dt) / BOX[1]) % 1) + 1) % 1;
       U.snow.value = snow ? 1 : 0;
-      // (never thinner than a pixel: it would flicker)
-      if (snow) U.size.value.set(0, Math.max(0.1, px * 1.25));
-      else U.size.value.set(Math.max(0.014, px * 0.62), 0.42 + 0.03 * l);
-      U.veil.value = snow ? 0.92 : 0.34 + 0.2 * much;
+      U.pixel.value = px;
+      if (snow) U.size.value.set(0, 0.12);
+      else U.size.value.set(0.032, 0.42 + 0.03 * l);
+      U.eye.value = cam.position.z - target.z;
+      U.veil.value = snow ? 0.92 : 0.42 + 0.2 * much;
       fall.geometry.instanceCount = Math.floor(DROPS * (snow ? 0.25 + 0.75 * much : 0.2 + 0.8 * much));
       fall.position.copy(target);
       fall.position.y = 0;
@@ -619,6 +658,7 @@ const WEATHER = (() => {
     cur,
     init,
     update,
+    over,
     reset,
     paint,
     dome,

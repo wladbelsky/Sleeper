@@ -8,7 +8,7 @@
    - a file by its `?v=N`: it never changes under that name, so the kept one, whichever version's it is;
    - the radio's tracks (js/app.js `track` keeps those that were played): the kept one, else the network.
    The files are read out of the page, so there is no list of them to forget. */
-const V = 127,
+const V = 128,
   NAME = 'sleeper-v',
   STORE = NAME + V,
   TRACKS = 'sleeper-tracks',

@@ -1,7 +1,7 @@
 {
   "name": "Sleeper",
   "short_name": "Sleeper",
-  "description": "A train crosses the real world, city to city, under the sun and the weather of where it is.",
+  "description": "A train crosses the real world, city to city, under the sun and weather of wherever it is.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

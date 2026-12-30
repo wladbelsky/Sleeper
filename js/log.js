@@ -24,7 +24,7 @@ const LOG = (() => {
   const KEY = [],
     BY = new Map();
   for (const c of C) {
-    const k = c.name + '|' + c.cc;
+    const k = c.key + '|' + c.cc;
     let q = k;
     for (let i = 2; BY.has(q); i++) q = k + '~' + i;
     BY.set(q, c.id);
@@ -103,7 +103,7 @@ const LOG = (() => {
       if (/^[\w-]{1,60}$/.test(k)) S.sights.add(k);
     for (const k of MET) if (o.met && num(o.met[k])) S.met[k] = num(o.met[k]);
     for (const f of AWARDS.FESTS) if (o.fest && num(o.fest[f.id])) S.fest[f.id] = num(o.fest[f.id]);
-    for (const [k, q] of Object.entries(o.awards || {})) if (/^\w{1,30}$/.test(k) && num(q)) S.awards[k] = num(q);
+    for (const [k, q] of Object.entries(o.awards || {})) if (/^[\w-]{1,30}$/.test(k) && num(q)) S.awards[k] = num(q);
     if (o.stamp === STAMP) {
       lines = unpack(o.lines, WORLD.edges.length);
       seen = unpack(o.seen, C.length);

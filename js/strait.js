@@ -717,9 +717,11 @@ const STRAIT = (() => {
           : 'Leaving the ferry';
     return !s
       ? ''
-      : { ferry: 'At sea, aboard the ferry', bridge: 'Crossing the sea bridge', tunnel: 'In the tunnel under the sea' }[
-          s.kind
-        ];
+      : {
+          ferry: 'At sea, aboard the ferry',
+          bridge: 'On the bridge over the sea',
+          tunnel: 'In the tunnel under the sea',
+        }[s.kind];
   }
 
   /* ---------- the step ---------- */

@@ -941,7 +941,7 @@
   STOCK.def('award-saloon', {
     theme: 'special',
     kind: 'special',
-    title: 'Art-deco saloon',
+    title: 'Art Deco saloon',
     t: 52,
     gauge: G,
     liveries: {

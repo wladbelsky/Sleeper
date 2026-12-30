@@ -49,32 +49,32 @@ const WE_PROPERTIES = {
  },
  "maxaway": {
   "order": 3,
-  "text": "Runs while closed, up to",
+  "text": "Travels while closed",
   "type": "combo",
   "value": "8",
   "options": [
    {
-    "label": "Not at all",
+    "label": "No",
     "value": "0"
    },
    {
-    "label": "30 minutes",
+    "label": "Up to 30 minutes",
     "value": "0.5"
    },
    {
-    "label": "2 hours",
+    "label": "Up to 2 hours",
     "value": "2"
    },
    {
-    "label": "8 hours",
+    "label": "Up to 8 hours",
     "value": "8"
    },
    {
-    "label": "1 day",
+    "label": "Up to 1 day",
     "value": "24"
    },
    {
-    "label": "3 days",
+    "label": "Up to 3 days",
     "value": "72"
    }
   ]
@@ -91,13 +91,13 @@ const WE_PROPERTIES = {
  },
  "reaction": {
   "order": 10,
-  "text": "The scene answers to your music",
+  "text": "The scene responds to your music",
   "type": "bool",
   "value": true
  },
  "nowplaying": {
   "order": 11,
-  "text": "Show the track on boards and hoardings",
+  "text": "Show the song playing on boards and hoardings",
   "type": "bool",
   "value": true
  },
@@ -119,7 +119,7 @@ const WE_PROPERTIES = {
  },
  "linestrip": {
   "order": 31,
-  "text": "Line strip",
+  "text": "Route strip",
   "type": "bool",
   "value": true
  },
@@ -139,7 +139,7 @@ const WE_PROPERTIES = {
  },
  "savecode": {
   "order": 90,
-  "text": "Load a save code (the log's “Copy save code”)",
+  "text": "Load a save code (“Copy save code” in the log)",
   "type": "textinput",
   "value": ""
  },
@@ -154,14 +154,14 @@ const WE_PROPERTIES = {
     "value": "local"
    },
    {
-    "label": "My PC's clock",
+    "label": "My own clock",
     "value": "pc"
    }
   ]
  },
  "autonext": {
   "order": 8,
-  "text": "Choose the next destination by itself",
+  "text": "Choose the next destination automatically",
   "type": "bool",
   "value": false
  },
@@ -208,7 +208,7 @@ const WE_PROPERTIES = {
   "value": "auto",
   "options": [
    {
-    "label": "By the climate",
+    "label": "Local climate",
     "value": "auto"
    },
    {

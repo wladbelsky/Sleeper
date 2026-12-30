@@ -8,8 +8,8 @@ const SETTINGS = (() => {
   const OWN = {
     music: { order: 9.5, text: 'Music', type: 'bool', value: true },
     musicvolume: { order: 9.6, text: 'Music volume', type: 'slider', value: 60, min: 0, max: 100, step: 5 },
-    sounds: { order: 9.7, text: 'Sounds of the train', type: 'bool', value: true },
-    soundsvolume: { order: 9.8, text: 'Their volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
+    sounds: { order: 9.7, text: 'Sounds of the journey', type: 'bool', value: true },
+    soundsvolume: { order: 9.8, text: 'Sound volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
     awake: { order: 99, text: 'Keep the screen on', type: 'bool', value: true },
   };
   const all = () => ({ ...WE_PROPERTIES, ...OWN });
@@ -78,12 +78,12 @@ const SETTINGS = (() => {
         el.onchange = () => set(k, el.checked);
       } else if (d.type === 'textinput') {
         // (a save code: read when the field is left or Enter pressed; a good one starts the page again)
-        el = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'paste it here' });
+        el = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'Paste it here' });
         el.onchange = () =>
           SAVE.load(el.value).then(ok => {
             if (ok) return;
             el.value = '';
-            el.placeholder = 'that is no save code';
+            el.placeholder = 'That is not a save code';
           });
       } else continue;
       el.id = 'set-' + k;

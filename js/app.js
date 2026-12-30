@@ -130,7 +130,7 @@ const APP = (() => {
       if (offer && !installed()) row('Sleeper as an app', 'Install', install);
       if (web && apple && !installed())
         row(
-          'As an app: Share, then Add to Home Screen. It begins a log of its own: copy the save code out of the log here, paste it into its settings.'
+          'To install: tap Share, then Add to Home Screen. The app keeps its own log: copy the save code from the log here and paste it into the app’s settings.'
         );
     };
     told();
