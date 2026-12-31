@@ -34,12 +34,12 @@ const STRIP = (() => {
 
   /* the route's events as nodes in a row: { ev, km, x: its place in units of a city's step } — a border or a
      crossing between two cities takes no step of its own */
-  function lay(r, stops) {
+  function lay(r, stops, end) {
     nodes = [];
     let x = 0,
       prev = null;
     for (const ev of r.events) {
-      if (ev.kind === 'shore') continue;
+      if (ev.kind === 'shore' || ev.km > end + 1e-6) continue;
       if (ev.kind !== 'city') {
         nodes.push({ ev, km: ev.km, x: null });
         continue;
@@ -108,9 +108,10 @@ const STRIP = (() => {
     if (!on) return false;
     resize();
     if (!(W > 0)) return false;
-    const stopsKey = st.stops.join();
+    // (it ends where the trip does: at the next city, where the train was sent another way from there)
+    const stopsKey = st.stops.join() + '|' + JOURNEY.end;
     if (of !== r || nodes.stops !== stopsKey) {
-      lay(r, new Set(st.stops));
+      lay(r, new Set(st.stops), JOURNEY.end);
       nodes.stops = stopsKey;
       of = r;
       last = '';

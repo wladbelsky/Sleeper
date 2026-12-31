@@ -166,7 +166,7 @@ const HUD = (() => {
       // (sent elsewhere where the way could not be changed at once: from the next city on)
       then = st.pendingTo !== undefined ? `, then ${C[st.pendingTo].name}` : '',
       left = !waits
-        ? `${fmtKm(Math.max(0, r.length - st.km))} to ${C[r.to].name}${then}`
+        ? `${fmtKm(Math.max(0, JOURNEY.end - st.km))} to ${C[st.to].name}${then}`
         : CFG.autoNext
           ? 'Choosing where to go next'
           : 'Choose a city on the map',
@@ -236,6 +236,12 @@ const HUD = (() => {
   function mapView(v) {
     if (v === 'back') v = CFG.mapView;
     if (document.body.dataset.map === v) return;
+    // (one large screen at a time: what is open lies over the map, on a phone all of it)
+    if (v === 'full') {
+      if (!$('book').hidden) BOOK.open(false);
+      if (!$('depot').hidden) DEPOT.open(false);
+      SETTINGS.shut();
+    }
     document.body.dataset.map = v;
     pressed('mapbtn', v === 'full', 'Open the map to choose where to go', 'Close the map');
     MAP.rebuild();
@@ -246,6 +252,15 @@ const HUD = (() => {
     b.classList.toggle('on', on);
     b.title = on ? shut : open;
   }
+  /* a word at the foot of the screen, for a while */
+  let hush = 0;
+  function say(text) {
+    const b = $('word');
+    b.textContent = text;
+    b.hidden = false;
+    clearTimeout(hush);
+    hush = setTimeout(() => (b.hidden = true), 12e3);
+  }
   function init() {
     F = {
       next: flaps($('f-next'), LONG),
@@ -255,6 +270,7 @@ const HUD = (() => {
       temp: flaps($('f-temp'), 4),
     };
     $('mapbtn').addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
+    $('hint').addEventListener('click', () => mapView('full'));
     mapView(CFG.mapView);
     DEPOT.init();
     BOOK.init();
@@ -273,6 +289,7 @@ const HUD = (() => {
     update,
     flip,
     mapView,
+    say,
     pressed,
     flaps,
     degrees,

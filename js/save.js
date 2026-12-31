@@ -8,7 +8,8 @@
    from the URL. */
 const SAVE = (() => {
   const HEAD = ['SLEEPER0-', 'SLEEPER1-'], // plain, squeezed
-    KEYS = ['log', 'log.cities', 'log.known', 'train', 'journey.E', 'journey.W'],
+    KEYS = ['log', 'log.cities', 'log.known', 'train', 'stable', 'journey.E', 'journey.W'],
+    BACK = 7 * 864e5, // ms: how long what a code replaced can be brought back
     LONG = 1 << 19, // letters a code may have
     MOST = 1 << 22; // bytes it may open into: no code is a bomb
   async function squeeze(bytes, how, most = Infinity) {
@@ -83,6 +84,21 @@ const SAVE = (() => {
       savedAt: Date.now(),
     };
   }
+  /* the trains of one's own that are kept (js/depot.js), as they may be; undefined: a code from before they were in it */
+  function trains(l) {
+    if (!Array.isArray(l)) return undefined;
+    const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
+    return l
+      .slice(0, 12)
+      .filter(q => plain(q) && Array.isArray(q.list))
+      .map(q => ({ c: CONSIST.custom(q.list), q }))
+      .filter(({ c }) => c && c.ok)
+      .map(({ c, q }) => ({
+        list: c.list,
+        paint: typeof q.paint === 'string' ? q.paint.slice(0, 40) : '',
+        deco: plain(q.deco) ? q.deco : {},
+      }));
+  }
   /* a code → what is in it, or null */
   async function read(text) {
     try {
@@ -93,6 +109,7 @@ const SAVE = (() => {
         o = bytes.length <= MOST && JSON.parse(new TextDecoder().decode(bytes));
       if (!o || typeof o !== 'object' || o.v !== 1 || !o.log || o.log.v !== 1) return null;
       for (const k of ['journey.E', 'journey.W']) o[k] = trip(o[k]);
+      o.stable = trains(o.stable);
       return o;
     } catch (e) {
       return null;
@@ -102,15 +119,27 @@ const SAVE = (() => {
   async function load(text) {
     const o = await read(text);
     if (!o) return false;
-    const was = {};
+    JOURNEY.save();
+    const was = { at: Date.now() };
     for (const k of KEYS) was[k] = STORE.get(k);
     STORE.set('before', was);
-    for (const k of KEYS) STORE.set(k, o[k] ?? null);
+    for (const k of KEYS) if (k !== 'stable' || o.stable) STORE.set(k, o[k] ?? null);
     STORE.set('code', stamp(pick(text)));
-    // (nothing of what runs now is written over it as the page goes)
-    STORE.shut = true;
-    location.reload();
+    // (nothing of what runs now is written over it as the page goes, nor by another page)
+    STORE.again(true);
     return true;
+  }
+  /* what the last code replaced, while it can be brought back: { at }, or null */
+  function before() {
+    const b = STORE.get('before');
+    return b && b.log && b.at > Date.now() - BACK ? b : null;
+  }
+  function back() {
+    const b = before();
+    if (!b) return;
+    for (const k of KEYS) STORE.set(k, b[k] ?? null);
+    STORE.set('before', null);
+    STORE.again(true);
   }
   /* a code is known by its length and a sum of it (it may be long) */
   function stamp(c) {
@@ -118,10 +147,21 @@ const SAVE = (() => {
     for (let i = 0; i < c.length; i++) h = Math.imul(h ^ c.charCodeAt(i), 16777619);
     return c.length + '.' + (h >>> 0).toString(36);
   }
-  /* Wallpaper Engine's property: a code there is loaded, once */
+  /* Wallpaper Engine's property: a code there is loaded, once; what is none is said to be none, once */
+  let wrong = 0;
   function offer(text) {
-    const c = pick(text);
-    if (c && STORE.get('code') !== stamp(c)) load(c);
+    const t = String(text || '').trim(),
+      c = pick(t);
+    clearTimeout(wrong);
+    if (!t || (c && STORE.get('code') === stamp(c)) || STORE.get('nocode') === stamp(t)) return;
+    (c ? load(c) : Promise.resolve(false)).then(ok => {
+      if (ok) return;
+      // (it may be typed still)
+      wrong = setTimeout(() => {
+        STORE.set('nocode', stamp(t));
+        HUD.say('That is not a save code: everything is as it was');
+      }, 1500);
+    });
   }
   /* the code to the clipboard: true if it went */
   async function copy() {
@@ -146,5 +186,5 @@ const SAVE = (() => {
     t.remove();
     return ok;
   }
-  return { code, pick, read, load, offer, copy };
+  return { code, pick, read, load, before, back, offer, copy };
 })();

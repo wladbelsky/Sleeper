@@ -5,10 +5,11 @@
    fetched — the page, all it names, the sounds, some 17 MB — into a store of its own beside the old one, which goes only
    when the next but one is there. So no start mixes two of them:
    - the page itself: the network's, which is the newest there is; with no network, or none in WAIT ms, the kept one;
-   - a file by its `?v=N`: it never changes under that name, so the kept one, whichever version's it is;
+   - a file by its `?v=N`: it never changes under that name, so the kept one, whichever version's it is; one the page asks
+     for only later (the postcards' pictures: js/data/cards.js) is kept when it comes;
    - the radio's tracks (js/app.js `track` keeps those that were played): the kept one, else the network.
    The files are read out of the page, so there is no list of them to forget. */
-const V = 128,
+const V = 129,
   NAME = 'sleeper-v',
   STORE = NAME + V,
   TRACKS = 'sleeper-tracks',
@@ -108,6 +109,20 @@ async function piece(res, range) {
     },
   });
 }
+async function later(e, r, u) {
+  const res = await fetch(r);
+  if (res.status === 200 && u.searchParams.get('v') === String(V)) {
+    const copy = res.clone();
+    e.waitUntil(
+      caches
+        .open(STORE)
+        .then(c => c.put(r.url, copy))
+        // (no room: it is fetched again)
+        .catch(() => {})
+    );
+  }
+  return res;
+}
 self.addEventListener('fetch', e => {
   const r = e.request,
     u = new URL(r.url);
@@ -123,5 +138,5 @@ self.addEventListener('fetch', e => {
       })()
     );
   else if (/[?&]v=\d+$/.test(u.search) || PLAIN.includes(path))
-    e.respondWith(kept(r.url).then(hit => hit || fetch(r)));
+    e.respondWith(kept(r.url).then(hit => hit || later(e, r, u)));
 });

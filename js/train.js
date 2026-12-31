@@ -356,6 +356,36 @@ const TRAIN = (() => {
     LINE.refit(true);
   }
 
+  /* A gap was made up and the train has moved on (`skip`, js/main.js): what was being changed — a locomotive, bogies on
+     the jacks, wagons at a yard — was done meanwhile, and what pulls it is what belongs where it is now */
+  function settle() {
+    if (sh.stage) {
+      Object.assign(sh, {
+        stage: '',
+        off: 0,
+        v: 0,
+        t: 0,
+        all: false,
+        to: 0,
+        lift: 0,
+        came: false,
+        list: [],
+        need: false,
+      });
+      for (const v of train.vehicles) v.run = undefined;
+    }
+    if (tl.stage) {
+      if (tl.to) retail();
+      untail();
+    }
+    if (!due()) st.gauge = rails();
+    // (where it stands at a stop it is changed before one's eyes, as ever)
+    if (JOURNEY.st.phase === 'dwell' || !wrong()) return;
+    if (other()) becomeLocal();
+    rehead();
+    JOURNEY.refresh();
+  }
+
   /* ---------- wagons left at a yard, others put on ---------- */
   /* q: { from: the first entry of the list that goes, list: the train afterwards } (js/terminal.js `swap`) */
   function exchange(q) {
@@ -560,6 +590,7 @@ const TRAIN = (() => {
     set,
     keep,
     update,
+    settle,
     exchange,
     /* wagons being left at a yard, others put on: null, or { stage, from, off, to } */
     get exchanging() {

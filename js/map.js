@@ -354,11 +354,12 @@ const MAP = (() => {
     const r = JOURNEY.route,
       st = JOURNEY.st;
     if (r && r.legs.length) {
-      polyline(r, 0, r.length, COL.route, 3.2);
+      const end = JOURNEY.end;
+      polyline(r, 0, end, COL.route, 3.2);
       polyline(r, 0, st.km, COL.done, 3.2);
       g.textAlign = 'left';
       for (const ev of r.events) {
-        if (ev.kind !== 'city') continue;
+        if (ev.kind !== 'city' || ev.km > end + 1e-6) continue;
         const [x, y] = proj[ev.city],
           stop = st.stops.includes(ev.city) || ev.km === 0;
         g.beginPath();
@@ -368,10 +369,11 @@ const MAP = (() => {
         g.lineWidth = 2 * dpr;
         g.strokeStyle = COL.route;
         g.stroke();
-        if (stop) label(WORLD.cities[ev.city].name, x + 7 * dpr, y - 6 * dpr, '#fff', ev.city === r.to || ev.km === 0);
+        if (stop)
+          label(WORLD.cities[ev.city].name, x + 7 * dpr, y - 6 * dpr, '#fff', ev.km > end - 1e-6 || ev.km === 0);
       }
       for (const ev of r.events) {
-        if (ev.kind !== 'border') continue;
+        if (ev.kind !== 'border' || ev.km > end) continue;
         const p = WORLD.along(r, ev.km),
           [x, y] = toScreen(p.lat, p.lon);
         g.fillStyle = '#ffd23f';
@@ -439,17 +441,17 @@ const MAP = (() => {
   /* the card of a city: what is there, how far it is, and whether to go */
   let asked = null;
   function showAsk(id) {
-    const plan = JOURNEY.plan(id),
-      r = (asked = plan && plan.route),
-      c = WORLD.cities[id],
+    const c = WORLD.cities[id],
+      far = c.hemi !== CFG.hemi, // in the other half of the world: another train runs there
+      plan = far ? null : JOURNEY.plan(id),
       cn = WORLD.countries[c.country],
       el = document.getElementById('ask'),
       flag = el.querySelector('canvas'),
-      here = !r || !r.legs.length,
+      here = !far && (!plan || JOURNEY.stands() === id),
       set = (k, t) => (el.querySelector('.' + k).textContent = t),
       w = WEATHER.there(c),
-      borders = here ? 0 : r.events.filter(e => e.kind === 'border').length,
       many = (n, w) => `${n || 'no'} ${w}${n === 1 ? '' : 's'}`;
+    asked = plan && plan.route;
     ask = id;
     set('t', c.name + (c.nat ? ' · ' + c.nat : ''));
     set(
@@ -460,16 +462,24 @@ const MAP = (() => {
     );
     set(
       'w',
-      here ? 'The train is here' : `${fmtKm(plan.km)} · ${many(borders, 'border')} · ${many(plan.stops, 'stop')}`
+      far
+        ? 'In the other half of the world, where another train is on a journey of its own'
+        : here
+          ? 'The train is here'
+          : `${fmtKm(plan.km)} · ${many(plan.borders, 'border')} · ${many(plan.stops, 'stop')}`
     );
     set(
       'h',
-      here
+      here || far
         ? ''
         : CFG.timeScale === 1
           ? `about ${fmtDur(plan.hours)}`
-          : `about ${fmtDur(plan.hours / CFG.timeScale)} at ${CFG.timeScale}× · ${fmtDur(plan.hours)} in real time`
+          : `about ${fmtDur(plan.hours)} at ${CFG.timeScale}× · ${fmtDur(plan.real)} in real time`
     );
+    const go = el.querySelector('[data-act="go"]');
+    go.hidden = here;
+    go.textContent = far ? `Switch to the ${c.hemi === 'W' ? 'West' : 'East'}` : 'Go there';
+    el.querySelector('[data-act="no"]').textContent = here ? 'Close' : 'Cancel';
     if (cn) FLAGS.paint(flag.getContext('2d'), cn.iso, 0, 0, flag.width, flag.height);
     el.hidden = false;
     dirty = true;
@@ -604,6 +614,12 @@ const MAP = (() => {
       if (!act) return;
       closeAsk();
       if (act !== 'go' || id === null) return;
+      if (WORLD.cities[id].hemi !== CFG.hemi) {
+        // (asked again there: how far it is for that train)
+        half(WORLD.cities[id].hemi);
+        HUD.mapView('full');
+        return void showAsk(id);
+      }
       JOURNEY.go(id);
       JOURNEY.save();
       // the destination is set: back to the scene
@@ -618,6 +634,7 @@ const MAP = (() => {
   return {
     init,
     ask: showAsk,
+    shut: closeAsk,
     draw,
     /* small or full now, another half of the world: the whole of it again */
     rebuild() {

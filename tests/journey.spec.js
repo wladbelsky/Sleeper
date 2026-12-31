@@ -102,9 +102,9 @@ test('a closed wallpaper is caught up on its return, no more than the cap', asyn
   await wp.boot();
   await wp.eval(() => {
     JOURNEY.go(WORLD.byName('Vladivostok', 'RU').id);
-    JOURNEY.save();
-    JOURNEY.save = () => {}; // (the reload's pagehide would save again, at the moved clock)
+    __t.sim(1);
   });
+  // (nobody saw it for that long before it was shut: `pagehide` saves at the moved clock, as of when it last ran)
   // two hours away (cap 8 h): about 140 km on
   await wp.eval(() => __t.clock(2 * 3600e3));
   await wp.page.reload();
@@ -114,8 +114,7 @@ test('a closed wallpaper is caught up on its return, no more than the cap', asyn
   expect(km2).toBeLessThan(160);
   // three days away: only the 8 hours count
   await wp.eval(() => {
-    JOURNEY.save();
-    JOURNEY.save = () => {};
+    __t.sim(1);
     __t.clock(72 * 3600e3);
   });
   await wp.page.reload();
@@ -550,4 +549,193 @@ test('a kept journey speed that is gone from the settings becomes the fastest th
   expect(await wp.eval(() => CFG.timeScale)).toBe(60);
   await wp.page.click('#gear');
   expect(await wp.page.locator('#set-timescale').inputValue()).toBe('60');
+});
+
+test('a city’s card says as long as the bar does once the train is on its way there', async ({ wp }) => {
+  await wp.boot({ query: 'ts=1&from=Warsaw,PL' });
+  const r = await wp.eval(() => {
+    const out = [];
+    for (const [n, c] of [
+      ['Rome', 'IT'],
+      ['Istanbul', 'TR'],
+      ['Moscow', 'RU'],
+    ]) {
+      const to = WORLD.byName(n, c).id,
+        p = JOURNEY.plan(to);
+      MAP.ask(to);
+      const said = document.querySelector('#ask .w').textContent;
+      JOURNEY.go(to);
+      const rt = JOURNEY.route;
+      out.push({
+        n,
+        plan: p.hours,
+        bar: JOURNEY.eta(),
+        borders: p.borders - rt.events.filter(e => e.kind === 'border').length,
+        said: said.startsWith(fmtKm(rt.length)),
+      });
+      // (back where it was: asked for from Warsaw again)
+      JOURNEY.st.phase = 'idle';
+      JOURNEY.st.km = 0;
+      STORE.set('journey.E', null);
+      JOURNEY.load(WORLD.byName('Warsaw', 'PL').id);
+    }
+    return out;
+  });
+  for (const q of r) {
+    expect(q, q.n).toMatchObject({ borders: 0, said: true });
+    expect(Math.abs(q.plan - q.bar), `${q.n}: ${q.plan} ${q.bar}`).toBeLessThan(0.4);
+  }
+});
+
+test('the card of the city it stands in and of one ahead; of one in the other half of the world', async ({ wp }) => {
+  await wp.boot({ query: 'ts=20' });
+  const r = await wp.eval(() => {
+    const card = id => {
+      MAP.ask(id);
+      const el = document.getElementById('ask'),
+        go = el.querySelector('[data-act="go"]');
+      return { w: el.querySelector('.w').textContent, go: go.hidden ? '' : go.textContent };
+    };
+    const at = card(JOURNEY.st.to);
+    JOURNEY.go(WORLD.byName('Novosibirsk', 'RU').id);
+    for (let i = 0; i < 200 && !(JOURNEY.st.phase === 'run' && JOURNEY.st.km > 5); i++) __t.sim(1);
+    const next = JOURNEY.route.events.find(e => e.kind === 'city' && e.km > JOURNEY.st.km + 1).city,
+      ahead = card(next),
+      far = card(WORLD.byName('Chicago', 'US').id);
+    document.querySelector('#ask [data-act="go"]').click();
+    const there = { hemi: CFG.hemi, map: document.body.dataset.map, shown: !document.getElementById('ask').hidden };
+    return { at, ahead, far, there };
+  });
+  expect(r.at).toEqual({ w: 'The train is here', go: '' });
+  expect(r.ahead.w).toMatch(/^\d+ km · /);
+  expect(r.ahead.go).toBe('Go there');
+  expect(r.far.w).toContain('other half');
+  expect(r.far.go).toBe('Switch to the West');
+  expect(r.there).toEqual({ hemi: 'W', map: 'full', shown: true });
+});
+
+test('sent elsewhere at a border: the trip ends at the next city, and goes on in time made up as well', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'ts=20&from=Warsaw,PL' });
+  const r = await wp.eval(() => {
+    const id = (n, c) => WORLD.byName(n, c).id,
+      js = JOURNEY.st;
+    JOURNEY.go(id('Moscow', 'RU'));
+    for (let i = 0; i < 4000 && !JOURNEY.border; i++) JOURNEY.advance(10);
+    const next = JOURNEY.route.events.find(e => e.kind === 'city' && e.km > js.km);
+    JOURNEY.go(id('Kyiv', 'UA'));
+    HUD.update(true);
+    STRIP.draw(true);
+    const out = {
+      pending: js.pendingTo === id('Kyiv', 'UA'),
+      to: js.to === next.city,
+      end: JOURNEY.end === next.km && next.km < JOURNEY.route.length,
+      left: HUD.said().left,
+      name: WORLD.cities[next.city].name,
+      eta: JOURNEY.eta() < 24,
+    };
+    JOURNEY.advance(6 * 3600);
+    out.on = { to: js.to === id('Kyiv', 'UA'), pending: js.pendingTo, from: js.from === next.city };
+    return out;
+  });
+  expect(r).toMatchObject({ pending: true, to: true, end: true, eta: true });
+  expect(r.left).toContain(`to ${r.name}, then Kyiv`);
+  expect(r.on).toEqual({ to: true, pending: undefined, from: true });
+});
+
+test('a destination that waits is not taken over into the other half of the world', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    JOURNEY.save();
+    STORE.set('journey.W', {
+      ...STORE.get('journey.E'),
+      from: WORLD.byName('Chicago', 'US').id,
+      to: WORLD.byName('Denver', 'US').id,
+      pendingTo: undefined,
+    });
+    JOURNEY.st.pendingTo = WORLD.byName('Paris', 'FR').id;
+    setHemi('W');
+    return [CFG.hemi, JOURNEY.st.pendingTo === undefined];
+  });
+  expect(r).toEqual(['W', true]);
+});
+
+test('two pages of one storage: one writes, the other looks on and reads anew when it has gone', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.eval(() => {
+    let again = 0;
+    STORE.again = () => again++;
+    const km = v => {
+        JOURNEY.st.km = v;
+        JOURNEY.save();
+        return STORE.get('journey.E').km;
+      },
+      out = { mine: km(1) };
+    // another page came while this one was hidden, and writes
+    STORE.set('owner', { id: 'other', t: Date.now() });
+    out.guest = km(2);
+    STORE.set('owner', { id: 'other', t: Date.now(), gone: 1 });
+    out.gone = [km(3), again];
+    // (one that has written nothing since this page read the log: this one takes over)
+    STORE.was = STORE.mark();
+    out.over = [km(4), again, STORE.get('owner').id === STORE.me];
+    // (hidden: the next may write at once)
+    STORE.leave();
+    out.left = STORE.get('owner').gone;
+    out.back = [km(5), STORE.get('owner').gone];
+    return out;
+  });
+  expect(r).toEqual({ mine: 1, guest: 1, gone: [1, 1], over: [4, 1, true], left: 1, back: [5, undefined] });
+});
+
+test('where to go is asked for in a browser; Wallpaper Engine’s train goes on by itself', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 390, height: 844 });
+  await wp.boot();
+  const hint = wp.page.locator('#hint');
+  await wp.sim(1);
+  await wp.eval(() => HUD.update(true));
+  await expect(hint).toBeVisible();
+  await hint.click();
+  expect(await wp.eval(() => document.body.dataset.map)).toBe('full');
+  await expect(hint).toBeHidden();
+  // one large screen at a time: the log would lie over the map
+  const r = await wp.eval(() => {
+    const open = id => !document.getElementById(id).hidden;
+    BOOK.open(true);
+    const a = [open('book'), document.body.dataset.map];
+    document.getElementById('mapbtn').click();
+    const b = [open('book'), document.body.dataset.map];
+    document.getElementById('mapbtn').click();
+    BOOK.open(true);
+    document.getElementById('gear').click();
+    return {
+      a,
+      b,
+      c: [open('book'), open('settings')],
+      about: document.querySelector('#settings .about').href,
+      auto: CFG.autoNext,
+    };
+  });
+  expect(r).toEqual({
+    a: [true, 'mini'],
+    b: [false, 'full'],
+    c: [false, true],
+    about: 'https://github.com/wladbelsky/Sleeper#credits',
+    auto: false,
+  });
+});
+
+test('in Wallpaper Engine the next destination is chosen by itself, and its frame limit outlives a reload', async ({
+  wp,
+}) => {
+  await wp.boot({ we: true });
+  await wp.eval(() => window.wallpaperPropertyListener.applyGeneralProperties({ fps: 25 }));
+  await wp.page.reload();
+  await wp.page.waitForFunction(() => typeof shadersReady !== 'undefined' && shadersReady, null, { timeout: 120000 });
+  const r = await wp.eval(() => {
+    __t.sim(4);
+    return { fps: FRAME.fps, auto: CFG.autoNext, on: JOURNEY.st.to !== JOURNEY.st.from };
+  });
+  expect(r).toEqual({ fps: 25, auto: true, on: true });
 });

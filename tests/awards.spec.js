@@ -477,6 +477,9 @@ test('the save code: what goes out comes in on another computer; what is no code
     LOG.S.trips = 1;
     __t.sim(1);
     FLAIR.wear('plate');
+    // (a train of one's own, kept; and rubbish beside it)
+    const list = CONSIST.list({ theme: 'soviet', preset: 'express', cars: 4 }, 1);
+    STORE.set('stable', [{ list, paint: 'moon', deco: {} }, { list: 'x' }, 5]);
     const code = await SAVE.code();
     return { code, state: [LOG.write().road, LOG.cities.size, JOURNEY.st.to, Object.keys(LOG.S.awards).length] };
   });
@@ -524,10 +527,33 @@ test('the save code: what goes out comes in on another computer; what is no code
   expect(now.slice(0, 4)).toEqual(r.state);
   expect(now[4]).toEqual(['plate']);
   expect(now[5]).toBe(true);
+  expect(await page.evaluate(() => STORE.get('stable').map(q => [q.list.length > 3, q.paint]))).toEqual([
+    [true, 'moon'],
+  ]);
   await page.evaluate(() => (window.same = 1));
   await give(r.code);
   await page.waitForTimeout(700);
   expect(await page.evaluate(() => window.same)).toBe(1);
+  // what is no code: said, once, and nothing changes
+  await give('SLEEPER1-AAAA');
+  await page.waitForFunction(() => !document.getElementById('word').hidden);
+  expect(await page.evaluate(() => document.getElementById('word').textContent)).toContain('not a save code');
+  expect(await page.evaluate(() => LOG.write().road)).toBe(r.state[0]);
+  // and the way back from the code: what there was before it
+  await page.evaluate(() => BOOK.open(true, null, 'journey'));
+  const undone = page.waitForEvent('load');
+  await page.click('#book [data-act="undo"]');
+  await undone;
+  await page.waitForFunction(() => typeof LOG !== 'undefined' && typeof shadersReady !== 'undefined' && shadersReady);
+  expect(
+    await page.evaluate(() => [
+      LOG.S.road < 1,
+      LOG.cities.size,
+      STORE.get('stable'),
+      SAVE.before(),
+      STORE.get('before'),
+    ])
+  ).toEqual([true, 1, null, null, null]);
 });
 
 test('a country’s great cities: all of them stopped at, a paint in its manner and a car of its own are open', async ({

@@ -581,6 +581,7 @@ const DEPOT = (() => {
     if (on) {
       BOOK.open(false);
       HUD.mapView('back');
+      SETTINGS.shut();
       list = current();
       sel = -1;
       page = 0;

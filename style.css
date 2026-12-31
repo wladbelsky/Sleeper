@@ -220,6 +220,35 @@ body.waiting:not([data-map='full']) #mapbtn {
   border-color: #ffd23f;
   animation: call 2.4s ease-in-out infinite;
 }
+/* … and says so, beside that button (js/hud.js) */
+#hint {
+  display: none;
+  position: fixed;
+  z-index: 3;
+  right: 68px;
+  top: calc(62px + min(28vh, 220px));
+  height: 38px;
+  min-height: 0;
+  padding: 0 14px;
+  color: #12161b;
+  background: #ffd257;
+  border: 0;
+  border-radius: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px #0006;
+}
+#hint:hover {
+  background: #ffdf85;
+}
+body.waiting:not([data-map='full']):not(.depot) #hint {
+  display: block;
+}
+body[data-map='hidden'] #hint {
+  top: 104px;
+  right: 178px;
+  height: 46px;
+}
 @keyframes call {
   50% {
     box-shadow: 0 0 0 5px #ffd23f55;
@@ -685,8 +714,15 @@ body[data-map='full'] #ask {
   padding: 5px 14px;
   cursor: pointer;
 }
-/* a new version is there (js/app.js) */
-#fresh {
+#settings .about {
+  display: block;
+  margin-top: 14px;
+  color: #aebdca;
+  font-size: 13px;
+}
+/* a new version is there (js/app.js); a word (js/hud.js `say`) */
+#fresh,
+#word {
   position: fixed;
   z-index: 3;
   left: 50%;
@@ -703,8 +739,13 @@ body[data-map='full'] #ask {
   box-shadow: 0 6px 24px #0007;
   cursor: pointer;
 }
-#fresh[hidden] {
+#fresh[hidden],
+#word[hidden] {
   display: none;
+}
+#word {
+  z-index: 7;
+  cursor: default;
 }
 /* (over the log as well: a city of the atlas may be asked for) */
 #ask {
@@ -1735,8 +1776,20 @@ body.depot #notebtn {
     left: 10px;
     bottom: calc(var(--foot) + 12px);
   }
-  #fresh {
+  #fresh,
+  #word {
     bottom: calc(var(--foot) + 12px);
+  }
+  #hint,
+  body[data-map='hidden'] #hint {
+    top: auto;
+    right: auto;
+    left: 10px;
+    bottom: calc(var(--foot) + 12px);
+    height: 42px;
+  }
+  body.waiting #medal {
+    bottom: calc(var(--foot) + 64px);
   }
   #settings {
     left: 8px;

@@ -79,6 +79,16 @@ test('it starts with no network, whole; the next version is kept beside it and l
       return out;
     }, V);
     expect(missing).toEqual([]);
+    // what is asked for only later — the postcards' pictures — is kept when it comes
+    const late = await page.evaluate(async v => {
+      const u = new URL('js/data/cards.js?v=' + v, location.href).href,
+        c = await caches.open('sleeper-v' + v),
+        before = !!(await c.match(u));
+      await (await fetch(u)).text();
+      for (let i = 0; i < 50 && !(await c.match(u)); i++) await new Promise(ok => setTimeout(ok, 200));
+      return [before, !!(await c.match(u))];
+    }, V);
+    expect(late).toEqual([false, true]);
     expect(await page.locator('#fresh').isVisible()).toBe(false);
 
     // the next version: found, kept, told; the page goes on with its own until the click

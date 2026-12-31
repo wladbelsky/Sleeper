@@ -94,7 +94,11 @@ const BOOK = (() => {
       row('Passengers', big(S.people), 'carried') +
       row('Freight', big(S.tonnes) + ' t', 'delivered') +
       '</div>' +
-      `<div class="pager take">${btn('save', '', 'Copy save code')}<span id="took">Your log, train and journeys as one line of text: paste it into the settings on another computer, where it replaces what is there</span></div>`
+      `<div class="pager take">${btn('save', '', 'Copy save code')}<span id="took">Your log, train and journeys as one line of text: paste it into the settings on another computer, where it replaces what is there</span></div>` +
+      // (a code was loaded here: the way back)
+      (SAVE.before()
+        ? `<div class="pager take">${btn('undo', '', 'Bring the old log back')}<span>A save code was loaded here on ${day(SAVE.before().at)}. This puts back the log, the train and the journeys there were before it</span></div>`
+        : '')
     );
   }
   function pager(n, per, what) {
@@ -104,7 +108,8 @@ const BOOK = (() => {
       ? `<div class="pager">${btn('prev', '', '‹', page === 0)}<span>${page + 1} / ${last + 1}</span>${btn('next', '', '›', page === last)}</div>`
       : `<div class="pager"><span>${what || ''}</span></div>`;
   }
-  const canGo = id => C[id].hemi === CFG.hemi && JOURNEY.origin() !== id;
+  const day = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const canGo = id => JOURNEY.stands() !== id || C[id].hemi !== CFG.hemi;
   function postcards() {
     const all = cards();
     if (!all.length) return '<div class="none">The first postcard comes with the first stop.</div>';
@@ -137,7 +142,7 @@ const BOOK = (() => {
       return (
         `<div class="sum small">${flag(N[land].iso)}<b>${esc(N[land].name)}</b><span>${been(land)} of ${all.length} ${all.length === 1 ? 'city' : 'cities'}${
           q && q[1] >= 1 ? ` · ${big(q[1])} km` : ''
-        }${q && q[0] ? ` · first seen ${new Date(q[0]).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</span>${btn(
+        }${q && q[0] ? ` · first seen ${day(q[0])}` : ''}</span>${btn(
           'back',
           '',
           'All countries'
@@ -401,6 +406,7 @@ const BOOK = (() => {
             ? 'Copied: now paste it into the settings on another computer'
             : 'Could not copy to the clipboard';
       }),
+    undo: () => SAVE.back(),
     prev: () => page--,
     next: () => page++,
     card: id => ([tab, card, page] = ['cards', +id, 0]),
@@ -420,6 +426,8 @@ const BOOK = (() => {
   function open(on, at, to) {
     if (on) {
       if (!document.getElementById('depot').hidden) DEPOT.open(false);
+      HUD.mapView('back');
+      SETTINGS.shut();
       hide();
       if (at !== undefined && at !== null) ACT.card(at);
       if (to) ACT.tab(to);
@@ -432,6 +440,8 @@ const BOOK = (() => {
     } else {
       turn++;
       el.innerHTML = '';
+      // (a city of the atlas was asked for: its card goes with the book)
+      if (document.body.dataset.map !== 'full') MAP.shut();
     }
     badge();
   }
@@ -480,7 +490,7 @@ const BOOK = (() => {
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled) return;
       ACT[b.dataset.act](b.dataset.arg);
-      if (!['close', 'go', 'save'].includes(b.dataset.act)) draw();
+      if (!['close', 'go', 'save', 'undo'].includes(b.dataset.act)) draw();
     });
     pop.addEventListener('click', () => pop.classList.contains('on') && open(true, +pop.dataset.city));
     LOG.onStop = arrived;

@@ -44,7 +44,9 @@ const CFG = {
   seed: 1,
   timeMode: 'local', // the sky's hour: 'local' where the train is, 'pc' the PC's clock
   weather: 'auto', // by the climate, or always one kind (js/weather.js: `KINDS`)
-  autoNext: false, // the next destination is chosen by itself, as soon as the train has arrived
+  // the next destination is chosen by itself, as soon as the train has arrived: in Wallpaper Engine unless one turns it
+  // off, in a browser only if one asks for it (the user, 2026-12-31; js/settings.js `HERE`)
+  autoNext: !!window.wallpaperRegisterAudioListener,
   degrees: 'C', // the temperature in the bar (js/hud.js): C | F
   zoom: 100, // % (the camera's distance)
   quality: 'auto', // auto | high | low (js/quality.js)
@@ -93,7 +95,43 @@ const STORE = {
       /* full or forbidden: the wallpaper runs on without it */
     }
   },
+  /* Two pages of one storage — a tab and the app, two monitors — hold a log each and would write over one another's: one
+     of them keeps it ('owner': who, and when last), the others look on. May this one write? When the one that kept it is
+     gone and has written since this page read it, this page knows less than what is kept: it starts again. */
+  me: Math.random().toString(36).slice(2),
+  was: '', // the owner's mark when this page read the log
+  LEASE: 30e3, // ms after which an owner that says nothing is gone
+  mine() {
+    if (this.shut) return false;
+    const o = this.get('owner'),
+      now = Date.now();
+    if (o && o.id !== this.me) {
+      if (!o.gone && Math.abs(now - o.t) < this.LEASE) return false;
+      if (this.mark() !== this.was) {
+        if (!document.hidden) this.again();
+        return false;
+      }
+    }
+    this.set('owner', { id: this.me, t: now });
+    return true;
+  },
+  mark() {
+    const o = this.get('owner');
+    return o ? o.id + o.t : '';
+  },
+  /* the page goes, or is hidden: another may write at once */
+  leave() {
+    const o = this.get('owner');
+    if (!this.shut && o && o.id === this.me) this.set('owner', { ...o, gone: 1 });
+  },
+  /* what is kept is another log now (js/save.js): nothing more is written, whoever has a page open reads it anew */
+  again(fresh) {
+    if (fresh) this.set('owner', { id: this.me + '+', t: Date.now(), gone: 1 });
+    this.shut = true;
+    location.reload();
+  },
 };
+STORE.was = STORE.mark();
 
 const fmtKm = km => (km >= 1000 ? Math.round(km).toLocaleString('en-US') : Math.round(km)) + ' km';
 function fmtDur(h) {

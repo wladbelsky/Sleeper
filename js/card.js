@@ -26,7 +26,12 @@ const CARD = (() => {
           own = document.querySelector('script[src*="js/card.js"]');
         s.src = 'js/data/cards.js' + ((own && own.getAttribute('src').match(/\?.*$/)) || [''])[0];
         s.onload = () => done(typeof DATA_CARDS === 'undefined' ? {} : DATA_CARDS);
-        s.onerror = () => done({});
+        s.onerror = () => {
+          // (no network just now: asked for again by the next card)
+          data = null;
+          s.remove();
+          done({});
+        };
         document.head.append(s);
       });
     return data;

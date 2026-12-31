@@ -278,3 +278,33 @@ test('at 240× every hall is stopped at, in its own ground, in the order of the 
   }
   expect(r.map(q => q.gauge)).toEqual([1435, 1000]);
 });
+
+test('a gap made up while the cars are on the jacks: the train that is there afterwards stands on its rails', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=20&from=Warsaw,PL' });
+  const r = await wp.eval(TO => {
+    JOURNEY.go(WORLD.byName('Minsk', 'BY').id);
+    eval(TO)();
+    for (let i = 0; i < 4000 && !(TRAIN.shunting && TRAIN.shunting.stage === 'out'); i++) __t.sim(0.25);
+    const up = () => Math.max(...TRAIN.vehicles().map(v => v.mesh.position.y)),
+      before = { stage: TRAIN.shunting.stage, up: up() > 1 };
+    skip(1800);
+    __t.sim(0.1);
+    const eng = TRAIN.vehicles()[0];
+    return {
+      before,
+      after: {
+        shunts: !!TRAIN.shunting,
+        up: up(),
+        gauge: TRAIN.st.gauge,
+        wrong: TRAIN.wrong(),
+        eng: !!eng.eng,
+        at: eng.mesh.position.x === eng.x,
+      },
+    };
+  }, TO);
+  expect(r.before).toEqual({ stage: 'out', up: true });
+  expect(r.after).toEqual({ shunts: false, up: 0, gauge: 1520, wrong: false, eng: true, at: true });
+});

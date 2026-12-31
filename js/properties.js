@@ -163,7 +163,7 @@ const WE_PROPERTIES = {
   "order": 8,
   "text": "Choose the next destination automatically",
   "type": "bool",
-  "value": false
+  "value": true
  },
  "quality": {
   "order": 9,

@@ -148,7 +148,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=128`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=129`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -430,11 +430,21 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
   routes keep to one country where they reasonably can; ferry loading +3 h).
 - Stops: the destination always; on the way by chance (`pickStops`: 150k ≈ 10 %, 5M+ ≈ 70 %, ≥ `STOP_GAP` 150 km
   apart), seeded per trip. Dwell (visible time): 2 / 5 / 10 / 20 min by population, ÷ √timeScale, at least 60 s.
-- After arriving the train stands till a city is asked for. With the property `autonext` the next one is picked at once
+- After arriving the train stands till a city is asked for. With the property `autonext` (on in Wallpaper Engine, off in a
+  browser, where `#hint` asks to choose: the user, 2026-12-31; js/settings.js `HERE`) the next one is picked at once
   (`pickNext`: unvisited first, 800–6000 km, bigger likelier) and shown, and the new trip begins with a stop of 5 min
   (/ √timeScale, at least 60 s; the user, 2026-12-30).
-- Saved every 10 s, on pagehide / hidden / WE pause, one journey per hemisphere (`sleeper.journey.E|W`). On load, and
+- Saved every 10 s, on pagehide / hidden / WE pause, one journey per hemisphere (`sleeper.journey.E|W`), as of when it last
+  ran (`lived`: a page hidden for hours and then shut has those to make up). On load, and
   after a frame gap > 30 s, the time away is made up (`JOURNEY.advance`), at most `CFG.maxAway` hours.
+- **One page of a storage writes** (`STORE.mine`, js/core.js): a tab and the app, two monitors would write their logs over one
+  another. The others look on, and start again when the one that wrote is gone. Whatever replaces the log ends with
+  `STORE.again(true)`.
+- A trip's end is `JOURNEY.end`, not the route's: sent elsewhere at a border or at sea the train goes on to the next city and
+  turns off there. A card's hours (`plan`) are reckoned as the bar's (`hours`), never by `route.hours`: those are the
+  costs the way is looked for with (6 h a border).
+- After a gap `TRAIN.settle()` ends what was being changed (a locomotive, bogies on the jacks): the train stood in Minsk
+  1.7 m over the rails.
 
 ## Testing
 - Playwright Test in Docker: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]`
@@ -975,6 +985,23 @@ what was done, and what comes next — and wait for their word before the next s
     - ✅ (v=128, 2026-12-30) **The texts read through** (the user): settings, panels, awards, README, the names of cities
       (js/names.js), countries and rivers (`COUNTRY_FIX`, `RIVER_FIX` in tools/build_world.py); awards with a hyphen in
       their id (`land-ru`) were lost at every start. **The lens** begins gently; rain and snow are laid over it.
+    - ✅ (v=129, 2026-12-31) **A review of all of it** (the user: graphics, interface, goals, speed, faults), first the faults: the
+      trip card's hours, two pages with one log, time lost by a page hidden and then shut, a lost graphics card (`LOST`,
+      js/main.js), Wallpaper Engine's frame limit after a reload, a phone's map under the log, the save code's own trains and
+      the way back from it, credits in the settings. **To come, agreed** (2026-12-31):
+      - v=130: the ground bare in the lower third of the frame (tufts, bare patches, ripples of sand), thin snow like
+        camouflage, the same fifteen cars all over the world (`makeCars`, js/country.js), haze in the middle distance, the
+        locomotive by night: its leading cab lit as a coach, the engine room dim, the rear cab dark (not red: it would read
+        as the tail lamps);
+      - v=131: cities with a landmark marked by a crown on the map (grey till it is seen, then gold) and on their
+        postcards, with the landmark's name; three offers where the train has arrived; then the release;
+      - after the release: a queue of destinations, a city found by name, undo in the depot, Esc in a browser, the interface
+        hidden or larger, miles, a postcard saved as a picture; bones not sent for what has none, standing lamps kept,
+        no scene drawn under the full map, the depot's thumbnails loaded when it opens.
+      - *An idea, not now* (the user): **great journeys** — named trips of several cities (the Trans-Siberian, Cairo – Cape
+        Town, Istanbul – Xi'an) started by one click, their progress in the log, an award at the end; it needs the queue.
+      - Not wanted: a card "while you were away", the moon's phases and eclipses, a script that packs the upload; the camera
+        under way stays as it is (a click on a wagon follows it).
     - ✅ (v=124, 2026-12-27) **An app one can install** (the user, 2026-12-25): the public page as a PWA — js/app.js, sw.js,
       `manifest.webmanifest`, `icons/` (all drawn from `icons/icon.svg`: `tools/test.ps1 -c tools/icons.config.js`).
       - *Where*: on the web only (`APP.web`); not in Wallpaper Engine, not from the disk (a page there may ask for no

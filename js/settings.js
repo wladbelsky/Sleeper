@@ -12,7 +12,14 @@ const SETTINGS = (() => {
     soundsvolume: { order: 9.8, text: 'Sound volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
     awake: { order: 99, text: 'Keep the screen on', type: 'bool', value: true },
   };
-  const all = () => ({ ...WE_PROPERTIES, ...OWN });
+  /* what is another thing here than in Wallpaper Engine when nobody has touched it: a browser's page waits to be sent
+     somewhere, a wallpaper runs by itself (the user, 2026-12-31) */
+  const HERE = { autonext: false };
+  const all = () => {
+    const o = { ...WE_PROPERTIES, ...OWN };
+    for (const k in HERE) o[k] = { ...o[k], value: HERE[k] };
+    return o;
+  };
   const URL_KEYS = { hemisphere: 'hemi', timescale: 'ts' };
   const kept = () => STORE.get(KEY) || {};
 
@@ -91,6 +98,19 @@ const SETTINGS = (() => {
       panel.append(row);
     }
     APP.rows(panel);
+    // (whose data it is: the licences want it said where the page is seen)
+    panel.append(
+      Object.assign(document.createElement('a'), {
+        className: 'about',
+        textContent: 'About & credits',
+        href: 'https://github.com/wladbelsky/Sleeper#credits',
+        target: '_blank',
+        rel: 'noopener',
+      })
+    );
+  }
+  function shut() {
+    document.getElementById('settings').hidden = true;
   }
 
   function init() {
@@ -99,10 +119,14 @@ const SETTINGS = (() => {
       panel = document.getElementById('settings');
     gear.hidden = false;
     gear.onclick = () => {
-      if (panel.hidden) build(panel);
+      if (panel.hidden) {
+        build(panel);
+        // (they would lie over it)
+        BOOK.open(false);
+      }
       panel.hidden = !panel.hidden;
     };
   }
 
-  return { preload, init, set };
+  return { preload, init, set, shut };
 })();

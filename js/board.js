@@ -273,7 +273,7 @@ const BOARD = (() => {
     } else if (r && r.legs.length && js.to === p.city)
       // (the end of its journey: where it has come from)
       list.unshift({
-        ms: now + (js.phase === 'run' ? JOURNEY.eta(r.length) : 0) * 3600e3,
+        ms: now + (js.phase === 'run' ? JOURNEY.eta() : 0) * 3600e3,
         to: r.from,
         own: true,
         end: true,

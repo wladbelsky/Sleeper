@@ -1,6 +1,6 @@
 [b]A train that crosses the real world, city to city, while you work.[/b]
 
-Pick a city on the map and the train finds its way there across a network of 5,027 cities in 170 countries. By default it travels in real time — Moscow to Vladivostok takes about six days — or up to 60 times faster.
+The train finds its way across a network of 5,027 cities in 170 countries: pick a city on the map, or let it choose for itself. By default it travels in real time — Moscow to Vladivostok takes about six days — or up to 60 times faster.
 
 [h1]On the way[/h1]
 [list]
@@ -28,4 +28,4 @@ Pick a city on the map and the train finds its way there across a network of 5,0
 [*]It also runs in a browser, or on a phone as an app, with a radio and sounds of its own: https://wladbelsky.github.io/Sleeper/
 [/list]
 
-City data: GeoNames (CC BY 4.0). Climate: Beck et al. 2023 (CC BY 4.0). Land, rivers and borders: Natural Earth.
+City data: GeoNames (CC BY 4.0). Climate: Beck et al. 2023 (CC BY 4.0). Land, rivers and borders: Natural Earth. Elevation: Terrain Tiles on AWS (SRTM, ETOPO1, GMTED and others). All sources: https://github.com/wladbelsky/Sleeper#credits

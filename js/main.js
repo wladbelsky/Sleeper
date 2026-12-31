@@ -131,7 +131,8 @@ window.wallpaperPropertyListener = {
     applyUserProperties(p);
   },
   applyGeneralProperties(p) {
-    if (p.fps) FRAME.fps = p.fps;
+    // (as the others: given once, a reloaded page is not told)
+    if (p.fps) STORE.set('fps', (FRAME.fps = p.fps));
   },
   setPaused(p) {
     paused = p;
@@ -182,7 +183,41 @@ function setHemi(h) {
 }
 
 /* ---------- the renderer ---------- */
-const GL = URLQ.get('gl');
+/* The card is lost — its driver is updated, it hangs and is started anew —: three draws nothing any more and says no
+   word. The page starts again, where the journey is; more than MOST times within SPAN not, and from the second time on
+   by WebGL 2. */
+const LOST = {
+  MOST: 4,
+  SPAN: 600e3,
+  WAIT: 2000, // ms: the card needs a moment
+  times() {
+    try {
+      const l = JSON.parse(sessionStorage.getItem('sleeper.lost')) || [];
+      return l.filter(t => Math.abs(Date.now() - t) < this.SPAN);
+    } catch (e) {
+      return [];
+    }
+  },
+  now(info) {
+    renderer._onDeviceLost(info);
+    if (URLQ.has('noloop')) return;
+    const l = this.times();
+    if (l.length >= this.MOST) return;
+    try {
+      sessionStorage.setItem('sleeper.lost', JSON.stringify([...l, Date.now()]));
+    } catch (e) {
+      // (it could not be counted: not again and again)
+      return;
+    }
+    const again = () => {
+      if (document.hidden) return void document.addEventListener('visibilitychange', again, { once: true });
+      if (ready) JOURNEY.save();
+      location.reload();
+    };
+    setTimeout(again, this.WAIT);
+  },
+};
+const GL = URLQ.get('gl') || (LOST.times().length > 1 ? 'webgl2' : null);
 function initRenderer() {
   const canvas = document.getElementById('c');
   renderer = new THREE.WebGPURenderer({
@@ -192,6 +227,7 @@ function initRenderer() {
     powerPreference: 'high-performance',
     forceWebGL: GL === 'webgl2',
   });
+  renderer.onDeviceLost = info => LOST.now(info);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.p.dpr));
   RES.init();
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -454,8 +490,11 @@ function anew(towns) {
 function skip(sec) {
   const km = JOURNEY.st.km,
     r = JOURNEY.route;
+  const was = JOURNEY.st.phase;
   JOURNEY.advance(sec);
   EASE.reset();
+  // (it is no longer where a locomotive or its bogies were being changed)
+  if (JOURNEY.route !== r || JOURNEY.st.km !== km || JOURNEY.st.phase !== was) TRAIN.settle();
   // (nor when it went aboard a ship meanwhile, or ashore)
   const ports = r && r.events.some(e => e.port && e.km > km - 1e-6 && e.km < JOURNEY.st.km + 1e-6);
   if (JOURNEY.route === r && !ports && LINE.metres(JOURNEY.st.km - km) < 3000) return;
@@ -543,16 +582,22 @@ function step(dt) {
   }
 }
 
-const FRAME = { fps: 0, last: 0, map: 0 };
+const FRAME = { fps: 0, last: 0, wall: 0, map: 0 };
 function frame(ms) {
   const now = RT();
   VSYNC.tick(ms);
   if (VSYNC.skip(ms)) return;
-  let dt = now - FRAME.last;
-  FRAME.last = now;
+  // (paused by Wallpaper Engine: that time is made up when it goes on)
   if (paused) return;
+  let dt = now - FRAME.last;
+  const wall = Date.now(),
+    slept = (wall - FRAME.wall) / 1000 - dt;
+  FRAME.last = now;
+  FRAME.wall = wall;
   AUTOQ.tick(dt);
   RES.tick(dt);
+  // (while a computer sleeps the page's own clock stands, but on Windows)
+  if (slept > 30) dt += slept;
   // a long gap (hidden, asleep, paused by WE) is made up at once, capped
   if (dt > 30) {
     skip(Math.min(dt, CFG.maxAway * 3600));
@@ -582,6 +627,7 @@ function frame(ms) {
 
 function init() {
   const we = STORE.get('we');
+  if (CFG.we && !FRAME.fps) FRAME.fps = +STORE.get('fps') || 0;
   if (we) for (const k in we) if (PROP[k] && k !== 'hemisphere') PROP[k](we[k].value);
   if (we && !URLQ.has('hemi')) CFG.hemi = hemiOf(we.hemisphere ? we.hemisphere.value : 'E');
   SETTINGS.preload();
@@ -653,8 +699,15 @@ function init() {
   HUD.update(true);
   SPLASH.say(document.getElementById('hud').title, 0.55);
   addEventListener('resize', resize);
-  addEventListener('pagehide', () => JOURNEY.save());
-  document.addEventListener('visibilitychange', () => document.hidden && JOURNEY.save());
+  addEventListener('pagehide', () => {
+    JOURNEY.save();
+    STORE.leave();
+  });
+  // (seen again: if another page has kept the log meanwhile, this one reads it anew — `STORE.mine`)
+  document.addEventListener('visibilitychange', () => {
+    JOURNEY.save();
+    if (document.hidden) STORE.leave();
+  });
   SAVE.offer(codeGiven);
   if (away > 30) console.info('made up', Math.round(away), 's away');
   renderer
@@ -671,6 +724,7 @@ function init() {
         shadersReady = true;
         SPLASH.off();
         FRAME.last = RT();
+        FRAME.wall = Date.now();
         // (?noloop: the tests draw their own frames)
         if (!URLQ.has('noloop')) renderer.setAnimationLoop(frame);
         APP.start();
