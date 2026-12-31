@@ -1,19 +1,16 @@
 'use strict';
-/* A city found by its name, on the full map. In a browser one types; Wallpaper Engine passes no keys, so there the same
-   field opens a small board of letters, and only those that lead on to a city can be clicked.
+/* A city found by its name, on the full map: in a browser only, for Wallpaper Engine passes no keys (the user, 2026-12-31).
    A name is looked for from its beginning or from the beginning of any word in it ("janeiro"), without marks, spaces and
    capitals, in English or as the city calls itself ("koln", "москва"); the best first, then the biggest.
    A city clicked is asked about as one on the map is (js/map.js `ask`), wherever in the world it is. */
 const FIND = (() => {
   const ROWS = 6,
     // (what no taking apart of a letter and its mark gives)
-    PLAIN = { ł: 'l', ø: 'o', đ: 'd', ð: 'd', ħ: 'h', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th', ə: 'e' },
-    LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    PLAIN = { ł: 'l', ø: 'o', đ: 'd', ð: 'd', ħ: 'h', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th', ə: 'e' };
   let el,
     input,
     box,
     names = null, // [{ id, pop, keys }], made when first looked for
-    keys = false, // the board of letters is open
     hits = [];
 
   const plain = s =>
@@ -51,14 +48,6 @@ const FIND = (() => {
       .slice(0, most)
       .map(c => c[2]);
   }
-  /* the letters that lead on from what there is */
-  function next(text) {
-    const q = parts(text)[0] || '',
-      out = new Set();
-    for (const c of index())
-      for (const k of c.keys) if (k && k.length > q.length && k.startsWith(q)) out.add(k[q.length].toUpperCase());
-    return out;
-  }
 
   function draw() {
     const text = input.value,
@@ -69,24 +58,10 @@ const FIND = (() => {
         to.append(e);
         return e;
       };
-    // (no more of them than there is room for under the letters)
-    const tb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tb')) || 0,
-      room = (innerHeight - tb) / UI.small - (UI.phone() ? 240 : 180) - (keys ? 160 : 0);
+    // (no more of them than there is room for)
+    const room = innerHeight / UI.small - (UI.phone() ? 240 : 180);
     hits = list(text, clamp(Math.floor(room / 50), 2, ROWS));
     box.textContent = '';
-    if (keys) {
-      const on = next(text),
-        b = add('div', 'keys', '', box);
-      for (const l of LETTERS) {
-        const k = add('button', '', l, b);
-        k.dataset.key = l;
-        k.disabled = !on.has(l);
-      }
-      const x = add('button', '', '⌫', b);
-      x.dataset.key = '';
-      x.title = 'Take the last letter back';
-      x.disabled = !text;
-    }
     for (const id of hits) {
       const c = WORLD.cities[id],
         b = add('button', 'city', '', box);
@@ -104,7 +79,6 @@ const FIND = (() => {
   }
   function shut() {
     if (!el) return;
-    keys = false;
     hits = [];
     input.value = '';
     input.blur();
@@ -115,29 +89,19 @@ const FIND = (() => {
     el = document.getElementById('find');
     input = el.querySelector('input');
     box = el.querySelector('.box');
-    input.readOnly = CFG.we;
+    if (CFG.we) return void (el.hidden = true);
     input.addEventListener('input', draw);
     input.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.isComposing && hits.length) pick(hits[0]);
     });
-    input.addEventListener('click', () => {
-      if (!CFG.we) return;
-      if (keys) return shut();
-      keys = true;
-      draw();
-    });
     box.addEventListener('click', e => {
       const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.city) return pick(+b.dataset.city);
-      input.value = b.dataset.key ? input.value + b.dataset.key : input.value.slice(0, -1);
-      draw();
+      if (b) pick(+b.dataset.city);
     });
   }
   return {
     init,
     list,
-    next,
     shut,
     get open() {
       return !!el && (!box.hidden || document.activeElement === input);

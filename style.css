@@ -377,7 +377,7 @@ body[data-map='full'] #halves {
   top: 104px;
   width: 250px;
 }
-body[data-map='full'] #find {
+body[data-map='full'] #find:not([hidden]) {
   display: block;
 }
 #find input {
@@ -399,9 +399,6 @@ body[data-map='full'] #find {
 #find input:focus {
   outline: 2px solid #ffd257;
   outline-offset: -1px;
-}
-#find input:read-only {
-  cursor: pointer;
 }
 #find .box {
   margin-top: 6px;
@@ -447,25 +444,6 @@ body[data-map='full'] #find {
   font-size: 12px;
   font-style: normal;
   color: #aebdca;
-}
-#find .keys {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 3px;
-}
-#find .keys + .city {
-  margin-top: 6px;
-}
-#find .keys button {
-  min-width: 0;
-  padding: 0;
-  height: 34px;
-  min-height: 0;
-  font-weight: 600;
-}
-#find .keys button:disabled {
-  opacity: 0.3;
-  cursor: default;
 }
 #halves button + button {
   border-radius: 0 9px 9px 0;

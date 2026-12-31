@@ -58,25 +58,10 @@ test('a city by its name: from any of its words, without marks, as it calls itse
   expect(await state()).toEqual([true, true, 'mini']);
 });
 
-test('in Wallpaper Engine, which passes no keys, a city is spelt by clicks: only letters that lead on to one', async ({
-  wp,
-  page,
-}) => {
+test('in Wallpaper Engine, which passes no keys, there is no such field', async ({ wp, page }) => {
   await wp.boot({ we: true, query: 'from=Paris,FR' });
   await page.click('#mapbtn');
-  await page.click('#find input');
-  for (const l of 'BRNO') await page.click(`#find [data-key="${l}"]`);
-  const r = await wp.eval(() => ({
-    text: document.querySelector('#find input').value,
-    found: document.querySelector('#find .city b').textContent,
-    on: [...document.querySelectorAll('#find .keys button:not(:disabled)')].map(b => b.dataset.key),
-  }));
-  expect(r).toEqual({ text: 'BRNO', found: 'Brno', on: [''] });
-  await page.click('#find [data-key=""]');
-  expect(await wp.eval(() => document.querySelector('#find input').value)).toBe('BRN');
-  await page.click('#find .city');
-  expect(await wp.eval(() => document.querySelector('#ask .t').textContent)).toBe('Brno');
-  expect(await wp.eval(() => document.querySelector('#find .box').hidden)).toBe(true);
+  expect(await page.locator('#find').isVisible()).toBe(false);
 });
 
 test('the depot: every change can be undone, one after another, also once it was shut; not what the line did', async ({
@@ -211,6 +196,13 @@ test('the interface at any size, in any window: all of it is in the window, and 
 }) => {
   test.setTimeout(400000);
   await wp.boot({ we: true, query: 'from=Paris,FR' });
+  // (with the arrows of Wallpaper Engine and the field of a browser)
+  await wp.eval(() => {
+    CFG.we = false;
+    document.getElementById('find').hidden = false;
+    FIND.init();
+    CFG.we = true;
+  });
   const out = [],
     sizes = {};
   for (const [w, h, tb] of [
@@ -258,8 +250,9 @@ test('the interface at any size, in any window: all of it is in the window, and 
           apart('map', '#hud', '#halves, #find input, #offers, #pad button');
           apart('map', '#offers button', '#pad button, #find input');
           MAP.shut();
-          document.querySelector('#find input').click();
-          document.querySelector('#find [data-key="S"]').click();
+          const q = document.querySelector('#find input');
+          q.value = 's';
+          q.dispatchEvent(new Event('input'));
           see('find', '#find .box button');
           HUD.mapView('back');
           for (const t of ['journey', 'atlas', 'cards', 'awards']) {

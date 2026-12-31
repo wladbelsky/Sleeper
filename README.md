@@ -61,7 +61,7 @@ Vladivostok takes about six days); it can go faster.
 | Load a save code | The code copied from the log on another computer: it replaces the log, the train and the journeys here |
 | Travels while closed | The train keeps going while the wallpaper is closed or hidden; this caps how much of that time it makes up |
 
-**Where next?** While the train stands at a trip's end the full map offers three cities: one near by, one far away, and one with a landmark you have not seen yet (or the next city of an award you have begun). The heading folds them away. Or click any city yourself, or find it by its name (**Find a city**): in English or as it calls itself, “Koln” and “Köln” alike. In Wallpaper Engine, which passes no keys to a wallpaper, the name is spelt by clicking letters.
+**Where next?** While the train stands at a trip's end the full map offers three cities: one near by, one far away, and one with a landmark you have not seen yet (or the next city of an award you have begun). The heading folds them away. Or click any city yourself, or find it by its name (**Find a city**): in English or as it calls itself, “Koln” and “Köln” alike. (Not in Wallpaper Engine: it passes no keys to a wallpaper.)
 
 **The route strip.** The bar along the top shows the cities ahead: a ring is a stop. Click a city and the train will stop there; click a ring and it will run through.
 

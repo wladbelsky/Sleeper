@@ -139,7 +139,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/app.js`, `sw.js` | `APP`: the page as an app, on the web only — its worker, the browser's Install, the word of a new version, the screen kept on, the radio's tracks kept (stage 13) |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/offers.js` | `OFFERS`: "Where next?" — three offers on the full map while the train stands at a trip's end: near by, far away, and a landmark not seen yet or the next city of a country's award that is begun |
-| `js/find.js` | `FIND`: a city found by its name on the full map: `list(text)` (from any word of it, without marks, in English or as it calls itself), a board of letters where there are no keys (Wallpaper Engine), `next(text)` = those that lead on |
+| `js/find.js` | `FIND`: a city found by its name on the full map: `list(text)` (from any word of it, without marks, in English or as it calls itself); in a browser only: Wallpaper Engine passes no keys (the user, 2026-12-31) |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
 | `js/main.js` | WE property listener (+ cache: WE sends properties once), the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` |
@@ -1017,7 +1017,7 @@ what was done, and what comes next — and wait for their word before the next s
         the user; a stop counts as seeing the landmark, in a gap made up as well,
         pale like the other cities till it is seen; `LANDMARKS.title` / `seen`; js/offers.js on the full map, the `#hint` in
         the scene leads there); the pictures of `docs/` and `preview.gif` filmed again;
-      - ✅ v=132 (the user, 2026-12-31: "all of it before the release, but the queue"): **a city found by name** (js/find.js),
+      - ✅ v=132 (the user, 2026-12-31: "all of it before the release, but the queue"): **a city found by name** (js/find.js; not in Wallpaper Engine),
         **undo in the depot** (`steps`), **Esc** in a browser (`HUD.back`), **the interface hidden** till a click (`HUD.bare`)
         **or larger** (`UI`), **miles** (`units`), **a postcard saved** as a picture (js/book.js `picture`; not in Wallpaper Engine).
         Faster: bones sent only when moved (`KIT.thrift`; some 230 writes of 1 KB a frame less in a great city), the places of
