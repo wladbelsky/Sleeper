@@ -771,7 +771,6 @@ test('where next? three offers on the full map while the train stands at a tripâ
     out.asked = document.querySelector('#ask .t').textContent.startsWith(WORLD.cities[b[0].id].name);
     document.querySelector('#ask [data-act="go"]').click();
     out.to = JOURNEY.st.to === b[0].id;
-    for (let i = 0; i < 300 && JOURNEY.st.km < 1; i++) __t.sim(1);
     HUD.mapView('full');
     HUD.update(true);
     out.under = box.hidden;
@@ -798,11 +797,15 @@ test('a city with a landmark wears a crown: golden once it was seen; its name on
       crown = LANDMARKS.crown,
       count = () => {
         drawn.length = 0;
-        LANDMARKS.crown = (g, x, y, k, col, edge) => (drawn.push(col), crown(g, x, y, k, col, edge));
+        LANDMARKS.crown = (g, x, y, k, col, edge) => (
+          drawn.push([col, Math.round(x), Math.round(y)].join()),
+          crown(g, x, y, k, col, edge)
+        );
         MAP.rebuild();
         MAP.settle();
         MAP.draw();
-        return [drawn.length > 40, drawn.filter(q => q === '#ffd257').length];
+        // (the map may be drawn more than once)
+        return [new Set(drawn).size > 40, [...new Set(drawn)].filter(q => q.startsWith('#ffd257')).length];
       },
       card = () => {
         MAP.ask(c.id);

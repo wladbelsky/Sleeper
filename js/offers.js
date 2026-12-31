@@ -11,8 +11,10 @@ const OFFERS = (() => {
   const NAME = { near: 'Near by', far: 'Far away', see: 'To see', award: 'For an award' };
   let kept = null;
 
-  /* is the train at a trip's end: arrived, or about to leave for what was chosen by itself */
-  const stands = () => JOURNEY.st.phase === 'arrived' || (JOURNEY.st.phase === 'dwell' && JOURNEY.st.km < 1e-6);
+  /* is the train at a trip's end: arrived, or about to leave for what was chosen by itself (not for what one has just
+     chosen, though its locomotive is being changed still) */
+  const stands = () =>
+    JOURNEY.st.phase === 'arrived' || (CFG.autoNext && JOURNEY.st.phase === 'dwell' && JOURNEY.st.km < 1e-6);
 
   function list() {
     const at = JOURNEY.origin(),

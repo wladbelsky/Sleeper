@@ -288,7 +288,7 @@ const FLORA = (() => {
     blob(K, -0.8, 0, 0.35, 0.55, 0.7, 'leaf*1.08', 6);
     if (b) {
       blob(K, 0.25, 0, -0.55, 0.75, 1.6, 'leaf*0.86', 6);
-      blob(K, 1.3, -0.05, 0.05, 0.45, 0.55, 'leaf*1.05', 5);
+      blob(K, 1.3, 0, 0.05, 0.45, 0.55, 'leaf*1.05', 5);
     }
   });
   /* What stands low before the camera in open country (js/biome.js `low`): blades from one root, `n` of them, h high, out
@@ -321,9 +321,9 @@ const FLORA = (() => {
   });
   // heather, sage: a low cushion
   species('heather', 'Heather', 1.8, { purple: 0x86567a, rose: 0x9a6a84, brown: 0x6e5a44, dry: 0x7e6a4c }, (K, b) => {
-    blob(K, 0, -0.05, 0, 0.7, 0.55, 'leaf', 7);
-    blob(K, 0.65, -0.05, 0.2, 0.5, 0.42, 'leaf*0.9', 6);
-    if (b) blob(K, -0.6, -0.05, 0.25, 0.55, 0.45, 'leaf*1.1', 6);
+    blob(K, 0, 0, 0, 0.7, 0.55, 'leaf', 7);
+    blob(K, 0.65, 0, 0.2, 0.5, 0.42, 'leaf*0.9', 6);
+    if (b) blob(K, -0.6, 0, 0.25, 0.55, 0.45, 'leaf*1.1', 6);
   });
   // sagebrush, saltwort: many short stiff twigs from one root, grey-green (round it looked like a stone)
   species('sage', 'Sagebrush', 1.6, { grey: 0xa2aa82, pale: 0xb4b790, olive: 0x8b9562, dry: 0xb0a474 }, (K, b) => {
