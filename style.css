@@ -425,17 +425,18 @@ body[data-map='full'] #ask {
   gap: 10px;
   font-weight: 600;
 }
-/* (a corner that points up while it is open, down while it is folded) */
+/* (− while it is open, + while it is folded: the user, 2026-12-31) */
 #offers .h::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border: solid #aebdca;
-  border-width: 2px 0 0 2px;
-  transform: translateY(2px) rotate(45deg);
+  content: '−';
+  width: 12px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 16px;
+  font-weight: 400;
+  color: #ffd257;
 }
 #offers.up .h::after {
-  transform: translateY(-2px) rotate(225deg);
+  content: '+';
 }
 #offers.up button[data-city] {
   display: none;
