@@ -148,7 +148,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=129`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=130`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -989,11 +989,17 @@ what was done, and what comes next — and wait for their word before the next s
       trip card's hours, two pages with one log, time lost by a page hidden and then shut, a lost graphics card (`LOST`,
       js/main.js), Wallpaper Engine's frame limit after a reload, a phone's map under the log, the save code's own trains and
       the way back from it, credits in the settings. **To come, agreed** (2026-12-31):
-      - v=130: the ground bare in the lower third of the frame (tufts, bare patches, ripples of sand), thin snow like
-        camouflage, the same fifteen cars all over the world (`makeCars`, js/country.js), haze in the middle distance, the
-        locomotive by night: its leading cab lit as a coach, the engine room dim, the rear cab dark (not red: it would read
-        as the tail lamps);
-      - v=131: cities with a landmark marked by a crown on the map (grey till it is seen, then gold) and on their
+      - ✅ v=130: **the open ground** (`KIT.sward`: tufts from a texture of blades drawn long for a low camera — `turf` —, dry
+        patches, ripples of sand by `U.sand`; about 1 ms of the UHD 770's on `high`, 0.6 on `low`; snow is reckoned only where
+        there is some in sight, `U.white`); **what stands low before the camera** by the biome (js/biome.js `LOW`:
+        tussock, sage, heather, fern, agave, flowers; a new one is a species of js/flora.js); **thin snow** with an edge of
+        tufts and a dusting between the patches (`KIT.cover`); **the cars** of the country's own fleet, another now and then,
+        one lorry with a trailer at a time (js/country.js `renew`); **haze** from the first metres on (`HAZE`, js/sky.js:
+        whatever is no part of the scene's fog asks `SKY.air(d)`); **the locomotive by night** (`ENGINE`, js/stock.js →
+        `kitA.y`): the cab it is driven from lit as a coach, the engine room dim, the other cab dark (not red: it would
+        read as the tail lamps);
+      - v=131 (then the pictures of `docs/` and `preview.gif` are to be filmed again: they show the bare ground, and degrees
+        with a plus): cities with a landmark marked by a crown on the map (grey till it is seen, then gold) and on their
         postcards, with the landmark's name; three offers where the train has arrived; then the release;
       - after the release: a queue of destinations, a city found by name, undo in the depot, Esc in a browser, the interface
         hidden or larger, miles, a postcard saved as a picture; bones not sent for what has none, standing lamps kept,

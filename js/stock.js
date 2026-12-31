@@ -860,6 +860,8 @@ for (const k of ['bogieFreight', 'bogiePass', 'bogieLoco', 'bogieY25', 'bogieCoa
 const STOCK = (() => {
   const DEFS = {},
     TPL = new Map();
+  // what a locomotive's panes show by night (`kitA.y`, js/kit.js): its engine on, and which cab it is driven from
+  const ENGINE = { on: 0.2, front: 0.5, rear: 0.8 };
   const ROLL = 2000 * Math.PI; // m: the metres run wrap here (a wheel's face jumps once in 6 km, for a frame)
 
   function def(name, d) {
@@ -902,6 +904,7 @@ const STOCK = (() => {
     const v = {
       name,
       def: d,
+      engine: d.kind === 'loco' || !!d.cab,
       mesh,
       cargo,
       livery: lk,
@@ -929,7 +932,8 @@ const STOCK = (() => {
         const L = st.lights || {},
           u = mesh.userData;
         u.kitL.set(L.fw || 0, L.fr || 0, L.rw || 0, L.rr || 0);
-        u.kitA.y = v.lit > 1 ? v.lit : L.cab || 0; // (over 1: lit from outside, in a hall)
+        // (over 1: lit from outside, in a hall)
+        u.kitA.y = v.lit > 1 ? v.lit : !v.engine ? 0 : L.cab ? (v.flip ? ENGINE.rear : ENGINE.front) : ENGINE.on;
         const doors = st.doors || 0,
           panto = st.pantograph ?? 1,
           load = st.load ?? 1;
@@ -1020,7 +1024,7 @@ const STOCK = (() => {
           const head = i === 0 && (v.def.kind === 'loco' || v.def.cab) ? 1 : 0,
             tail = i === n - 1 ? 1 : 0,
             L = v.flip ? { rw: head, fr: tail } : { fw: head, rr: tail };
-          L.cab = head * night;
+          L.cab = head;
           // (one that moves by itself, or has its own pantograph up or down)
           v.tick(dt, {
             ...st,

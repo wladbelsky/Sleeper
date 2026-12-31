@@ -9,7 +9,7 @@
      for only later (the postcards' pictures: js/data/cards.js) is kept when it comes;
    - the radio's tracks (js/app.js `track` keeps those that were played): the kept one, else the network.
    The files are read out of the page, so there is no list of them to forget. */
-const V = 129,
+const V = 130,
   NAME = 'sleeper-v',
   STORE = NAME + V,
   TRACKS = 'sleeper-tracks',

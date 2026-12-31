@@ -296,7 +296,7 @@ const LAMPS = (() => {
             if (L.k === 'head' || L.k === 'car') f = 0.25 * smoothstep(-0.15, 0.05, c) + 0.75 * f * f;
           }
           const dark = L.ch ? 0.3 + 0.7 * night : night,
-            air = 1 - smoothstep(SKY.U.fogNear.value, SKY.U.fogFar.value, depth),
+            air = SKY.air(depth),
             s = f * on * dark * air * L.halo[1] * (1 + 0.6 * thick) * e.k;
           if (s < 0.01) continue;
           H.set([P.x, P.y, P.z, L.halo[0] * (0.6 + 0.4 * f) * (1 + 1.6 * thick) * (0.35 + 0.65 * e.k)], h * 4);

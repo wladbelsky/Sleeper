@@ -192,12 +192,27 @@ const SKY = (() => {
     hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
     fill = new THREE.DirectionalLight(0xffffff, 1);
     scene.add(sunLight, sunLight.target, hemi, fill, fill.target);
-    // the air: everything fades into the horizon's colour with distance
-    const { fog, rangeFogFactor } = THREE.TSL;
+    // the air: everything fades into the horizon's colour with distance (`air`), into the glow round the sun where one looks
+    // toward it
+    const { fog, positionView, exp } = THREE.TSL;
     U.fogNear = uniform(1500);
     U.fogFar = uniform(16000);
-    scene.fogNode = fog(U.hor, rangeFogFactor(U.fogNear, U.fogFar));
+    const far = positionView.z.negate(),
+      ahead = max(dot(normalize(positionWorld.sub(cameraPosition)), U.dir), 0);
+    scene.fogNode = fog(
+      U.hor.add(U.sun.mul(pow(ahead, float(8)).mul(0.22)).mul(U.glow)),
+      float(1).sub(
+        soft(U.fogNear, U.fogFar, far)
+          .oneMinus()
+          .mul(exp(far.mul(-HAZE).div(U.fogFar)))
+      )
+    );
   }
+  /* how much of what is d metres off is seen through the air, 0 … 1: a veil that thickens evenly from the first metres on
+     (HAZE), and past which nothing is seen at all (`fogNear` … `fogFar`: js/clime.js). For what is no part of the scene's
+     fog: halos, fireworks */
+  const HAZE = 0.9,
+    air = d => (1 - smoothstep(U.fogNear.value, U.fogFar.value, d)) * Math.exp((-HAZE * d) / U.fogFar.value);
 
   /* the hour where the train is: ms (UTC), lat, lon, heading (degrees) */
   function update(ms, lat, lon, heading) {
@@ -256,5 +271,5 @@ const SKY = (() => {
   /* the still map drawn again at the next frame (something that stands was changed) */
   const fresh = () => (CAST.fresh = true);
 
-  return { init, update, place, moving, fresh, state, P, U, SHADOW, CAST, sun: toSun };
+  return { init, update, place, moving, fresh, air, state, P, U, SHADOW, CAST, sun: toSun };
 })();

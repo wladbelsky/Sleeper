@@ -281,11 +281,72 @@ const FLORA = (() => {
       blob(K, x * 1.6, h * 0.5, z * 1.6, 0.8, h * 0.5, i % 2 ? 'leaf*0.92' : 'leaf', 5);
     }
   });
-  // a shrub: a low cloud or two
-  species('shrub', 'Shrub', 3, { ...GREENS, dry: 0x9a8e50 }, (K, b) => {
-    blob(K, 0, 0.05, 0, 1.2, 1.5);
-    if (b) blob(K, 0.9, 0.05, 0.4, 0.9, 1.1, 'leaf*0.92');
+  // a shrub: boughs of unequal height that lean out of one another (one round body looked like a sweet: v=130)
+  species('shrub', 'Shrub', 3, { green: 0x567a38, dark: 0x3f602e, light: 0x748c46, dry: 0x958a54 }, (K, b) => {
+    blob(K, -0.15, 0.05, 0, 0.85, 1.35, 'leaf', 7);
+    blob(K, 0.7, 0, 0.3, 0.7, 0.95, 'leaf*0.9', 6);
+    blob(K, -0.8, 0, 0.35, 0.55, 0.7, 'leaf*1.08', 6);
+    if (b) {
+      blob(K, 0.25, 0, -0.55, 0.75, 1.6, 'leaf*0.86', 6);
+      blob(K, 1.3, -0.05, 0.05, 0.45, 0.55, 'leaf*1.05', 5);
+    }
   });
+  /* What stands low before the camera in open country (js/biome.js `low`): blades from one root, `n` of them, h high, out
+     by `out` of it; `sag`: their tips hang */
+  const fan = (K, n, h, out, w, sag = 0, seed = 1) => {
+    const r = seeded(seed * 97 + n);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + r() * 0.8,
+        l = h * (0.65 + 0.35 * r()),
+        o = out * h * (0.35 + 0.65 * r()),
+        c = Math.cos(a),
+        s = Math.sin(a),
+        p = [c * o * 0.4, l * (0.62 + 0.2 * sag), s * o * 0.4];
+      K.ink(i % 3 ? 'leaf' : 'leaf*0.84');
+      K.cyl([c * 0.05, 0, s * 0.05], p, w, w * 0.8, 3, false);
+      K.cyl(p, [c * o, l * (1 - 0.55 * sag), s * o], w * 0.8, 0.004, 3, false);
+    }
+  };
+  // a tussock of steppe grass
+  species('tussock', 'Tussock', 1.4, { green: 0xa0a45c, pale: 0xc6b878, straw: 0xbba662, dry: 0xc6ae6c }, (K, b) => {
+    fan(K, b ? 22 : 16, b ? 1.05 : 0.8, 0.6, 0.045, 0.15, b ? 3 : 1);
+  });
+  // a fern, a broad-leaved herb: of woods and wet lands
+  species('fern', 'Fern', 1.6, { green: 0x4f7f38, dark: 0x3d6a30, light: 0x6c9544, dry: 0x8d7a44 }, (K, b) => {
+    fan(K, b ? 13 : 10, b ? 0.95 : 0.75, 1.15, 0.075, 0.75, b ? 5 : 2);
+  });
+  // an agave, an aloe
+  species('agave', 'Agave', 1.8, { grey: 0x7f977c, green: 0x6c8a5a, blue: 0x7c9690, dry: 0x958f64 }, (K, b) => {
+    fan(K, b ? 14 : 11, b ? 1.1 : 0.85, 0.9, 0.1, 0, b ? 7 : 4);
+  });
+  // heather, sage: a low cushion
+  species('heather', 'Heather', 1.8, { purple: 0x86567a, rose: 0x9a6a84, brown: 0x6e5a44, dry: 0x7e6a4c }, (K, b) => {
+    blob(K, 0, -0.05, 0, 0.7, 0.55, 'leaf', 7);
+    blob(K, 0.65, -0.05, 0.2, 0.5, 0.42, 'leaf*0.9', 6);
+    if (b) blob(K, -0.6, -0.05, 0.25, 0.55, 0.45, 'leaf*1.1', 6);
+  });
+  // sagebrush, saltwort: many short stiff twigs from one root, grey-green (round it looked like a stone)
+  species('sage', 'Sagebrush', 1.6, { grey: 0xa2aa82, pale: 0xb4b790, olive: 0x8b9562, dry: 0xb0a474 }, (K, b) => {
+    fan(K, b ? 24 : 18, b ? 0.8 : 0.62, 0.95, 0.06, 0, b ? 9 : 6);
+    fan(K, 8, b ? 0.95 : 0.75, 0.35, 0.05, 0, b ? 10 : 8);
+  });
+  // flowers of a meadow: thin stems, their heads in the livery's colour
+  species(
+    'flower',
+    'Meadow flowers',
+    1.4,
+    { yellow: 0xd8b63a, white: 0xdedccb, violet: 0x8470b4, dry: 0xa8935a },
+    (K, b) => {
+      const r = seeded(b ? 31 : 13);
+      for (let i = 0; i < (b ? 12 : 9); i++) {
+        const x = (r() - 0.5) * 1.1,
+          z = (r() - 0.5) * 1.1,
+          h = 0.4 + r() * 0.4;
+        K.ink(0x5f7d3a).cyl([x, 0, z], [x * 1.15, h, z * 1.15], 0.018, 0.014, 3, false);
+        K.ink('leaf').cyl([x * 1.15, h - 0.03, z * 1.15], [x * 1.15, h + 0.05, z * 1.15], 0.075, 0.05, 5, true);
+      }
+    }
+  );
 
   // a cactus of the American deserts: a ribbed column, arms bent upward
   species('cactus', 'Cactus', 2, { green: 0x5e7a42, dark: 0x4c6a3a, light: 0x748a50 }, (K, b) => {

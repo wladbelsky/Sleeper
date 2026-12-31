@@ -732,12 +732,12 @@ const LAND = (() => {
     // (darker while it is wet: js/weather.js; puddles where it lies level: js/kit.js)
     const pool = THREE.TSL.property('float', 'vPool');
     mats.ground.colorNode = THREE.TSL.Fn(() => {
-      const { vec3, mix, attribute, positionWorld, normalWorldGeometry } = THREE.TSL,
-        c = mix(
-          attribute('color', 'vec3'),
-          vec3(0.81, 0.855, 0.896),
-          KIT.cover(positionWorld, attribute('snow', 'float')).mul(0.96)
-        );
+      const { If, vec3, mix, attribute, positionWorld, normalWorldGeometry } = THREE.TSL,
+        c = KIT.sward(positionWorld, attribute('color', 'vec3')).toVar(),
+        lies = attribute('snow', 'float').toVar();
+      If(KIT.U.white.greaterThan(0.5), () => {
+        c.assign(mix(c, vec3(0.81, 0.855, 0.896), KIT.cover(positionWorld, lies).mul(0.96)));
+      });
       pool.assign(KIT.pools(positionWorld, normalWorldGeometry, 0.3));
       return c.mul(KIT.U.wet.mul(-0.28).add(1)).mul(pool.mul(-0.5).add(1));
     })();

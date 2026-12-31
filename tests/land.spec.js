@@ -313,8 +313,11 @@ test('the lands a climate does not tell lie where they are on the map; what is p
       whole: Object.values(BIOME.ROWS).every(R =>
         ['wood', 'farm', 'field', 'bare', 'shrub', 'hill', 'air', 'steep'].every(n => Number.isFinite(R[n]))
       ),
+      // (… and what stands low before the camera, all of it there is)
+      low: Object.values(BIOME.ROWS).every(R => R.low.length > 0 && R.low.every(n => INFRA.DEFS['tree-' + n])),
     };
   });
+  expect(r.low).toBe(true);
   expect(r.lands).toEqual(['moor', 'broadleaf', 'fjord', 'mixed', 'redland', 'desert', 'marsh', 'mixed']);
   expect(r.plants).toEqual(['tea', 'coffee', 'tree:palm', '']);
   expect(r.whole).toBe(true);

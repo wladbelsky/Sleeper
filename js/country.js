@@ -824,6 +824,7 @@ const COUNTRY = (() => {
         for (let x = x0 + 6; x < SEG; x += 12) if (rnd() < 0.7 && Math.abs((x % 50) - 25) > 8) sapling(x, zf - 2);
       }
     }
+    const small = seeded(s.seed ^ 0x51f15e); // (a stream of its own for what is new: the rest stays where it was)
     for (let i = 0; i < 4; i++) {
       const xa = i * SEG,
         gap = x => cross && Math.abs(x - cross) < 8,
@@ -831,15 +832,24 @@ const COUNTRY = (() => {
         low = (name, variant, livery, x, z, o = {}) => {
           if (!gap(x)) items.push({ name, variant, livery, x, z, ry: 0, sx: 1, sz: 1, s: 1, ...o });
         },
-        bush = (x, z) =>
-          (
-            w => (name, o) =>
-              low(name, w.variant, w.livery, x, z, o)
-          )(FLORA.wear('shrub', P, rnd(), rnd()))('tree-shrub', {
-            ry: rnd() * 6,
-            s: 0.8 + rnd() * 0.6,
-            up: -0.3,
-          });
+        // what the land has: a shrub, or something smaller, a few together
+        bush = (x, z) => {
+          const u = rnd(),
+            v = rnd(),
+            ry = rnd() * 6,
+            k = rnd(),
+            kinds = (P.t < 0.5 ? P.A : P.B).low,
+            // (under snow only what stands out of it)
+            sp = P.S.snow > 0.6 ? 'shrub' : kinds[Math.floor(small() * kinds.length)],
+            one = (sp, x, z, u, v, ry, k) => {
+              const w = FLORA.wear(sp, P, u, v);
+              low('tree-' + sp, w.variant, w.livery, x, z, { ry, s: 0.8 + k * 0.6, up: sp === 'shrub' ? -0.3 : -0.05 });
+            };
+          one(sp, x, z, u, v, ry, k);
+          if (sp !== 'shrub')
+            for (let n = 2 + Math.floor(small() * 4); n > 0; n--)
+              one(sp, x + (small() - 0.5) * 7, z + small() * 6, (u + 0.2 * small()) % 1, small(), small() * 6, small());
+        };
       if (road) low('road-country', 'asphalt', '', xa + 50, ROAD_Z);
       const byTown = town(i);
       if (byTown && !placeOf(i)) {
@@ -847,7 +857,8 @@ const COUNTRY = (() => {
         // (nor does anything grow out of a ferry's quay)
         for (let n = 0; n < 14; n++) {
           const x = xa + rnd() * SEG,
-            z = NEAR + 6 + Math.pow(rnd(), 1.3) * 60;
+            // (not on the road, where there is one)
+            z = (road ? zf : NEAR + 6) + Math.pow(rnd(), 1.3) * 60;
           if (!LINE.places.some(p => p.port && Math.abs(s.x0 + x - p.x) < p.half + 3)) bush(x, z);
         }
       } else if (what[i]) built(what[i], i, low, bush);
@@ -1097,7 +1108,7 @@ const COUNTRY = (() => {
         'minibus',
         'suv',
         'semi',
-        'semi',
+        'hatch',
         'help',
       ],
       rnd = seeded(CFG.seed * 977 + 5);
@@ -1124,6 +1135,38 @@ const COUNTRY = (() => {
     }
     cars.rnd = rnd;
   }
+  /* What drives there is what the country's towns have (`ROADS.FLEET`), and not the same few for ever: before a car comes
+     into the frame again it is, now and then, another one — always if it is one of another country's. One lorry with a
+     trailer at a time. → is it there (a new kind's template is made in a step of its own) */
+  const AGAIN = 0.35,
+    SEMI = 0.7; // its weight among the others
+  function renew(c) {
+    const st = style();
+    if (!c.next) {
+      if (c.of === st && cars.rnd() > AGAIN) return true;
+      const F = Object.entries(ROADS.FLEET[st] || ROADS.FLEET.northern).filter(([k]) => !/police|ambulance/.test(k));
+      if (!cars.some(q => q !== c && q.on && q.u.name === 'car-semi')) F.push(['semi', SEMI]);
+      let x = cars.rnd() * F.reduce((a, q) => a + q[1], 0);
+      const name = 'car-' + (F.find(q => (x -= q[1]) <= 0) || F[0])[0],
+        lv = Object.keys(INFRA.DEFS[name].liveries);
+      c.next = { name, livery: lv[Math.floor(cars.rnd() * lv.length)], seed: cars.rnd() };
+    }
+    const { name, ...o } = c.next,
+      u = INFRA.staged(() => INFRA.make(name, o));
+    if (!u) return false;
+    c.next = null;
+    c.of = st;
+    swap(c, u);
+    return true;
+  }
+  function swap(c, u) {
+    scene.remove(c.u.mesh);
+    forget(c.u.mesh);
+    SKY.moving(u.mesh);
+    u.mesh.visible = false;
+    scene.add(u.mesh);
+    c.u = u;
+  }
   /* the one with the blue light: seldom, a police car (the country's own) or an ambulance, called out or not. Another
      mesh each time, let go of the last; → is it to come */
   function helper(c) {
@@ -1135,11 +1178,7 @@ const COUNTRY = (() => {
           INFRA.make('car-' + kind, { livery: lv[Math.floor(cars.rnd() * lv.length)], seed: cars.rnd() })
         );
       if (!u) return ((c.wait = 0), false);
-      scene.remove(c.u.mesh);
-      forget(c.u.mesh);
-      SKY.moving(u.mesh);
-      scene.add(u.mesh);
-      c.u = u;
+      swap(c, u);
     }
     c.st.call = cars.rnd() < 0.65;
     return true;
@@ -1158,7 +1197,11 @@ const COUNTRY = (() => {
         c.wait = 1.5 + cars.rnd() * 5;
         if (!roadAt(Math.floor(x / LEN))) continue;
         if (cars.some(q => q.on && q.dir === c.dir && Math.abs(q.x - x) < 14 + (q.u.len + c.u.len) / 2)) continue;
-        if (c.help && !helper(c)) continue;
+        if (c.help ? !helper(c) : !renew(c)) {
+          // (its model is made: it comes the next step)
+          if (c.next) c.wait = 0;
+          continue;
+        }
         Object.assign(c, { on: true, x, off: null });
       }
       if (c.off == null) {

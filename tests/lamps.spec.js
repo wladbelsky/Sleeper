@@ -243,3 +243,26 @@ test('where the line turns the sun goes round with it, it does not leap', async 
   expect(r.leap).toBeLessThan(0.7);
   expect(r.end).toBeLessThan(0.1);
 });
+
+test('by night a locomotive is lit in the cab it is driven from, dim in its engine room, dark in the other cab', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=23&from=Tver,RU&train=soviet:express:4' });
+  const r = await wp.eval(() => {
+    const codes = flip => {
+      const t = STOCK.consist([{ name: 'sov-electric', flip }, { name: 'sov-electric' }, { name: 'sov-sleeper' }], {
+        seed: 1,
+      });
+      t.tick(0, { night: 1 });
+      const a = t.vehicles.map(v => +v.mesh.userData.kitA.y.toFixed(2));
+      t.dispose();
+      return a;
+    };
+    return [codes(false), codes(true)];
+  });
+  // (the first: which end is driven from; the second only runs; a coach is no engine)
+  expect(r).toEqual([
+    [0.5, 0.2, 0],
+    [0.8, 0.2, 0],
+  ]);
+});

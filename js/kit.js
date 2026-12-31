@@ -895,6 +895,48 @@ const KIT = (() => {
     t.needsUpdate = true;
     return t;
   }
+  /* Grass as a low camera sees it: tufts of blades, light ones (r) and dark ones (g), 128 the mean. A picture's width is
+     8 m of the ground, its height 32: at some five degrees a blade 30 cm tall covers three metres of what lies behind
+     it, so it is drawn that long, its foot toward the camera (+z) */
+  let TURF = null;
+  function turf() {
+    const n = 256,
+      v = [new Float32Array(n * n), new Float32Array(n * n)],
+      r = seeded(4021),
+      put = (a, x, y, k) => {
+        const i = Math.floor(x),
+          f = x - i,
+          row = ((Math.round(y) % n) + n) % n;
+        a[row * n + (((i % n) + n) % n)] += k * (1 - f);
+        a[row * n + ((((i + 1) % n) + n) % n)] += k * f;
+      };
+    for (let t = 0; t < 900; t++) {
+      const x = r() * n,
+        y = r() * n,
+        big = 0.5 + r() * r(),
+        blades = 4 + Math.floor(r() * 7);
+      for (let b = 0; b < blades; b++) {
+        const a = v[r() < 0.45 ? 1 : 0],
+          x0 = x + (r() - 0.5) * 5 * big,
+          lean = (x0 - x) * 1.6 + (r() - 0.5) * 5,
+          len = (8 + r() * 16) * big,
+          k = 0.35 + r() * 0.5;
+        for (let s = 0; s < len; s++) put(a, x0 + lean * (s / len) ** 1.5, y - s, k * (1 - (s / len) * 0.6));
+      }
+    }
+    const d = new Uint8Array(n * n * 4);
+    v.forEach((a, c) => {
+      const mean = a.reduce((p, q) => p + q, 0) / a.length;
+      for (let i = 0; i < a.length; i++) d[i * 4 + c] = clamp(128 + (a[i] - mean) * 105, 0, 255);
+    });
+    const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }
   function uniforms() {
     const { uniform } = THREE.TSL;
     U.night = uniform(0); // 0 by day … 1 by night: windows and lamps
@@ -905,6 +947,8 @@ const KIT = (() => {
     U.dust = uniform(new THREE.Color('#8c7b66')); // the colour of the line's dust on whatever runs low
     U.wear = uniform(1); // how worn and dirty (0: out of the paint shop)
     U.snow = uniform(0); // 0 … 1: snow lies on what looks up
+    U.white = uniform(1); // 0: there is no snow in sight, not on a mountain either (js/clime.js): nothing is reckoned for it
+    U.sand = uniform(0); // 0 … 1: the open ground is sand (js/clime.js)
     U.dry = uniform(new THREE.Vector2(1e9, 1e9)); // x from … to: a tunnel (js/tube.js), no snow on the line in it
     U.clock = uniform(new THREE.Vector2(5.32, 1.05)); // what the clocks show: the hour hand's angle, the minute hand's
     U.time = uniform(0); // s: what sways, sways by it
@@ -944,15 +988,64 @@ const KIT = (() => {
      a: how much of the ground is under it, 0 … 1 → how white it is at P (the scene's metres; as in `pools` the noise
      repeats in whole numbers over ORIGIN.STEP); far off, where a patch is a pixel, the mean */
   function cover(P, a) {
-    const { mix, max, float, texture, fwidth, smoothstep: ss } = THREE.TSL,
+    const { mix, max, float, vec2, texture, fwidth, smoothstep: ss } = THREE.TSL,
       N = (NOISE ||= noise()),
       n = texture(N, P.xz.mul(0.004))
-        .r.mul(0.35)
-        .add(texture(N, P.xz.mul(0.0135)).g.mul(0.4))
-        .add(texture(N, P.xz.mul(0.054)).r.mul(0.25)),
-      edge = mix(float(0.7), float(0.3), a),
-      near = max(ss(edge.sub(0.055), edge.add(0.055), n), ss(0.75, 0.92, a)).mul(ss(0.02, 0.12, a));
-    return mix(near, a, ss(1.5, 9, fwidth(P.x)));
+        .r.mul(0.24)
+        .add(texture(N, P.xz.mul(0.0135)).g.mul(0.3))
+        .add(texture(N, P.xz.mul(0.054)).r.mul(0.2))
+        // (its edge is of tufts: grass stands out of it, more the thinner it is — v=130: with a clean edge the patches
+        // looked like camouflage)
+        .add(texture(N, P.xz.mul(vec2(0.036, 0.0085))).b.mul(0.26)),
+      edge = mix(float(0.66), float(0.3), a),
+      near = max(ss(edge.sub(0.1), edge.add(0.1), n), ss(0.75, 0.92, a)).mul(ss(0.02, 0.12, a)),
+      // (between the patches the ground is dusted with it)
+      thin = max(near, a.mul(0.34));
+    return mix(thin, a, ss(1.5, 9, fwidth(P.x)));
+  }
+  /* What grows and lies on open ground, as a colour over its own (c): tufts of grass (`turf`), a drier and a greener patch
+     here and there, ripples where it is sand (`U.sand`). Without it the lower third of the frame was one even colour
+     (v=130). P: the scene's metres, in whole numbers over ORIGIN.STEP like all of these; what is smaller than a pixel
+     is left out */
+  function sward(P, c) {
+    const { vec2, vec3, mix, max, float, texture, fwidth, sin, dot, smoothstep: ss } = THREE.TSL,
+      N = (NOISE ||= noise()),
+      w = fwidth(P.x),
+      fine = texture((TURF ||= turf()), P.xz.mul(vec2(1 / 8, 1 / 32))).rg.sub(0.5),
+      mid = texture(N, P.xz.mul(vec2(0.0095, 0.003))),
+      wide = texture(N, P.xz.mul(vec2(0.0015, 0.001))).g,
+      close = ss(0.12, 0.4, w).oneMinus(),
+      near = ss(0.8, 3.5, w).oneMinus(),
+      lum = dot(c, vec3(0.3, 0.59, 0.11)),
+      // (thicker in one place than in another)
+      thick = mix(float(0.55), float(1.25), ss(0.35, 0.65, mid.g)),
+      blades = fine.r.mul(0.85).sub(fine.g.mul(0.95)).mul(close).mul(thick),
+      tone = blades.add(mid.r.sub(0.5).mul(0.34).mul(near)),
+      // (hardly any where all is lush: there the grass is far greener than it is red)
+      dry = ss(0.5, 0.74, mid.b.mul(0.55).add(wide.mul(0.45)))
+        .mul(near)
+        .mul(
+          ss(0.25, 0.8, c.r.div(max(c.g, 0.001)))
+            .mul(0.9)
+            .add(0.1)
+        ),
+      hue = mix(c, lum.mul(vec3(1.32, 1.05, 0.62)), dry.mul(0.5)),
+      // the wind's ripples, bent a little, not everywhere
+      ripple = sin(
+        P.x
+          .mul(3.1416 * 1.1)
+          .add(P.z.mul(3.1416 * 0.35))
+          .add(mid.r.mul(9))
+      )
+        .mul(ss(0.3, 0.6, wide))
+        .mul(close)
+        .mul(U.sand);
+    return hue.mul(
+      tone
+        .mul(mix(float(1), float(0.3), U.sand))
+        .add(1)
+        .add(ripple.mul(0.09))
+    );
   }
   /* How white a track is in winter, 0 … 1 (the user, 2026-12-23: every track the same, ours among them): the trains
      blow it off — snow between the sleepers, in patches, little on them, the ballast showing through. n: the noise
@@ -1478,6 +1571,13 @@ const KIT = (() => {
           .mul(U.night)
       );
       e.addAssign(vec3(1.0, 0.76, 0.46).mul(0.12).mul(vestibule).mul(U.night));
+      // a locomotive (`kitA.y`, `ENGINE` in js/stock.js): the cab it is driven from as a coach is, brighter up at its lamp,
+      // the other one dark; behind the machine room's panes a dim light
+      const up = ss(-0.1, 0.9, P.y.sub(K.w)),
+        runs = step(0.1, A.y).mul(one(step(1, A.y))),
+        led = step(0.35, A.y).mul(mix(step(P.x, 0), step(0, P.x), step(A.y, 0.65)));
+      e.addAssign(vec3(1.0, 0.76, 0.46).mul(up.mul(0.4).add(0.2)).mul(cab).mul(led).mul(runs).mul(U.night));
+      e.addAssign(vec3(1.0, 0.78, 0.5).mul(0.13).mul(gIs(GLASS.dark)).mul(runs).mul(U.night));
       // an open door: the lamp is in the ceiling, the floor stays dark
       const dv = ss(0.1, 1.9, vv);
       e.addAssign(vec3(1.0, 0.74, 0.44).mul(dv.mul(dv).mul(0.13).add(0.012)).mul(doorway).mul(U.night));
@@ -1496,7 +1596,6 @@ const KIT = (() => {
         If(U.night.greaterThan(0.001), () => {
           panes(e);
         });
-        e.addAssign(vec3(0.6, 0.7, 0.5).mul(0.022).mul(cab).mul(max(A.y, 0)));
       });
       If(A.y.greaterThan(1).and(U.night.greaterThan(0.001)), () => {
         // a landmark by night: floodlights at its foot (`kitA.y` over 1: no vehicle's), the front the most
@@ -1628,6 +1727,7 @@ const KIT = (() => {
     ground,
     trackSnow,
     cover,
+    sward,
     crop,
     lattice,
     leaf,

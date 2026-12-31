@@ -120,6 +120,10 @@ const CLIME = (() => {
       far = Math.max(420, (P.air + 14000 * smoothstep(300, 1500, P.far)) * WEATHER.cur.see);
     shown = shown < 0 ? P.S.snow : lerp(shown, P.S.snow, k);
     KIT.U.snow.value = shown;
+    // (what stands over the line is drawn no higher than twice what it is: js/land.js `above`)
+    KIT.U.white.value = shown > 0.002 || P.S.snow > 0 || P.elev + 2 * Math.max(P.near, P.far) + 900 > P.S.line ? 1 : 0;
+    // (sand lies in ripples: js/kit.js `sward`)
+    KIT.U.sand.value = lerp(KIT.U.sand.value, P.dune || 0, k);
     if (SKY.U.fogFar) {
       SKY.U.fogFar.value = lerp(SKY.U.fogFar.value, far, k);
       SKY.U.fogNear.value = SKY.U.fogFar.value * 0.1;

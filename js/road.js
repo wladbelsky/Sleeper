@@ -174,7 +174,7 @@ const ROADS = (() => {
     K.ink(DARK).slab(-4.1, 4.0, 0.55, 0.9, -0.5, 0.5);
     K.ink('body').slab(2.1, 4.1, 0.6, 1.7, -1.2, 1.2, { t: [0.04, 0.04] });
     cabin(K, 2.1, 4.1, 1.7, 2.85, 1.15, 0.22);
-    K.ribs(0xd9d7cf, 1.2, RIB.x, 0.25).slab(-4.1, 1.9, 0.95, 3.5, -1.25, 1.25);
+    K.ribs(0xaeb0ac, 1.2, RIB.x, 0.25).slab(-4.1, 1.9, 0.95, 3.5, -1.25, 1.25);
     wheels(K, [3.1, -2.1, -3.2], 1.25, 0.5, 0.32);
     lamps(K, -4.1, 4.1, 0.95, 1.08, 0.16);
   });
@@ -184,7 +184,8 @@ const ROADS = (() => {
     'semi',
     'Articulated lorry',
     16.2,
-    { white: 0xe9e9e4, blue: 0x2f5a94, red: 0xa82a24, green: 0x3f6e52, yellow: 0xe0a82a },
+    // (no white one: as large as it is it was the brightest thing in the frame, before the train)
+    { grey: 0x8f9599, blue: 0x2f4f80, red: 0x8c2d27, green: 0x3a5f4c, navy: 0x2a3444, sand: 0xa98a55 },
     K => {
       K.ink(DARK).slab(2.2, 7.9, 0.5, 0.95, -0.5, 0.5);
       K.ink('body').slab(5.9, 8, 0.6, 1.85, -1.24, 1.24, { t: [0.04, 0.03] });

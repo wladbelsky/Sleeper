@@ -124,3 +124,54 @@ test('a police car and an ambulance: the blue light burns in turns when it is ca
   });
   expect(r).toEqual({ left: true, right: true, both: false, off: [0, 0], fleets: true, long: false });
 });
+
+test('the cars beside the line are the country’s, not the same for ever; one lorry with a trailer at a time; nothing grows on the road', async ({
+  wp,
+}) => {
+  test.setTimeout(300000);
+  await wp.boot({ query: 'from=Jaipur,IN&ts=1&hour=12' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Agra', 'IN').id);
+    TRAFFIC.st.wait = 1e9;
+    const kinds = {},
+      seen = new Set(),
+      M = new THREE.Matrix4();
+    let semis = 0,
+      grown = 0;
+    const plants = new Set();
+    for (const n in INFRA.DEFS)
+      if (/^tree-(tussock|flower|fern|sage|agave|heather|shrub)$/.test(n))
+        for (const v of INFRA.DEFS[n].variants) plants.add(INFRA.template(n, v));
+    for (let i = 0; i < 500; i++) {
+      __t.sim(1);
+      const on = COUNTRY.cars.filter(c => c.on);
+      semis = Math.max(semis, on.filter(c => c.u.name === 'car-semi').length);
+      for (const c of on) if (!seen.has(c.u)) (seen.add(c.u), (kinds[c.u.name] = (kinds[c.u.name] || 0) + 1));
+      if (i % 50 === 49) {
+        scene.updateMatrixWorld(true);
+        scene.traverse(o => {
+          if (!o.isInstancedMesh || !plants.has(o.userData.tpl)) return;
+          for (let k = 0; k < o.count; k++) {
+            o.getMatrixAt(k, M);
+            const e = M.premultiply(o.matrixWorld).elements;
+            // (the road's middle is at z 24, 6.8 m wide; where it bends away it is not looked at)
+            if (e[14] > 21 && e[14] < 27 && COUNTRY.roadAt(Math.floor((e[12] + ORIGIN.x) / COUNTRY.LEN))) grown++;
+          }
+        });
+      }
+    }
+    const fleet = new Set(Object.keys(ROADS.FLEET.indian).map(k => 'car-' + k));
+    return {
+      n: seen.size,
+      kinds: Object.keys(kinds),
+      semis,
+      grown,
+      foreign: Object.keys(kinds).filter(k => k !== 'car-semi' && !fleet.has(k)),
+    };
+  });
+  expect(r.n).toBeGreaterThan(20);
+  expect(r.kinds).toContain('car-rickshaw');
+  expect(r.foreign).toEqual([]);
+  expect(r.semis).toBeLessThanOrEqual(1);
+  expect(r.grown).toBe(0);
+});

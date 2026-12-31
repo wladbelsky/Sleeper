@@ -111,7 +111,7 @@ const FIREWORKS = (() => {
       b: hue(pick()),
       big: 0.75 + 0.5 * rnd(),
       // (what the air between leaves of it)
-      air: 1 - 0.85 * smoothstep(SKY.U.fogNear.value, SKY.U.fogFar.value, D),
+      air: 0.15 + 0.85 * SKY.air(D),
       trail: 0,
     });
     count.shells++;

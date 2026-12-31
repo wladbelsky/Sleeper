@@ -169,6 +169,28 @@ const BIOME = (() => {
       crops: 'hay hay green', herd: ['cow'],
     },
   };
+  // what stands low before the camera there (js/flora.js; `shrub` where a row is not named)
+  const LOW = {
+    tundra: 'tussock heather shrub',
+    puna: 'tussock tussock tussock shrub',
+    taiga: 'fern shrub flower heather',
+    mixed: 'shrub shrub flower fern tussock',
+    broadleaf: 'shrub shrub flower fern',
+    prairie: 'tussock tussock flower shrub',
+    steppe: 'tussock tussock tussock sage flower shrub',
+    scrub: 'sage tussock agave shrub',
+    desert: 'sage tussock',
+    colddesert: 'sage sage tussock',
+    mediterranean: 'agave shrub tussock sage flower',
+    humid: 'shrub fern flower tussock',
+    highland: 'tussock agave shrub flower',
+    savanna: 'tussock tussock tussock shrub',
+    rainforest: 'fern fern shrub',
+    moor: 'heather heather heather tussock fern',
+    fjord: 'shrub fern heather flower',
+    redland: 'sage tussock tussock',
+    marsh: 'tussock fern flower shrub',
+  };
   const CROSS = { cactus: ['desert', 'scrub', 'redland'] }; // what grows only in the Americas, and where
   for (const k in ROWS) {
     const R = ROWS[k];
@@ -178,6 +200,7 @@ const BIOME = (() => {
     R.fields = R.fields.map(hex);
     R.far = R.far.map(([shape, c]) => ({ shape, col: hex(c) }));
     R.trees = R.trees.split(' ');
+    R.low = (LOW[k] || 'shrub').split(' ');
     if (R.town) R.town = R.town.split(' ');
     R.west = CROSS.cactus.includes(k) ? [...R.trees, 'cactus', 'cactus'] : R.trees;
   }
