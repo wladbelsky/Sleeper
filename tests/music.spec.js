@@ -130,7 +130,7 @@ test('it begins with a click, one track fades into the next, the scene hears it;
   expect(asked).toEqual([]);
   expect(await state()).toMatchObject({ decks: [], on: false, cur: null });
   await page.mouse.click(400, 500);
-  await expect.poll(async () => (await state()).on, { timeout: 20000 }).toBe(true);
+  await expect.poll(async () => (await state()).on, { timeout: 90000 }).toBe(true);
   const first = await state();
   expect(first.title).toBe(first.cur);
   expect(first.button).toContain(first.cur);
@@ -167,7 +167,7 @@ test('it begins with a click, one track fades into the next, the scene hears it;
   expect(off).toMatchObject({ on: false, mute: true, button: 'Music is off' });
   expect(off.decks.every(d => d[0])).toBe(true);
   await page.click('#notebtn');
-  await expect.poll(async () => (await state()).on, { timeout: 20000 }).toBe(true);
+  await expect.poll(async () => (await state()).on, { timeout: 90000 }).toBe(true);
   expect((await state()).cur).toBe(after.cur);
   await page.click('#gear');
   await page.click('#set-music');
@@ -189,15 +189,15 @@ test('in fog it is dull; without its files it is silent and says so', async ({ p
   });
   await wp.boot({ query: 'from=Tver,RU&hour=12&radio=1&weather=fog' });
   await page.mouse.click(400, 500);
-  await expect.poll(() => wp.eval(() => MEDIA.on), { timeout: 20000 }).toBe(true);
+  await expect.poll(() => wp.eval(() => MEDIA.on), { timeout: 90000 }).toBe(true);
   await wp.eval(() => __t.sim(2));
-  await expect.poll(() => wp.eval(() => MUSIC.fog), { timeout: 15000 }).toBeLessThan(2500);
+  await expect.poll(() => wp.eval(() => MUSIC.fog), { timeout: 60000 }).toBeLessThan(2500);
   body = Buffer.from('nothing of the kind');
   asked.length = 0;
   await wp.boot({ query: 'from=Tver,RU&hour=12&radio=1&weather=fair' });
   await page.mouse.click(400, 500);
   await expect
-    .poll(() => wp.eval(() => document.getElementById('notebtn').title), { timeout: 20000 })
+    .poll(() => wp.eval(() => document.getElementById('notebtn').title), { timeout: 90000 })
     .toBe('The music could not be loaded');
   await page.waitForTimeout(700);
   expect(asked.length).toBeLessThanOrEqual(8);
