@@ -445,17 +445,19 @@ const MAP = (() => {
     if (p) {
       const [x, y] = toScreen(p.lat, p.lon),
         at = JOURNEY.stands();
+      let thin = 1; // (a broad line would fill the gaps between a crown's points)
       if (at >= 0 && LANDMARKS.of(WORLD.cities[at])) {
         // (it stands under a crown: that is the train's then)
         const w = worn.has(at) ? worn.get(at) * (sx / of.sx) : leastOf(view.z);
-        LANDMARKS.outline(g, x, y, Math.max(w, 5 * dpr));
+        LANDMARKS.outline(g, x, y, Math.max(1.25 * w, 6.5 * dpr));
+        thin = 0.6;
       } else {
         g.beginPath();
         g.arc(x, y, 6.5 * dpr, 0, Math.PI * 2);
       }
       g.fillStyle = COL.train;
       g.fill();
-      g.lineWidth = 2 * dpr;
+      g.lineWidth = 2 * thin * dpr;
       g.strokeStyle = '#111';
       g.stroke();
     }

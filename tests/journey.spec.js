@@ -753,7 +753,7 @@ test('where next? three offers on the full map while the train stands at a tripâ
       out = { hidden: box.hidden, kinds: a.map(q => q.kind), km: a.map(far), same: OFFERS.list() === a };
     out.sight = [!!LANDMARKS.of(WORLD.cities[a[2].id]), LANDMARKS.seen(WORLD.cities[a[2].id]), a[2].what];
     HUD.mapView('full');
-    out.rows = [...box.querySelectorAll('button b')].map(b => b.textContent);
+    out.rows = [...box.querySelectorAll('[data-city] b')].map(b => b.textContent);
     out.names = a.map(q => WORLD.cities[q.id].name);
     // an award that is begun: its next city
     LOG.stop(id('Paris', 'FR'), false, 1, Date.now(), []);
@@ -761,7 +761,13 @@ test('where next? three offers on the full map while the train stands at a tripâ
     out.award = [b[2].kind, b[2].what, ['Lyon', 'Marseille', 'Bordeaux'].includes(WORLD.cities[b[2].id].name)];
     // a click asks, as a click on the city would; the train on its way: no more offers
     HUD.update(true);
-    box.querySelectorAll('button')[0].click();
+    // (its heading folds it up, for good; and down again)
+    const rows = () => [...box.querySelectorAll('[data-city]')].filter(b => b.offsetParent).length;
+    box.querySelector('.h').click();
+    out.folded = [rows(), STORE.get('offers')];
+    box.querySelector('.h').click();
+    out.open = [rows(), STORE.get('offers')];
+    box.querySelector('[data-city]').click();
     out.asked = document.querySelector('#ask .t').textContent.startsWith(WORLD.cities[b[0].id].name);
     document.querySelector('#ask [data-act="go"]').click();
     out.to = JOURNEY.st.to === b[0].id;
@@ -781,7 +787,7 @@ test('where next? three offers on the full map while the train stands at a tripâ
   expect(r.sight[2]).toMatch(/^[^a-z]/);
   expect(r.rows).toEqual(r.names);
   expect(r.award).toEqual(['award', 'The grand tour', true]);
-  expect(r).toMatchObject({ asked: true, to: true, under: true });
+  expect(r).toMatchObject({ folded: [0, 0], open: [3, 1], asked: true, to: true, under: true });
 });
 
 test('a city with a landmark wears a crown: golden once it was seen; its name on the cityâ€™s card', async ({ wp }) => {

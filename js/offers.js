@@ -55,7 +55,7 @@ const OFFERS = (() => {
     return all;
   }
 
-  /* the box on the full map, or none */
+  /* the box on the full map, or none; its heading folds it up, and it stays so (STORE 'offers': 0) */
   let shown = '';
   function show() {
     const el = document.getElementById('offers'),
@@ -77,7 +77,8 @@ const OFFERS = (() => {
       to.append(e);
       return e;
     };
-    add('div', 'h', 'Where next?');
+    const h = add('button', 'h', 'Where next?');
+    h.title = 'Show or hide the offers';
     for (const q of all) {
       const c = WORLD.cities[q.id],
         b = add('button', '', '');
@@ -86,12 +87,23 @@ const OFFERS = (() => {
       add('b', '', c.name, b);
       add('i', q.kind === 'see' ? 'crown' : '', q.what || (WORLD.countries[c.country] || {}).name || '', b);
     }
+    fold(STORE.get('offers') === 0);
     el.hidden = false;
+  }
+  function fold(up) {
+    const el = document.getElementById('offers');
+    el.classList.toggle('up', up);
+    el.querySelector('.h').setAttribute('aria-expanded', String(!up));
   }
   function init() {
     document.getElementById('offers').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (!b.dataset.city) {
+        const up = !e.currentTarget.classList.contains('up');
+        STORE.set('offers', up ? 0 : 1);
+        return fold(up);
+      }
       MAP.ask(+b.dataset.city);
       MAP.both(+b.dataset.city);
     });

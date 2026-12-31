@@ -419,12 +419,32 @@ body[data-map='full'] #ask {
   display: none;
 }
 #offers .h {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
   font-weight: 600;
-  margin: 0 0 2px 2px;
 }
-#offers button {
+/* (a corner that points up while it is open, down while it is folded) */
+#offers .h::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid #aebdca;
+  border-width: 2px 0 0 2px;
+  transform: translateY(2px) rotate(45deg);
+}
+#offers.up .h::after {
+  transform: translateY(-2px) rotate(225deg);
+}
+#offers.up button[data-city] {
+  display: none;
+}
+#offers button[data-city] {
   display: grid;
   gap: 1px;
+}
+#offers button {
   padding: 8px 12px;
   text-align: left;
   background: #12161bf2;
@@ -1881,10 +1901,14 @@ body.depot #notebtn {
     width: auto;
     flex-flow: row wrap;
   }
-  #offers .h {
+  /* (the heading alone in its row) */
+  #offers::after {
+    content: '';
+    order: 1;
     flex: 0 0 100%;
   }
-  #offers button {
+  #offers button[data-city] {
+    order: 2;
     flex: 1 1 0;
     min-width: 0;
     padding: 8px 9px;
