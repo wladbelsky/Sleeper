@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → names → world → biome → sun → core → quality → audio → media → music → sound → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → advert → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → spark → fireworks → camera → lens → map → strip → hud → card → book → app → properties → settings → main`
+  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → names → world → biome → sun → core → quality → audio → media → music → sound → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → advert → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → spark → fireworks → camera → lens → offers → map → strip → hud → card → book → app → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -138,6 +138,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
 | `js/app.js`, `sw.js` | `APP`: the page as an app, on the web only — its worker, the browser's Install, the word of a new version, the screen kept on, the radio's tracks kept (stage 13) |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
+| `js/offers.js` | `OFFERS`: "Where next?" — three offers on the full map while the train stands at a trip's end: near by, far away, and a landmark not seen yet or the next city of a country's award that is begun |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
 | `js/main.js` | WE property listener (+ cache: WE sends properties once), the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` |
@@ -148,7 +149,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=130`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=131`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -1000,7 +1001,10 @@ what was done, and what comes next — and wait for their word before the next s
         read as the tail lamps);
       - v=131 (then the pictures of `docs/` and `preview.gif` are to be filmed again: they show the bare ground, and degrees
         with a plus): cities with a landmark marked by a crown on the map (grey till it is seen, then gold) and on their
-        postcards, with the landmark's name; three offers where the train has arrived; then the release;
+        postcards, with the landmark's name; three offers where the train has arrived; then the release — ✅ built
+        (`LANDMARKS.crown`: a city's dot whose sides run up into a crown, one shape, not a crown on a circle — the user —,
+        pale like the other cities till it is seen; `LANDMARKS.title` / `seen`; js/offers.js on the full map, the `#hint` in
+        the scene leads there); the pictures are left;
       - after the release: a queue of destinations, a city found by name, undo in the depot, Esc in a browser, the interface
         hidden or larger, miles, a postcard saved as a picture; bones not sent for what has none, standing lamps kept,
         no scene drawn under the full map, the depot's thumbnails loaded when it opens.

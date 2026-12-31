@@ -180,6 +180,7 @@ const HUD = (() => {
     const temp = degrees(shown),
       where = phase + (cn && !JOURNEY.border && !STRAIT.checking() ? ' · ' + cn.name : '');
     dusk();
+    OFFERS.show();
     const all = {
         phase: where,
         next,

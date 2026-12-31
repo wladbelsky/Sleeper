@@ -153,7 +153,8 @@ const BOOK = (() => {
             btn(
               LOG.cities.has(id) ? 'card' : 'go',
               id,
-              esc(C[id].name),
+              (LANDMARKS.of(C[id]) ? `<em class="crown${LANDMARKS.seen(C[id]) ? ' seen' : ''}"></em>` : '') +
+                esc(C[id].name),
               !LOG.cities.has(id) && !canGo(id),
               LOG.cities.has(id) ? 'been' : LOG.passed(id) ? 'seen' : ''
             )

@@ -739,3 +739,89 @@ test('in Wallpaper Engine the next destination is chosen by itself, and its fram
   });
   expect(r).toEqual({ fps: 25, auto: true, on: true });
 });
+
+test('where next? three offers on the full map while the train stands at a trip’s end: near, far, and one to see', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'from=Vienna,AT' });
+  const r = await wp.eval(() => {
+    const id = (n, c) => WORLD.byName(n, c).id,
+      box = document.getElementById('offers'),
+      here = WORLD.cities[id('Vienna', 'AT')],
+      far = q => WORLD.gcKm(here.lat, here.lon, WORLD.cities[q.id].lat, WORLD.cities[q.id].lon),
+      a = OFFERS.list(),
+      out = { hidden: box.hidden, kinds: a.map(q => q.kind), km: a.map(far), same: OFFERS.list() === a };
+    out.sight = [!!LANDMARKS.of(WORLD.cities[a[2].id]), LANDMARKS.seen(WORLD.cities[a[2].id]), a[2].what];
+    HUD.mapView('full');
+    out.rows = [...box.querySelectorAll('button b')].map(b => b.textContent);
+    out.names = a.map(q => WORLD.cities[q.id].name);
+    // an award that is begun: its next city
+    LOG.stop(id('Paris', 'FR'), false, 1, Date.now(), []);
+    const b = OFFERS.list();
+    out.award = [b[2].kind, b[2].what, ['Lyon', 'Marseille', 'Bordeaux'].includes(WORLD.cities[b[2].id].name)];
+    // a click asks, as a click on the city would; the train on its way: no more offers
+    HUD.update(true);
+    box.querySelectorAll('button')[0].click();
+    out.asked = document.querySelector('#ask .t').textContent.startsWith(WORLD.cities[b[0].id].name);
+    document.querySelector('#ask [data-act="go"]').click();
+    out.to = JOURNEY.st.to === b[0].id;
+    for (let i = 0; i < 300 && JOURNEY.st.km < 1; i++) __t.sim(1);
+    HUD.mapView('full');
+    HUD.update(true);
+    out.under = box.hidden;
+    return out;
+  });
+  expect(r.hidden).toBe(true);
+  expect(r.kinds).toEqual(['near', 'far', 'see']);
+  expect(r.same).toBe(true);
+  expect(r.km[0]).toBeGreaterThan(150);
+  expect(r.km[0]).toBeLessThan(700);
+  expect(r.km[1]).toBeGreaterThan(2000);
+  expect(r.sight.slice(0, 2)).toEqual([true, false]);
+  expect(r.sight[2]).toMatch(/^[^a-z]/);
+  expect(r.rows).toEqual(r.names);
+  expect(r.award).toEqual(['award', 'The grand tour', true]);
+  expect(r).toMatchObject({ asked: true, to: true, under: true });
+});
+
+test('a city with a landmark wears a crown: golden once it was seen; its name on the city’s card', async ({ wp }) => {
+  await wp.boot({ query: 'from=Vienna,AT' });
+  const r = await wp.eval(() => {
+    const c = WORLD.byName('Paris', 'FR'),
+      drawn = [],
+      crown = LANDMARKS.crown,
+      count = () => {
+        drawn.length = 0;
+        LANDMARKS.crown = (g, x, y, k, col, edge) => (drawn.push(col), crown(g, x, y, k, col, edge));
+        MAP.rebuild();
+        MAP.settle();
+        MAP.draw();
+        return [drawn.length > 40, drawn.filter(q => q === '#ffd257').length];
+      },
+      card = () => {
+        MAP.ask(c.id);
+        const l = document.querySelector('#ask .l');
+        return [l.textContent, l.classList.contains('seen')];
+      };
+    LOG.S.sights.clear();
+    HUD.mapView('full');
+    const out = { a: count(), b: card() };
+    LOG.sight(LANDMARKS.of(c));
+    out.c = count();
+    out.d = card();
+    MAP.ask(WORLD.byName('Lyon', 'FR').id);
+    out.none = document.querySelector('#ask .l').textContent;
+    LANDMARKS.crown = crown;
+    // (every one has a name to be written)
+    out.named = Object.values(LANDMARKS.BY).every(n => INFRA.DEFS[n].title);
+    return out;
+  });
+  expect(r).toEqual({
+    a: [true, 0],
+    b: ['Eiffel Tower', false],
+    c: [true, 1],
+    d: ['Eiffel Tower', true],
+    none: '',
+    named: true,
+  });
+});

@@ -492,6 +492,27 @@ const CARD = (() => {
     });
     g.restore();
   }
+  /* what is to be seen on it: a golden crown and its name, on a slip of paper in the sky */
+  function sight(g, c) {
+    const t = LANDMARKS.title(c);
+    if (!t) return;
+    g.save();
+    g.font = `600 12px ${FACE}`;
+    g.textAlign = 'left';
+    const w = Math.min(300, g.measureText(t).width) + 40,
+      x = PIC[0] + 10,
+      y = PIC[1] + 10;
+    g.shadowColor = 'rgba(0,0,0,.35)';
+    g.shadowBlur = 5;
+    g.shadowOffsetY = 1;
+    g.fillStyle = PAPER;
+    g.fillRect(x, y, w, 22);
+    g.shadowColor = 'transparent';
+    LANDMARKS.crown(g, x + 16, y + 13.4, 4.4, '#d39a1e');
+    g.fillStyle = INK;
+    g.fillText(t, x + 29, y + 15.3, 300);
+    g.restore();
+  }
   function words(g, F, q) {
     const c = F.c,
       title = NAMES.upper(c.name, c.cc),
@@ -509,6 +530,7 @@ const CARD = (() => {
     g.fillStyle = DIM;
     g.font = `400 12.5px ${FACE}`;
     g.fillText([c.nat, F.cn.name].filter(Boolean).join(' · '), 18, y + 25, 330);
+    sight(g, c);
     g.textAlign = 'right';
     const pop =
         c.pop >= 999500

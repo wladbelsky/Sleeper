@@ -29,6 +29,7 @@ const MAP = (() => {
     done: '#ffb4a6',
     stop: '#ffffff',
     train: '#ffd23f',
+    crown: '#ffd257', // a landmark that has been seen
   };
   let cv,
     g,
@@ -151,6 +152,18 @@ const MAP = (() => {
     moved = RT();
     dirty = true;
   }
+  /* a city and the train, both in the view */
+  function both(id) {
+    const c = WORLD.cities[id],
+      p = JOURNEY.where() || c,
+      A = kav(c.lat, c.lon, L0),
+      B = kav(p.lat, p.lon, L0),
+      far = Math.max(Math.abs(A[0] - B[0]) * (H / W), Math.abs(A[1] - B[1]), 1e-6),
+      z = clamp((0.45 * H) / (far * fitted.sx), 1, 6);
+    to = held01({ z, x: (A[0] + B[0]) / 2 - fitted.x, y: (A[1] + B[1]) / 2 - fitted.y });
+    moved = RT();
+    dirty = true;
+  }
   /* the view on its way; true while it moves */
   function glide() {
     const k = 0.3,
@@ -174,6 +187,7 @@ const MAP = (() => {
     dirty = true;
   }
 
+  const dotOf = (c, z) => (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(z)) * dpr; // a city's dot, by its people
   function drawBase() {
     const b = base.getContext('2d'),
       z = isFull() ? view.z : 1,
@@ -242,17 +256,38 @@ const MAP = (() => {
       const [x, y] = proj[c.id];
       if (!seen(x, y)) continue;
       b.beginPath();
-      b.arc(x, y, (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(z)) * dpr, 0, Math.PI * 2);
+      b.arc(x, y, dotOf(c, z), 0, Math.PI * 2);
       b.fillStyle = COL.city;
       b.globalAlpha = c.pop >= 1e6 ? 0.95 : 0.55;
       b.fill();
     }
     b.globalAlpha = 1;
+    // a city with a landmark of its own: its dot runs up into a crown, golden once the landmark has been seen (the user,
+    // 2026-12-31); where such cities stand close some are left out till one comes nearer
+    const least = (isFull() ? 2.9 + 0.75 * Math.log2(z) : 3) * dpr,
+      crowns = [];
+    for (const c of WORLD.cities
+      .filter(c => c.hemi === CFG.hemi && LANDMARKS.of(c))
+      .sort((p, q) => LANDMARKS.seen(q) - LANDMARKS.seen(p) || q.pop - p.pop)) {
+      const [x, y] = proj[c.id],
+        gold = LANDMARKS.seen(c),
+        r = Math.max(least * (gold ? 1.2 : 1), dotOf(c, z));
+      if (
+        !seen(x, y) ||
+        crowns.some(q => Math.abs(q[0] - x) < (q[2] + r) * 1.45 && Math.abs(q[1] - y) < (q[2] + r) * 1.25)
+      )
+        continue;
+      crowns.push([x, y, r, c.id]);
+      LANDMARKS.crown(b, x, y, r, gold ? COL.crown : COL.city, COL.sea);
+    }
     // names of the biggest
     b.font = `${11 * dpr}px "Segoe UI", system-ui, sans-serif`;
     b.fillStyle = 'rgba(220,230,240,.75)';
     b.textAlign = 'left';
-    const placed = [];
+    const placed = [],
+      // (a name stands clear of its city's dot, or crown)
+      wide = new Map(crowns.map(q => [q[3], q[2]])),
+      aside = c => Math.max(5 * dpr, (wide.get(c.id) || 0) * 1.3 + 2 * dpr);
     // (a stop of the trip has its name with the trip's line)
     const trip = new Set(isFull() ? [...JOURNEY.st.stops, JOURNEY.st.from] : []);
     const big = isFull() ? 3e6 / z ** 1.5 : 4e5;
@@ -260,7 +295,7 @@ const MAP = (() => {
       const [x, y] = proj[c.id],
         w = seen(x, y) && !trip.has(c.id) ? b.measureText(c.name).width : 0;
       if (!w) continue;
-      const box = [x + 5 * dpr, y - 12 * dpr, w, 14 * dpr];
+      const box = [x + aside(c), y - 12 * dpr, w, 14 * dpr];
       if (
         placed.some(
           p => p[0] < box[0] + box[2] && box[0] < p[0] + p[2] && p[1] < box[1] + box[3] && box[1] < p[1] + p[3]
@@ -268,7 +303,7 @@ const MAP = (() => {
       )
         continue;
       placed.push(box);
-      b.fillText(c.name, x + 5 * dpr, y + 4 * dpr);
+      b.fillText(c.name, x + aside(c), y + 4 * dpr);
     }
   }
 
@@ -460,6 +495,8 @@ const MAP = (() => {
         (c.pop / 1e6 >= 1 ? (c.pop / 1e6).toFixed(1) + 'M' : Math.round(c.pop / 1000) + 'k') +
         ` people · ${HUD.degrees(w.deg)}, ${w.text}`
     );
+    set('l', LANDMARKS.title(c));
+    el.querySelector('.l').classList.toggle('seen', LANDMARKS.seen(c));
     set(
       'w',
       far
@@ -626,6 +663,7 @@ const MAP = (() => {
       HUD.mapView('back');
       BOOK.open(false);
     });
+    OFFERS.init();
     new ResizeObserver(resize).observe(cv);
     resize();
     sides();
@@ -643,10 +681,12 @@ const MAP = (() => {
       if (!isFull()) closeAsk();
       resize();
       sides();
+      OFFERS.show();
     },
     zoom,
     pan,
     look,
+    both,
     settle,
     get view() {
       return { ...view };

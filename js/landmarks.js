@@ -13,7 +13,41 @@
    `LMK.def(slug, { city, title, h, w, budget?, build(K) })`: `city` = name + '|' + country code as in
    js/data/cities.js (or a list of them; none: a spare), `h` its real height and `w` its width along x in metres —
    the check of the models (not shipped) holds a model to both. */
-const LANDMARKS = { BY: {}, of: c => LANDMARKS.BY[c.key + '|' + c.cc] || null };
+const LANDMARKS = {
+  BY: {},
+  of: c => LANDMARKS.BY[c.key + '|' + c.cc] || null,
+  /* what it is called on a card, on the map ('' for a city that has none) */
+  title: c =>
+    ((INFRA.DEFS[LANDMARKS.of(c)] || {}).title || '').replace(/^the /, '').replace(/^./, s => s.toUpperCase()),
+  /* has it been before the window (js/log.js `sight`) */
+  seen: c => {
+    const n = LANDMARKS.of(c);
+    return !!n && LOG.S.sights.has(n.replace(/^landmark-/, ''));
+  },
+  /* the sign of one, on the map and on a postcard (style.css `.crown` is the same): a city's dot whose sides run up into
+     a crown, one shape and not a crown set down on a circle (the user, 2026-12-31). (x, y): the dot's middle, r its
+     radius; it reaches 1.75 r to each side and 2.05 r up */
+  crown(g, x, y, r, col, edge) {
+    const at = (px, py) => [x + px * r, y + py * r];
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI);
+    g.quadraticCurveTo(...at(-1, -0.6), ...at(-1.75, -1.6));
+    g.lineTo(...at(-0.72, -0.85));
+    g.lineTo(...at(0, -2.05));
+    g.lineTo(...at(0.72, -0.85));
+    g.lineTo(...at(1.75, -1.6));
+    g.quadraticCurveTo(...at(1, -0.6), ...at(1, 0));
+    g.closePath();
+    g.lineJoin = 'round';
+    if (edge) {
+      g.lineWidth = Math.max(2, r * 0.5);
+      g.strokeStyle = edge;
+      g.stroke();
+    }
+    g.fillStyle = col;
+    g.fill();
+  },
+};
 
 const LMK = (() => {
   const B = BUILD,

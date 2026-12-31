@@ -17,6 +17,12 @@ const AWARDS = (() => {
     been = (cc, ...names) =>
       (ids[cc] = ids[cc] || names.map(n => (WORLD.byName(n, cc) || { id: -1 }).id)).filter(id => LOG.cities.has(id))
         .length;
+  /* the awards of a country's cities: { a: the row, got: how many of them it has stopped in, left: the others' ids } */
+  const cities = () =>
+    LIST.filter(a => a.id.startsWith('land-')).map(a => {
+      const got = a.get(LOG.S);
+      return { a, got, left: ids[a.id.slice(5).toUpperCase()].filter(id => id >= 0 && !LOG.cities.has(id)) };
+    });
   // prettier-ignore
   const LIST = [
     { id: 'trip1', name: 'All aboard', how: 'Complete a trip', of: 1, get: S => S.trips, pic: 'flag', tier: 1, extra: 'plate' },
@@ -187,6 +193,7 @@ const AWARDS = (() => {
     };
   return {
     LIST,
+    cities,
     PAINTS,
     EXTRAS,
     CARS,
