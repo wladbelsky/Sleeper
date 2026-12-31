@@ -24,25 +24,16 @@ const LANDMARKS = {
     const n = LANDMARKS.of(c);
     return !!n && LOG.S.sights.has(n.replace(/^landmark-/, ''));
   },
-  /* the sign of one, on the map and on a postcard (style.css `.crown` is the same): a city's dot whose sides run up into
-     a crown of five points, one shape and not a crown set down on a circle (the user, 2026-12-31). (x, y): the dot's
-     middle, r its radius; it reaches 1.85 r to each side and 2.2 r up. `outline`: the path alone */
+  /* the sign of one, on the map and on a postcard (style.css `.crown` is the same): a city's dot whose sides go straight
+     up into a crown of five even points, no wider than the dot — one shape, not a crown set down on a circle (the user,
+     2026-12-31). (x, y): the dot's middle, r its radius; it reaches 1.3 r up. `outline`: the path alone */
   outline(g, x, y, r) {
-    const P = [
-      [-1.15, -0.95],
-      [-1, -1.95],
-      [-0.5, -1],
-      [0, -2.2],
-      [0.5, -1],
-      [1, -1.95],
-      [1.15, -0.95],
-      [1.85, -1.4],
-    ];
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI);
-    g.quadraticCurveTo(x - r, y - 0.55 * r, x - 1.85 * r, y - 1.4 * r);
-    for (const [px, py] of P) g.lineTo(x + px * r, y + py * r);
-    g.quadraticCurveTo(x + r, y - 0.55 * r, x + r, y);
+    for (let i = 0; i < 5; i++) {
+      g.lineTo(x + (i / 2 - 1) * r, y - 1.3 * r);
+      if (i < 4) g.lineTo(x + (i / 2 - 0.75) * r, y - 0.45 * r);
+    }
     g.closePath();
     g.lineJoin = 'round';
   },

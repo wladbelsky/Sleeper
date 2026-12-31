@@ -508,7 +508,7 @@ const CARD = (() => {
     g.fillStyle = PAPER;
     g.fillRect(x, y, w, 22);
     g.shadowColor = 'transparent';
-    LANDMARKS.crown(g, x + 16, y + 13.4, 4.4, '#d39a1e');
+    LANDMARKS.crown(g, x + 16, y + 11.8, 5.8, '#d39a1e');
     g.fillStyle = INK;
     g.fillText(t, x + 29, y + 15.3, 300);
     g.restore();

@@ -188,7 +188,7 @@ const MAP = (() => {
   }
 
   const worn = new Map(), // the crowns on the map as it is drawn: a city's id → r
-    leastOf = z => (isFull() ? 3.1 + 0.75 * Math.log2(z) : 3.2) * dpr;
+    leastOf = z => (isFull() ? 3.6 + 0.9 * Math.log2(z) : 3.8) * dpr;
   /* a city marked — a stop, one asked for, one under the mouse, the one the train stands in — by its own shape: a crown
      where it has one (a ring was seen through it: the user, 2026-12-31), else a dot of r CSS px */
   function sign(id, r, line, stroke, fill) {
@@ -299,7 +299,7 @@ const MAP = (() => {
         r = Math.max(least * (gold ? 1.2 : 1), dotOf(c, z));
       if (
         !seen(x, y) ||
-        crowns.some(q => Math.abs(q[0] - x) < (q[2] + r) * 1.45 && Math.abs(q[1] - y) < (q[2] + r) * 1.25)
+        crowns.some(q => Math.abs(q[0] - x) < (q[2] + r) * 1.05 && Math.abs(q[1] - y) < (q[2] + r) * 1.25)
       )
         continue;
       crowns.push([x, y, r]);
@@ -312,7 +312,7 @@ const MAP = (() => {
     b.textAlign = 'left';
     const placed = [],
       // (a name stands clear of its city's dot, or crown)
-      aside = c => Math.max(5 * dpr, (worn.get(c.id) || 0) * 1.4 + 2 * dpr);
+      aside = c => Math.max(5 * dpr, (worn.get(c.id) || 0) + 3 * dpr);
     // (a stop of the trip has its name with the trip's line)
     const trip = new Set(isFull() ? [...JOURNEY.st.stops, JOURNEY.st.from] : []);
     const big = isFull() ? 3e6 / z ** 1.5 : 4e5;
