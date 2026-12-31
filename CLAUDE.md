@@ -999,14 +999,13 @@ what was done, and what comes next — and wait for their word before the next s
         whatever is no part of the scene's fog asks `SKY.air(d)`); **the locomotive by night** (`ENGINE`, js/stock.js →
         `kitA.y`): the cab it is driven from lit as a coach, the engine room dim, the other cab dark (not red: it would
         read as the tail lamps);
-      - v=131 (then the pictures of `docs/` and `preview.gif` are to be filmed again: they show the bare ground, and degrees
-        with a plus): cities with a landmark marked by a crown on the map (grey till it is seen, then gold) and on their
+      - v=131: cities with a landmark marked by a crown on the map (grey till it is seen, then gold) and on their
         postcards, with the landmark's name; three offers where the train has arrived; then the release — ✅ built
         (`LANDMARKS.crown`: a city's dot whose sides go straight up into a crown of five even points, no wider than the dot, one shape, not a crown on a circle;
         whatever marks a city on the map — a stop, one asked for, the train in it — has that shape too, `sign` in js/map.js —
         the user; a stop counts as seeing the landmark, in a gap made up as well,
         pale like the other cities till it is seen; `LANDMARKS.title` / `seen`; js/offers.js on the full map, the `#hint` in
-        the scene leads there); the pictures are left;
+        the scene leads there); the pictures of `docs/` and `preview.gif` filmed again;
       - after the release: a queue of destinations, a city found by name, undo in the depot, Esc in a browser, the interface
         hidden or larger, miles, a postcard saved as a picture; bones not sent for what has none, standing lamps kept,
         no scene drawn under the full map, the depot's thumbnails loaded when it opens.
