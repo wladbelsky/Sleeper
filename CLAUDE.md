@@ -1002,7 +1002,9 @@ what was done, and what comes next — and wait for their word before the next s
       - v=131 (then the pictures of `docs/` and `preview.gif` are to be filmed again: they show the bare ground, and degrees
         with a plus): cities with a landmark marked by a crown on the map (grey till it is seen, then gold) and on their
         postcards, with the landmark's name; three offers where the train has arrived; then the release — ✅ built
-        (`LANDMARKS.crown`: a city's dot whose sides run up into a crown, one shape, not a crown on a circle — the user —,
+        (`LANDMARKS.crown`: a city's dot whose sides run up into a crown of five points, one shape, not a crown on a circle;
+        whatever marks a city on the map — a stop, one asked for, the train in it — has that shape too, `sign` in js/map.js —
+        the user; a stop counts as seeing the landmark, in a gap made up as well,
         pale like the other cities till it is seen; `LANDMARKS.title` / `seen`; js/offers.js on the full map, the `#hint` in
         the scene leads there); the pictures are left;
       - after the release: a queue of destinations, a city found by name, undo in the depot, Esc in a browser, the interface

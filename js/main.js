@@ -647,6 +647,11 @@ function init() {
   }
   LOG.load();
   const away = JOURNEY.load(startCity());
+  // (stopped in before a stop counted as seeing its landmark: v=131)
+  for (const id of LOG.cities.keys()) {
+    const n = LANDMARKS.of(WORLD.cities[id]);
+    if (n) LOG.sight(n);
+  }
   initRenderer();
   SKY.init(scene);
   LAMPS.init(scene);

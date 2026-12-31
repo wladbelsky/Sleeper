@@ -825,3 +825,35 @@ test('a city with a landmark wears a crown: golden once it was seen; its name on
     named: true,
   });
 });
+
+test('a stop in a landmark’s city counts as having seen it, in time made up too; no ring shows through a crown', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'from=Vienna,AT' });
+  const r = await wp.eval(() => {
+    const c = WORLD.byName('Berlin', 'DE'),
+      out = { start: LANDMARKS.seen(WORLD.byName('Vienna', 'AT')), before: LANDMARKS.seen(c) };
+    HUD.mapView('full');
+    MAP.ask(c.id);
+    MAP.settle();
+    // (whatever is drawn round that city's middle is a crown's path, never a whole circle)
+    const g = document.getElementById('map').getContext('2d'),
+      arc = g.arc,
+      [px, py] = MAP.cityScreen(c.id);
+    let rings = 0;
+    g.arc = function (x, y, rad, a, b) {
+      const k = this.canvas.width / this.canvas.clientWidth;
+      if (Math.hypot(x / k - px, y / k - py) < 1 && Math.abs(b - a) > 6) rings++;
+      return arc.apply(this, arguments);
+    };
+    MAP.draw();
+    delete g.arc;
+    out.rings = rings;
+    JOURNEY.go(c.id);
+    JOURNEY.advance(30 * 3600);
+    out.at = JOURNEY.st.phase === 'arrived' && JOURNEY.st.to === c.id;
+    out.after = LANDMARKS.seen(c);
+    return out;
+  });
+  expect(r).toEqual({ start: true, before: false, rings: 0, at: true, after: true });
+});

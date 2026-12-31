@@ -11,7 +11,7 @@ cities of 100,000 people and more, stopping on the way now and then. By default 
 Vladivostok takes about six days); it can go faster.
 
 - **The landscape is that of wherever the train really is**, with the season, the weather, the sun and the stars of that place and hour.
-- **Cities true to their real size and style**, 280 of them with a landmark of their own: a crown marks them on the map, golden once the train has shown you the landmark.
+- **Cities true to their real size and style**, 280 of them with a landmark of their own: a crown marks them on the map, golden once you have seen the landmark from the train or stopped in its city.
 - **Borders**: the train stops before the barrier, under the two countries' flags, and guards walk along it, with a fence
   running off to the horizon on both sides; free borders, as within the Schengen area, are only a sign it runs past.
 - **Railways as they are**: main lines are electrified roughly as they really are; where the wires end, or another

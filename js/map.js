@@ -187,6 +187,30 @@ const MAP = (() => {
     dirty = true;
   }
 
+  const worn = new Map(), // the crowns on the map as it is drawn: a city's id → r
+    leastOf = z => (isFull() ? 3.1 + 0.75 * Math.log2(z) : 3.2) * dpr;
+  /* a city marked — a stop, one asked for, one under the mouse, the one the train stands in — by its own shape: a crown
+     where it has one (a ring was seen through it: the user, 2026-12-31), else a dot of r CSS px */
+  function sign(id, r, line, stroke, fill) {
+    const [x, y] = proj[id],
+      c = WORLD.cities[id];
+    if (LANDMARKS.of(c)) {
+      const w = worn.has(id) ? worn.get(id) * (sx / of.sx) : leastOf(view.z);
+      LANDMARKS.outline(g, x, y, Math.max(w, 0.9 * r * dpr, 4.4 * dpr));
+      line *= 0.7;
+      if (fill) fill = LANDMARKS.seen(c) ? COL.crown : COL.city;
+    } else {
+      g.beginPath();
+      g.arc(x, y, r * dpr, 0, Math.PI * 2);
+    }
+    if (fill) {
+      g.fillStyle = fill;
+      g.fill();
+    }
+    g.lineWidth = line * dpr;
+    g.strokeStyle = stroke;
+    g.stroke();
+  }
   const dotOf = (c, z) => (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(z)) * dpr; // a city's dot, by its people
   function drawBase() {
     const b = base.getContext('2d'),
@@ -264,8 +288,9 @@ const MAP = (() => {
     b.globalAlpha = 1;
     // a city with a landmark of its own: its dot runs up into a crown, golden once the landmark has been seen (the user,
     // 2026-12-31); where such cities stand close some are left out till one comes nearer
-    const least = (isFull() ? 2.9 + 0.75 * Math.log2(z) : 3) * dpr,
+    const least = leastOf(z),
       crowns = [];
+    worn.clear();
     for (const c of WORLD.cities
       .filter(c => c.hemi === CFG.hemi && LANDMARKS.of(c))
       .sort((p, q) => LANDMARKS.seen(q) - LANDMARKS.seen(p) || q.pop - p.pop)) {
@@ -277,7 +302,8 @@ const MAP = (() => {
         crowns.some(q => Math.abs(q[0] - x) < (q[2] + r) * 1.45 && Math.abs(q[1] - y) < (q[2] + r) * 1.25)
       )
         continue;
-      crowns.push([x, y, r, c.id]);
+      crowns.push([x, y, r]);
+      worn.set(c.id, r);
       LANDMARKS.crown(b, x, y, r, gold ? COL.crown : COL.city, COL.sea);
     }
     // names of the biggest
@@ -286,8 +312,7 @@ const MAP = (() => {
     b.textAlign = 'left';
     const placed = [],
       // (a name stands clear of its city's dot, or crown)
-      wide = new Map(crowns.map(q => [q[3], q[2]])),
-      aside = c => Math.max(5 * dpr, (wide.get(c.id) || 0) * 1.3 + 2 * dpr);
+      aside = c => Math.max(5 * dpr, (worn.get(c.id) || 0) * 1.4 + 2 * dpr);
     // (a stop of the trip has its name with the trip's line)
     const trip = new Set(isFull() ? [...JOURNEY.st.stops, JOURNEY.st.from] : []);
     const big = isFull() ? 3e6 / z ** 1.5 : 4e5;
@@ -397,13 +422,7 @@ const MAP = (() => {
         if (ev.kind !== 'city' || ev.km > end + 1e-6) continue;
         const [x, y] = proj[ev.city],
           stop = st.stops.includes(ev.city) || ev.km === 0;
-        g.beginPath();
-        g.arc(x, y, (stop ? 4.2 : 3) * dpr, 0, Math.PI * 2);
-        g.fillStyle = stop ? COL.stop : COL.sea;
-        g.fill();
-        g.lineWidth = 2 * dpr;
-        g.strokeStyle = COL.route;
-        g.stroke();
+        sign(ev.city, stop ? 4.2 : 3, 2, COL.route, stop ? COL.stop : COL.sea);
         if (stop)
           label(WORLD.cities[ev.city].name, x + 7 * dpr, y - 6 * dpr, '#fff', ev.km > end - 1e-6 || ev.km === 0);
       }
@@ -419,18 +438,21 @@ const MAP = (() => {
     if (ask !== null && isFull()) {
       if (asked && asked.legs.length) polyline(asked, 0, asked.length, '#ffffff', 2.4, [7, 6]);
       const [x, y] = proj[ask];
-      g.beginPath();
-      g.arc(x, y, 8 * dpr, 0, Math.PI * 2);
-      g.lineWidth = 3 * dpr;
-      g.strokeStyle = '#fff';
-      g.stroke();
+      sign(ask, 8, 3, '#fff', LANDMARKS.of(WORLD.cities[ask]) ? COL.city : '');
       label(WORLD.cities[ask].name, x + 13 * dpr, y + 4 * dpr, '#fff', true);
     }
     const p = JOURNEY.where();
     if (p) {
-      const [x, y] = toScreen(p.lat, p.lon);
-      g.beginPath();
-      g.arc(x, y, 6.5 * dpr, 0, Math.PI * 2);
+      const [x, y] = toScreen(p.lat, p.lon),
+        at = JOURNEY.stands();
+      if (at >= 0 && LANDMARKS.of(WORLD.cities[at])) {
+        // (it stands under a crown: that is the train's then)
+        const w = worn.has(at) ? worn.get(at) * (sx / of.sx) : leastOf(view.z);
+        LANDMARKS.outline(g, x, y, Math.max(w, 5 * dpr));
+      } else {
+        g.beginPath();
+        g.arc(x, y, 6.5 * dpr, 0, Math.PI * 2);
+      }
       g.fillStyle = COL.train;
       g.fill();
       g.lineWidth = 2 * dpr;
@@ -439,11 +461,7 @@ const MAP = (() => {
     }
     if (hover >= 0 && hover !== ask && isFull()) {
       const [x, y] = proj[hover];
-      g.beginPath();
-      g.arc(x, y, 6 * dpr, 0, Math.PI * 2);
-      g.strokeStyle = '#fff';
-      g.lineWidth = 1.5 * dpr;
-      g.stroke();
+      sign(hover, 6, 1.5, '#fff');
       const c = WORLD.cities[hover];
       label(c.name + (c.nat ? ' · ' + c.nat : ''), x + 9 * dpr, y + 4 * dpr, '#fff', true);
     }

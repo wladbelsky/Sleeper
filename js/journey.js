@@ -159,6 +159,8 @@ const JOURNEY = (() => {
           ? (((skyMs(c.lon) / 3600e3 + c.lon / 15 - back / 3600) % 24) + 24) % 24
           : -1,
     });
+    // (its landmark is on the postcard, so it was seen — in a gap made up too: the user, 2026-12-31)
+    if (LANDMARKS.of(c)) LOG.sight(LANDMARKS.of(c));
     if (last)
       LOG.trip(st.via.length ? st.via[st.via.length - 1] : route.from, city, st.km - (st.at[st.at.length - 1] || 0));
   }
