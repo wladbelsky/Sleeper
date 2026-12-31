@@ -863,3 +863,37 @@ test('a stop in a landmark’s city counts as having seen it, in time made up to
   });
   expect(r).toEqual({ start: true, before: false, rings: 0, at: true, after: true });
 });
+
+test('on a phone the map comes as near as on a desk: cities that stand close can be hit, one by one', async ({
+  wp,
+}) => {
+  await wp.page.setViewportSize({ width: 390, height: 844 });
+  await wp.boot({ query: 'from=Vienna,AT' });
+  const r = await wp.eval(() => {
+    HUD.mapView('full');
+    const id = (n, c) => WORLD.byName(n, c).id,
+      // (the Ruhr: the closest great cities there are)
+      A = id('Essen', 'DE'),
+      apart = () => {
+        const [x, y] = MAP.cityScreen(A);
+        return Math.min(
+          ...WORLD.cities
+            .filter(c => c.hemi === 'E' && c.id !== A)
+            .map(c => MAP.cityScreen(c.id))
+            .map(p => Math.hypot(p[0] - x, p[1] - y))
+        );
+      },
+      far = apart();
+    MAP.look(WORLD.cities[A].lat, WORLD.cities[A].lon);
+    let n = 0;
+    for (let z = 0; n < 20 && MAP.view.z > z; n++) {
+      z = MAP.view.z;
+      document.querySelector('#pad [data-pad="in"]').click();
+      MAP.settle();
+    }
+    return { far, near: apart(), clicks: n };
+  });
+  expect(r.far).toBeLessThan(2);
+  expect(r.near).toBeGreaterThan(20);
+  expect(r.clicks).toBeLessThan(8);
+});

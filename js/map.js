@@ -50,7 +50,8 @@ const MAP = (() => {
   const proj = [];
   /* the full map's view: how many times nearer than the whole of it, the middle in the projection's own degrees; `to`:
      where it is going, `of`: what the picture `base` was drawn for */
-  const NEAR = 14,
+  const NEAREST = 240, // CSS px a degree at the nearest: two cities 15 km apart are then a finger's breadth from one another
+    AS_DRAWN = 5.5, // … at which the whole map is on a desk's screen: dots, crowns and names are made for that
     WHOLE = { z: 1, x: 0, y: 0 };
   let view = { ...WHOLE },
     to = { ...WHOLE },
@@ -58,6 +59,12 @@ const MAP = (() => {
     moved = -9, // s, when it last moved
     held = null, // what the pointers do: dragging, or two fingers
     fitted = { sx: 1, x: 0, y: 0 }; // the whole of it
+  /* how near one may come: as near on a telephone, whose whole map is a quarter as large (the user, 2026-12-31: with one
+     number for both, cities that stand close could not be hit there) */
+  const nearest = () => Math.max(14, (NEAREST * dpr) / fitted.sx);
+  /* how near it is, for the size of what is drawn on it: 1 the whole map on a desk; under it on a telephone; from ten times
+     on nothing grows any more, it only comes apart */
+  const grade = () => (isFull() ? clamp((view.z * fitted.sx) / dpr / AS_DRAWN, 0.55, Infinity) : 1);
 
   function kav(lat, lon, lon0) {
     let l = lon - lon0;
@@ -117,7 +124,7 @@ const MAP = (() => {
   }
   const held01 = v => {
     // (never so far that nothing of the land is left in the frame)
-    v.z = clamp(v.z, 1, NEAR);
+    v.z = clamp(v.z, 1, nearest());
     const k = 1 - 1 / v.z;
     v.x = clamp(v.x, -fitted.w * k, fitted.w * k);
     v.y = clamp(v.y, -fitted.h * k, fitted.h * k);
@@ -125,7 +132,7 @@ const MAP = (() => {
   };
   /* `k` times nearer, what is at (px, py) of the canvas staying where it is */
   function zoom(k, px = W / 2, py = H / 2, now) {
-    const z = clamp(to.z * k, 1, NEAR),
+    const z = clamp(to.z * k, 1, nearest()),
       s0 = fitted.sx * to.z,
       s1 = fitted.sx * z;
     to = held01({
@@ -146,7 +153,7 @@ const MAP = (() => {
     dirty = true;
   }
   /* the middle of the view at a place, that much nearer at least */
-  function look(lat, lon, z = 4) {
+  function look(lat, lon, z = Math.max(4, (4 * AS_DRAWN * dpr) / fitted.sx)) {
     const [x, y] = kav(lat, lon, L0);
     to = held01({ z: Math.max(to.z, z), x: x - fitted.x, y: y - fitted.y });
     moved = RT();
@@ -159,7 +166,7 @@ const MAP = (() => {
       A = kav(c.lat, c.lon, L0),
       B = kav(p.lat, p.lon, L0),
       far = Math.max(Math.abs(A[0] - B[0]) * (H / W), Math.abs(A[1] - B[1]), 1e-6),
-      z = clamp((0.45 * H) / (far * fitted.sx), 1, 6);
+      z = clamp((0.45 * H) / (far * fitted.sx), 1, Math.max(6, (6 * AS_DRAWN * dpr) / fitted.sx));
     to = held01({ z, x: (A[0] + B[0]) / 2 - fitted.x, y: (A[1] + B[1]) / 2 - fitted.y });
     moved = RT();
     dirty = true;
@@ -188,14 +195,14 @@ const MAP = (() => {
   }
 
   const worn = new Map(), // the crowns on the map as it is drawn: a city's id → r
-    leastOf = z => (isFull() ? 3.6 + 0.9 * Math.log2(z) : 3.8) * dpr;
+    leastOf = z => (isFull() ? 3.6 + 0.9 * Math.log2(Math.min(z, 10)) : 3.8) * dpr;
   /* a city marked — a stop, one asked for, one under the mouse, the one the train stands in — by its own shape: a crown
      where it has one (a ring was seen through it: the user, 2026-12-31), else a dot of r CSS px */
   function sign(id, r, line, stroke, fill) {
     const [x, y] = proj[id],
       c = WORLD.cities[id];
     if (LANDMARKS.of(c)) {
-      const w = worn.has(id) ? worn.get(id) * (sx / of.sx) : leastOf(view.z);
+      const w = worn.has(id) ? worn.get(id) * (sx / of.sx) : leastOf(grade());
       LANDMARKS.outline(g, x, y, Math.max(w, 0.9 * r * dpr, 4.4 * dpr));
       line *= 0.7;
       if (fill) fill = LANDMARKS.seen(c) ? COL.crown : COL.city;
@@ -211,10 +218,10 @@ const MAP = (() => {
     g.strokeStyle = stroke;
     g.stroke();
   }
-  const dotOf = (c, z) => (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(z)) * dpr; // a city's dot, by its people
+  const dotOf = (c, z) => (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(Math.min(z, 10))) * dpr; // a city's dot, by its people
   function drawBase() {
     const b = base.getContext('2d'),
-      z = isFull() ? view.z : 1,
+      z = grade(),
       off = 40 * dpr,
       seen = (x, y) => x > -off && y > -off && x < W + off && y < H + off;
     of = { ...view, sx, ox, oy };
@@ -448,7 +455,7 @@ const MAP = (() => {
       let thin = 1; // (a broad line would fill the gaps between a crown's points)
       if (at >= 0 && LANDMARKS.of(WORLD.cities[at])) {
         // (it stands under a crown: that is the train's then)
-        const w = worn.has(at) ? worn.get(at) * (sx / of.sx) : leastOf(view.z);
+        const w = worn.has(at) ? worn.get(at) * (sx / of.sx) : leastOf(grade());
         LANDMARKS.outline(g, x, y, Math.max(1.25 * w, 6.5 * dpr));
         thin = 0.6;
       } else {
@@ -628,9 +635,11 @@ const MAP = (() => {
     );
   }
 
+  const closer = () => Math.max(1.8, nearest() ** (1 / 5));
   const PAD = {
-    in: () => zoom(1.8),
-    out: () => zoom(1 / 1.8),
+    // (from the whole map to the nearest in five clicks or so)
+    in: () => zoom(closer()),
+    out: () => zoom(1 / closer()),
     train: () => {
       const p = JOURNEY.where();
       if (p) look(p.lat, p.lon);
