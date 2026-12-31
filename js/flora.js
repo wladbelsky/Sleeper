@@ -303,7 +303,8 @@ const FLORA = (() => {
         s = Math.sin(a),
         p = [c * o * 0.4, l * (0.62 + 0.2 * sag), s * o * 0.4];
       K.ink(i % 3 ? 'leaf' : 'leaf*0.84');
-      K.cyl([c * 0.05, 0, s * 0.05], p, w, w * 0.8, 3, false);
+      // (a leaning blade's foot is cut aslant: it begins its own width over the ground)
+      K.cyl([c * 0.05, w, s * 0.05], p, w, w * 0.8, 3, false);
       K.cyl(p, [c * o, l * (1 - 0.55 * sag), s * o], w * 0.8, 0.004, 3, false);
     }
   };
@@ -312,7 +313,7 @@ const FLORA = (() => {
     fan(K, b ? 22 : 16, b ? 1.05 : 0.8, 0.6, 0.045, 0.15, b ? 3 : 1);
   });
   // a fern, a broad-leaved herb: of woods and wet lands
-  species('fern', 'Fern', 1.6, { green: 0x4f7f38, dark: 0x3d6a30, light: 0x6c9544, dry: 0x8d7a44 }, (K, b) => {
+  species('fern', 'Fern', 2, { green: 0x4f7f38, dark: 0x3d6a30, light: 0x6c9544, dry: 0x8d7a44 }, (K, b) => {
     fan(K, b ? 13 : 10, b ? 0.95 : 0.75, 1.15, 0.075, 0.75, b ? 5 : 2);
   });
   // an agave, an aloe
@@ -342,7 +343,7 @@ const FLORA = (() => {
         const x = (r() - 0.5) * 1.1,
           z = (r() - 0.5) * 1.1,
           h = 0.4 + r() * 0.4;
-        K.ink(0x5f7d3a).cyl([x, 0, z], [x * 1.15, h, z * 1.15], 0.018, 0.014, 3, false);
+        K.ink(0x5f7d3a).cyl([x, 0.02, z], [x * 1.15, h, z * 1.15], 0.018, 0.014, 3, false);
         K.ink('leaf').cyl([x * 1.15, h - 0.03, z * 1.15], [x * 1.15, h + 0.05, z * 1.15], 0.075, 0.05, 5, true);
       }
     }
