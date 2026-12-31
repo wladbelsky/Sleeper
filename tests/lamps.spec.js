@@ -266,3 +266,82 @@ test('by night a locomotive is lit in the cab it is driven from, dim in its engi
     [0.8, 0.2, 0],
   ]);
 });
+
+test('a lamp goes with what carries it, and is kept while that stands; bones go to the card only when one has moved', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'hour=23&from=Tver,RU' });
+  const r = await wp.eval(() => {
+    __t.sim(3);
+    // a lamp of a town's, one of an instanced mesh: where the lamps said to be picked are, against the models
+    const near = () => {
+        let far = 0;
+        for (const q of LAMPS.picked) {
+          let best = Infinity;
+          scene.traverseVisible(o => {
+            const t = o.isMesh && o.userData.tpl;
+            if (!t || !LAMPS.of(t).includes(q.L)) return;
+            const n = o.isInstancedMesh ? o.count : 1,
+              M = new THREE.Matrix4(),
+              B = new THREE.Matrix4();
+            for (let i = 0; i < n; i++) {
+              M.copy(o.matrixWorld);
+              if (o.isInstancedMesh) {
+                o.getMatrixAt(i, B);
+                M.multiply(B);
+              }
+              if (t.bones.length && q.L.bone) M.multiply(B.fromArray(o.userData.kitB, q.L.bone * 16));
+              best = Math.min(best, q.L.p.clone().applyMatrix4(M).distanceTo(q.p));
+            }
+          });
+          if (best < Infinity) far = Math.max(far, best);
+        }
+        return far;
+      },
+      again = () => (LAMPS.update(CAM.view), near()),
+      out = { first: again(), n: LAMPS.stats.lamps };
+    // (the train runs on, the town stands)
+    JOURNEY.go(WORLD.byName('Moscow', 'RU').id);
+    __t.sim(40);
+    out.later = again();
+    // … all but one thing of it, which is moved
+    const L = LAMPS.picked.find(q => q.L.k !== 'head' && !q.L.ch).L;
+    scene.traverseVisible(o => {
+      if (o.isMesh && o.userData.tpl && LAMPS.of(o.userData.tpl).includes(L)) o.position.x += 2.5;
+    });
+    const was = LAMPS.picked.filter(q => q.L === L).map(q => q.p.x);
+    out.moved = again();
+    out.by = Math.max(...LAMPS.picked.filter(q => q.L === L).map(q => q.p.x)) - Math.max(...was);
+    // the bones: what WebGL is given of a mesh's 16 matrices
+    const gl = renderer.backend.gl,
+      put = gl.bufferData;
+    let sent = 0;
+    gl.bufferData = function (a, d, ...o) {
+      if (d instanceof Float32Array && d.v !== undefined) sent++;
+      return put.call(this, a, d, ...o);
+    };
+    const drawn = f => {
+      f();
+      sent = 0;
+      __t.render();
+      return sent;
+    };
+    drawn(() => {});
+    out.still = drawn(() => {});
+    out.one = drawn(() => KIT.pose(TRAIN.vehicles()[0].mesh));
+    out.calls = renderer.info.render.drawCalls;
+    gl.bufferData = put;
+    return out;
+  });
+  console.log(JSON.stringify(r));
+  expect(r.n).toBeGreaterThan(20);
+  expect(r.first).toBeLessThan(0.02);
+  expect(r.later).toBeLessThan(0.02);
+  expect(r.moved).toBeLessThan(0.02);
+  expect(r.by).toBeGreaterThan(1);
+  expect(r.still).toBe(0);
+  // (the picture and its shadows)
+  expect(r.one).toBeGreaterThan(0);
+  expect(r.one).toBeLessThan(8);
+  expect(r.calls).toBeGreaterThan(60);
+});

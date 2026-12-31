@@ -30,6 +30,7 @@ function setTaskbar(v) {
     s = document.documentElement.style;
   if (s.getPropertyValue('--tb') === px) return;
   s.setProperty('--tb', px);
+  UI.fit();
   if (ready) MAP.rebuild();
 }
 if (URLQ.has('tb')) setTaskbar(URLQ.get('tb'));
@@ -55,6 +56,16 @@ const PROP = {
   },
   degrees: v => {
     CFG.degrees = v === 'F' ? 'F' : 'C';
+  },
+  units: v => {
+    CFG.units = v === 'mi' ? 'mi' : 'km';
+  },
+  interface: v => {
+    CFG.face = v === 'click' ? 'click' : 'always';
+  },
+  uisize: v => {
+    CFG.uiSize = clamp(+v || 1, 1, 2);
+    if (ready) resized();
   },
   /* (the renderer is made for one of them: the page begins again) */
   quality: v => {
@@ -117,6 +128,13 @@ const PROP = {
     if (ready && document.body.dataset.map !== 'full') HUD.mapView(CFG.mapView);
   },
 };
+/* the interface has another size, or the window: what is drawn on canvases of its own goes with it */
+function resized() {
+  UI.fit();
+  MAP.resize();
+  DEPOT.resize();
+  BOOK.resize();
+}
 function applyUserProperties(p) {
   for (const k in p) if (PROP[k] && p[k] && 'value' in p[k]) PROP[k](p[k].value);
   if (ready) HUD.update(true);
@@ -321,6 +339,7 @@ async function settle() {
 }
 
 function resize() {
+  FRAME.stale = true;
   const de = document.documentElement,
     w = de.clientWidth || innerWidth,
     h = de.clientHeight || innerHeight;
@@ -582,7 +601,10 @@ function step(dt) {
   }
 }
 
-const FRAME = { fps: 0, last: 0, wall: 0, map: 0 };
+/* the full map lies over all of the scene: nothing is drawn under it. The scene lives on; `stale`: the canvas has another
+   size, and what was on it is gone (Windows' taskbar shows a strip of it) */
+const FRAME = { fps: 0, last: 0, wall: 0, map: 0, stale: false };
+const covered = () => document.body.dataset.map === 'full';
 function frame(ms) {
   const now = RT();
   VSYNC.tick(ms);
@@ -594,8 +616,13 @@ function frame(ms) {
     slept = (wall - FRAME.wall) / 1000 - dt;
   FRAME.last = now;
   FRAME.wall = wall;
-  AUTOQ.tick(dt);
-  RES.tick(dt);
+  const under = covered();
+  // (frames that cost nothing say nothing of the card)
+  if (under) AUTOQ.reset();
+  else {
+    AUTOQ.tick(dt);
+    RES.tick(dt);
+  }
   // (while a computer sleeps the page's own clock stands, but on Windows)
   if (slept > 30) dt += slept;
   // a long gap (hidden, asleep, paused by WE) is made up at once, capped
@@ -611,16 +638,18 @@ function frame(ms) {
     JOURNEY.save();
   }
   const t1 = performance.now();
-  renderFrame();
-  STRIP.draw();
+  if (!under || FRAME.stale) renderFrame();
+  FRAME.stale = false;
+  const bare = HUD.bare();
+  if (!bare) STRIP.draw();
   HUD.flip(now);
   if (MAP.dirty || now - FRAME.map > 0.25) {
     FRAME.map = now;
-    if (document.body.dataset.map !== 'hidden') MAP.draw();
+    if (document.body.dataset.map !== 'hidden' && !bare) MAP.draw();
     HUD.update();
   }
   const t2 = performance.now();
-  AUTOQ.probe(t2 - t0);
+  if (!under) AUTOQ.probe(t2 - t0);
   if (PERF.recs.length) PERF.sample(ms, t1 - t0, t2 - t1);
   PERF.read(ms);
 }
@@ -631,6 +660,8 @@ function init() {
   if (we) for (const k in we) if (PROP[k] && k !== 'hemisphere') PROP[k](we[k].value);
   if (we && !URLQ.has('hemi')) CFG.hemi = hemiOf(we.hemisphere ? we.hemisphere.value : 'E');
   SETTINGS.preload();
+  UI.fit();
+  addEventListener('resize', resized);
   QUALITY.init();
   // (the train put together in the depot panel is kept; ?train= wins)
   const kept = STORE.get('train');
@@ -717,7 +748,8 @@ function init() {
   if (away > 30) console.info('made up', Math.round(away), 's away');
   renderer
     .init()
-    .then(() => SPLASH.say('', 0.65))
+    // (now it is known which backend it is)
+    .then(() => (KIT.thrift(renderer.backend), SPLASH.say('', 0.65)))
     .then(warm)
     .then(() => SPLASH.say('', 0.9))
     // (the depot's pictures have shaders of their own, over a second the first time: js/photo.js)

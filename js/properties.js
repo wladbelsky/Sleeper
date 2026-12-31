@@ -89,60 +89,6 @@ const WE_PROPERTIES = {
   "step": 5,
   "fraction": false
  },
- "reaction": {
-  "order": 10,
-  "text": "The scene responds to your music",
-  "type": "bool",
-  "value": true
- },
- "nowplaying": {
-  "order": 11,
-  "text": "Show the song playing on boards and hoardings",
-  "type": "bool",
-  "value": true
- },
- "mapview": {
-  "order": 30,
-  "text": "Mini map",
-  "type": "combo",
-  "value": "mini",
-  "options": [
-   {
-    "label": "Shown",
-    "value": "mini"
-   },
-   {
-    "label": "Hidden",
-    "value": "hidden"
-   }
-  ]
- },
- "linestrip": {
-  "order": 31,
-  "text": "Route strip",
-  "type": "bool",
-  "value": true
- },
- "postcards": {
-  "order": 32,
-  "text": "Postcard on arrival",
-  "type": "bool",
-  "value": true
- },
- "taskbar": {
-  "order": 33,
-  "text": "Taskbar space, px",
-  "type": "slider",
-  "value": 48,
-  "min": 0,
-  "max": 120
- },
- "savecode": {
-  "order": 90,
-  "text": "Load a save code (“Copy save code” in the log)",
-  "type": "textinput",
-  "value": ""
- },
  "timemode": {
   "order": 5,
   "text": "Time of day",
@@ -156,48 +102,6 @@ const WE_PROPERTIES = {
    {
     "label": "My own clock",
     "value": "pc"
-   }
-  ]
- },
- "autonext": {
-  "order": 8,
-  "text": "Choose the next destination automatically",
-  "type": "bool",
-  "value": true
- },
- "quality": {
-  "order": 9,
-  "text": "Picture quality",
-  "type": "combo",
-  "value": "auto",
-  "options": [
-   {
-    "label": "Automatic",
-    "value": "auto"
-   },
-   {
-    "label": "High",
-    "value": "high"
-   },
-   {
-    "label": "Low",
-    "value": "low"
-   }
-  ]
- },
- "degrees": {
-  "order": 7,
-  "text": "Temperature in",
-  "type": "combo",
-  "value": "C",
-  "options": [
-   {
-    "label": "°C",
-    "value": "C"
-   },
-   {
-    "label": "°F",
-    "value": "F"
    }
   ]
  },
@@ -236,5 +140,157 @@ const WE_PROPERTIES = {
     "value": "fog"
    }
   ]
+ },
+ "degrees": {
+  "order": 7,
+  "text": "Temperature in",
+  "type": "combo",
+  "value": "C",
+  "options": [
+   {
+    "label": "°C",
+    "value": "C"
+   },
+   {
+    "label": "°F",
+    "value": "F"
+   }
+  ]
+ },
+ "units": {
+  "order": 8,
+  "text": "Distances in",
+  "type": "combo",
+  "value": "km",
+  "options": [
+   {
+    "label": "Kilometres",
+    "value": "km"
+   },
+   {
+    "label": "Miles",
+    "value": "mi"
+   }
+  ]
+ },
+ "autonext": {
+  "order": 9,
+  "text": "Choose the next destination automatically",
+  "type": "bool",
+  "value": true
+ },
+ "quality": {
+  "order": 10,
+  "text": "Picture quality",
+  "type": "combo",
+  "value": "auto",
+  "options": [
+   {
+    "label": "Automatic",
+    "value": "auto"
+   },
+   {
+    "label": "High",
+    "value": "high"
+   },
+   {
+    "label": "Low",
+    "value": "low"
+   }
+  ]
+ },
+ "reaction": {
+  "order": 11,
+  "text": "The scene responds to your music",
+  "type": "bool",
+  "value": true
+ },
+ "nowplaying": {
+  "order": 12,
+  "text": "Show the song playing on boards and hoardings",
+  "type": "bool",
+  "value": true
+ },
+ "interface": {
+  "order": 30,
+  "text": "Interface",
+  "type": "combo",
+  "value": "always",
+  "options": [
+   {
+    "label": "Always shown",
+    "value": "always"
+   },
+   {
+    "label": "Shown on a click",
+    "value": "click"
+   }
+  ]
+ },
+ "uisize": {
+  "order": 31,
+  "text": "Interface size",
+  "type": "combo",
+  "value": "1",
+  "options": [
+   {
+    "label": "Normal",
+    "value": "1"
+   },
+   {
+    "label": "Large",
+    "value": "1.25"
+   },
+   {
+    "label": "Larger",
+    "value": "1.5"
+   },
+   {
+    "label": "Largest",
+    "value": "2"
+   }
+  ]
+ },
+ "mapview": {
+  "order": 32,
+  "text": "Mini map",
+  "type": "combo",
+  "value": "mini",
+  "options": [
+   {
+    "label": "Shown",
+    "value": "mini"
+   },
+   {
+    "label": "Hidden",
+    "value": "hidden"
+   }
+  ]
+ },
+ "linestrip": {
+  "order": 33,
+  "text": "Route strip",
+  "type": "bool",
+  "value": true
+ },
+ "postcards": {
+  "order": 34,
+  "text": "Postcard on arrival",
+  "type": "bool",
+  "value": true
+ },
+ "taskbar": {
+  "order": 35,
+  "text": "Taskbar space, px",
+  "type": "slider",
+  "value": 48,
+  "min": 0,
+  "max": 120
+ },
+ "savecode": {
+  "order": 90,
+  "text": "Load a save code (“Copy save code” in the log)",
+  "type": "textinput",
+  "value": ""
  }
 };

@@ -758,7 +758,7 @@ const KIT = (() => {
     m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
     m.userData.kitM = ONE.M;
     m.userData.kitR = ONE.R;
-    m.userData.kitB = new Float32Array(16 * NB);
+    m.userData.kitB = bonesOf();
     m.userData.tpl = t;
     m.userData.bones = t.bones.map(() => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 }));
     pose(m);
@@ -795,11 +795,34 @@ const KIT = (() => {
     m.userData.kitL = new THREE.Vector4(0, 0, 0, 0);
     m.userData.kitM = ONE.M;
     m.userData.kitR = ONE.R;
-    m.userData.kitB = new Float32Array(16 * NB);
+    m.userData.kitB = bonesOf();
     m.userData.tpl = t;
     for (let i = 0; i < NB; i++) WM[0].identity().toArray(m.userData.kitB, i * 16);
     m.frustumCulled = false;
     return m;
+  }
+  /* a mesh's bones as the card gets them. `v` counts their changes (`pose`): three sends every buffer of every object
+     each frame, twice for one with a shadow, though next to nothing in a town ever moves a bone — `thrift` leaves out
+     what the card has already */
+  const bonesOf = () => Object.assign(new Float32Array(16 * NB), { v: 0 });
+  function thrift(backend) {
+    const has = new WeakMap(), // a binding → [its array, `v`] as they were sent last
+      send = backend.updateBinding.bind(backend),
+      drop = backend.destroyUniformBuffer.bind(backend);
+    backend.destroyUniformBuffer = b => {
+      has.delete(b);
+      drop(b);
+    };
+    backend.updateBinding = b => {
+      const a = b.isNodeUniformBuffer ? b.buffer : null;
+      if (a && a.v !== undefined) {
+        const h = has.get(b);
+        if (h && h[0] === a && h[1] === a.v) return;
+        if (h) ((h[0] = a), (h[1] = a.v));
+        else has.set(b, [a, a.v]);
+      }
+      send(b);
+    };
   }
   /* a mesh's bones → their matrices (after changing `mesh.userData.bones[i]`: an offset, turns about the pivot, a
      scale). A bone follows its parent. */
@@ -807,6 +830,7 @@ const KIT = (() => {
   function pose(m) {
     const t = m.userData.tpl,
       out = m.userData.kitB;
+    out.v++;
     for (let i = 0; i < NB; i++) {
       const b = t.bones[i],
         s = b && m.userData.bones[i];
@@ -1773,6 +1797,7 @@ const KIT = (() => {
     many,
     LIVERIES,
     pose,
+    thrift,
     free,
     material,
     light,

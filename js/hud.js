@@ -107,7 +107,7 @@ const HUD = (() => {
   };
   let named = '', // the name on the flaps, and since when
     since = 0;
-  const small = () => innerWidth <= 760 || innerHeight <= 480;
+  const small = () => UI.phone();
 
   /* °C → as it is written */
   function degrees(c) {
@@ -233,6 +233,34 @@ const HUD = (() => {
     dark = d;
     document.documentElement.style.setProperty('--dusk', d);
   }
+  /* The interface hidden till one clicks (property `interface`): then it is there for AWAKE s, and as long as anything
+     of it is open. What says something by itself — a postcard, a medal, a word — comes all the same. */
+  const AWAKE = 8;
+  let woken = -Infinity,
+    isBare = false;
+  const busy = () =>
+    document.body.dataset.map === 'full' || ['ask', 'depot', 'book', 'settings'].some(id => !$(id).hidden);
+  function bare() {
+    if (busy()) woken = RT();
+    const on = CFG.face === 'click' && RT() - woken > AWAKE;
+    if (on !== isBare) {
+      isBare = on;
+      document.body.classList.toggle('bare', on);
+      if (!on) MAP.dirty = true;
+    }
+    return on;
+  }
+  /* Esc (a browser's: Wallpaper Engine passes no keys): the topmost thing is shut, one at a time */
+  function back() {
+    if (!$('ask').hidden) MAP.shut();
+    else if (FIND.open) FIND.shut();
+    else if (!$('settings').hidden) SETTINGS.shut();
+    else if (!$('depot').hidden) DEPOT.back();
+    else if (!$('book').hidden) BOOK.back();
+    else if (document.body.dataset.map === 'full') mapView('back');
+    else return false;
+    return true;
+  }
   /* mini (or hidden, by the property) over the scene; full to choose where to go. 'back': from full to the setting */
   function mapView(v) {
     if (v === 'back') v = CFG.mapView;
@@ -243,6 +271,9 @@ const HUD = (() => {
       if (!$('depot').hidden) DEPOT.open(false);
       SETTINGS.shut();
     }
+    // (the scene was not drawn under the full map: the very next frame is)
+    else VSYNC.due = 0;
+    if (v !== 'full') FIND.shut();
     document.body.dataset.map = v;
     pressed('mapbtn', v === 'full', 'Open the map to choose where to go', 'Close the map');
     MAP.rebuild();
@@ -272,6 +303,8 @@ const HUD = (() => {
     };
     $('mapbtn').addEventListener('click', () => mapView(document.body.dataset.map === 'full' ? 'back' : 'full'));
     $('hint').addEventListener('click', () => mapView('full'));
+    addEventListener('pointerdown', () => ((woken = RT()), bare()), true);
+    addEventListener('keydown', e => e.key === 'Escape' && !e.isComposing && back() && e.preventDefault());
     mapView(CFG.mapView);
     DEPOT.init();
     BOOK.init();
@@ -290,6 +323,8 @@ const HUD = (() => {
     update,
     flip,
     mapView,
+    bare,
+    back,
     say,
     pressed,
     flaps,

@@ -36,7 +36,8 @@ const MAP = (() => {
     base,
     W = 0,
     H = 0,
-    dpr = 1;
+    dpr = 1, // canvas px a CSS px
+    u = 1; // … and a px of the interface, at its size (`UI`): dots, lines, names
   let sx = 1,
     ox = 0,
     oy = 0,
@@ -106,7 +107,7 @@ const MAP = (() => {
       }
     const pad = 0.04;
     fitted = {
-      sx: Math.min((W * (1 - 2 * pad)) / (x2 - x1), (H * (1 - 2 * pad) - 60 * dpr) / (la2 - la1)),
+      sx: Math.min((W * (1 - 2 * pad)) / (x2 - x1), (H * (1 - 2 * pad) - 60 * u) / (la2 - la1)),
       x: (x1 + x2) / 2,
       y: (la1 + la2) / 2,
       w: (x2 - x1) / 2,
@@ -118,7 +119,7 @@ const MAP = (() => {
   function place() {
     sx = fitted.sx * view.z;
     ox = W / 2 - (fitted.x + view.x) * sx;
-    oy = H / 2 + (fitted.y + view.y) * sx + 20 * dpr;
+    oy = H / 2 + (fitted.y + view.y) * sx + 20 * u;
     proj.length = 0;
     for (const c of WORLD.cities) proj.push(toScreen(c.lat, c.lon));
   }
@@ -138,7 +139,7 @@ const MAP = (() => {
     to = held01({
       z,
       x: to.x + (px - W / 2) * (1 / s0 - 1 / s1),
-      y: to.y - (py - H / 2 - 20 * dpr) * (1 / s0 - 1 / s1),
+      y: to.y - (py - H / 2 - 20 * u) * (1 / s0 - 1 / s1),
     });
     if (now) view = { ...to };
     moved = RT();
@@ -195,7 +196,7 @@ const MAP = (() => {
   }
 
   const worn = new Map(), // the crowns on the map as it is drawn: a city's id → r
-    leastOf = z => (isFull() ? 3.6 + 0.9 * Math.log2(Math.min(z, 10)) : 3.8) * dpr;
+    leastOf = z => (isFull() ? 3.6 + 0.9 * Math.log2(Math.min(z, 10)) : 3.8) * u;
   /* a city marked — a stop, one asked for, one under the mouse, the one the train stands in — by its own shape: a crown
      where it has one (a ring was seen through it: the user, 2026-12-31), else a dot of r CSS px */
   function sign(id, r, line, stroke, fill) {
@@ -203,28 +204,29 @@ const MAP = (() => {
       c = WORLD.cities[id];
     if (LANDMARKS.of(c)) {
       const w = worn.has(id) ? worn.get(id) * (sx / of.sx) : leastOf(grade());
-      LANDMARKS.outline(g, x, y, Math.max(w, 0.9 * r * dpr, 4.4 * dpr));
+      LANDMARKS.outline(g, x, y, Math.max(w, 0.9 * r * u, 4.4 * u));
       line *= 0.7;
       if (fill) fill = LANDMARKS.seen(c) ? COL.crown : COL.city;
     } else {
       g.beginPath();
-      g.arc(x, y, r * dpr, 0, Math.PI * 2);
+      g.arc(x, y, r * u, 0, Math.PI * 2);
     }
     if (fill) {
       g.fillStyle = fill;
       g.fill();
     }
-    g.lineWidth = line * dpr;
+    g.lineWidth = line * u;
     g.strokeStyle = stroke;
     g.stroke();
   }
-  const dotOf = (c, z) => (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(Math.min(z, 10))) * dpr; // a city's dot, by its people
+  const dotOf = (c, z) => (0.9 + Math.sqrt(c.pop / 1e6) * 1.4) * (1 + 0.32 * Math.log2(Math.min(z, 10))) * u; // a city's dot, by its people
+  const tripOf = () => [JOURNEY.st.from, ...JOURNEY.st.stops].join();
   function drawBase() {
     const b = base.getContext('2d'),
       z = grade(),
-      off = 40 * dpr,
+      off = 40 * u,
       seen = (x, y) => x > -off && y > -off && x < W + off && y < H + off;
-    of = { ...view, sx, ox, oy };
+    of = { ...view, sx, ox, oy, trip: tripOf() };
     b.fillStyle = COL.sea;
     b.fillRect(0, 0, W, H);
     // land: this hemisphere's in one fill, the other's dimmer, then the borders over both
@@ -262,7 +264,7 @@ const MAP = (() => {
       b.fillStyle = pass ? COL.land : COL.far;
       b.fill('evenodd');
       b.strokeStyle = COL.border;
-      b.lineWidth = dpr;
+      b.lineWidth = u;
       b.stroke();
     }
     // the graph
@@ -275,9 +277,9 @@ const MAP = (() => {
         if (i) b.lineTo(x, y);
         else b.moveTo(x, y);
       });
-      b.setLineDash(e.kind === 'ferry' ? [4 * dpr, 4 * dpr] : e.kind === 'tunnel' ? [1.5 * dpr, 2 * dpr] : []);
+      b.setLineDash(e.kind === 'ferry' ? [4 * u, 4 * u] : e.kind === 'tunnel' ? [1.5 * u, 2 * u] : []);
       b.strokeStyle = COL[e.kind === 'land' ? 'edge' : e.kind];
-      b.lineWidth = (e.kind === 'land' ? 1 : 1.6) * dpr;
+      b.lineWidth = (e.kind === 'land' ? 1 : 1.6) * u;
       b.stroke();
     }
     b.setLineDash([]);
@@ -314,20 +316,20 @@ const MAP = (() => {
       LANDMARKS.crown(b, x, y, r, gold ? COL.crown : COL.city, COL.sea);
     }
     // names of the biggest
-    b.font = `${11 * dpr}px "Segoe UI", system-ui, sans-serif`;
+    b.font = `${11 * u}px "Segoe UI", system-ui, sans-serif`;
     b.fillStyle = 'rgba(220,230,240,.75)';
     b.textAlign = 'left';
     const placed = [],
       // (a name stands clear of its city's dot, or crown)
-      aside = c => Math.max(5 * dpr, (worn.get(c.id) || 0) + 3 * dpr);
+      aside = c => Math.max(5 * u, (worn.get(c.id) || 0) + 3 * u);
     // (a stop of the trip has its name with the trip's line)
-    const trip = new Set(isFull() ? [...JOURNEY.st.stops, JOURNEY.st.from] : []);
+    const trip = new Set([...JOURNEY.st.stops, JOURNEY.st.from]);
     const big = isFull() ? 3e6 / z ** 1.5 : 4e5;
     for (const c of [...WORLD.cities].filter(c => c.hemi === CFG.hemi && c.pop >= big).sort((p, q) => q.pop - p.pop)) {
       const [x, y] = proj[c.id],
         w = seen(x, y) && !trip.has(c.id) ? b.measureText(c.name).width : 0;
       if (!w) continue;
-      const box = [x + aside(c), y - 12 * dpr, w, 14 * dpr];
+      const box = [x + aside(c), y - 12 * u, w, 14 * u];
       if (
         placed.some(
           p => p[0] < box[0] + box[2] && box[0] < p[0] + p[2] && p[1] < box[1] + box[3] && box[1] < p[1] + p[3]
@@ -335,12 +337,13 @@ const MAP = (() => {
       )
         continue;
       placed.push(box);
-      b.fillText(c.name, x + aside(c), y + 4 * dpr);
+      b.fillText(c.name, x + aside(c), y + 4 * u);
     }
   }
 
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
+    u = dpr * UI.small;
     const w = Math.max(1, cv.clientWidth),
       h = Math.max(1, cv.clientHeight);
     // a zero-size window keeps the last good size (Fishy: one made every layout NaN)
@@ -375,16 +378,16 @@ const MAP = (() => {
       px = x;
     }
     g.strokeStyle = col;
-    g.lineWidth = width * dpr;
+    g.lineWidth = width * u;
     g.lineJoin = g.lineCap = 'round';
-    g.setLineDash(dash.map(v => v * dpr));
+    g.setLineDash(dash.map(v => v * u));
     g.stroke();
     g.setLineDash([]);
   }
 
   function label(text, x, y, col, bold) {
-    g.font = `${bold ? 600 : 400} ${12 * dpr}px "Segoe UI", system-ui, sans-serif`;
-    g.lineWidth = 3 * dpr;
+    g.font = `${bold ? 600 : 400} ${12 * u}px "Segoe UI", system-ui, sans-serif`;
+    g.lineWidth = 3 * u;
     g.strokeStyle = 'rgba(10,20,30,.9)';
     g.strokeText(text, x, y);
     g.fillStyle = col;
@@ -411,6 +414,8 @@ const MAP = (() => {
       // (come to rest: the picture is drawn for this view)
       if (!going && RT() - moved > 0.12 && (of.z !== view.z || of.x !== view.x || of.y !== view.y)) drawBase();
     }
+    // (another trip: other names are the trip's own)
+    if (!going && of.trip !== tripOf()) drawBase();
     const k = sx / of.sx;
     if (isFull() && (k !== 1 || of.ox !== ox || of.oy !== oy)) {
       going = true;
@@ -430,15 +435,14 @@ const MAP = (() => {
         const [x, y] = proj[ev.city],
           stop = st.stops.includes(ev.city) || ev.km === 0;
         sign(ev.city, stop ? 4.2 : 3, 2, COL.route, stop ? COL.stop : COL.sea);
-        if (stop)
-          label(WORLD.cities[ev.city].name, x + 7 * dpr, y - 6 * dpr, '#fff', ev.km > end - 1e-6 || ev.km === 0);
+        if (stop) label(WORLD.cities[ev.city].name, x + 7 * u, y - 6 * u, '#fff', ev.km > end - 1e-6 || ev.km === 0);
       }
       for (const ev of r.events) {
         if (ev.kind !== 'border' || ev.km > end) continue;
         const p = WORLD.along(r, ev.km),
           [x, y] = toScreen(p.lat, p.lon);
         g.fillStyle = '#ffd23f';
-        g.fillRect(x - 2.5 * dpr, y - 2.5 * dpr, 5 * dpr, 5 * dpr);
+        g.fillRect(x - 2.5 * u, y - 2.5 * u, 5 * u, 5 * u);
       }
     }
     // the way to the city asked for
@@ -446,7 +450,7 @@ const MAP = (() => {
       if (asked && asked.legs.length) polyline(asked, 0, asked.length, '#ffffff', 2.4, [7, 6]);
       const [x, y] = proj[ask];
       sign(ask, 8, 3, '#fff', LANDMARKS.of(WORLD.cities[ask]) ? COL.city : '');
-      label(WORLD.cities[ask].name, x + 13 * dpr, y + 4 * dpr, '#fff', true);
+      label(WORLD.cities[ask].name, x + 13 * u, y + 4 * u, '#fff', true);
     }
     const p = JOURNEY.where();
     if (p) {
@@ -456,15 +460,15 @@ const MAP = (() => {
       if (at >= 0 && LANDMARKS.of(WORLD.cities[at])) {
         // (it stands under a crown: that is the train's then)
         const w = worn.has(at) ? worn.get(at) * (sx / of.sx) : leastOf(grade());
-        LANDMARKS.outline(g, x, y, Math.max(1.25 * w, 6.5 * dpr));
+        LANDMARKS.outline(g, x, y, Math.max(1.25 * w, 6.5 * u));
         thin = 0.6;
       } else {
         g.beginPath();
-        g.arc(x, y, 6.5 * dpr, 0, Math.PI * 2);
+        g.arc(x, y, 6.5 * u, 0, Math.PI * 2);
       }
       g.fillStyle = COL.train;
       g.fill();
-      g.lineWidth = 2 * thin * dpr;
+      g.lineWidth = 2 * thin * u;
       g.strokeStyle = '#111';
       g.stroke();
     }
@@ -472,7 +476,7 @@ const MAP = (() => {
       const [x, y] = proj[hover];
       sign(hover, 6, 1.5, '#fff');
       const c = WORLD.cities[hover];
-      label(c.name + (c.nat ? ' · ' + c.nat : ''), x + 9 * dpr, y + 4 * dpr, '#fff', true);
+      label(c.name + (c.nat ? ' · ' + c.nat : ''), x + 9 * u, y + 4 * u, '#fff', true);
     }
     dirty = going;
   }
@@ -483,7 +487,7 @@ const MAP = (() => {
     const rc = cv.getBoundingClientRect(),
       x = (ev.clientX - rc.left) * dpr,
       y = (ev.clientY - rc.top) * dpr,
-      r2 = (PICK * dpr) ** 2;
+      r2 = (PICK * u) ** 2;
     let best = -1,
       bd = Infinity,
       big = -1;
@@ -570,6 +574,7 @@ const MAP = (() => {
       return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
     };
     cv.addEventListener('pointerdown', e => {
+      FIND.shut();
       if (!isFull() || e.button > 0) return;
       if (!P.size) far = 0;
       P.set(e.pointerId, at2(e));
@@ -693,6 +698,7 @@ const MAP = (() => {
       BOOK.open(false);
     });
     OFFERS.init();
+    FIND.init();
     new ResizeObserver(resize).observe(cv);
     resize();
     sides();
@@ -717,6 +723,8 @@ const MAP = (() => {
     look,
     both,
     settle,
+    resize: () => cv && resize(),
+    asks: () => ask,
     get view() {
       return { ...view };
     },

@@ -10,7 +10,8 @@
    - **Paints**: the awards' (js/awards.js), for the whole train, its locomotive or the vehicle chosen.
    - **Ornaments**: what hangs on it (js/flair.js), the special cars.
    Every change goes to the train at once, under way too (`TRAIN.set`) — unless nothing would pull it: then the
-   book says so and the train stays as it was. The list is kept (`STORE` 'train'); an entry's own paint is in it. */
+   book says so and the train stays as it was. Every change can be undone (`steps`, `undo`), the last forty of them, till
+   the train is changed by something else. The list is kept (`STORE` 'train'); an entry's own paint is in it. */
 const DEPOT = (() => {
   const TABS = { train: 'Train', whole: 'Presets', paints: 'Liveries', wear: 'Ornaments' },
     STABLE = 6, // trains of one's own kept
@@ -28,6 +29,7 @@ const DEPOT = (() => {
     target = 'all', // what a paint is for: all | loco | car
     leaf = -1, // which leaf of the paints is open (-1: the one with the paint worn)
     swap = false, // the next one from the catalogue takes the chosen one's place
+    steps = [], // what can be undone, the last of it last: { was: all there was before, now: the train after it }
     win = null, // the small window: { kind: paint | name | flag | second, page }
     why = '';
   const D = () => STOCK.DEFS,
@@ -36,7 +38,10 @@ const DEPOT = (() => {
     btn = (act, arg, text, off, cls = '') =>
       `<button data-act="${act}" data-arg="${esc(arg)}"${off ? ' disabled' : ''}${cls ? ` class="${cls}"` : ''}>${text}</button>`;
   /* vehicles in the row at a time */
-  const perPage = () => clamp(Math.floor((innerWidth - 130) / Math.max(104, innerWidth * 0.079)), 3, 14);
+  const perPage = () => {
+    const w = innerWidth / UI.big;
+    return clamp(Math.floor((w - 130) / Math.max(104, w * 0.079)), 3, 14);
+  };
 
   /* the train as it runs → the list the book works on (a locomotive of two sections is one entry) */
   function current() {
@@ -49,7 +54,7 @@ const DEPOT = (() => {
      coat of paint changes neither */
   function apply(what) {
     const c = CONSIST.custom(list);
-    why = c.ok ? '' : c.why === 'empty' ? 'Add a locomotive' : 'Nothing pulls it: put a locomotive at the head';
+    judge(c);
     if (c.ok) {
       const o = { custom: list.map(v => ({ ...v })), made: what === 'paint' ? !!CFG.train.made : what !== 'preset' };
       if (what !== 'paint' && (what !== 'preset' || whole !== CFG.train.theme)) o.auto = false;
@@ -59,12 +64,45 @@ const DEPOT = (() => {
     }
     draw();
   }
+  /* all that a click in here can change, and the train alone */
+  const train = () => {
+      const { theme, preset, cars, custom, made, auto, second, paint, deco } = CFG.train;
+      return { theme, preset, cars, custom, made, auto, second, paint, deco };
+    },
+    snap = () => JSON.stringify({ list, train: train(), stable: stable() }),
+    UNDO = 40;
+  /* a click done: if it changed anything there is a way back */
+  function mark(was, view) {
+    if (snap() === was) return;
+    steps.push({ was, view, now: JSON.stringify(train()) });
+    if (steps.length > UNDO) steps.shift();
+    const b = el.querySelector('[data-act="undo"]');
+    if (b) b.disabled = false;
+  }
+  /* one step back; the row stands where it stood then */
+  function undo() {
+    const s = steps.pop();
+    if (!s) return;
+    const o = JSON.parse(s.was);
+    list = o.list;
+    [sel, page] = s.view;
+    swap = false;
+    win = null;
+    STORE.set('stable', o.stable);
+    // (`deco` goes in as it was: what hangs on the train is hung anew with it)
+    TRAIN.set({ custom: null, ...o.train });
+    TRAIN.keep();
+    judge(CONSIST.custom(list));
+  }
+  const judge = c =>
+    (why = c.ok ? '' : c.why === 'empty' ? 'Add a locomotive' : 'Nothing pulls it: put a locomotive at the head');
   const showPage = i => (page = Math.floor(Math.max(0, i) / perPage())),
     stable = () => (Array.isArray(STORE.get('stable')) ? STORE.get('stable') : []),
     full = () => list.length >= CONSIST.MAX + 3;
 
   const ACT = {
     close: () => void open(false),
+    undo: () => void undo(),
     prev: () => void (page = Math.max(0, page - 1)),
     next: () => void page++,
     pick: i => void choose(+i),
@@ -229,12 +267,15 @@ const DEPOT = (() => {
   }
 
   /* ---------- pictures ---------- */
+  /* the catalogue's pictures (js/data/thumbs.js, 0.6 MB) are fetched when the depot is opened for the first time */
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+    baked = name => (typeof THUMBS === 'undefined' ? BLANK : THUMBS[name]);
   /* the picture `q` of js/photo.js; until it has been taken: the catalogue's */
   function photo(q) {
     const url = PHOTO.of(q);
-    return `<img src="${url || THUMBS[q.name]}"${url ? '' : ` data-key="${esc(PHOTO.keyOf(q))}"`} alt="">`;
+    return `<img src="${url || baked(q.name)}"${url ? '' : ` data-key="${esc(PHOTO.keyOf(q))}"`} alt="">`;
   }
-  const still = name => `<img src="${THUMBS[name]}" alt="">`;
+  const still = name => `<img src="${baked(name)}" alt="">`;
   /* a vehicle of the list as it is, the n-th of the train */
   function pic(v, n = 0) {
     const d = D()[v.name],
@@ -287,7 +328,7 @@ const DEPOT = (() => {
     return `Pulled here by: ${title(v.name)}${wire ? '' : ' (no wires here)'}`;
   }
   const giver = k => AWARDS.LIST.find(a => a.paint === k || a.extra === k || a.car === k),
-    how = k => (giver(k) || {}).how || '',
+    how = k => saidIn((giver(k) || {}).how || ''),
     secret = k => {
       const a = giver(k);
       return !!a && !!a.hidden && !AWARDS.has(a.id);
@@ -319,7 +360,7 @@ const DEPOT = (() => {
       long = runs.reduce((a, q) => a + q.length, 0),
       facts = [
         `${Math.round(TRACTION.mass(v) * n)} t`,
-        long && `${Math.round(long)} m`,
+        long && fmtM(long),
         l && `${((l[2] * n) / 1000).toFixed(1)} MW`,
         d.power && cap(d.power),
       ].filter(Boolean),
@@ -571,7 +612,7 @@ const DEPOT = (() => {
         .map(k => btn('tab', k, TABS[k], false, k === tab ? 'on' : ''))
         .join(
           ''
-        )}<span class="gap"></span>${btn('close', '', '✕<em> Close</em>')}</div><div class="book pg-${tab}">${PAGES[tab]()}</div>` +
+        )}<span class="gap"></span>${btn('undo', '', '↶<em> Undo</em>', !steps.length, 'undo')}${btn('close', '', '✕<em> Close</em>')}</div><div class="book pg-${tab}">${PAGES[tab]()}</div>` +
       windowed();
     for (const c of el.querySelectorAll('canvas[data-flag]'))
       FLAGS.paint(c.getContext('2d'), c.dataset.flag, 0, 0, c.width, c.height);
@@ -583,6 +624,8 @@ const DEPOT = (() => {
       HUD.mapView('back');
       SETTINGS.shut();
       list = current();
+      // (what can be undone is what was done here: not once the train was changed elsewhere, at a border or a terminal)
+      if (steps.length && steps[steps.length - 1].now !== JSON.stringify(train())) steps = [];
       sel = -1;
       page = 0;
       why = '';
@@ -591,6 +634,7 @@ const DEPOT = (() => {
       theme = whole = list.length ? themeOf(list[0].name) : 'soviet';
       cars = clamp(list.filter(v => D()[v.name].kind !== 'loco').length || 9, CONSIST.MIN, CONSIST.MAX);
       draw();
+      if (typeof THUMBS === 'undefined') later('js/data/thumbs.js').then(ok => ok && !el.hidden && draw());
     }
     el.hidden = !on;
     document.body.classList.toggle('depot', on);
@@ -622,16 +666,26 @@ const DEPOT = (() => {
       }
       if (b.disabled) return;
       // (what changes the train goes to it at once; the rest only redraws the book)
-      const what = ACT[b.dataset.act](b.dataset.arg);
+      const was = snap(),
+        view = [sel, page],
+        what = ACT[b.dataset.act](b.dataset.arg);
       if (what) apply(what);
       else if (!el.hidden) draw();
+      if (b.dataset.act !== 'undo') mark(was, view);
     });
-    addEventListener('resize', () => el.hidden || draw());
   }
 
   return {
     init,
     open,
+    resize: () => el && !el.hidden && draw(),
+    /* a step back (Esc): out of the small window, out of the depot */
+    back() {
+      if (!win && !swap) return open(false);
+      win = null;
+      swap = false;
+      draw();
+    },
     /* a vehicle clicked in the picture above the book: its number in the list */
     pick(i) {
       if (el.hidden || !(i >= 0) || i >= list.length) return;

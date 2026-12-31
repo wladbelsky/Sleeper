@@ -10,7 +10,8 @@
      `LAMPS.shine(P, N, V, wet)`: a pixel looks its square up and adds only those. By day a uniform's branch skips it.
    - **Halos**: a soft disc round every lamp that is seen, larger in fog and rain; signals have theirs by day too
      (they look at the train, not at the camera). One draw call.
-   `update(camera)` is called before each frame: lamps move with what carries them. */
+   `update(camera)` is called before each frame: lamps move with what carries them; where those are that stand is kept
+   (`placed`). */
 const LAMPS = (() => {
   const MAX = 255, // lamps in the field (0 in the grid: none)
     CELL = 7, // m
@@ -234,7 +235,13 @@ const LAMPS = (() => {
     _u = new THREE.Vector3(),
     _f = new THREE.Vector3(),
     _e = new THREE.Vector3(),
-    ONE = [{ p: null, k: 1 }]; // (a lamp that is one lens)
+    ONE = [{ p: null, k: 1 }], // (a lamp that is one lens)
+    four = (A, o, a, b, c, d) => {
+      A[o] = a;
+      A[o + 1] = b;
+      A[o + 2] = c;
+      A[o + 3] = d;
+    };
   function look() {
     list.length = 0;
     scene.traverseVisible(o => {
@@ -245,6 +252,53 @@ const LAMPS = (() => {
     });
     stats.carriers = list.length;
   }
+  /* The lamps of a thing where they are in the world, STRIDE numbers each: the place, the way it looks, its lens' own
+     way. Kept while the thing stands as it stood — a town has thousands of them, and all but the train's and the cars'
+     never move */
+  const STRIDE = 9,
+    KEPT = new WeakMap();
+  /* the matrix of the i-th of them, and of a bone of it */
+  function matrix(m, i, bone) {
+    const u = m.userData;
+    let M = m.matrixWorld;
+    if (m.isInstancedMesh) {
+      m.getMatrixAt(i, _m);
+      M = _m.premultiply(m.matrixWorld);
+    }
+    return u.tpl.bones.length && bone ? _w.multiplyMatrices(M, _b.fromArray(u.kitB, bone * 16)) : M;
+  }
+  function placed(m, lamps, count) {
+    const W = m.matrixWorld.elements,
+      iv = m.isInstancedMesh ? m.instanceMatrix.version : 0,
+      bv = m.userData.kitB.v,
+      n = count * lamps.length * STRIDE;
+    let k = KEPT.get(m);
+    if (k && k.n === n && k.iv === iv && k.bv === bv && k.lamps === lamps && k.W.every((x, i) => x === W[i]))
+      return k.P;
+    if (!k) KEPT.set(m, (k = { W: new Float64Array(16), P: null }));
+    if (!k.P || k.P.length < n) k.P = new Float64Array(n);
+    k.W.set(W);
+    Object.assign(k, { n, iv, bv, lamps });
+    const P = k.P;
+    let at = 0;
+    for (let i = 0; i < count; i++) {
+      let bone = -1,
+        M = null;
+      for (const l of lamps) {
+        if (l.bone !== bone) M = matrix(m, i, (bone = l.bone));
+        _p.copy(l.p).applyMatrix4(M).toArray(P, at);
+        _d.copy(l.d)
+          .transformDirection(M)
+          .toArray(P, at + 3);
+        if (l.lens)
+          _d.copy(l.lens)
+            .transformDirection(M)
+            .toArray(P, at + 6);
+        at += STRIDE;
+      }
+    }
+    return P;
+  }
   const pool = Array.from({ length: 2048 }, () => ({
       p: new THREE.Vector3(),
       d: new THREE.Vector3(),
@@ -252,7 +306,8 @@ const LAMPS = (() => {
       on: 0,
       w: 0,
     })),
-    picked = [];
+    picked = [],
+    FLASH = new Float64Array(STRIDE);
   let ids, near;
 
   function update(cam, night = KIT.U.night.value) {
@@ -274,23 +329,27 @@ const LAMPS = (() => {
       h = 0;
     const H = spots.image.data,
       F = field.image.data;
+    const V = cam.matrixWorldInverse.elements;
     picked.length = 0;
-    const put = (L, on, M) => {
-      // (its place: the bone it is on has moved it already)
-      const q = pool[n];
-      q.p.copy(L.p).applyMatrix4(M);
-      const depth = -_p.copy(q.p).applyMatrix4(cam.matrixWorldInverse).z,
+    /* (its places from `at` on in A; m, i: whose it is) */
+    const put = (L, on, A, at, m, i) => {
+      const x = A[at],
+        y = A[at + 1],
+        z = A[at + 2],
+        depth = -(V[2] * x + V[6] * y + V[10] * z + V[14]),
+        aside = Math.abs(V[0] * x + V[4] * y + V[8] * z + V[12]),
         half = Math.max(0, depth) * wide;
-      if (Math.abs(_p.x) > half + AHEAD + L.R || depth < -L.R) return;
-      q.d.copy(L.d).transformDirection(M);
-      if (L.halo && depth > 1 && Math.abs(_p.x) < half + 8)
+      if (aside > half + AHEAD + L.R || depth < -L.R) return;
+      const q = pool[n];
+      q.p.set(x, y, z);
+      if (L.halo && depth > 1 && aside < half + 8)
         for (const e of L.k === 'head' && L.eyes ? L.eyes : ONE) {
           if (h >= HALOS) break;
-          const P = e.p ? _e.copy(e.p).applyMatrix4(M) : q.p;
+          const P = e.p ? _e.copy(e.p).applyMatrix4(matrix(m, i, L.bone)) : q.p;
           // (a lens is seen from before it; a signal's glow from its side too)
           let f = 1;
           if (L.lens) {
-            _d.copy(L.lens).transformDirection(M);
+            _d.fromArray(A, at + 6);
             const c = (_d.x * (_c.x - P.x) + _d.y * (_c.y - P.y) + _d.z * (_c.z - P.z)) / _c.distanceTo(P);
             f = L.k === 'signal' ? 0.65 + 0.35 * Math.max(0, c) : smoothstep(-0.12, 0.7, c);
             if (L.k === 'head' || L.k === 'car') f = 0.25 * smoothstep(-0.15, 0.05, c) + 0.75 * f * f;
@@ -299,17 +358,18 @@ const LAMPS = (() => {
             air = SKY.air(depth),
             s = f * on * dark * air * L.halo[1] * (1 + 0.6 * thick) * e.k;
           if (s < 0.01) continue;
-          H.set([P.x, P.y, P.z, L.halo[0] * (0.6 + 0.4 * f) * (1 + 1.6 * thick) * (0.35 + 0.65 * e.k)], h * 4);
-          H.set([L.col[0] * s, L.col[1] * s, L.col[2] * s, 0], (HALOS + h) * 4);
+          four(H, h * 4, P.x, P.y, P.z, L.halo[0] * (0.6 + 0.4 * f) * (1 + 1.6 * thick) * (0.35 + 0.65 * e.k));
+          four(H, (HALOS + h) * 4, L.col[0] * s, L.col[1] * s, L.col[2] * s, 0);
           h++;
         }
       // (the field: by night, what reaches the grid)
       if (night < 0.02 || !(L.I > 0) || n >= pool.length - 1) return;
       const g = L.R + 4;
       if (q.p.x < x0 - g || q.p.x > x0 + NX * CELL + g || q.p.z < Z0 - g || q.p.z > Z0 + NZ * CELL + g) return;
+      q.d.fromArray(A, at + 3);
       q.L = L;
       q.on = on * (L.ch ? 1 : night) * night;
-      q.w = (q.on * L.I) / (60 + Math.max(0, Math.abs(_p.x) - half) * 4 + depth) / (L.win ? 3 : 1);
+      q.w = (q.on * L.I) / (60 + Math.max(0, aside - half) * 4 + depth) / (L.win ? 3 : 1);
       n++;
       picked.push(q);
     };
@@ -321,28 +381,26 @@ const LAMPS = (() => {
       // its street lamps shone for a moment in the fields beside the train — the user, 2026-12-23)
       if (!m.visible || (night < 0.01 && !o.own) || !inScene(m)) continue;
       m.updateWorldMatrix(true, false);
-      const L = u.kitL;
-      const count = m.isInstancedMesh ? m.count : 1;
-      for (let i = 0; i < count; i++) {
-        let M = m.matrixWorld;
-        if (m.isInstancedMesh) {
-          m.getMatrixAt(i, _m);
-          M = _m.premultiply(m.matrixWorld);
-          // (far along the line: none of it is looked at)
-          const e = M.elements;
-          if (Math.abs(e[12] - _c.x) > 1200) continue;
-        }
+      const L = u.kitL,
+        count = m.isInstancedMesh ? m.count : 1,
+        A = placed(m, o.lamps, count),
+        out = u.kitA.y < -0.5; // (a car that stands: out)
+      for (let i = 0, at = 0; i < count; i++)
         for (const l of o.lamps) {
-          const on = l.ch ? L.getComponent(l.ch - 1) : u.kitA.y < -0.5 ? 0 : 1; // (a car that stands: out)
-          if (on < 0.02) continue;
-          let W = M;
-          if (u.tpl.bones.length && l.bone) W = _w.multiplyMatrices(M, _b.fromArray(u.kitB, l.bone * 16));
-          put(l, on, W);
+          const on = l.ch ? L.getComponent(l.ch - 1) : out ? 0 : 1;
+          // (far along the line: none of it is looked at)
+          if (on >= 0.02 && Math.abs(A[at] - _c.x) < 1200) put(l, on, A, at, m, i);
+          at += STRIDE;
         }
-      }
     }
     // (the arc of a pantograph: js/spark.js)
-    if (typeof SPARKS !== 'undefined' && SPARKS.flash.on > 0.02) put(SPARKS.flash.L, SPARKS.flash.on, SPARKS.flash.M);
+    if (typeof SPARKS !== 'undefined' && SPARKS.flash.on > 0.02) {
+      const { L, M, on } = SPARKS.flash;
+      _p.copy(L.p).applyMatrix4(M).toArray(FLASH, 0);
+      _d.copy(L.d).transformDirection(M).toArray(FLASH, 3);
+      if (L.lens) _d.copy(L.lens).transformDirection(M).toArray(FLASH, 6);
+      put(L, on, FLASH, 0);
+    }
     if (picked.length > MAX) {
       picked.sort((a, b) => b.w - a.w);
       picked.length = MAX;
@@ -354,9 +412,9 @@ const LAMPS = (() => {
     picked.forEach((q, i) => {
       const L = q.L,
         k = q.on * L.I;
-      F.set([q.p.x, q.p.y, q.p.z, L.R], i * 4);
-      F.set([L.col[0] * k, L.col[1] * k, L.col[2] * k, L.wrap], (MAX + i) * 4);
-      F.set([q.d.x, q.d.y, q.d.z, L.cone], (2 * MAX + i) * 4);
+      four(F, i * 4, q.p.x, q.p.y, q.p.z, L.R);
+      four(F, (MAX + i) * 4, L.col[0] * k, L.col[1] * k, L.col[2] * k, L.wrap);
+      four(F, (2 * MAX + i) * 4, q.d.x, q.d.y, q.d.z, L.cone);
       const beam = L.cone > 0.5,
         a = beam ? q.p.x + q.d.x * L.R : q.p.x,
         b = beam ? q.p.z + q.d.z * L.R : q.p.z,

@@ -24,7 +24,7 @@ The train finds its way across a network of 5,027 cities in 170 countries: pick 
 [*]The scene responds to your music, quietly: sparks on the wires, smoke, wind. The song that is playing can appear on the station's departure board.
 [*]The train runs on while the wallpaper is closed (for up to 8 hours, or as long as you set).
 [*]Picture quality is set automatically for your graphics card, with a low setting for integrated graphics.
-[*]The map, depot and log all work by clicking on the desktop. The mini map, route strip and postcards can be hidden.
+[*]The map, depot and log all work by clicking on the desktop. The interface can be made larger, or hidden until you click; distances in kilometres or miles.
 [*]It also runs in a browser, or on a phone as an app, with a radio and sounds of its own: https://wladbelsky.github.io/Sleeper/
 [/list]
 

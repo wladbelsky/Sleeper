@@ -6,10 +6,10 @@ const SETTINGS = (() => {
   const KEY = 'settings';
   /* what only a browser has: Wallpaper Engine's window has no such row, and no music of ours (js/music.js) */
   const OWN = {
-    music: { order: 9.5, text: 'Music', type: 'bool', value: true },
-    musicvolume: { order: 9.6, text: 'Music volume', type: 'slider', value: 60, min: 0, max: 100, step: 5 },
-    sounds: { order: 9.7, text: 'Sounds of the journey', type: 'bool', value: true },
-    soundsvolume: { order: 9.8, text: 'Sound volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
+    music: { order: 10.5, text: 'Music', type: 'bool', value: true },
+    musicvolume: { order: 10.6, text: 'Music volume', type: 'slider', value: 60, min: 0, max: 100, step: 5 },
+    sounds: { order: 10.7, text: 'Sounds of the journey', type: 'bool', value: true },
+    soundsvolume: { order: 10.8, text: 'Sound volume', type: 'slider', value: 50, min: 0, max: 100, step: 5 },
     awake: { order: 99, text: 'Keep the screen on', type: 'bool', value: true },
   };
   /* what is another thing here than in Wallpaper Engine when nobody has touched it: a browser's page waits to be sent

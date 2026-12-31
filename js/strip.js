@@ -86,7 +86,7 @@ const STRIP = (() => {
 
   function resize() {
     const w = cv.clientWidth,
-      d = Math.min(devicePixelRatio || 1, 2);
+      d = Math.min(devicePixelRatio || 1, 2) * UI.small;
     if (w === W && d === dpr) return;
     W = w;
     dpr = d;
@@ -274,7 +274,9 @@ const STRIP = (() => {
     const at = e => {
       const r = JOURNEY.route;
       if (!geo || !r) return null;
-      const x = e.clientX - cv.getBoundingClientRect().left;
+      // (in the canvas' own px, whatever the interface's size is)
+      const rc = cv.getBoundingClientRect(),
+        x = ((e.clientX - rc.left) * W) / Math.max(1, rc.width);
       if (x > geo.R) return null;
       let best = null,
         d = geo.step / 2;

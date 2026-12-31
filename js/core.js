@@ -48,6 +48,9 @@ const CFG = {
   // off, in a browser only if one asks for it (the user, 2026-12-31; js/settings.js `HERE`)
   autoNext: !!window.wallpaperRegisterAudioListener,
   degrees: 'C', // the temperature in the bar (js/hud.js): C | F
+  units: 'km', // distances: km | mi
+  face: 'always', // the interface: always | click (it is hidden till one clicks: js/hud.js `bare`)
+  uiSize: 1, // … and how large it is (`UI`)
   zoom: 100, // % (the camera's distance)
   quality: 'auto', // auto | high | low (js/quality.js)
   dof: true, // the lens's blur of the distance (js/lens.js); ?dof=0
@@ -133,7 +136,75 @@ const STORE = {
 };
 STORE.was = STORE.mark();
 
-const fmtKm = km => (km >= 1000 ? Math.round(km).toLocaleString('en-US') : Math.round(km)) + ' km';
+/* a file of data that is asked for only when something needs it (`js/data/…`): → a promise, true once it is there. With no
+   network just now it is asked for again the next time */
+const LATER = new Map();
+function later(file) {
+  if (!LATER.has(file))
+    LATER.set(
+      file,
+      new Promise(done => {
+        const s = document.createElement('script'),
+          own = document.querySelector('script[src*="js/core.js"]');
+        s.src = file + ((own && own.getAttribute('src').match(/\?.*$/)) || [''])[0];
+        s.onload = () => done(true);
+        s.onerror = () => {
+          LATER.delete(file);
+          s.remove();
+          done(false);
+        };
+        document.head.append(s);
+      })
+    );
+  return LATER.get(file);
+}
+
+/* a distance in the unit asked for (property `units`), as a number and in words; `fmtM`: metres, or feet */
+const inUnit = km => (CFG.units === 'mi' ? km * 0.621371 : km);
+const fmtKm = km => Math.round(inUnit(km)).toLocaleString('en-US') + ' ' + CFG.units;
+const fmtM = m =>
+  CFG.units === 'mi'
+    ? Math.round(m * 3.28084).toLocaleString('en-US') + ' ft'
+    : Math.round(m).toLocaleString('en-US') + ' m';
+/* … and a sentence that names kilometres (js/awards.js `how`) */
+const saidIn = s => (CFG.units === 'mi' ? s.replace(/([\d,]+) km\b/g, (_, n) => fmtKm(+n.replace(/,/g, ''))) : s);
+
+/* How large the interface is (property `uisize`): `small` — the bar, the buttons, the cards —, `big` — the depot and the
+   log, which want room: no larger than leaves them the 1280 × 720 they are laid out for. style.css lays both on by
+   `zoom` ("the size of the interface"); in there a length of the window is `--vw`, `--vh`, never vw or vh: whether those
+   grow with `zoom` as well is another thing in every browser. The mini map is a canvas and grows by itself.
+   What goes by the room there is, and not by the window, is a class of the page: `narrow`, `tight`, `low`. */
+const UI = {
+  small: 1,
+  big: 1,
+  phone: () => innerWidth <= 760 || innerHeight <= 480,
+  fit() {
+    const w = innerWidth,
+      h = innerHeight,
+      phone = this.phone(),
+      s = document.documentElement.style,
+      tb = parseFloat(s.getPropertyValue('--tb')) || 0,
+      // (as asked for, while there are a × b px for it)
+      upTo = (a, b) => clamp(Math.min(w / a, (h - tb) / b), 1, CFG.uiSize),
+      c = document.body.classList;
+    // (a window of no size: as it was)
+    if (!(w > 0 && h > 0)) return;
+    this.small = phone ? (w < h ? upTo(360, 1) : upTo(700, 340)) : upTo(900, 620);
+    this.big = phone ? this.small : upTo(1280, 712);
+    for (const [k, z] of [
+      ['s', this.small],
+      ['b', this.big],
+    ]) {
+      s.setProperty('--ui-' + k, z);
+      s.setProperty('--tb-' + k, tb / z + 'px');
+      s.setProperty('--vw-' + k, w / 100 / z + 'px');
+      s.setProperty('--vh-' + k, h / 100 / z + 'px');
+    }
+    c.toggle('narrow', w / this.small <= 1500);
+    c.toggle('tight', w / this.small <= 1080);
+    c.toggle('low', !phone && h / this.big <= 960);
+  },
+};
 function fmtDur(h) {
   if (h < 1) return Math.max(1, Math.round(h * 60)) + ' min';
   const m = Math.round(h * 60);

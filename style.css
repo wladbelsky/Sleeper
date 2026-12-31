@@ -1,7 +1,60 @@
 /* the room at the foot for Windows' taskbar, which lies over a wallpaper (property `taskbar`, js/main.js `setTaskbar`): the
    picture goes on under it, whatever is to be read or pressed ends above it */
+/* the size of the interface (property `uisize`; js/core.js `UI` sets the numbers): each of these is drawn so many times as
+   large by `zoom`. In there `--tb`, `--vw`, `--vh` are the taskbar's room and a hundredth of the window as a length that
+   comes out right once it is zoomed */
 :root {
   --tb: 0px;
+  --vw: 1vw;
+  --vh: 1vh;
+}
+#hud,
+#mapbtn,
+#hint,
+#btns,
+#halves,
+#find,
+#offers,
+#pad,
+#ask,
+#card,
+#medal,
+#notebtn,
+#gear,
+#settings,
+#fresh,
+#word {
+  zoom: var(--ui-s, 1);
+  --tb: var(--tb-s, 0px);
+  --vw: var(--vw-s, 1vw);
+  --vh: var(--vh-s, 1vh);
+}
+#depot,
+#book {
+  zoom: var(--ui-b, 1);
+  --tb: var(--tb-b, 0px);
+  --vw: var(--vw-b, 1vw);
+  --vh: var(--vh-b, 1vh);
+}
+/* hidden till one clicks (property `interface`; js/hud.js `bare`) */
+#hud,
+#map,
+#mapbtn,
+#hint,
+#btns,
+#gear,
+#notebtn {
+  transition: opacity 0.5s;
+}
+body.bare #hud,
+body.bare #map,
+body.bare #mapbtn,
+body.bare #hint,
+body.bare #btns,
+body.bare #gear,
+body.bare #notebtn {
+  opacity: 0;
+  pointer-events: none;
 }
 html,
 body {
@@ -22,10 +75,10 @@ body {
 }
 #map {
   position: fixed;
-  right: 16px;
-  top: 104px;
-  width: min(30vw, 340px);
-  height: min(28vh, 220px);
+  right: calc(16px * var(--ui-s, 1));
+  top: calc(104px * var(--ui-s, 1));
+  width: min(30vw, 340px * var(--ui-s, 1));
+  height: min(28vh, 220px * var(--ui-s, 1));
   display: block;
   cursor: crosshair;
   border: 1px solid #36536b;
@@ -133,19 +186,13 @@ body[data-map='hidden'] #map {
 #strip {
   flex: 1 1 auto;
   min-width: 0;
-  width: 100vw;
+  width: calc(100 * var(--vw));
   height: 74px;
 }
 /* (a bar with less on it: what the line itself tells goes first) */
-@media (max-width: 1500px) {
-  #b-left {
-    display: none;
-  }
-}
-@media (max-width: 1080px) {
-  #b-when {
-    display: none;
-  }
+.narrow #b-left,
+.tight #b-when {
+  display: none;
 }
 /* the buttons: on the mini map the one that opens it, under it the depot's and the log's */
 .ic {
@@ -198,7 +245,7 @@ body[data-map='hidden'] #map {
   position: fixed;
   z-index: 3;
   right: 16px;
-  top: calc(116px + min(28vh, 220px));
+  top: calc(116px + min(calc(28 * var(--vh)), 220px));
   display: flex;
   gap: 8px;
 }
@@ -206,7 +253,7 @@ body[data-map='hidden'] #map {
   position: fixed;
   z-index: 3;
   right: 22px;
-  top: calc(62px + min(28vh, 220px));
+  top: calc(62px + min(calc(28 * var(--vh)), 220px));
   width: 38px;
   height: 38px;
   min-height: 0;
@@ -226,7 +273,7 @@ body.waiting:not([data-map='full']) #mapbtn {
   position: fixed;
   z-index: 3;
   right: 68px;
-  top: calc(62px + min(28vh, 220px));
+  top: calc(62px + min(calc(28 * var(--vh)), 220px));
   height: 38px;
   min-height: 0;
   padding: 0 14px;
@@ -320,6 +367,105 @@ body[data-map='full'] #halves {
   border-radius: 9px 0 0 9px;
   min-height: 46px;
   color: #aebdca;
+}
+/* a city by its name (js/find.js) */
+#find {
+  position: fixed;
+  z-index: 4;
+  display: none;
+  left: 160px;
+  top: 104px;
+  width: 250px;
+}
+body[data-map='full'] #find {
+  display: block;
+}
+#find input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  /* (under 16 px Safari draws the whole page nearer when one begins to type) */
+  font: inherit;
+  font-size: 16px;
+  color: #f4ecd2;
+  background: #12161bf2;
+  border: 1px solid #2b343d;
+  border-radius: 9px;
+}
+#find input::placeholder {
+  color: #aebdca;
+}
+#find input:focus {
+  outline: 2px solid #ffd257;
+  outline-offset: -1px;
+}
+#find input:read-only {
+  cursor: pointer;
+}
+#find .box {
+  margin-top: 6px;
+  padding: 6px;
+  background: #12161bf8;
+  border: 1px solid #2b343d;
+  border-radius: 9px;
+  box-shadow: 0 10px 40px #000a;
+}
+#find .box[hidden] {
+  display: none;
+}
+#find .box p {
+  margin: 6px 8px;
+  color: #aebdca;
+}
+#find .city {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+#find .city:hover {
+  background: #27445c;
+}
+#find .city b,
+#find .city i {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#find .city b {
+  font-size: 15px;
+  font-weight: 600;
+}
+#find .city b.seen::before {
+  background: #ffd257;
+}
+#find .city i {
+  font-size: 12px;
+  font-style: normal;
+  color: #aebdca;
+}
+#find .keys {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+#find .keys + .city {
+  margin-top: 6px;
+}
+#find .keys button {
+  min-width: 0;
+  padding: 0;
+  height: 34px;
+  min-height: 0;
+  font-weight: 600;
+}
+#find .keys button:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 #halves button + button {
   border-radius: 0 9px 9px 0;
@@ -766,7 +912,7 @@ body[data-map='full'] #ask {
   bottom: calc(68px + var(--tb));
   z-index: 3;
   width: 300px;
-  max-height: calc(70vh - var(--tb));
+  max-height: calc(calc(70 * var(--vh)) - var(--tb));
   overflow: auto;
   background: #0b1724f2;
   border: 1px solid #36536b;
@@ -853,7 +999,7 @@ body.depot #notebtn {
 #depot {
   position: fixed;
   z-index: 4;
-  inset: 27vh 0 0;
+  inset: calc(27 * var(--vh)) 0 0;
   color: #22303f;
 }
 #depot[hidden] {
@@ -916,6 +1062,12 @@ body.depot #notebtn {
 #depot .tabs em {
   font-style: normal;
 }
+/* (it lies over the scene: not seen through) */
+#depot .tabs button:disabled {
+  opacity: 1;
+  color: #a3966f;
+  background: #d8c9a4;
+}
 #depot .tabs button.on {
   color: #22303f;
   background: #f5eddb;
@@ -940,6 +1092,7 @@ body.depot #notebtn {
   border-bottom: 2px solid #22303f;
 }
 #depot .row > button {
+  flex: none;
   width: 34px;
   align-self: stretch;
   padding: 0;
@@ -951,13 +1104,14 @@ body.depot #notebtn {
    next to those before them) */
 #depot .cars {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: row-reverse;
   justify-content: flex-start;
   gap: 4px;
 }
 #depot .car {
-  flex: 0 1 clamp(100px, 7.6vw, 200px);
+  flex: 0 1 clamp(100px, calc(7.6 * var(--vw)), 200px);
   min-width: 0;
   padding: 3px 3px 2px;
   border-color: transparent;
@@ -1051,12 +1205,12 @@ body.depot #notebtn {
   gap: 6px;
 }
 #depot .big {
-  max-width: min(100%, 58vh);
+  max-width: min(100%, calc(58 * var(--vh)));
   margin-bottom: 6px;
 }
 #depot .cat {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(96px, 7.4vw, 200px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(96px, calc(7.4 * var(--vw)), 200px), 1fr));
   gap: 6px;
 }
 #depot .cat.wide {
@@ -1113,10 +1267,10 @@ body.depot #notebtn {
   color: #6d7480;
 }
 #depot .way img {
-  width: min(100%, 34vh);
+  width: min(100%, calc(34 * var(--vh)));
 }
 #depot .kept img {
-  width: min(100%, 24vh);
+  width: min(100%, calc(24 * var(--vh)));
 }
 #depot .way.sel,
 #depot .p.sel,
@@ -1167,7 +1321,7 @@ body.depot #notebtn {
 }
 #depot .p img {
   flex: none;
-  max-height: 10vh;
+  max-height: calc(10 * var(--vh));
   object-fit: contain;
   object-position: left bottom;
 }
@@ -1218,28 +1372,26 @@ body.depot #notebtn {
   margin-top: auto;
 }
 /* (a low screen with the taskbar's room taken off it: the ornaments closer together, or the page's foot is lost) */
-@media (max-height: 960px) and (min-height: 481px) and (min-width: 761px) {
-  #depot .wear {
-    gap: 5px 10px;
-    margin-bottom: 4px;
-  }
-  #depot .w {
-    padding: 3px 12px;
-  }
-  #depot .w span {
-    margin-bottom: 0;
-  }
-  #depot .w span:empty {
-    display: none;
-  }
-  #depot .w button {
-    padding-top: 2px;
-    padding-bottom: 2px;
-    min-height: 0;
-  }
-  #depot .book > h3 {
-    margin: 6px 0 4px;
-  }
+.low #depot .wear {
+  gap: 5px 10px;
+  margin-bottom: 4px;
+}
+.low #depot .w {
+  padding: 3px 12px;
+}
+.low #depot .w span {
+  margin-bottom: 0;
+}
+.low #depot .w span:empty {
+  display: none;
+}
+.low #depot .w button {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  min-height: 0;
+}
+.low #depot .book > h3 {
+  margin: 6px 0 4px;
 }
 /* the small window */
 #depot .veil {
@@ -1253,8 +1405,8 @@ body.depot #notebtn {
 }
 #depot .win {
   box-sizing: border-box;
-  width: min(1080px, 94vw);
-  max-height: calc(88vh - var(--tb));
+  width: min(1080px, calc(94 * var(--vw)));
+  max-height: calc(calc(88 * var(--vh)) - var(--tb));
   padding: 6px 22px 18px;
   overflow: hidden;
   background: #f5eddb;
@@ -1302,8 +1454,8 @@ body.depot #notebtn {
   z-index: 5;
   inset: 0 0 var(--tb);
   margin: auto;
-  width: min(1120px, 96vw);
-  height: min(740px, 92vh - var(--tb));
+  width: min(1120px, calc(96 * var(--vw)));
+  height: min(740px, calc(92 * var(--vh)) - var(--tb));
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1482,7 +1634,7 @@ body.depot #notebtn {
 }
 #book .grid canvas {
   /* (six on a page, by the height there is as well) */
-  width: min(100%, calc((min(740px, 92vh - var(--tb)) - 190px) / 2 * 1.5));
+  width: min(100%, calc((min(740px, calc(92 * var(--vh)) - var(--tb)) - 190px) / 2 * 1.5));
 }
 #book .grid .pc:hover canvas {
   box-shadow: 0 4px 16px #0009;
@@ -1495,7 +1647,7 @@ body.depot #notebtn {
   justify-content: center;
 }
 #book .one canvas {
-  width: min(100%, calc((min(740px, 92vh - var(--tb)) - 170px) * 1.5));
+  width: min(100%, calc((min(740px, calc(92 * var(--vh)) - var(--tb)) - 170px) * 1.5));
 }
 #book .pager {
   display: flex;
@@ -1588,7 +1740,7 @@ body.depot #notebtn {
   z-index: 3;
   right: 22px;
   bottom: calc(26px + var(--tb));
-  width: min(400px, 40vw);
+  width: min(400px, calc(40 * var(--vw)));
   aspect-ratio: 3 / 2;
   cursor: pointer;
   /* (away it is under the edge, and not there at all: on a phone, where it lies above the row of buttons, a corner of it
@@ -1809,20 +1961,20 @@ body.depot #notebtn {
   body[data-map='full'] #mapbtn {
     left: 0;
     right: auto;
-    width: 25vw;
+    width: calc(25 * var(--vw));
   }
   #btns,
   body[data-map='hidden'] #btns,
   body[data-map='full'] #btns {
     display: flex;
     gap: 0;
-    left: 25vw;
-    right: 25vw;
+    left: calc(25 * var(--vw));
+    right: calc(25 * var(--vw));
   }
   #gear {
     left: auto;
     right: 0;
-    width: 25vw;
+    width: calc(25 * var(--vw));
   }
   #btns .ic {
     flex: 1;
@@ -1857,7 +2009,7 @@ body.depot #notebtn {
   #card {
     right: 10px;
     bottom: calc(var(--foot) + 12px);
-    width: min(330px, 78vw);
+    width: min(330px, calc(78 * var(--vw)));
   }
   #medal {
     left: 10px;
@@ -1883,7 +2035,7 @@ body.depot #notebtn {
     right: 8px;
     bottom: calc(var(--foot) + 8px);
     width: auto;
-    max-height: 62vh;
+    max-height: calc(62 * var(--vh));
   }
   #ask,
   body[data-map='full'] #ask {
@@ -1931,9 +2083,15 @@ body.depot #notebtn {
     left: 8px;
     top: 176px;
   }
+  #find {
+    left: 146px;
+    right: 62px;
+    top: 176px;
+    width: auto;
+  }
   /* the depot */
   #depot {
-    inset: 30vh 0 0;
+    inset: calc(30 * var(--vh)) 0 0;
   }
   #depot .book {
     padding: 0 12px calc(14px + var(--tb) + env(safe-area-inset-bottom, 0px));
@@ -1995,8 +2153,8 @@ body.depot #notebtn {
     flex-basis: 92px;
   }
   #depot .win {
-    width: 96vw;
-    max-height: 86vh;
+    width: calc(96 * var(--vw));
+    max-height: calc(86 * var(--vh));
     padding: 4px 12px 14px;
     overflow-y: auto;
   }
@@ -2006,7 +2164,7 @@ body.depot #notebtn {
   /* the log */
   #book {
     margin: 0;
-    width: 100vw;
+    width: calc(100 * var(--vw));
     height: calc(100% - var(--foot));
     padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
     border-radius: 0;
@@ -2096,8 +2254,13 @@ body.depot #notebtn {
     grid-template-columns: 1fr 1fr;
   }
   body[data-map='full'] #pad,
-  body[data-map='full'] #halves {
+  body[data-map='full'] #halves,
+  #find {
     top: 78px;
+  }
+  #find {
+    right: auto;
+    width: 250px;
   }
   body[data-map='full'] #ask {
     left: auto;

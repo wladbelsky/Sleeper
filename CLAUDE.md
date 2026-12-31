@@ -23,7 +23,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE),
   no build step. npm only for the tests and formatting; Python (in Docker) only to bake the world data.
 - `index.html` loads scripts in dependency order:
-  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → data/thumbs → names → world → biome → sun → core → quality → audio → media → music → sound → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → advert → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → spark → fireworks → camera → lens → offers → map → strip → hud → card → book → app → properties → settings → main`
+  `splash → data/countries → data/cities → data/graph → data/land → data/water → data/outlines → names → world → biome → sun → core → quality → audio → media → music → sound → log → awards → save → journey → sky → clime → weather → water → land → flags → kit → lamps → stock → cargo → stock-soviet → stock-soviet-pass → stock-soviet-freight → stock-soviet-emu → stock-european → stock-european-pass → stock-european-freight → stock-european-hs → stock-american → stock-american-pass → stock-american-freight → stock-asian → stock-asian-pass → stock-asian-freight → stock-indian → stock-indian-pass → stock-indian-freight → stock-special → stock-award → infra → infra-track → infra-catenary → infra-signals → infra-lineside → infra-crossing → infra-bridge → infra-tunnel → infra-ferry → build → station → station-city → station-big → place → place-freight → place-border → town → landmarks → landmark-first → landmark-ru → landmark-eun → landmark-euc → landmark-eus → landmark-me → landmark-sas → landmark-cn → landmark-ea → landmark-oc → landmark-af → landmark-na → landmark-la → flora → dress → road → works → infra-port → front → fauna → city → consist → traction → rails → terminal → board → advert → border → gauge → tube → strait → yard → art → art-lands → flair → train → photo → depot → wires → junction → line → country → crossing → loop → traffic → smoke → herd → aloft → wonder → spark → fireworks → camera → lens → offers → find → map → strip → hud → card → book → app → properties → settings → main`
   (`js/three.min.js` comes after the data; `main.js` calls `init()` at its end).
 - From stage 1: three.js r187 vendored as `js/three.min.js` (`WebGPURenderer` + TSL, WebGL 2 fallback), built like the
   sibling projects (`tools/build_three.sh`, `three-entry.js`).
@@ -35,7 +35,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/world.js` | **pure** `WORLD`: cities, edges (decoded polylines), `nearest`, `path` (Dijkstra on hours), `route` (polyline + km + events: city / border / bridge / ferry / gauge: `breaks` / shore) and `seas` (`seaAt(r, km)`), `gauge(country)`, `gaugeAt(r, km)`, `pickStops`, `along`, `countryAt`, `borderKind` (`open` — Schengen and other free borders —, `post`, `gate`: guarded; a border event's `check`: the train stops there, `land`: not at sea) |
 | `js/sun.js` | **pure** `SUN.at(ms, lat, lon)` → elevation / azimuth; `SUN.dir(s, heading)` → the sun in the scene's axes |
 | `js/splash.js` | `SPLASH`: the loading screen, loaded first: the window of a sleeping car by night (SVG tiles moved by the compositor alone), `say(text, done)`, `off()` = through the window into the scene (style.css "the loading screen"; `--through`) |
-| `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `fmtKm fmtDur` |
+| `js/core.js` | `clamp lerp smoothstep`, `seeded()` (mulberry32), `RT()`, `CFG`, URL params, `STORE` (prefixed, never throws), `later(file)` (data fetched when it is needed), `fmtKm fmtM fmtDur inUnit saidIn` (km or miles), `UI` (the interface's size) |
 | `js/quality.js` | how good the picture is and how fast it comes: `QUALITY` (presets `high` / `low` in the table `PRESET`, read as `QUALITY.p`; `auto` by the card's name, property `quality`), `RES` (on low the resolution follows the frame rate), `VSYNC` (the limit of frames), `AUTOQ` (an unknown card is measured), `perfReport` |
 | `js/audio.js` | `AUDIO`: the music that plays (Wallpaper Engine's 128 numbers, `feed`) → `on`, `bass`, `high`, `loud`, `calm`, and for one step each `beat`, `strong`, `tick`; `mix(lo, hi, x)`: 1 with no music; `?music=demo`; property `reaction` |
 | `js/media.js` | `MEDIA`: the track that plays, as Wallpaper Engine's media integration tells it (`title`, `artist`, `cover`, its `color`, `on`, `sig`); all of it comes from outside: cut short, only drawn; `?media=demo`; property `nowplaying` |
@@ -139,6 +139,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/app.js`, `sw.js` | `APP`: the page as an app, on the web only — its worker, the browser's Install, the word of a new version, the screen kept on, the radio's tracks kept (stage 13) |
 | `js/settings.js` | `SETTINGS`: the browser-only drawer mirroring the WE properties |
 | `js/offers.js` | `OFFERS`: "Where next?" — three offers on the full map while the train stands at a trip's end: near by, far away, and a landmark not seen yet or the next city of a country's award that is begun |
+| `js/find.js` | `FIND`: a city found by its name on the full map: `list(text)` (from any word of it, without marks, in English or as it calls itself), a board of letters where there are no keys (Wallpaper Engine), `next(text)` = those that lead on |
 | `js/map.js` | `MAP`: the map on a 2D canvas (Kavrayskiy VII): **mini** (a corner, centred on the train; a click opens the full map) or **full** (the hemisphere; click → `#ask` card → `JOURNEY.go`, then back to mini) |
 | `js/main.js` | WE property listener (+ cache: WE sends properties once), the renderer and the render pipeline (scene pass + NaN guard), `warm` / `settle`, `forget`, `rebase`, `step(dt)`, the frame loop, `init()` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` |
@@ -149,7 +150,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=131`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=132`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -157,6 +158,16 @@ Reply to the user in Russian; code, docs and commits stay English.
   comes in as a `seeded()` stream, one stream per kind of thing drawn (a new feature never shifts an old one).
   `tests/world.spec.js` runs `world.js` in a bare VM where `Math.random` throws.
 - Sim time `T` advances only in `step(dt)`; real time is `RT()`; wall-clock time (`Date.now()`) only for saves.
+- **The size of the interface** (property `uisize`; `UI`, js/core.js; style.css, its head): the bar, the buttons, the cards
+  (`UI.small`), the depot and the log (`UI.big`) are drawn larger by CSS `zoom`. In a rule for anything in them write
+  `calc(N * var(--vw))` / `var(--vh)`, never `vw` / `vh`, and what depends on the room there is by the body's classes `narrow` /
+  `tight` / `low`, not by a media query (phones excepted: theirs go by the window). A canvas in there: its `clientWidth` ×
+  the device's ratio × `UI.small` or `UI.big`. New chrome goes into the list of selectors at the head of style.css. The mini
+  map is not zoomed: it draws in px of `u`. `tests/face.spec.js` looks at every page in six windows at three sizes.
+- **Nothing is drawn under the full map** (`covered`, js/main.js), nor on the strip and the mini map while the interface is
+  hidden (`HUD.bare`).
+- **A mesh's bones** are sent to the card only when `KIT.pose` has moved them (`KIT.thrift`; `kitB.v`): never write into
+  `userData.kitB` by hand.
 - **Clicks only, the cursor steers nothing**; no wheel, no keys in WE: long content gets paged click targets.
 - localStorage keys are prefixed `sleeper.` (`STORE`); every access may fail.
 - Never add a runtime file load in a way a disk-opened page refuses: data ships as classic scripts (`js/data/*.js`).
@@ -1006,9 +1017,13 @@ what was done, and what comes next — and wait for their word before the next s
         the user; a stop counts as seeing the landmark, in a gap made up as well,
         pale like the other cities till it is seen; `LANDMARKS.title` / `seen`; js/offers.js on the full map, the `#hint` in
         the scene leads there); the pictures of `docs/` and `preview.gif` filmed again;
-      - after the release: a queue of destinations, a city found by name, undo in the depot, Esc in a browser, the interface
-        hidden or larger, miles, a postcard saved as a picture; bones not sent for what has none, standing lamps kept,
-        no scene drawn under the full map, the depot's thumbnails loaded when it opens.
+      - ✅ v=132 (the user, 2026-12-31: "all of it before the release, but the queue"): **a city found by name** (js/find.js),
+        **undo in the depot** (`steps`), **Esc** in a browser (`HUD.back`), **the interface hidden** till a click (`HUD.bare`)
+        **or larger** (`UI`), **miles** (`units`), **a postcard saved** as a picture (js/book.js `picture`; not in Wallpaper Engine).
+        Faster: bones sent only when moved (`KIT.thrift`; some 230 writes of 1 KB a frame less in a great city), the places of
+        standing lamps kept (`placed`, js/lamps.js; a third off `LAMPS.update`), no scene drawn under the full map, the depot's
+        pictures fetched when it is opened. Paris by night, 1080p, UHD 770: 43 ms of the card's on `high`, 24 on `low`.
+      - after the release: a queue of destinations.
       - *An idea, not now* (the user): **great journeys** — named trips of several cities (the Trans-Siberian, Cairo – Cape
         Town, Istanbul – Xi'an) started by one click, their progress in the log, an award at the end; it needs the queue.
       - Not wanted: a card "while you were away", the moon's phases and eclipses, a script that packs the upload; the camera

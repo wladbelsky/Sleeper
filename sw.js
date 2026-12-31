@@ -6,15 +6,17 @@
    when the next but one is there. So no start mixes two of them:
    - the page itself: the network's, which is the newest there is; with no network, or none in WAIT ms, the kept one;
    - a file by its `?v=N`: it never changes under that name, so the kept one, whichever version's it is; one the page asks
-     for only later (the postcards' pictures: js/data/cards.js) is kept when it comes;
+     for only later (the postcards' pictures: js/data/cards.js) is kept when it comes, the depot's from the start (`LATE`);
    - the radio's tracks (js/app.js `track` keeps those that were played): the kept one, else the network.
    The files are read out of the page, so there is no list of them to forget. */
-const V = 131,
+const V = 132,
   NAME = 'sleeper-v',
   STORE = NAME + V,
   TRACKS = 'sleeper-tracks',
   WAIT = 4000,
   HOME = new URL('./', self.location).href,
+  /* what the page asks for only later, and must have with no network too */
+  LATE = ['js/data/thumbs.js'],
   /* what the page asks for by itself, without a version */
   PLAIN = [
     'manifest.webmanifest',
@@ -51,7 +53,7 @@ async function fill() {
   // (a site put up by halves: the browser tries again at the next start)
   if (!page.ok || !files.length || files.some(f => !f.endsWith('?v=' + V))) throw new Error('not version ' + V);
   const c = await caches.open(STORE),
-    all = [...files.map(f => [f, 'default']), ...PLAIN.map(f => [f, 'no-cache'])],
+    all = [...files.map(f => [f, 'default']), ...LATE.map(f => [`${f}?v=${V}`, 'default']), ...PLAIN.map(f => [f, 'no-cache'])],
     one = async () => {
       for (let q; (q = all.shift()); ) {
         const url = new URL(q[0], HOME).href,

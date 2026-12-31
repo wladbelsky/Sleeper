@@ -17,25 +17,10 @@ const CARD = (() => {
     PAPER = '#f5eddb';
 
   /* ---------- the cut-outs ---------- */
-  let data = null;
-  function fetchData() {
-    if (!data)
-      data = new Promise(done => {
-        if (typeof DATA_CARDS !== 'undefined') return done(DATA_CARDS);
-        const s = document.createElement('script'),
-          own = document.querySelector('script[src*="js/card.js"]');
-        s.src = 'js/data/cards.js' + ((own && own.getAttribute('src').match(/\?.*$/)) || [''])[0];
-        s.onload = () => done(typeof DATA_CARDS === 'undefined' ? {} : DATA_CARDS);
-        s.onerror = () => {
-          // (no network just now: asked for again by the next card)
-          data = null;
-          s.remove();
-          done({});
-        };
-        document.head.append(s);
-      });
-    return data;
-  }
+  const fetchData = async () => {
+    if (typeof DATA_CARDS === 'undefined') await later('js/data/cards.js');
+    return typeof DATA_CARDS === 'undefined' ? {} : DATA_CARDS;
+  };
   const IMG = new Map(), // the last few, decoded
     KEEP = 24;
   async function image(key) {

@@ -6,7 +6,7 @@ test('a consist: every theme and preset at every length, something that pulls at
   wp,
 }) => {
   await wp.boot({ query: 'train=soviet:express:9' });
-  const r = await wp.eval(() => {
+  const r = await wp.eval(async () => {
     const out = { bad: [], counts: {}, kinds: {} },
       D = STOCK.DEFS;
     for (const theme of Object.keys(CONSIST.THEMES))
@@ -26,6 +26,7 @@ test('a consist: every theme and preset at every length, something that pulls at
             out.bad.push(['seed', theme]);
           if (cars === 9) out.kinds[theme + ':' + preset] = CONSIST.kindOf(l);
         }
+    await later('js/data/thumbs.js');
     out.thumbs = STOCK.names().filter(n => !D[n].part && !(THUMBS[n] || '').startsWith('data:image/'));
     out.custom = [
       CONSIST.custom([{ name: 'sov-sleeper' }, { name: 'sov-electric' }]).ok,
@@ -348,6 +349,7 @@ test('the depot: the few vehicles of the last page stand at the right, next to t
     await wp.page.setViewportSize({ width: w, height: h });
     const r = await wp.eval(() => {
       resize();
+      resized();
       DEPOT.open(false);
       DEPOT.open(true);
       const next = () => document.querySelector('#depot .row [data-act="next"]'),

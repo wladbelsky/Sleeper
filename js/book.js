@@ -57,13 +57,13 @@ const BOOK = (() => {
     const S = LOG.S,
       at = q => (q ? esc(q[1]) : ''),
       lat = q => (q ? `${Math.abs(q[0]).toFixed(1)}° ${q[0] < 0 ? 'S' : 'N'}` : '–'),
-      km = q => (q ? big(q[0]) + ' km' : '–'),
+      km = q => (q ? fmtKm(q[0]) : '–'),
       row = (name, v, more = '') => `<div class="n"><span>${name}</span><b>${v}</b><i>${more}</i></div>`,
       lands = Object.keys(S.countries).length,
       rivers = Object.entries(S.rivers).sort((a, b) => b[1] - a[1]),
       days = S.since ? Math.floor((Date.now() - S.since) / 864e5) + 1 : 0;
     return (
-      `<div class="sum"><b>${big(S.km)} km</b><span>${(S.km / 40075).toFixed(2)} times round the Earth · ${big(S.road)} km of them on screen${days > 0 ? ` · day ${big(days)}` : ''}</span></div>` +
+      `<div class="sum"><b>${fmtKm(S.km)}</b><span>${(S.km / 40075).toFixed(2)} times round the Earth · ${fmtKm(S.road)} of them on screen${days > 0 ? ` · day ${big(days)}` : ''}</span></div>` +
       '<div class="nums">' +
       row('Cities stopped in', big(LOG.cities.size), `of ${big(C.length)}`) +
       row('Countries', big(lands), `of ${LANDS.length}`) +
@@ -80,7 +80,7 @@ const BOOK = (() => {
         big(rivers.reduce((a, r) => a + r[1], 0)),
         rivers.length ? 'most often the ' + esc(rivers[0][0]) : ''
       ) +
-      row('Ferries', big(S.ferry), S.ferryKm ? `${big(S.sea)} km at sea` : '') +
+      row('Ferries', big(S.ferry), S.ferryKm ? `${fmtKm(S.sea)} at sea` : '') +
       row('Sea bridges', big(S.bridge), S.bridgeKm ? `the longest ${km(S.bridgeKm)}, ${at(S.bridgeKm)}` : '') +
       row(
         'Tunnels under the sea',
@@ -89,7 +89,7 @@ const BOOK = (() => {
       ) +
       row('Farthest north', lat(S.north), at(S.north)) +
       row('Farthest south', lat(S.south), at(S.south)) +
-      row('Highest point', S.high ? big(S.high[0]) + ' m' : '–', at(S.high)) +
+      row('Highest point', S.high ? fmtM(S.high[0]) : '–', at(S.high)) +
       row('Equator', big(S.equator), S.equator === 1 ? 'crossing' : 'crossings') +
       row('Passengers', big(S.people), 'carried') +
       row('Freight', big(S.tonnes) + ' t', 'delivered') +
@@ -119,6 +119,9 @@ const BOOK = (() => {
         `<div class="one wait"><canvas data-card="${card}"></canvas></div>` +
         `<div class="pager">${btn('newer', '', '‹', i <= 0)}${btn('all', '', 'All postcards')}${
           canGo(card) ? btn('go', card, 'Go there') : ''
+        }${
+          // (Wallpaper Engine's page can save no file)
+          CFG.we ? '' : btn('picture', card, 'Save as a picture')
         }${btn('older', '', '›', i >= all.length - 1)}</div>`
       );
     }
@@ -141,7 +144,7 @@ const BOOK = (() => {
         foot = pager(all.length, CITIES);
       return (
         `<div class="sum small">${flag(N[land].iso)}<b>${esc(N[land].name)}</b><span>${been(land)} of ${all.length} ${all.length === 1 ? 'city' : 'cities'}${
-          q && q[1] >= 1 ? ` · ${big(q[1])} km` : ''
+          q && q[1] >= 1 ? ` · ${fmtKm(q[1])}` : ''
         }${q && q[0] ? ` · first seen ${day(q[0])}` : ''}</span>${btn(
           'back',
           '',
@@ -235,8 +238,13 @@ const BOOK = (() => {
           gift = esc(AWARDS.gift(a));
         if (a.hidden && !won)
           return `<div class="m">${medal({ ...a, pic: 'star' }, false)}<div><b>A secret</b><i>Keep an eye on the window</i></div></div>`;
-        const far = a.of > 1 ? `${big(Math.floor(got))} of ${big(a.of)}${a.unit ? ' ' + a.unit : ''} · ` : '';
-        return `<div class="m${won ? ' won' : ''}">${medal(a, won)}<div><b>${esc(a.name)}</b><i>${esc(a.how)}</i>${
+        const km = a.unit === 'km',
+          n = x => (km ? inUnit(x) : x),
+          far =
+            a.of > 1
+              ? `${big(Math.floor(n(got)))} of ${big(n(a.of))}${a.unit ? ' ' + (km ? CFG.units : a.unit) : ''} · `
+              : '';
+        return `<div class="m${won ? ' won' : ''}">${medal(a, won)}<div><b>${esc(a.name)}</b><i>${esc(saidIn(a.how))}</i>${
           won
             ? `<em>${gift}</em>`
             : `<u><s style="width:${((100 * got) / a.of).toFixed(1)}%"></s></u><i>${far}${gift}</i>`
@@ -274,7 +282,7 @@ const BOOK = (() => {
 
   /* the world on paper, the lines run in red: Kavrayskiy VII round 11° E (its seam runs through the Bering strait) */
   function world(cv) {
-    const dpr = Math.min(2, window.devicePixelRatio || 1),
+    const dpr = Math.min(2, window.devicePixelRatio || 1) * UI.big,
       w = cv.clientWidth * dpr,
       h = cv.clientHeight * dpr,
       g = cv.getContext('2d'),
@@ -387,7 +395,7 @@ const BOOK = (() => {
     badge();
     for (const c of el.querySelectorAll('canvas[data-card]')) {
       const id = +c.dataset.card;
-      await CARD.draw(c, id, LOG.cities.get(id), c.clientWidth || 300);
+      await CARD.draw(c, id, LOG.cities.get(id), (c.clientWidth || 300) * UI.big);
       if (mine !== turn) return;
       c.parentElement.classList.remove('wait');
     }
@@ -396,6 +404,26 @@ const BOOK = (() => {
     const all = cards();
     card = all[clamp(all.indexOf(card) + d, 0, all.length - 1)];
   };
+  /* the card as a file: a telephone offers where to put it or whom to send it to, a computer puts it with what was
+     downloaded */
+  async function picture(id) {
+    const cv = document.createElement('canvas'),
+      name = C[id].name.replace(/[\\/:*?"<>|]/g, '');
+    await CARD.draw(cv, id, LOG.cities.get(id), 1800 / Math.min(2, window.devicePixelRatio || 1));
+    const blob = await new Promise(done => cv.toBlob(done, 'image/jpeg', 0.93));
+    if (!blob) return;
+    const file = new File([blob], `Sleeper, ${name}.jpg`, { type: 'image/jpeg' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] }))
+      try {
+        return await navigator.share({ files: [file] });
+      } catch (e) {
+        // (thought better of; whatever else it was: as a computer does)
+        if (e.name === 'AbortError') return;
+      }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+  }
   const ACT = {
     close: () => open(false),
     tab: k => ([tab, page, card, land] = [k, 0, -1, -1]),
@@ -411,6 +439,7 @@ const BOOK = (() => {
     prev: () => page--,
     next: () => page++,
     card: id => ([tab, card, page] = ['cards', +id, 0]),
+    picture: id => picture(+id),
     all: () => {
       page = Math.floor(cards().indexOf(card) / (GRID[0] * GRID[1]));
       card = -1;
@@ -447,6 +476,14 @@ const BOOK = (() => {
     badge();
   }
 
+  /* a step back (Esc): from a card, from a country's cities, then out */
+  function back() {
+    if (tab === 'cards' && card >= 0) ACT.all();
+    else if (tab === 'atlas' && land >= 0) ACT.back();
+    else return open(false);
+    draw();
+  }
+
   /* ---------- the card on arrival ---------- */
   let due = null,
     until = -1;
@@ -471,7 +508,7 @@ const BOOK = (() => {
     d.busy = true;
     const cv = pop.querySelector('canvas');
     pop.dataset.city = d.id;
-    CARD.draw(cv, d.id, LOG.cities.get(d.id), pop.clientWidth || 380).then(() => {
+    CARD.draw(cv, d.id, LOG.cities.get(d.id), (pop.clientWidth || 380) * UI.small).then(() => {
       if (due !== d) return;
       due = null;
       until = T + SHOWN;
@@ -491,7 +528,7 @@ const BOOK = (() => {
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled) return;
       ACT[b.dataset.act](b.dataset.arg);
-      if (!['close', 'go', 'save', 'undo'].includes(b.dataset.act)) draw();
+      if (!['close', 'go', 'save', 'undo', 'picture'].includes(b.dataset.act)) draw();
     });
     pop.addEventListener('click', () => pop.classList.contains('on') && open(true, +pop.dataset.city));
     LOG.onStop = arrived;
@@ -502,6 +539,8 @@ const BOOK = (() => {
     /* show a city's card as if the train had just stopped there (review sheets) */
     arrive: id => arrived(id, { last: true, ms: Date.now() }),
     open,
+    back,
+    resize: () => el && !el.hidden && draw(),
     won,
     update,
     hide,
