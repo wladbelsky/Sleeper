@@ -150,7 +150,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=132`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=133`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -962,7 +962,7 @@ what was done, and what comes next — and wait for their word before the next s
       announcements** (the user, 2026-12-27: tried with synthetic voices, given up).
     - **In Wallpaper Engine**: no sound of our own, only the answer to the user's music. The music decides when and how
       much; everything stays believable; with no music it all goes at its own pace.
-      - sparks from the pantograph on the high notes, best seen by night and in frost;
+      - sparks from the pantograph on a high note now and then, best seen by night and in frost;
       - ~~the town's windows going on and off to the beat~~ (taken out: the user, 2026-12-26);
       - a diesel's exhaust in puffs on the bass;
       - wind by the loudness: trees, grass, drifting snow, slanting rain;
@@ -1023,6 +1023,9 @@ what was done, and what comes next — and wait for their word before the next s
         Faster: bones sent only when moved (`KIT.thrift`; some 230 writes of 1 KB a frame less in a great city), the places of
         standing lamps kept (`placed`, js/lamps.js; a third off `LAMPS.update`), no scene drawn under the full map, the depot's
         pictures fetched when it is opened. Paris by night, 1080p, UHD 770: 43 ms of the card's on `high`, 24 on `low`.
+      - ✅ v=133 (the user, 2027-01-01: sparks all the time look odd and distract): **a pantograph's arcs are rare** — one a
+        minute for a whole train in frost, one in three minutes else; music has them about twice as often
+        and picks the high note, never one a note (`RIME`, `THAW`, js/spark.js).
       - after the release: a queue of destinations.
       - *An idea, not now* (the user): **great journeys** — named trips of several cities (the Trans-Siberian, Cairo – Cape
         Town, Istanbul – Xi'an) started by one click, their progress in the log, an award at the end; it needs the queue.

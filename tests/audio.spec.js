@@ -110,7 +110,9 @@ test('the wind and the lightning go by the music, and by themselves without it; 
   expect(tune.beat).toBeGreaterThan(tune.flashes * 0.6);
 });
 
-test('a pantograph sparks at its wire as the train runs, not as it stands; more so in frost', async ({ wp }) => {
+test('a pantograph sparks at its wire as the train runs, not as it stands: about once a minute in frost, else less', async ({
+  wp,
+}) => {
   test.setTimeout(240000);
   await wp.boot({ query: 'hour=23&ts=1&from=Tver,RU&train=soviet:express:8' });
   const r = await wp.eval(() => {
@@ -128,12 +130,21 @@ test('a pantograph sparks at its wire as the train runs, not as it stands; more 
     WEATHER.here = () => 5;
     SPARKS.reset();
     const a0 = SPARKS.count.arcs;
-    __t.sim(45);
+    __t.sim(360);
     const ran = SPARKS.count.arcs - a0;
     WEATHER.here = () => -20;
     SPARKS.reset();
     const a1 = SPARKS.count.arcs;
-    __t.sim(45);
+    __t.sim(360);
+    const frost = SPARKS.count.arcs - a1;
+    // (in frost with a tune, a high note every 0.6 s: somewhat more, far from one a note)
+    const a2 = SPARKS.count.arcs;
+    for (let i = 0; i < 240 * 20; i++) {
+      const h = (T % 0.6) / 0.6;
+      AUDIO.feed(Array.from({ length: 128 }, (_, j) => (j % 64 > 32 ? 0.4 * Math.exp(-h * 14) : 0) + 0.05));
+      step(0.05);
+    }
+    const tune = SPARKS.count.arcs - a2;
     WEATHER.here = here;
     __t.render();
     // (where they are born: at the wire over the head of one of its pantographs)
@@ -146,16 +157,21 @@ test('a pantograph sparks at its wire as the train runs, not as it stands; more 
     return {
       stood,
       ran,
-      frost: SPARKS.count.arcs - a1,
+      frost,
+      tune,
       n,
       bad: bad.slice(0, 5),
       prog: renderer.info.memory.programs - p0,
     };
   });
   expect(r.stood).toBe(0);
-  expect(r.ran).toBeGreaterThan(1);
-  expect(r.ran).toBeLessThan(25);
-  expect(r.frost).toBeGreaterThan(r.ran * 2);
+  // (in six minutes; the tune: in four)
+  expect(r.ran).toBeGreaterThan(0);
+  expect(r.ran).toBeLessThan(5);
+  expect(r.frost).toBeGreaterThan(3);
+  expect(r.frost).toBeLessThan(10);
+  expect(r.tune).toBeGreaterThan(3);
+  expect(r.tune).toBeLessThan(14);
   expect(r.n).toBeGreaterThan(3);
   expect(r.bad).toEqual([]);
   expect(r.prog).toBe(0);

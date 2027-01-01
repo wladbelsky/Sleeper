@@ -5,11 +5,13 @@
      The shader moves it by its age (`U.now`: the pool's own clock), draws it out along its way by its speed, and lets it
      go out. `fly(x, y, z, o)`.
    - **Pantographs**: where a strip leaves the wire for a moment there is an arc — a blue-white flash that lights the
-     roof and the ground — and a handful of drops of copper that fall behind. As a rule one now and then, by the speed; in
-     frost, with rime on the wire, all the time. Music (js/audio.js) picks the moment: its high notes. */
+     roof and the ground — and a handful of drops of copper that fall behind. Rare, or it draws the eye all the time (the
+     user, 2027-01-01): one a minute for a whole train in frost, with rime on the wire, one in three minutes else. Music
+     (js/audio.js) has them about twice as often, no more, and picks the moment: a high note. */
 const SPARKS = (() => {
   const WRAP = 2048, // s: the clock goes back by this (a float must stay fine)
-    REST = 0.13, // s between two arcs of one pantograph at the least
+    RIME = 60, // s between two arcs of a train at speed, in frost …
+    THAW = 180, // … and without it
     FROST = 0; // °C
   let CAP = 0,
     mesh = null,
@@ -140,7 +142,9 @@ const SPARKS = (() => {
 
   /* ---------- pantographs ---------- */
   const HEADS = new WeakMap(), // a template → its pantographs' heads: { bone, p }
-    ON = new WeakMap(), // a mesh → { x, v, next, own }
+    ON = new WeakMap(), // a mesh → { x, v }
+    OWN = { due: 0.5 }, // the next arc, in shares of the time between two
+    OTHER = { due: 0.5 },
     _m = new THREE.Matrix4(),
     _b = new THREE.Matrix4(),
     _p = new THREE.Vector3();
@@ -214,47 +218,48 @@ const SPARKS = (() => {
     flash.on = Math.max(flash.on, (0.5 + 0.5 * k) * night);
     flash.M.makeTranslation(x, y, z);
   }
+  /* one train: when its next arc is due, and where */
+  function strikes(W, vehicles, dt, cam, half) {
+    let v = null,
+      n = 0;
+    for (const w of vehicles) {
+      if (!w.electric || !(w.panto > 0.98)) continue;
+      const x = (w.mesh.updateWorldMatrix(true, false), w.mesh.matrixWorld.elements[12]) + ORIGIN.x;
+      let S = ON.get(w.mesh);
+      if (!S) ON.set(w.mesh, (S = { x, v: 0 }));
+      if (dt > 0) S.v = Math.abs(x - S.x) / dt < 70 ? (x - S.x) / dt : S.v;
+      S.x = x;
+      // (any of those in the frame)
+      if (Math.abs(x - ORIGIN.x - cam.position.x) < half && rnd() * ++n < 1) v = w;
+    }
+    if (!v) return;
+    const speed = ON.get(v.mesh).v;
+    W.due -= ((dt * smoothstep(3, 17, Math.abs(speed))) / lerp(THAW, RIME, cold)) * AUDIO.mix(1.5, 3, AUDIO.high);
+    // (music: with the next high note, if there is one soon)
+    if (W.due > 0 || Math.abs(speed) < 3 || (AUDIO.on > 0.3 && !AUDIO.tick && W.due > -0.3)) return;
+    const u = v.mesh.userData,
+      up = heads(u.tpl).filter(h => {
+        _b.fromArray(u.kitB, h.bone * 16);
+        return _p.set(...h.p).applyMatrix4(_b).y > 5.4;
+      });
+    if (!up.length) return;
+    const h = up[Math.floor(rnd() * up.length)];
+    _b.fromArray(u.kitB, h.bone * 16);
+    _p.set(h.p[0], h.p[1] + 0.12, h.p[2] + (rnd() - 0.5) * 0.4).applyMatrix4(
+      _m.multiplyMatrices(v.mesh.matrixWorld, _b)
+    );
+    if (!WIRES.at(_p.x + ORIGIN.x)) return;
+    W.due = 0.6 + 0.8 * rnd();
+    arc(_p.x, _p.y, _p.z, speed, 0.25 + 0.75 * Math.max(rnd() * rnd(), AUDIO.tick * rnd()));
+  }
   function pantographs(dt, cam) {
     if (T - looked > 5 || T < looked) {
       looked = T;
       cold = 1 - smoothstep(FROST - 3, FROST + 1.5, WEATHER.here());
     }
-    const half = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * Math.abs(cam.position.z) + 12,
-      night = KIT.U.night.value,
-      other = TRAFFIC.train;
-    for (const v of other ? [...TRAIN.vehicles(), ...other.vehicles] : TRAIN.vehicles()) {
-      if (!v.electric || !(v.panto > 0.98)) continue;
-      const u = v.mesh.userData,
-        x = (v.mesh.updateWorldMatrix(true, false), v.mesh.matrixWorld.elements[12]) + ORIGIN.x;
-      let S = ON.get(v.mesh);
-      if (!S) ON.set(v.mesh, (S = { x, v: 0, next: 0, own: 2 + 6 * rnd() }));
-      if (dt > 0) S.v = Math.abs(x - S.x) / dt < 70 ? (x - S.x) / dt : S.v;
-      S.x = x;
-      S.next -= dt;
-      const fast = smoothstep(3, 17, Math.abs(S.v));
-      if (!fast || Math.abs(x - ORIGIN.x - cam.position.x) > half) continue;
-      // (by itself: a joint of the wire now and then, the rime of a frosty night)
-      S.own -= dt * fast * AUDIO.mix(0.4, 0.6, AUDIO.high);
-      let k = 0;
-      if (S.own <= 0) {
-        S.own = lerp(7, 0.9, cold) * (0.4 + 1.2 * rnd());
-        k = 0.25 + 0.75 * rnd() * rnd();
-      } else if (AUDIO.tick && S.next <= 0 && rnd() < fast * lerp(lerp(0.16, 0.34, night), 0.8, cold))
-        k = 0.2 + 0.8 * AUDIO.tick * (0.4 + 0.6 * rnd());
-      if (!k || S.next > 0) continue;
-      const up = heads(u.tpl).filter(h => {
-        _b.fromArray(u.kitB, h.bone * 16);
-        return _p.set(...h.p).applyMatrix4(_b).y > 5.4;
-      });
-      if (!up.length) continue;
-      S.next = REST;
-      const h = up[Math.floor(rnd() * up.length)];
-      _b.fromArray(u.kitB, h.bone * 16);
-      _p.set(h.p[0], h.p[1] + 0.12, h.p[2] + (rnd() - 0.5) * 0.4).applyMatrix4(
-        _m.multiplyMatrices(v.mesh.matrixWorld, _b)
-      );
-      if (WIRES.at(_p.x + ORIGIN.x)) arc(_p.x, _p.y, _p.z, S.v, k);
-    }
+    const half = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * Math.abs(cam.position.z) + 12;
+    strikes(OWN, TRAIN.vehicles(), dt, cam, half);
+    if (TRAFFIC.train) strikes(OTHER, TRAFFIC.train.vehicles, dt, cam, half);
   }
 
   function step(dt, cam) {
@@ -293,6 +298,7 @@ const SPARKS = (() => {
     last = -1;
     flash.on = 0;
     looked = -1e9;
+    OWN.due = OTHER.due = 0.5;
   }
   return {
     init,
