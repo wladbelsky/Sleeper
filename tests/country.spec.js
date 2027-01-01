@@ -112,7 +112,7 @@ test('the road beside the line never breaks off: it bends away out of the frame,
       M = new THREE.Matrix4(),
       piece = INFRA.template('road-bend'),
       was = new Map();
-    for (let k = 0; k < 1200; k++) {
+    for (let k = 0; k < 1800; k++) {
       __t.sim(0.5);
       for (const s of COUNTRY.stretches.values()) {
         if (!s.made || s.x0 + COUNTRY.LEN < CAM.view.position.x + ORIGIN.x - 450) continue;

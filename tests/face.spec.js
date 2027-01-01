@@ -264,6 +264,12 @@ test('the interface at any size, in any window: all of it is in the window, and 
           for (const t of ['train', 'whole', 'paints', 'wear']) {
             document.querySelector(`#depot [data-act="tab"][data-arg="${t}"]`).click();
             see('depot ' + t, '#depot button');
+            // (every theme's catalogue, every theme's whole trains)
+            const act = { train: 'theme', whole: 'whole' }[t];
+            for (const e of act ? Object.keys(CONSIST.THEMES) : []) {
+              document.querySelector(`#depot [data-act="${act}"][data-arg="${e}"]`).click();
+              see(`depot ${t} ${e}`, '#depot button');
+            }
           }
           DEPOT.open(false);
           return { bad, ui: [UI.small, UI.big], bar: document.getElementById('hud').getBoundingClientRect().height };

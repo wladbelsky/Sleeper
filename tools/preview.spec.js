@@ -2040,6 +2040,21 @@ test('models-on-the-line', async ({ wp }) => {
   });
   await wp.page.screenshot({ path: path.join(OUT, 'models-on-the-line.png') });
 });
+/* the depot's catalogue, a theme each: review/cat-*.png */
+test('catalogues', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1920, height: 1080 });
+  await wp.boot({ query: 'hour=12&from=Paris,FR' });
+  await wp.eval(async () => {
+    await later('js/data/thumbs.js');
+    DEPOT.open(true);
+    __t.sim(6);
+  });
+  for (const t of ['soviet', 'european', 'asian']) {
+    await wp.page.click(`#depot [data-act="theme"][data-arg="${t}"]`);
+    await wp.eval(() => __t.render());
+    await wp.page.screenshot({ path: path.join(OUT, `cat-${t}.png`) });
+  }
+});
 /* a suburban electric where the wires end: under them, its head changed, beyond them: review/dmu-line-*.png */
 test('dmu line', async ({ wp }) => {
   test.setTimeout(600000);
