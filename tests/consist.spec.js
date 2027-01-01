@@ -319,7 +319,7 @@ test('the locomotive that stands in for one’s own electric without wires: chos
   await click('win', 'second');
   const names = await page.$$eval('#depot .win [data-act="second"]', l => l.map(b => b.dataset.arg));
   expect(names[0]).toBe('');
-  expect(names[1]).toBe('sov-freight-diesel');
+  expect(names.slice(1, 3)).toEqual(['sov-diesel', 'sov-freight-diesel']);
   expect(names).toContain('asia-diesel');
   expect(names.filter(n => /electric|shunter|switcher/.test(n))).toEqual([]);
   await click('second', 'asia-diesel');

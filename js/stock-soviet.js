@@ -4,6 +4,45 @@
 const SOV = { G: 1.52 };
 (() => {
   const G = SOV.G;
+  // what a passenger train's locomotive wears
+  const PASS = {
+    green: {
+      body: 0x245a3e,
+      band: 0xe6d9a4,
+      roof: 0x7f8386,
+      frame: 0x242627,
+      ends: 0xb12c23,
+      trim: 0xcfd2d2,
+      panto: 0x9d2f25,
+    },
+    blue: {
+      body: 0x234f86,
+      band: 0xe9e4d2,
+      roof: 0x7b8085,
+      frame: 0x242627,
+      ends: 0xb12c23,
+      trim: 0xcfd2d2,
+      panto: 0x9d2f25,
+    },
+    red: {
+      body: 0x8f2a25,
+      band: 0xe8d28a,
+      roof: 0x6f7477,
+      frame: 0x242627,
+      ends: 0x2a2c2e,
+      trim: 0xd6d2c4,
+      panto: 0x9d2f25,
+    },
+    grey: {
+      body: 0xa4a9ac,
+      band: 0xc23a2a,
+      roof: 0x5f6468,
+      frame: 0x242627,
+      ends: 0xc23a2a,
+      trim: 0xe2e4e4,
+      panto: 0x7c8084,
+    },
+  };
 
   /* ---------- the passenger electric: one body on two three-axle bogies, a rounded cab at each end ---------- */
   STOCK.def('sov-electric', {
@@ -12,44 +51,7 @@ const SOV = { G: 1.52 };
     power: 'electric',
     title: 'Passenger electric (Co-Co)',
     gauge: G,
-    liveries: {
-      green: {
-        body: 0x245a3e,
-        band: 0xe6d9a4,
-        roof: 0x7f8386,
-        frame: 0x242627,
-        ends: 0xb12c23,
-        trim: 0xcfd2d2,
-        panto: 0x9d2f25,
-      },
-      blue: {
-        body: 0x234f86,
-        band: 0xe9e4d2,
-        roof: 0x7b8085,
-        frame: 0x242627,
-        ends: 0xb12c23,
-        trim: 0xcfd2d2,
-        panto: 0x9d2f25,
-      },
-      red: {
-        body: 0x8f2a25,
-        band: 0xe8d28a,
-        roof: 0x6f7477,
-        frame: 0x242627,
-        ends: 0x2a2c2e,
-        trim: 0xd6d2c4,
-        panto: 0x9d2f25,
-      },
-      grey: {
-        body: 0xa4a9ac,
-        band: 0xc23a2a,
-        roof: 0x5f6468,
-        frame: 0x242627,
-        ends: 0xc23a2a,
-        trim: 0xe2e4e4,
-        panto: 0x7c8084,
-      },
-    },
+    liveries: PASS,
     build(K) {
       const hw = 1.5,
         XF = 7.9,
@@ -339,6 +341,123 @@ const SOV = { G: 1.52 };
     K.ink(0xe9e7de).rect(w0 + 0.1, y0 - 0.42, w1 - 0.1, y0 - 0.24, 0.012);
     K.ink(0x2a2a2a).greek(w0 + 0.16, y0 - 0.38, 0.44, 0.1, 1, 0.02);
   }
+
+  /* ---------- the passenger diesel: one long body on two three-axle bogies, higher than the electric and smooth; the
+     windscreen in a black mask, the radiators behind the rear cab under two big fans ---------- */
+  STOCK.def('sov-diesel', {
+    theme: 'soviet',
+    kind: 'loco',
+    power: 'diesel',
+    title: 'Passenger diesel (Co-Co)',
+    gauge: G,
+    liveries: PASS,
+    build(K) {
+      const hw = 1.53,
+        XF = 9.4,
+        CP = 10.62,
+        Y = { f: 1.22, sole: 1.5, b0: 2.24, b1: 2.58, w1: 3.5, cant: 3.94, top: 4.48 },
+        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 5, pow: 2.3 }),
+        XN = PARTS.body(K, {
+          ring,
+          hw,
+          XF,
+          R: 0.6,
+          wy: Y.b1,
+          rake: 17,
+          bulge: 0.12,
+          chin: 0.1,
+          chinY: Y.sole,
+          screen: 3,
+          both: true,
+          paint(z, where) {
+            if (z === 'roof') K.ink('roof');
+            else if (z === 'floor' || z === 0) K.ink('frame');
+            else if (z === 2) K.ink('band');
+            else if (z === 3 && where === 'nose') K.ink(0x15181a, KIND.dark);
+            else K.ink('body');
+          },
+        });
+      /* each end, written once and turned round */
+      for (const e of [1, -1])
+        K.at(K.frame(0, 0, 0, e > 0 ? 0 : Math.PI), () => {
+          const white = e > 0 ? LAMP.fw : LAMP.rw,
+            red = e > 0 ? LAMP.fr : LAMP.rr;
+          SOV.headlight(K, XN - 0.76, 4.18, white);
+          K.end(1, XN, () => {
+            // the lamps in a dark bezel each side, a line under the band, the number's plate
+            for (const z of [-1, 1]) {
+              K.ink(0x15181a, KIND.dark).rect(z * 0.74 - 0.3, 1.72, z * 0.74 + 0.3, 1.98, 0.012);
+              K.lamp(z * 0.88, 1.85, 0.09, 0xfff1cf, white, 0.8, 0.024);
+              K.lamp(z * 0.62, 1.85, 0.07, 0xff2a1a, red, 1, 0.024);
+            }
+            K.ink('trim').rect(-0.9, 2.14, 0.9, 2.18, 0.012);
+            K.ink(0xe9e7de).rect(-0.3, 1.76, 0.3, 1.94, 0.012);
+            K.ink(0x2a2a2a).greek(-0.24, 1.8, 0.48, 0.1, 1, 0.022);
+          });
+          // the beam, buffers, the plough, horns behind the brow
+          K.ink('ends').slab(XN - 0.25, XN + 0.14, 0.92, 1.36, -1.42, 1.42);
+          for (const z of [-0.89, 0.89]) PARTS.buffer(K, 1, XN + 0.14, z, 1.06, 0.46);
+          K.ink('ends*0.7').plate(
+            [
+              [XN - 0.2, 0.92],
+              [XN - 0.2, 0.26],
+              [XN + 0.3, 0.2],
+              [XN + 0.14, 0.92],
+            ],
+            -1.32,
+            1.32
+          );
+          K.ink(0xb9bbb8, KIND.metal);
+          for (const z of [-0.5, 0.5])
+            K.cyl([XF - 1.3, Y.top + 0.08, z], [XF - 0.85, Y.top + 0.12, z], 0.03, 0.06, 6, true);
+          for (const s of [-1, 1]) K.side(s, hw, () => cabSide(K, 7.62, Y.sole + 0.02, 2.74, 3.44));
+        });
+      PARTS.couplerSA3(K, 1, CP);
+      PARTS.couplerSA3(K, -1, CP);
+
+      for (const s of [-1, 1])
+        K.side(s, hw, () => {
+          // the engine room's windows, the filters' louvres under the roof and before the front cab
+          for (const x of [-2.1, -0.2, 1.7, 3.6])
+            K.pane(x - 0.46, 2.78, x + 0.46, 3.34, { mode: GLASS.dark, r: 0.2, frame: 'trim', fw: 0.035 });
+          K.ribs('body*0.72', 0.075, RIB.y, 1).rect(-2.7, 3.56, 7.0, 3.82, 0.012).rect(4.7, 2.72, 7.0, 3.42, 0.012);
+          // the radiators' shutters, in three leaves
+          K.ribs(0x1d1f21, 0.11, RIB.y, 1).rect(-7.1, 2.72, -3.3, 3.84, 0.012);
+          K.ink('body*0.85');
+          for (const x of [-7.14, -5.84, -4.56, -3.26]) K.slab(x - 0.04, x + 0.04, 2.68, 3.88, 0.012, 0.05);
+          // a line under the band, doors to the batteries in the smooth side below it
+          K.ink('trim');
+          for (const [a, b] of [
+            [-XF, -8.28],
+            [-7.58, 7.58],
+            [8.28, XF],
+          ])
+            K.rect(a, 2.14, b, 2.18, 0.012);
+          K.ink('body*0.93');
+          for (const x of [-5.9, -4.6, 4.9, 6.2]) K.rect(x - 0.55, 1.58, x + 0.55, 2.06, 0.012);
+        });
+
+      /* the roof: the two fans, hatches over the engine and the exhaust between them, the brake's resistors in a hood */
+      for (const x of [-6.2, -4.3]) {
+        K.ink(0x1a1b1c, KIND.dark).cyl([x, Y.top - 0.02, 0], [x, Y.top + 0.07, 0], 0.84, 0.84, 16, true);
+        K.ink('roof*0.8').cyl([x, Y.top - 0.06, 0], [x, Y.top + 0.14, 0], 0.93, 0.9, 16, false);
+      }
+      K.ink('roof*0.9');
+      for (const x of [-2.2, -0.7, 2.6]) K.slab(x - 0.6, x + 0.6, Y.top - 0.05, Y.top + 0.07, -0.6, 0.6);
+      K.ink(0x242424).slab(0.35, 1.45, Y.top - 0.1, Y.top + 0.36, -0.34, 0.34, { t: [0.08, 0.06] });
+      K.ink(0x0c0c0c, KIND.dark).slab(0.5, 1.3, Y.top + 0.36, Y.top + 0.37, -0.22, 0.22);
+      K.ribs('roof*0.92', 0.1, RIB.x, 1).slab(3.9, 6.7, Y.top - 0.1, Y.top + 0.26, -0.72, 0.72, { t: [0.08, 0.1] });
+
+      /* under the floor: the fuel tank, an air tank each side above it */
+      K.ink('frame').slab(-2.2, 2.2, 0.38, 1.24, -1.3, 1.3, { t: [0.1, 0] });
+      K.ink(0x2f3133);
+      K.sym(() => K.slab(-1.9, 1.9, 0.5, 1.12, 1.3, 1.4));
+      K.sym(() => K.ink(0x8d8f90, KIND.metal).at([0, 0, 1.4], () => K.circ(1.5, 0.98, 0.07, 0.004, 8)));
+      PARTS.bogieLoco(K, -5.6, G, { wb: 2.05, r: 0.61, leaf: false });
+      PARTS.bogieLoco(K, 5.6, G, { wb: 2.05, r: 0.61, leaf: false });
+      return { couplers: [-CP, CP], bogies: [-5.6, 5.6], smoke: [0.9, Y.top + 0.4, 0] };
+    },
+  });
 
   /* ---------- the freight electric: two sections back to back, each a cab, two bogies, ribbed sides ---------- */
   STOCK.def('sov-freight-electric', {

@@ -55,7 +55,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/lamps.js` | `LAMPS`: the light of lamps — read off the models' lenses and panes, a field of them in a texture with a grid over the ground (`shine` in every lit material), halos — see "Lamps" |
 | `js/stock.js` | `PARTS` — what every theme builds from: wheelsets, bogies (freight three-piece, Y25, passenger, coach, locomotive 2 / 3 axles), a single axle, couplers (SA-3, buffers + screw, the knuckle), pantographs (diamond, single-arm), `body` (a body with a cab: nose turned in `nk` facets, rake, windscreen; `bulge` / `chin`: a round face, `lean`), `hood`, `handrail`, `headlight`, `twin` (a pair of headlights), tanks, ladders — and `STOCK`: `def` / `make` / `consist` (a definition's `unit`: several vehicles for one name; `cab`: a driving trailer leads like a locomotive) |
 | `js/cargo.js` | `CARGO`: loads and what any wagon may want — `loader` (a load in pieces, each a bone), containers (any height / width: high cubes, the wide American ones), tank containers, swap bodies, logs, coils, tractors, cars, heaps, the brake gear; the colour lists |
-| `js/stock-soviet.js` | the Soviet theme: `SOV` (what its locomotives share: `body` with a cab, `headlight`, `frontGear`, `gangway`) and its locomotives — passenger electric, freight electric and freight diesel (two sections each), shunter |
+| `js/stock-soviet.js` | the Soviet theme: `SOV` (what its locomotives share: `body` with a cab, `headlight`, `frontGear`, `gangway`) and its locomotives — passenger electric, passenger diesel, freight electric and freight diesel (two sections each), shunter |
 | `js/stock-soviet-pass.js` | its passenger cars, one `coach` builder: open sleeper, compartment sleeper, first-class sleeper, dining car, baggage and mail car |
 | `js/stock-soviet-freight.js` | its freight wagons: gondola (heaps), flat wagon (eight loads), boxcar, covered hopper, tank wagon, timber wagon, car carrier |
 | `js/stock-european.js` | the European theme — **round**: roofs that start right over the windows and come over in one curve, faces turned in over almost the whole half-width, leaning back and curving on into the roof, tucked under at the chin (the user, 2026-12-22: "make it their feature"). `EUR` (an end: beam, buffers, screw coupling; lamps, `cornerLamps` on a round nose; a cab's side) and its locomotives — universal electric, freight diesel, shunter |
@@ -150,7 +150,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=133`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=134`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -1026,6 +1026,12 @@ what was done, and what comes next — and wait for their word before the next s
       - ✅ v=133 (the user, 2027-01-01: sparks all the time look odd and distract): **a pantograph's arcs are rare** — one a
         minute for a whole train in frost, one in three minutes else; music has them about twice as often
         and picks the high note, never one a note (`RIME`, `THAW`, js/spark.js).
+      - **Passenger diesels** (the user, 2027-01-01: "hardly anyone has one"; all three before the release). Without wires a
+        passenger train had its theme's freight diesel, a suburban electric was towed by it.
+        1. ✅ the Soviet `sov-diesel`; `THEMES.*.diesel` (js/consist.js) is by the kind of train now.
+        2. suburban diesel sets: Soviet, European, East Asian (narrow gauge) — to be described to the user first, with real
+           examples.
+        3. a European passenger diesel.
       - after the release: a queue of destinations.
       - *An idea, not now* (the user): **great journeys** — named trips of several cities (the Trans-Siberian, Cairo – Cape
         Town, Istanbul – Xi'an) started by one click, their progress in the log, an award at the end; it needs the queue.

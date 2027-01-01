@@ -80,6 +80,9 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
       bad,
       own: RAILS.headKey(RAILS.dress(own, { wire: true, theme: 'soviet' }, o)),
       el: RAILS.headKey(RAILS.dress(el, { wire: false, theme: 'asian' }, o)),
+      goods: RAILS.headKey(
+        RAILS.dress([{ name: 'sov-freight-electric' }, { name: 'sov-tank' }], { wire: false, theme: 'soviet' }, o)
+      ),
       // (the one chosen in the depot to stand in: where there are no wires, for one's own train, if it is one that can)
       second: ['asia-diesel', 'am-road', 'eur-electric', 'sov-shunter', 'gone'].map(second =>
         RAILS.headKey(RAILS.dress(el, { wire: false, theme: 'asian' }, { ...o, second }))
@@ -104,7 +107,9 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
   });
   expect(r.bad).toEqual([]);
   expect(r.own).toBe('sov-freight-diesel');
-  expect(r.el).toContain('sov-freight-diesel');
+  // (a passenger train's own diesel; a goods train's has two sections)
+  expect(r.el).toBe('sov-diesel');
+  expect(r.goods).toBe('sov-freight-diesel');
   expect(r.second.slice(0, 2)).toEqual(['asia-diesel', 'am-road+am-road~']);
   expect(r.second.slice(2)).toEqual([r.el, r.el, r.el]);
   expect(r.wired).toBe('sov-electric');
@@ -177,7 +182,7 @@ test('where the wires end: the electric runs out ahead, a diesel backs on, the c
   expect(o.still).toBeLessThan(0.05);
   expect(o.held).toBe(true);
   expect(o.cam).toBeLessThan(12);
-  expect(o.key).toContain('sov-freight-diesel');
+  expect(o.key).toBe('sov-diesel');
   expect(o.panto).toBe(0);
   expect(o.wire).toEqual([true, false, true]);
   expect(o.over).toEqual([true, false]);
@@ -326,6 +331,8 @@ test('the camera on a locomotive that is changed stays by the train, and is on t
     TRAIN.set({
       auto: false,
       custom: ['sov-electric', 'sov-electric', 'sov-sleeper', 'sov-sleeper'].map(name => ({ name })),
+      // (two sections: the second is looked at; at the head of a train the camera has its own view)
+      second: 'sov-freight-diesel',
     });
     JOURNEY.go(WORLD.byName('Beijing', 'CN').id);
     eval(TO)(0, 2.6);

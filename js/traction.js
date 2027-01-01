@@ -13,6 +13,7 @@ const TRACTION = (() => {
   // t, kN to start with, kW — of one vehicle
   const LOCO = {
     'sov-electric': [126, 330, 4700],
+    'sov-diesel': [134, 310, 2900],
     'sov-freight-electric': [96, 310, 3200],
     'sov-freight-diesel': [138, 390, 2200],
     'sov-shunter': [123, 350, 880],

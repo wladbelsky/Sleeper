@@ -27,14 +27,14 @@ const CONSIST = (() => {
     MIN = 2,
     MAX = 30;
   /* a theme: what pulls a passenger train and a freight (several names: one is drawn; `diesel`: what does where there
-     are no wires, if none of those can; `heads`: how many of them, the second turned round), its coaches by role, its wagons by role, what closes a freight */
+     are no wires, if none of those can, by the kind of train; `heads`: how many of them, the second turned round), its coaches by role, its wagons by role, what closes a freight */
   const THEMES = {
     soviet: {
       title: 'Soviet',
       prefix: 'sov-',
       pass: ['sov-electric'],
       freight: ['sov-freight-electric', 'sov-freight-diesel'],
-      diesel: ['sov-freight-diesel'],
+      diesel: { pass: ['sov-diesel'], freight: ['sov-freight-diesel'] },
       coach: {
         seat: 'sov-compartment',
         sleep: 'sov-sleeper',
@@ -55,7 +55,7 @@ const CONSIST = (() => {
       prefix: 'eur-',
       pass: ['eur-electric'],
       freight: ['eur-electric', 'eur-diesel'],
-      diesel: ['eur-diesel'],
+      diesel: { pass: ['eur-diesel'], freight: ['eur-diesel'] },
       coach: { seat: 'eur-coach', sleep: 'eur-couchette', first: 'eur-coach', diner: 'eur-bistro' },
       wagon: { open: 'eur-open', tank: 'eur-tank', box: 'eur-flat', boxCargo: ['c20x3', 'c40c20', 'swap'] },
       // the high-speed set: a pantograph over one car in four, a bistro in the middle of a long one
@@ -92,7 +92,7 @@ const CONSIST = (() => {
       prefix: 'asia-',
       pass: ['asia-express'],
       freight: ['asia-electric', 'asia-twin'],
-      diesel: ['asia-diesel'],
+      diesel: { pass: ['asia-diesel'], freight: ['asia-diesel'] },
       coach: { seat: 'asia-coach', sleep: 'asia-sleeper', first: 'asia-sleeper', diner: 'asia-diner', van: 'asia-van' },
       wagon: { open: 'asia-gondola', tank: 'asia-tank', box: 'asia-container', boxCargo: ['c12x5', 'c31x2', 'c20x3'] },
       // the high-speed set: an end car, cars — one in four with a pantograph —, an end car turned round
@@ -144,7 +144,7 @@ const CONSIST = (() => {
   function engines(T, kind, wire) {
     const names = T[kind],
       l = names.filter(n => has(n) && (D()[n].power === 'electric') === wire);
-    return l.length ? l : wire ? names : T.diesel || names;
+    return l.length ? l : wire || !T.diesel ? names : T.diesel[kind];
   }
   /* locomotives that run where there are no wires, those of a theme first (a shunter is left in its yard) */
   const free = theme =>
