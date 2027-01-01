@@ -285,6 +285,112 @@ const EUR = { G: 1.435, BUF: 0.62 };
     },
   });
 
+  /* ---------- the passenger diesel: four axles, shorter than the freight one and as wide as the electric; a broad band
+     round it under the windows that comes to a point on each nose, a windscreen of two panes, one great fan ---------- */
+  STOCK.def('eur-pass-diesel', {
+    theme: 'european',
+    kind: 'loco',
+    power: 'diesel',
+    title: 'Passenger diesel (B-B)',
+    gauge: G,
+    liveries: LOCO,
+    build(K) {
+      const hw = 1.47,
+        Y = { f: 1.18, sole: 1.45, b0: 1.96, b1: 2.3, w1: 3.16, cant: 3.38, top: 4.04 },
+        ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.b0, Y.b1, Y.w1], n: 6, pow: 2 }),
+        NOSE = { ring, hw, XF: 7.2, R: 1.15, nk: 8, wy: Y.b1, rake: 12, bulge: 0.42, chin: 0.18, chinY: Y.sole },
+        lean = PARTS.lean(NOSE),
+        XN = PARTS.body(K, {
+          ...NOSE,
+          screen: 3,
+          both: true,
+          wrap: 4,
+          cols: [0, 0.04, 0.47, 0.53, 0.96, 1],
+          paint: paint(K),
+        }),
+        XB = XN + 0.1;
+      for (const e of [1, -1])
+        K.at(K.frame(0, 0, 0, e > 0 ? 0 : Math.PI), () => {
+          const white = e > 0 ? LAMP.fw : LAMP.rw,
+            red = e > 0 ? LAMP.fr : LAMP.rr;
+          EUR.cornerLamps(K, 1, NOSE, white, red, 1.68, 4, 6);
+          // the third lamp over the windscreen, a visor under it; the band comes to a point, the number on it
+          K.at(K.frame(XN + 0.01 - lean(3.5), 3.5, 0, Math.PI / 2), () =>
+            K.lamp(0, 0, 0.1, 0xfff1cf, white, 1.1, 0.03)
+          );
+          K.end(1, XN, () => {
+            K.ink('band').poly(
+              [
+                [-0.62, Y.b0 + 0.01],
+                [0, 1.56],
+                [0.62, Y.b0 + 0.01],
+              ],
+              0.012
+            );
+            K.ink('body').greek(-0.3, 2.06, 0.6, 0.15, 1, 0.014);
+          });
+          EUR.end(K, 1, XB);
+          // the frame under the cab that carries the beam, a small plough
+          K.ink('frame').plate(
+            [
+              [7.2, Y.f + 0.04],
+              [7.2, 0.76],
+              [7.6, 0.5],
+              [XB - 0.1, 0.5],
+              [XB - 0.1, Y.f + 0.04],
+            ],
+            -1.22,
+            1.22
+          );
+          K.plate(
+            [
+              [XB - 0.16, 0.86],
+              [XB - 0.16, 0.3],
+              [XB + 0.12, 0.24],
+              [XB, 0.86],
+            ],
+            -1.28,
+            1.28
+          );
+          for (const z of [-1, 1]) K.side(z, hw, () => EUR.cabSide(K, 5.6, Y.sole + 0.02, 2.46, 3.1));
+        });
+      for (const s of [-1, 1])
+        K.side(s, hw, () => {
+          // the engine room's windows, louvres under the eaves, the radiator's shutters behind; lines along the band
+          for (const x of [0.1, 1.75, 3.4])
+            K.pane(x - 0.5, 2.56, x + 0.5, 3.0, { mode: GLASS.dark, r: 0.12, frame: 'trim', fw: 0.03 });
+          K.ribs('body*0.72', 0.06, RIB.y, 1).rect(-0.7, 3.1, 4.9, 3.3, 0.012);
+          K.ribs(0x1d1f21, 0.09, RIB.y, 1).rect(-4.7, 2.5, -1.4, 3.3, 0.012);
+          K.ink('body*0.85');
+          for (const x of [-4.74, -3.05, -1.36]) K.slab(x - 0.035, x + 0.035, 2.46, 3.34, 0.012, 0.045);
+          K.ink('trim');
+          for (const [a, b] of [
+            [-7.2, -6.24],
+            [-5.56, 5.56],
+            [6.24, 7.2],
+          ])
+            K.rect(a, Y.b1 + 0.02, b, Y.b1 + 0.05, 0.011).rect(a, Y.b0 - 0.05, b, Y.b0 - 0.02, 0.011);
+        });
+      /* the roof: the great fan, the silencer with its two pipes, a hatch over the engine, a cooler over each cab */
+      K.ink(0x1a1b1c, KIND.dark).cyl([-3.05, Y.top - 0.02, 0], [-3.05, Y.top + 0.07, 0], 0.98, 0.98, 18, true);
+      K.ink('roof*0.8').cyl([-3.05, Y.top - 0.26, 0], [-3.05, Y.top + 0.13, 0], 1.07, 1.04, 18, false);
+      K.ink(0x3a3c3e).slab(-0.9, 1.3, Y.top - 0.1, Y.top + 0.2, -0.56, 0.56, { t: [0.12, 0.1] });
+      K.ink(0x222324, KIND.metal);
+      for (const z of [-0.2, 0.2]) K.cyl([0.9, Y.top + 0.15, z], [0.9, Y.top + 0.42, z], 0.13, 0.12, 9, true);
+      K.ribs('roof*0.88', 0.09, RIB.x, 1).slab(2.1, 4.3, Y.top - 0.2, Y.top + 0.12, -0.72, 0.72, { t: [0.05, 0.14] });
+      K.ink('roof*0.8');
+      for (const x of [-6.2, 6.2]) K.slab(x - 0.45, x + 0.45, Y.top - 0.2, Y.top + 0.08, -0.6, 0.6, { t: [0.06, 0.1] });
+      // the fuel tank between the bogies, batteries beside it
+      K.ink('frame').slab(-2.0, 2.0, 0.42, Y.f, -1.16, 1.16, { t: [0.12, 0.04] });
+      K.ink(0x33363a);
+      K.sym(() => K.slab(-1.7, -0.1, 0.52, 1.08, 1.16, 1.28).slab(0.1, 1.7, 0.52, 1.08, 1.16, 1.28));
+      PARTS.bogieLoco(K, -4.6, G, { axles: 2, wb: 2.8, r: 0.5, leaf: false });
+      PARTS.bogieLoco(K, 4.6, G, { axles: 2, wb: 2.8, r: 0.5, leaf: false });
+      const CP = XB + EUR.BUF;
+      return { couplers: [-CP, CP], bogies: [-4.6, 4.6], smoke: [0.9, Y.top + 0.45, 0] };
+    },
+  });
+
   /* ---------- the shunter: four axles, a cab set between a long hood and a short one, walkways round them ---------- */
   STOCK.def('eur-shunter', {
     theme: 'european',

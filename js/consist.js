@@ -63,7 +63,7 @@ const CONSIST = (() => {
       prefix: 'eur-',
       pass: ['eur-electric'],
       freight: ['eur-electric', 'eur-diesel'],
-      diesel: { pass: ['eur-diesel'], freight: ['eur-diesel'] },
+      diesel: { pass: ['eur-pass-diesel'], freight: ['eur-diesel'] },
       coach: { seat: 'eur-coach', sleep: 'eur-couchette', first: 'eur-coach', diner: 'eur-bistro' },
       wagon: { open: 'eur-open', tank: 'eur-tank', box: 'eur-flat', boxCargo: ['c20x3', 'c40c20', 'swap'] },
       // the high-speed set: a pantograph over one car in four, a bistro in the middle of a long one

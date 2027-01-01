@@ -60,7 +60,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/stock-european-dmu.js` | the European theme's branch-line diesel car (`eur-dmu-end`: two back to back are a train) |
 | `js/stock-soviet-pass.js` | its passenger cars, one `coach` builder: open sleeper, compartment sleeper, first-class sleeper, dining car, baggage and mail car |
 | `js/stock-soviet-freight.js` | its freight wagons: gondola (heaps), flat wagon (eight loads), boxcar, covered hopper, tank wagon, timber wagon, car carrier |
-| `js/stock-european.js` | the European theme — **round**: roofs that start right over the windows and come over in one curve, faces turned in over almost the whole half-width, leaning back and curving on into the roof, tucked under at the chin (the user, 2026-12-22: "make it their feature"). `EUR` (an end: beam, buffers, screw coupling; lamps, `cornerLamps` on a round nose; a cab's side) and its locomotives — universal electric, freight diesel, shunter |
+| `js/stock-european.js` | the European theme — **round**: roofs that start right over the windows and come over in one curve, faces turned in over almost the whole half-width, leaning back and curving on into the roof, tucked under at the chin (the user, 2026-12-22: "make it their feature"). `EUR` (an end: beam, buffers, screw coupling; lamps, `cornerLamps` on a round nose; a cab's side) and its locomotives — universal electric, freight diesel, passenger diesel, shunter |
 | `js/stock-european-pass.js` | its passenger cars: long-distance coach, couchette, bistro (one `coach` builder); double-deck coach and double-deck driving trailer |
 | `js/stock-american.js` | the North American theme — big and square: `AMER` (an end: sill + knuckle coupler; twin headlights, number boards, steps, a plough, roof fans) and its locomotives — six-axle road diesel (wide cab with a shallow-V front — the windscreens at a small angle —, short nose, long hood; run two or three together, one `flip`ped), streamlined passenger diesel (a short round nose lofted ring by ring, a low windscreen, an apron under it), end-cab switcher |
 | `js/stock-american-pass.js` | its passenger cars: the two-deck car, one `bilevel` builder — coach, sleeper, dining car, sightseeing lounge (the roof's shoulders glazed); the single-deck baggage car |
@@ -152,7 +152,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=135`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=136`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -1040,7 +1040,7 @@ what was done, and what comes next — and wait for their word before the next s
            the user: the cars fit), its tail and its motor cars stay, one's own set made in the depot too — unless a locomotive is chosen
            for it. Nothing in the depot is limited in length (the user). `v.electric` (js/stock.js) is a car with a pantograph as
            well: those of the sets had been down under the wires.
-        3. a European passenger diesel.
+        3. ✅ v=136 the European `eur-pass-diesel` (`THEMES.european.diesel.pass`).
       - after the release: a queue of destinations.
       - *An idea, not now* (the user): **great journeys** — named trips of several cities (the Trans-Siberian, Cairo – Cape
         Town, Istanbul – Xi'an) started by one click, their progress in the log, an award at the end; it needs the queue.

@@ -19,6 +19,7 @@ const TRACTION = (() => {
     'sov-shunter': [123, 350, 880],
     'eur-electric': [86, 300, 6400],
     'eur-diesel': [126, 400, 2400],
+    'eur-pass-diesel': [80, 245, 1950],
     'eur-shunter': [64, 200, 700],
     'am-road': [190, 600, 3200],
     'am-streamliner': [150, 240, 1700],
