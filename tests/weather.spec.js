@@ -268,6 +268,52 @@ test('twigs before a blurred distance: no black dots run along them', async ({ w
   expect(r).toEqual([0, 0, 0, 0, 0, 0]);
 });
 
+test('a pixel of the distance that is not a number stays one pixel: the blur makes no hole of it', async ({ wp }) => {
+  await wp.boot({ query: 'hour=13&ts=1&from=Tver,RU&weather=clear' });
+  const r = await wp.eval(() => {
+    const { uniform, vec3, vec4 } = THREE.TSL,
+      c = document.createElement('canvas'),
+      g = c.getContext('2d', { willReadFrequently: true }),
+      no = uniform(NaN),
+      m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicNodeMaterial({ fog: false }));
+    m.material.fragmentNode = vec4(vec3(no), 1);
+    [c.width, c.height] = [renderer.domElement.width, renderer.domElement.height];
+    // (in the air over the land, far beyond what is sharp)
+    const eye = CAM.view.position;
+    m.position.set(0.1, 0.6, 0.5).unproject(CAM.view).sub(eye).setLength(420).add(eye);
+    m.scale.setScalar(0.35);
+    scene.add(m);
+    const frame = on => {
+      m.visible = on;
+      __t.render();
+      g.drawImage(renderer.domElement, 0, 0);
+      return g.getImageData(0, 0, c.width, c.height).data;
+    };
+    const a = frame(false),
+      b = frame(true);
+    let n = 0,
+      most = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      const d = Math.max(...[0, 1, 2].map(k => Math.abs(a[i + k] - b[i + k])));
+      if (d > 6) n++;
+      most = Math.max(most, d);
+    }
+    scene.remove(m);
+    // (a red one there is seen: nothing stands before it)
+    m.material = new THREE.MeshBasicNodeMaterial({ fog: false, color: 0xff0000 });
+    scene.add(m);
+    const q = frame(true);
+    let red = 0;
+    for (let i = 0; i < a.length; i += 4) if (q[i] > a[i] + 10) red++;
+    scene.remove(m);
+    return { n, most, red, blur: LENS.f.value.z };
+  });
+  expect(r.red).toBeGreaterThan(1);
+  expect(r.blur).toBeGreaterThan(0.5);
+  // (itself, a few pixels: a guess from those round it)
+  expect(r.n).toBeLessThan(16);
+});
+
 test('snow lies on a meadow whichever way its numbers are rounded, and not on a road', async ({ wp }) => {
   await wp.boot({ query: 'hour=12&ts=1&month=1&from=Tver,RU' });
   const r = await wp.eval(() => {

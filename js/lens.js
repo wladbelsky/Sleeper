@@ -9,6 +9,14 @@
    kept sharp it looked pasted on (tried; the user, 2026-12-22: "blur them as ever, they will be known by their
    shape") — but by one the whole blur is lighter (`near`). `CFG.dof` (`?dof=0`): off. */
 const LENS = {
+  /* is a colour not a number, or endless (or so great that it is the mean of such a one and its neighbour's): one such pixel of the distance was spread over a whole disc, and that came
+     out as a hole with the sky in it (the user, 2027-01-01) — so it is left out before anything is spread */
+  bad(c) {
+    const { floatBitsToUint, uint } = THREE.TSL,
+      INF = 0x7f800000;
+    const sum = c.r.add(c.g).add(c.b).toVar();
+    return floatBitsToUint(sum).bitAnd(uint(INF)).equal(uint(INF)).or(sum.greaterThan(2e4));
+  },
   TAPS: 18,
   R: 0.014, // the widest disc, of the picture's height
   f: null,
@@ -37,6 +45,7 @@ const LENS = {
         mix,
         max,
         min,
+        select,
         screenSize,
       } = THREE.TSL,
       { perspectiveDepthToViewZ } = THREE.TSL,
@@ -75,9 +84,11 @@ const LENS = {
             [0.25, 0.25],
           ]) {
             const q = p.add(vec2(x, y).div(screenSize)),
-              w = softAt(q).toVar();
+              raw = S.sample(q).rgb.toVar(),
+              no = this.bad(raw).toVar(),
+              w = select(no, 0, softAt(q)).toVar();
             // (the stars are left out of it: each would have a smudge round it)
-            const c = min(S.sample(q).rgb, 8),
+            const c = select(no, vec3(0), min(raw, 8)).toVar(),
               dark = min(c, SKY.U.hor.mul(1.6).add(0.01));
             s.addAssign(vec4(mix(c, dark, step(0.9999999, D.sample(q).r).mul(f.y)).mul(w), w));
           }
@@ -104,14 +115,20 @@ const LENS = {
         sky = step(0.9999999, dp),
         blur = float(1).sub(max(sky.mul(fires), ss(2200, 3400, off).mul(fires))),
         soft = c.rgb.div(max(c.a, 0.002)).toVar(),
+        // (a pixel that is not a number is as those round it)
+        own = select(
+          this.bad(S.rgb),
+          select(n.a.greaterThan(0.02), n.rgb.div(max(n.a, 0.002)), select(c.a.greaterThan(0.002), soft, SKY.U.hor)),
+          S.rgb
+        ).toVar(),
         // (close to a lit thing the blur alone: through a tower's lattice bits of its own bars would be seen sharp)
         lum = vec3(0.2, 0.7, 0.1),
         by = ss(0, 0.03, dot(soft, lum).sub(dot(SKY.U.hor, lum).mul(1.6).add(0.01))),
-        wide = mix(soft, max(S.rgb, soft), sky.mul(f.y).mul(by.oneMinus())),
+        wide = mix(soft, max(own, soft), sky.mul(f.y).mul(by.oneMinus())),
         r = disc(softAt(p)).mul(screenSize.y), // pixels
         some = c => ss(0.002, 0.02, c.a),
         near = mix(
-          S.rgb,
+          own,
           n.rgb.div(max(n.a, 0.002)),
           ss(0.3, 1.8, r).mul(some(n)).mul(blur).mul(sky.mul(f.y).oneMinus())
         );

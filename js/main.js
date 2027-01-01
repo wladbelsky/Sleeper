@@ -258,19 +258,18 @@ function initRenderer() {
 /* the scene pass (multisampled), then a guard against a pixel that is not a number (bloom, later, would spread it) */
 const PIPE = { rp: null, scene: null, fall: null };
 function initPipeline() {
-  const { Fn, vec3, vec4, uint, floatBitsToUint, select, min, max, dot, mix, smoothstep: smooth } = THREE.TSL;
+  const { Fn, vec3, vec4, select, min, max, dot, mix, smoothstep: smooth } = THREE.TSL;
   PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: QUALITY.p.samples });
   PIPE.rp = new THREE.RenderPipeline(renderer);
   // the lens (js/lens.js): the distance out of focus
   // … and over it what falls (js/weather.js), which the lens must not see
-  const pic = CFG.dof ? LENS.build(PIPE.scene) : PIPE.scene,
-    INF = 0x7f800000;
+  const pic = CFG.dof ? LENS.build(PIPE.scene) : PIPE.scene;
   PIPE.fall = WEATHER.over(PIPE.scene);
   PIPE.rp.outputNode = Fn(() => {
     const under = pic.rgb.toVar(),
       fall = PIPE.fall.getTextureNode(),
       c = under.mul(fall.a.oneMinus()).add(fall.rgb).toVar(),
-      bad = floatBitsToUint(c.r.add(c.g).add(c.b)).bitAnd(uint(INF)).equal(uint(INF));
+      bad = LENS.bad(c);
     // (by night an eye sees few colours in the dark: what no lamp lights is paler and bluer)
     const p = select(bad, SKY.U.hor, min(max(c, 0), 1000)).toVar(),
       l = dot(p, vec3(0.2, 0.7, 0.1)),
