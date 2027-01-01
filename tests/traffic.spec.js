@@ -55,6 +55,43 @@ test('each kind of train does what it is there for', async ({ wp }) => {
   expect(r.held).toMatchObject({ ...ok, kind: 'held', dir: -1, stood: true, behind: true });
 });
 
+test('the suburban trains one meets where there are no wires: a short diesel set of the country’s', async ({ wp }) => {
+  const SETS = {
+    'Ulaanbaatar,MN': ['sov-dmu-end', 3, 4, 'Beijing', 'CN'],
+    'Dublin,IE': ['eur-dmu-end', 2, 2, 'Cork', 'IE'],
+    'Hanoi,VN': ['asia-dmu', 1, 2, 'Da Nang', 'VN'],
+  };
+  for (const from in SETS) {
+    await wp.boot({ query: 'hour=13&ts=1' });
+    const r = await wp.eval(
+      ([from, ...to]) => {
+        STORE.set('journey.E', null);
+        JOURNEY.load(WORLD.byName(...from.split(',')).id);
+        JOURNEY.go(WORLD.byName(...to).id);
+        __t.sim(1);
+        const D = STOCK.DEFS,
+          out = { sets: {}, bad: [], n: 0 };
+        for (let i = 0; i < 500; i++) {
+          const q = TRAFFIC.draw('meet', null),
+            names = q.list.map(v => v.name);
+          if (!names.some(n => D[n].power === 'diesel')) out.bad.push(names.join());
+          if (!/dmu/.test(names[0]) || names.some(n => /motor|commuter/.test(n))) continue;
+          out.n++;
+          (out.sets[names[0]] ??= []).includes(names.length) || out.sets[names[0]].push(names.length);
+        }
+        return out;
+      },
+      [from, ...SETS[from].slice(3)]
+    );
+    const [name, a, b] = SETS[from];
+    expect(r.bad).toEqual([]);
+    expect(r.n, from).toBeGreaterThan(15);
+    expect(Object.keys(r.sets)).toEqual([name]);
+    expect(Math.min(...r.sets[name])).toBe(a);
+    expect(Math.max(...r.sets[name])).toBe(b);
+  }
+});
+
 test('a faster train goes by while ours stands in a loop, wholly off the line', async ({ wp }) => {
   test.setTimeout(240000);
   await wp.boot({ query: 'hour=13&ts=1&from=Tver,RU&train=soviet:mixed:16' });

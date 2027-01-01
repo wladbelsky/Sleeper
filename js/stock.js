@@ -905,6 +905,8 @@ const STOCK = (() => {
       name,
       def: d,
       engine: d.kind === 'loco' || !!d.cab,
+      // does it run by the wire: an electric, or a car of a set with the set's pantograph on it
+      electric: d.power === 'electric' || t.bones.some(b => b.name === 'panto head'),
       mesh,
       cargo,
       livery: lk,

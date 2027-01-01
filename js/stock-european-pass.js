@@ -31,8 +31,8 @@
     K.lamp(1.1, y0 + 0.25, 0.07, 0xff2a1a, red, 1);
   }
   /* a plug door on a side wall: the doorway, then the leaf (two if `wide`) on a bone that steps out and slides toward
-     the car's middle. Returns what `pose` needs. */
-  function door(K, s, x0, x1, y0, y1, list) {
+     the car's middle; its step `step` m under the sill. `list` gets what `pose` needs. */
+  function door(K, s, x0, x1, y0, y1, list, step = 0.52) {
     const b = K.bone('door', [0, 0, 0]),
       mid = (x0 + x1) / 2;
     list.push({ b, dx: (mid > 0 ? -1 : 1) * (x1 - x0 + 0.04), dz: s * 0.07 });
@@ -55,8 +55,9 @@
         .rect(x0 - 0.02, y0, x0, y1, 0.022)
         .rect(x1, y0, x1 + 0.02, y1, 0.022);
     });
-    K.ink('frame').slab(x0 - 0.05, x1 + 0.05, y0 - 0.52, y0 - 0.46, -0.3, 0.04);
+    K.ink('frame').slab(x0 - 0.05, x1 + 0.05, y0 - step, y0 - step + 0.06, -0.3, 0.04);
   }
+  Object.assign(EUR, { door, gangway });
   const row = (n, pitch, w, { x = 0, ...o } = {}) =>
     Array.from({ length: n }, (_, k) => ({ x: x + (k - (n - 1) / 2) * pitch, w, ...o }));
 

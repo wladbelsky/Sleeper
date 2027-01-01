@@ -10,7 +10,8 @@
 
    **What pulls.** `dress(list, state)`: the train as it was put together → as it runs there. An electric locomotive
    gives nothing without wires: a diesel anywhere in the train pulls on alone, and the electric runs along with its
-   pantograph down (the user, 2026-12-22); with none a diesel of its theme stands in, a set that drives itself is towed.
+   pantograph down (the user, 2026-12-22); with none a diesel of its theme stands in. Of a suburban electric only the car at its head
+   is changed, for one with an engine (`CONSIST.TWIN`); any other set that drives itself is towed
    — or the one chosen for it in the depot (`second`; the user, 2026-12-24), while the train is one's own.
    A train that is to be the country's (`CFG.train.auto`) is pulled by the locomotives of the country it is in; its
    coaches go through to the end of the trip — the next trip begins with a train of that country (js/train.js). */
@@ -230,7 +231,7 @@ const RAILS = (() => {
     engine = q => D()[q.name].kind === 'loco' && !D()[q.name].set;
   /* a list as the consist has it → the same train as it runs in a state { wire, theme }; o = { auto: pulled by the
      country's own, made: put together by hand (its locomotives are left alone where they can run), second: the one
-     wanted where there are no wires, seed } → its entries, each with `item` (its number in the list given) and `eng` (a locomotive at the head) */
+     wanted where there are no wires, seed } → its entries, each with `item` (its number in the list given) and `eng` (a locomotive at the head, or the car there that is changed) */
   function dress(list, state, o = {}) {
     if (!list.length) return [];
     let n = 0;
@@ -239,7 +240,10 @@ const RAILS = (() => {
       T = o.auto ? state.theme : own,
       kind = CONSIST.kindOf(list),
       rnd = seeded((o.seed || 1) * 389 + (state.wire ? 1 : 0) + T.length * 7),
-      second = !o.auto && !state.wire && CONSIST.free(own).includes(o.second),
+      asked = !o.auto && CONSIST.free(own).includes(o.second),
+      second = asked && !state.wire,
+      // (the one chosen in the depot pulls the whole set)
+      twin = !n && !asked && !list.some(diesel) && CONSIST.TWIN[list[0].name],
       other = () =>
         (second ? CONSIST.alone(o.second) : CONSIST.head(T, kind, state.wire, rnd)).map(q => ({
           ...q,
@@ -250,6 +254,7 @@ const RAILS = (() => {
         })),
       eng = list.slice(0, n),
       rest = list.slice(n).map((q, i) => ({ ...q, item: n + i }));
+    if (twin) return [{ ...rest[0], name: state.wire ? list[0].name : twin, eng: true }, ...rest.slice(1)];
     let head = eng.map((q, i) => ({ ...q, item: i, eng: true }));
     if (!n) {
       if (!state.wire && list.some(electric) && !list.some(diesel)) head = other();

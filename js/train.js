@@ -134,10 +134,7 @@ const TRAIN = (() => {
     // every coupling stretched: a train that stands was brought to a stand under power
     slack = train.vehicles.map(() => 1);
     st.pull = 1;
-    for (const v of train.vehicles) {
-      v.electric = v.def.power === 'electric';
-      v.panto = v.electric && state.wire ? 1 : 0;
-    }
+    for (const v of train.vehicles) v.panto = v.electric && state.wire ? 1 : 0;
     scene.add(train.group);
     FLAIR.dress(train);
   }

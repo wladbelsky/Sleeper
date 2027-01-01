@@ -927,6 +927,32 @@ const MODELS = [
   { name: 'pd-both', q: 'm=sov-diesel,sov-electric&az=64&el=9&d=92&look=0,2.6,2&hour=14' },
   { name: 'pd-train', q: 'm=sov-diesel,sov-baggage,sov-sleeper,sov-sleeper&view=fit&hour=11' },
   { name: 'pd-night', q: 'm=sov-diesel@grey,sov-sleeper&az=40&el=6&d=50&look=8,2.6,2&hour=22.6' },
+  { name: 'nose-sov-dmu', q: 'm=sov-dmu-end@red&az=90&el=4&d=34&look=7,1.8,1&hour=10' },
+  { name: 'sd-front', q: 'm=sov-dmu-end@red,sov-emu-car@red&az=26&el=8&d=30&look=6,2.6,2&hour=10' },
+  { name: 'sd-side', q: 'm=sov-dmu-end@blue&az=90&el=6&d=54&look=0,2.6,0&hour=12' },
+  { name: 'sd-roof', q: 'm=sov-dmu-end@green&az=70&el=34&d=54&look=0,3,0&hour=12' },
+  { name: 'sd-train', q: 'm=sov-dmu-end@red,sov-emu-motor@red,sov-emu-car@red,sov-emu-end@red~&view=fit&hour=11' },
+  {
+    name: 'sd-paints',
+    q: 'm=sov-dmu-end@green,sov-dmu-end@red~,sov-dmu-end@blue,sov-dmu-end@grey~&az=70&el=8&d=130&look=0,2.8,2&hour=13',
+  },
+  { name: 'sd-night', q: 'm=sov-dmu-end@grey,sov-emu-car@grey&az=40&el=6&d=50&look=8,2.6,2&hour=22.6&doors=1' },
+  { name: 'nose-asia-dmu', q: 'm=asia-dmu@cream&az=90&el=4&d=34&look=7,1.8,1&hour=10' },
+  { name: 'ad-front', q: 'm=asia-dmu,asia-commuter-car&az=26&el=8&d=30&look=6,2.2,2&hour=10' },
+  { name: 'ad-side', q: 'm=asia-dmu@cream&az=90&el=6&d=54&look=0,2.4,0&hour=12' },
+  { name: 'ad-roof', q: 'm=asia-dmu@vermilion&az=50&el=30&d=50&look=0,2.6,0&hour=12' },
+  { name: 'ad-train', q: 'm=asia-dmu,asia-commuter-car,asia-commuter-car,asia-commuter-end~&view=fit&hour=11' },
+  { name: 'ad-pair', q: 'm=asia-dmu@white,asia-dmu@cream~&az=34&el=8&d=60&look=4,2.2,2&hour=22.6&doors=1' },
+  { name: 'dmu-face-asia', q: 'm=asia-dmu@cream&az=14&el=5&d=16&look=9,2.1,0&hour=10' },
+  { name: 'dmu-face-asia-steel', q: 'm=asia-dmu&az=14&el=5&d=16&look=9,2.1,0&hour=10' },
+  { name: 'dmu-face-eur', q: 'm=eur-dmu-end&az=16&el=5&d=17&look=9,2.1,0&hour=10' },
+  { name: 'dmu-face-sov', q: 'm=sov-dmu-end&az=14&el=5&d=17&look=9,2.4,0&hour=10' },
+  { name: 'nose-eur-dmu', q: 'm=eur-dmu-end&az=90&el=4&d=34&look=7,1.8,1&hour=10' },
+  { name: 'ed-front', q: 'm=eur-dmu-end,eur-dmu-end~&az=26&el=8&d=30&look=6,2.2,2&hour=10' },
+  { name: 'ed-side', q: 'm=eur-dmu-end@green&az=90&el=6&d=54&look=0,2.4,0&hour=12' },
+  { name: 'ed-roof', q: 'm=eur-dmu-end@blue&az=50&el=30&d=54&look=0,2.6,0&hour=12' },
+  { name: 'ed-train', q: 'm=eur-dmu-end,eur-dmu-end~&view=fit&hour=11&doors=1' },
+  { name: 'ed-night', q: 'm=eur-dmu-end@yellow,eur-dmu-end@yellow~&az=36&el=7&d=60&look=6,2.2,2&hour=22.6' },
   { name: 'nose-sov-freight-electric', q: 'm=sov-freight-electric&az=90&el=4&d=34&look=6,1.8,1&hour=10' },
   { name: 'nose-sov-freight-diesel', q: 'm=sov-freight-diesel&az=90&el=4&d=34&look=6,1.8,1&hour=10' },
   { name: 'nose-sov-shunter', q: 'm=sov-shunter&az=90&el=4&d=34&look=5,1.8,1&hour=10' },
@@ -2006,6 +2032,35 @@ test('models-on-the-line', async ({ wp }) => {
     __t.render();
   });
   await wp.page.screenshot({ path: path.join(OUT, 'models-on-the-line.png') });
+});
+/* a suburban electric where the wires end: under them, its head changed, beyond them: review/dmu-line-*.png */
+test('dmu line', async ({ wp }) => {
+  test.setTimeout(600000);
+  await wp.page.setViewportSize({ width: 1920, height: 1080 });
+  await wp.boot({ query: 'hour=12&ts=60&train=soviet:local:6' });
+  const shot = async n => {
+    await wp.eval(() => __t.render());
+    await wp.page.screenshot({ path: path.join(OUT, `dmu-line-${n}.png`) });
+  };
+  await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Beijing', 'CN').id);
+    __t.sim(60);
+  });
+  await shot('wires');
+  await wp.eval(() => {
+    const ev = RAILS.along(JOURNEY.route).filter(m => m.ev && JOURNEY.swap(m.ev))[0].ev;
+    for (let i = 0; i < 40000 && JOURNEY.st.km < ev.km - 3.1; i++)
+      skip(Math.max(1, Math.min(600, ((ev.km - 2.6 - JOURNEY.st.km) / JOURNEY.speed()) * 3600)));
+    for (let i = 0; i < 2400 && (TRAIN.shunting || {}).stage !== 'on'; i++) __t.sim(0.25);
+    for (let i = 0; i < 400 && TRAIN.vehicles()[0].mesh.position.x > 14; i++) __t.sim(0.1);
+  });
+  await shot('change');
+  await wp.eval(() => {
+    for (let i = 0; i < 400 && TRAIN.shunting; i++) __t.sim(0.25);
+    const p = LINE.places.find(q => q.wire);
+    for (let i = 0; i < 2000 && TRAIN.st.x < p.wire.x + 900; i++) __t.sim(0.25);
+  });
+  await shot('beyond');
 });
 /* every flag, with its country's code: -g flags */
 test('flags', async ({ wp }) => {

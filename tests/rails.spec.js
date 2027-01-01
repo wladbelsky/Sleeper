@@ -68,7 +68,13 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
               if (l.findIndex(q => !q.eng) >= 0 && l.slice(eng.length).some(q => q.eng)) bad.push('order ' + say);
               for (const q of l) if (!q.eng && list[q.item].name !== q.name) bad.push('cars ' + say);
               const pre = CONSIST.THEMES[auto ? T : theme].prefix;
-              if (eng.some(q => !q.name.startsWith(pre) && CONSIST.themeBy(q.name) !== (auto ? T : theme)))
+              // (a suburban set's own diesel car goes with it into any country)
+              const own = CONSIST.TWIN[list[0].name] && !CONSIST.THEMES[theme].prefix.startsWith(pre);
+              if (
+                own
+                  ? CONSIST.themeBy(eng[0].name) !== theme
+                  : eng.some(q => !q.name.startsWith(pre) && CONSIST.themeBy(q.name) !== (auto ? T : theme))
+              )
                 bad.push('theme ' + say);
             }
       }
@@ -103,6 +109,22 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
             .join() === l.map(q => q.name).join()
       ),
       stay: RAILS.headKey(RAILS.dress(el, { wire: true, theme: 'asian' }, o)),
+      // (a suburban electric: the car at its head, in its paint; the rest stays; a locomotive chosen for it pulls it all)
+      sub: [
+        [{ wire: true }, o],
+        [{ wire: false }, o],
+        [{ wire: false }, { ...o, second: 'asia-diesel' }],
+      ].map(([s, o]) =>
+        RAILS.dress(
+          [{ name: 'sov-emu-end', livery: 'red' }, { name: 'sov-emu-motor' }, { name: 'sov-emu-end', flip: true }],
+          { theme: 'soviet', ...s },
+          o
+        ).map(q => [q.name, q.item, !!q.eng, q.livery || ''].join())
+      ),
+      // (one put together with a diesel car stays as it is under the wires)
+      dmu: RAILS.dress([{ name: 'sov-dmu-end' }, { name: 'sov-emu-motor' }], { wire: true, theme: 'soviet' }, o).map(
+        q => q.name
+      ),
     };
   });
   expect(r.bad).toEqual([]);
@@ -115,6 +137,10 @@ test('what pulls: never an electric without wires, the cars as they were; its ow
   expect(r.wired).toBe('sov-electric');
   expect(r.country).toContain('ind-diesel');
   expect(r.stay).toBe('sov-electric');
+  expect(r.sub[0]).toEqual(['sov-emu-end,0,true,red', 'sov-emu-motor,1,false,', 'sov-emu-end,2,false,']);
+  expect(r.sub[1]).toEqual(['sov-dmu-end,0,true,red', 'sov-emu-motor,1,false,', 'sov-emu-end,2,false,']);
+  expect(r.sub[2].map(q => q.split(',')[0])).toEqual(['asia-diesel', 'sov-emu-end', 'sov-emu-motor', 'sov-emu-end']);
+  expect(r.dmu).toEqual(['sov-dmu-end', 'sov-emu-motor']);
   expect(r.mixed).toEqual([true, true, true]);
 });
 
@@ -188,6 +214,44 @@ test('where the wires end: the electric runs out ahead, a diesel backs on, the c
   expect(o.over).toEqual([true, false]);
   expect(o.ends).toBe(1);
   expect(o.beyond).toBe(0);
+});
+
+test('a suburban electric: where the wires end a diesel car for the one at its head, its pantographs down', async ({
+  wp,
+}) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: 'ts=60&train=soviet:local:6' });
+  const o = await wp.eval(TO => {
+    JOURNEY.go(WORLD.byName('Beijing', 'CN').id);
+    for (let i = 0; i < 2000 && (TRAIN.shunting || JOURNEY.st.phase !== 'run'); i++) __t.sim(0.25);
+    const names = () => TRAIN.vehicles().map(v => v.name),
+      up = () =>
+        TRAIN.vehicles()
+          .filter(v => /motor/.test(v.name))
+          .map(v => v.panto);
+    __t.sim(4);
+    const out = { before: names(), up: up(), stages: [] };
+    eval(TO)(0, 2.6);
+    for (let i = 0; i < 2400 && !TRAIN.shunting; i++) __t.sim(0.25);
+    for (let i = 0; i < 2400 && TRAIN.shunting; i++) {
+      const s = TRAIN.shunting.stage;
+      if (out.stages.at(-1) !== s) out.stages.push(s);
+      __t.sim(0.25);
+    }
+    out.after = names();
+    // on, and the whole of it past the end of the wires
+    const p = LINE.places.find(q => q.wire);
+    for (let i = 0; i < 2000 && TRAIN.st.x - TRAIN.length() < p.wire.x + 60; i++) __t.sim(0.25);
+    out.down = up();
+    out.v = TRAIN.st.v;
+    return out;
+  }, TO);
+  expect(o.before[0]).toBe('sov-emu-end');
+  expect(o.up).toEqual([1, 1]);
+  expect(o.stages).toEqual(['wait', 'off', 'gap', 'on', 'couple']);
+  expect(o.after).toEqual(['sov-dmu-end', ...o.before.slice(1)]);
+  expect(o.down).toEqual([0, 0]);
+  expect(o.v).toBeGreaterThan(4);
 });
 
 test('at a border where the wires begin: an electric for the diesel, under the barrier that is up', async ({ wp }) => {

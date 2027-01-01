@@ -291,6 +291,26 @@
       },
     },
   };
+  /* a doorway round x on a side wall, its two leaves on their bones */
+  function doorway(K, x, back, fore) {
+    const { Y } = CM;
+    K.glass(GLASS.doorway, Y.sole).rect(x - 0.65, Y.sole + 0.02, x + 0.65, 3.04, 0.008);
+    for (const [b, a, c] of [
+      [back, x - 0.65, x],
+      [fore, x, x + 0.65],
+    ])
+      K.rig(b, () => {
+        K.ink('body*0.97').rect(a, Y.sole + 0.02, c, 3.04, 0.02);
+        K.ink('band').rect(a, Y.s1, c, Y.b1, 0.022);
+        K.pane(a + 0.12, 2.34, c - 0.12, 2.94, {
+          mode: GLASS.vestibule,
+          r: 0.05,
+          frame: GASKET,
+          fw: 0.022,
+          off: 0.022,
+        });
+      });
+  }
   function commuter(K, cab) {
     const { X, hw, Y } = CM,
       ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.s1, Y.b1, Y.w1], n: 4, pow: 3 }),
@@ -336,24 +356,7 @@
         const back = K.bone('doors back', [0, 0, 0]),
           fore = K.bone('doors fore', [0, 0, 0]);
         leaves.push({ b: back, dx: -0.62, dz: s * 0.02 }, { b: fore, dx: 0.62, dz: s * 0.02 });
-        for (const x of DX) {
-          K.glass(GLASS.doorway, Y.sole).rect(x - 0.65, Y.sole + 0.02, x + 0.65, 3.04, 0.008);
-          for (const [b, a, c] of [
-            [back, x - 0.65, x],
-            [fore, x, x + 0.65],
-          ])
-            K.rig(b, () => {
-              K.ink('body*0.97').rect(a, Y.sole + 0.02, c, 3.04, 0.02);
-              K.ink('band').rect(a, Y.s1, c, Y.b1, 0.022);
-              K.pane(a + 0.12, 2.34, c - 0.12, 2.94, {
-                mode: GLASS.vestibule,
-                r: 0.05,
-                frame: GASKET,
-                fw: 0.022,
-                off: 0.022,
-              });
-            });
-        }
+        for (const x of DX) doorway(K, x, back, fore);
         // a wide window between every two doors, a small one at each end (not by a cab)
         for (let k = 0; k < DX.length - 1; k++) {
           const m = (DX[k] + DX[k + 1]) / 2,
@@ -407,19 +410,125 @@
     );
     PARTS.bogieCoach(K, -6.9, CM.G, { wb: 2.1, r: 0.43 });
     PARTS.bogieCoach(K, 6.9, CM.G, { wb: 2.1, r: 0.43 });
-    const CP = X + CM.GAP;
+    const CP = X + CM.GAP,
+      move = slide(leaves);
     return {
       couplers: [-CP, CP],
       bogies: [-6.9, 6.9],
       pose(b, st) {
-        for (const d of leaves) {
-          b[d.b].z = d.dz * Math.min(1, st.doors * 4);
-          b[d.b].x = d.dx * Math.max(0, (st.doors - 0.15) / 0.85);
-        }
+        move(b, st);
         if (p) p.set(b, st.pantograph);
       },
     };
   }
+  /* ---------- the railcar of the lines without wires: a cab at each end with a door through it, so that it runs
+     alone, in pairs, or ahead of the commuter cars, whose body it has; its engine hangs under the floor ---------- */
+  const RC = {
+    ...CM.LIVERIES,
+    cream: { body: 0xe6dab4, band: 0xb23327, roof: 0x85898b, frame: 0x45484a, mask: 0xb23327, trim: 0xd0d2d2 },
+    vermilion: { body: 0xcf4f2b, band: 0xcf4f2b, roof: 0x85898b, frame: 0x45484a, mask: 0xcf4f2b, trim: 0xd0d2d2 },
+    white: { body: 0xe8eae6, band: 0x2f7d4f, roof: 0x8f9396, frame: 0x45484a, mask: 0x2f7d4f, trim: 0xd0d2d2 },
+  };
+  function railcar(K) {
+    const { X, hw, Y } = CM,
+      ring = K.section({ hw, y0: Y.f, y1: Y.cant, y2: Y.top, ys: [Y.sole, Y.s1, Y.b1, Y.w1], n: 4, pow: 3 }),
+      NOSE = { ring, hw, XF: X - 0.3, R: 0.25, nk: 4, wy: Y.b1, rake: 3, bulge: 0.05, chin: 0.05, chinY: Y.sole },
+      lean = PARTS.lean(NOSE),
+      leaves = [],
+      XN = PARTS.body(K, {
+        ...NOSE,
+        both: true,
+        screen: 3,
+        wrap: 9,
+        // (a pane each side of the door)
+        cols: [0, 0.07, 0.33, 0.67, 0.93, 1],
+        paint(z, where) {
+          if (z === 'roof') K.ribs('roof', 0.2, RIB.z, 0.4);
+          else if (z === 'floor' || z === 0) K.ink('frame');
+          else if (z === 2) K.ink('band');
+          else if (where === 'nose' && z >= 3) K.ink('mask');
+          else if (z === 1 && where === 'side') K.ribs('body', 0.14, RIB.y, 0.45);
+          else K.ink('body');
+        },
+      });
+    for (const e of [1, -1])
+      K.at(K.frame(0, 0, 0, e > 0 ? 0 : Math.PI), () => {
+        const white = e > 0 ? LAMP.fw : LAMP.rw,
+          red = e > 0 ? LAMP.fr : LAMP.rr;
+        K.end(1, XN, () => {
+          // the door from train to train in its rubber frame, a window in it; the lamps, the number
+          K.ink(GASKET, KIND.dark);
+          K.slab(-0.46, -0.38, 1.16, 3.02, -0.1, 0.07).slab(0.38, 0.46, 1.16, 3.02, -0.1, 0.07);
+          K.slab(-0.46, 0.46, 2.98, 3.06, -0.1, 0.07).slab(-0.46, 0.46, 1.1, 1.18, -0.1, 0.12);
+          K.ink('body*0.94').rect(-0.38, 1.18, 0.38, 2.98, 0.01);
+          K.pane(-0.24, 2.24, 0.24, 2.86, { mode: GLASS.cab, r: 0.05, frame: GASKET, fw: 0.025, off: 0.014 });
+          ASIA.lamps(K, white, red, 1.66, 0.86);
+          K.ink('trim', KIND.metal);
+          for (const z of [-0.56, 0.56]) PARTS.grab(K, z, 1.4, 2.1);
+        });
+        // two lamps on its brow over the door, where it goes beside them
+        K.at(K.frame(XN + 0.02 - lean(3.2), 0, 0, Math.PI / 2), () => {
+          K.ink(GASKET, KIND.dark).rrect(-0.32, 3.1, 0.32, 3.3, 0.05, 0);
+          for (const z of [-0.16, 0.16]) K.lampInk(0xfff1cf, white, 1.3).circ(z, 3.2, 0.078, 0.012, 10);
+          K.lampInk(0xf0e6c8, LAMP.night, 0.45).rect(0.44, 3.12, 1.04, 3.26, 0);
+          K.ink(0x1a1a1a).greek(0.5, 3.15, 0.48, 0.08, 1, 0.008);
+        });
+        K.ink('frame').slab(X - 0.2, X - 0.06, 0.5, Y.f, -1.25, 1.25);
+      });
+    for (const s of [-1, 1])
+      K.side(s, hw, () => {
+        const back = K.bone('doors back', [0, 0, 0]),
+          fore = K.bone('doors fore', [0, 0, 0]);
+        leaves.push({ b: back, dx: -0.62, dz: s * 0.02 }, { b: fore, dx: 0.62, dz: s * 0.02 });
+        for (const x of [-7.1, 7.1]) doorway(K, x, back, fore);
+        panes(
+          K,
+          Array.from({ length: 7 }, (_, k) => ({ x: (k - 3) * 1.62, w: 1.36 })),
+          2.3,
+          3.0,
+          0.06
+        );
+        panes(
+          K,
+          [-8.72, 8.72].map(x => ({ x, w: 0.8, mode: GLASS.cab })),
+          2.3,
+          3.0,
+          0.06
+        );
+      });
+    for (const s of [-1, 1]) PARTS.couplerKnuckle(K, s, X + CM.GAP, 0.86, 0);
+    /* the roof: two coolers, vents, the exhaust's pipe up through it; the engine, its radiator and the tank below */
+    K.ribs('roof*0.86', 0.1, RIB.x, 1);
+    for (const x of [-4.0, 3.4]) K.slab(x - 1.1, x + 1.1, Y.top - 0.1, Y.top + 0.28, -0.85, 0.85, { t: [0.12, 0.2] });
+    K.ink('roof*0.82');
+    for (const x of [-7.4, -6.2, 5.8, 7.4]) K.slab(x - 0.3, x + 0.3, Y.top - 0.04, Y.top + 0.1, -0.3, 0.3);
+    K.ink(0x2a2b2c).slab(-0.6, 0.1, Y.top - 0.06, Y.top + 0.16, -0.34, 0.34, { t: [0.08, 0.08] });
+    K.ink(0x4a4c4d, KIND.metal).cyl([-0.25, Y.top, 0], [-0.25, Y.top + 0.34, 0], 0.12, 0.11, 9, true);
+    K.ink('frame');
+    K.sym(() => K.slab(-4.9, -2.9, 0.44, Y.f, 0.6, 1.3).slab(2.6, 4.9, 0.5, Y.f, 0.6, 1.3));
+    K.ink(0x2a2b2c).slab(-2.3, 0.6, 0.36, Y.f, -1.16, 1.16, { t: [0.1, 0.06] });
+    K.ribs(0x1d1f21, 0.08, RIB.y, 1);
+    K.sym(() => K.slab(0.9, 2.2, 0.46, Y.f, 1.0, 1.28));
+    PARTS.bogieCoach(K, -6.9, CM.G, { wb: 2.1, r: 0.43 });
+    PARTS.bogieCoach(K, 6.9, CM.G, { wb: 2.1, r: 0.43 });
+    const CP = X + CM.GAP;
+    return {
+      couplers: [-CP, CP],
+      bogies: [-6.9, 6.9],
+      smoke: [-0.25, Y.top + 0.38, 0],
+      pose: slide(leaves),
+    };
+  }
+  STOCK.def('asia-dmu', {
+    theme: 'asian',
+    kind: 'loco',
+    power: 'diesel',
+    set: true, // (it drives itself: nothing is uncoupled from it)
+    title: 'Local diesel railcar',
+    gauge: CM.G,
+    liveries: RC,
+    build: railcar,
+  });
   STOCK.def('asia-commuter-end', {
     theme: 'asian',
     kind: 'loco',

@@ -5,15 +5,16 @@
 
    A consist is a list for `STOCK.consist`: [{ name, cargo?, livery?, flip? }, …], the head of the train first.
    `CONSIST.list({ theme, preset, cars }, seed)` makes one: `cars` vehicles behind whatever pulls them (a set that
-   drives itself — a high-speed train — counts its own cars). Presets are the same eight keys in every theme; a theme that has no such train gives its nearest:
+   drives itself — a high-speed train — counts its own cars). Presets are the same nine keys in every theme; a theme that has no such train gives its nearest:
      express  a long-distance day train          mixed  whatever the yard had, in twos and threes
      night    a sleeper train                    bulk   one cargo in open wagons: coal, ore
      fast     the theme's fastest: a high-speed  tank   a train of tank wagons
               set, a streamliner                 box    containers, or covered vans
      local    a suburban one: a set of doors and benches, a push-pull
+     railcar  a diesel set for the lines without wires (`T.railcar`; a theme without one gives its `local`)
    `CONSIST.custom(list)` checks a list made by hand in the depot panel (stage 3, part 2). */
 const CONSIST = (() => {
-  const PRESETS = ['express', 'night', 'fast', 'local', 'mixed', 'bulk', 'tank', 'box'],
+  const PRESETS = ['express', 'night', 'fast', 'local', 'mixed', 'bulk', 'tank', 'box', 'railcar'],
     TITLES = {
       express: 'Express',
       night: 'Night train',
@@ -23,6 +24,7 @@ const CONSIST = (() => {
       bulk: 'Coal and ore',
       tank: 'Tanker train',
       box: 'Container train',
+      railcar: 'Diesel railcars',
     },
     MIN = 2,
     MAX = 30;
@@ -48,6 +50,12 @@ const CONSIST = (() => {
         { name: 'sov-emu-end' },
         ...Array.from({ length: Math.max(1, n - 2) }, (_, i) => ({ name: i % 2 ? 'sov-emu-car' : 'sov-emu-motor' })),
         { name: 'sov-emu-end', flip: true },
+      ],
+      // the suburban electric's cars between two that have engines
+      railcar: n => [
+        { name: 'sov-dmu-end' },
+        ...Array.from({ length: n - 2 }, () => ({ name: 'sov-emu-car' })),
+        { name: 'sov-dmu-end', flip: true },
       ],
     },
     european: {
@@ -75,6 +83,8 @@ const CONSIST = (() => {
         ...Array.from({ length: Math.max(1, n - 1) }, () => ({ name: 'eur-double' })),
         { name: 'eur-control', flip: true },
       ],
+      // two cars back to back are a train, and several of those coupled
+      railcar: n => Array.from({ length: n + (n % 2) }, (_, i) => ({ name: 'eur-dmu-end', flip: i % 2 > 0 })),
     },
     american: {
       title: 'North American',
@@ -109,6 +119,8 @@ const CONSIST = (() => {
         ...Array.from({ length: Math.max(1, n - 2) }, () => ({ name: 'asia-commuter-car' })),
         { name: 'asia-commuter-end', flip: true },
       ],
+      // (each has a cab at both its ends)
+      railcar: n => Array.from({ length: n }, () => ({ name: 'asia-dmu' })),
     },
     indian: {
       title: 'Indian',
@@ -125,6 +137,10 @@ const CONSIST = (() => {
       ],
     },
   };
+  /* what takes the place of the car at the head of a suburban electric where there are no wires: one with an engine,
+     of the same body and in the same paint; the cars behind it stay, the motor cars with their pantographs down (the
+     user, 2027-01-01) */
+  const TWIN = { 'sov-emu-end': 'sov-dmu-end', 'asia-commuter-end': 'asia-dmu' };
   const D = () => STOCK.DEFS,
     has = n => !!D()[n],
     pick = (list, rnd) => list[Math.floor(rnd() * list.length)],
@@ -219,6 +235,7 @@ const CONSIST = (() => {
     if (T[preset]) out = T[preset](n, rnd);
     else if (preset === 'express' || preset === 'night' || preset === 'fast')
       out = passenger(T, n, rnd, preset === 'night');
+    else if (preset === 'railcar') out = T.local(n, rnd);
     else out = freight(T, n, rnd, preset);
     return out.filter(v => has(v.name));
   }
@@ -268,6 +285,7 @@ const CONSIST = (() => {
     THEMES,
     PRESETS,
     TITLES,
+    TWIN,
     MIN,
     MAX,
     list,

@@ -402,7 +402,9 @@ const DEPOT = (() => {
   const seconds = () => {
       const now = CONSIST.free('').includes(CFG.train.second) ? CFG.train.second : '',
         own = list.length ? themeOf(list[0].name) : 'soviet',
-        first = CONSIST.head(own, CONSIST.kindOf(list), false, seeded(1))[0].name,
+        first =
+          (list.length && CONSIST.TWIN[list[0].name]) ||
+          CONSIST.head(own, CONSIST.kindOf(list), false, seeded(1))[0].name,
         one = (k, img, t, s) =>
           `<button class="p${now === k ? ' sel' : ''}" data-act="second" data-arg="${k}">${still(img)}<b>${t}</b><span>${s}</span></button>`;
       return [
@@ -442,7 +444,11 @@ const DEPOT = (() => {
       };
     return (
       `<div class="two"><div><h3>Presets</h3><div class="line">${themes('whole', whole)}</div><div class="line many">` +
-      `${btn('cars', -1, '−', cars <= CONSIST.MIN)}<b class="n">${cars} cars</b>${btn('cars', 1, '+', cars >= CONSIST.MAX)}</div>${CONSIST.PRESETS.map(set).join('')}</div>` +
+      `${btn('cars', -1, '−', cars <= CONSIST.MIN)}<b class="n">${cars} cars</b>${btn('cars', 1, '+', cars >= CONSIST.MAX)}</div>${CONSIST.PRESETS.filter(
+        k => k !== 'railcar' || CONSIST.THEMES[whole].railcar
+      )
+        .map(set)
+        .join('')}</div>` +
       `<div><h3>Locomotive change</h3><div class="pair">${way(
         'on',
         local,
