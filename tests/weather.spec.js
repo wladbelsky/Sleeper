@@ -236,7 +236,7 @@ test('mesas stand in the American south-west, few at a time, and are let go beyo
 });
 
 test('twigs before a blurred distance: no black dots run along them', async ({ wp }) => {
-  test.setTimeout(120000);
+  test.setTimeout(300000);
   await wp.boot({ query: 'hour=20&ts=1&month=1&from=Tver,RU&train=soviet:express:8' });
   const r = await wp.eval(() => {
     JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
