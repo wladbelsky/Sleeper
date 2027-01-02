@@ -165,7 +165,8 @@ test('the quay: paved far to both sides of the line, all of it set out, nothing 
       if (LAND.height(p.shore + 24, z) > WATER.LEVEL - 0.3) wet.push(z);
       for (const x of [-190, -100, -5]) if (Math.abs(LAND.height(p.shore + x, z)) > 0.3) dry.push([x, z]);
     }
-    const names = p.units.map(u => u.name),
+    // (`n` of a kind may be one draw)
+    const names = p.units.flatMap(u => Array(u.n).fill(u.name)),
       n = k => names.filter(q => q === k).length,
       box = p.units
         .filter(u => u.name === 'quay-apron')
@@ -456,3 +457,88 @@ test('a ferry over a border: the train is looked at on both quays, once on each'
   expect(r.sea).toBeLessThan(-3);
   expect(r.km).toBeGreaterThan(r.ship);
 });
+
+for (const [name, query, to] of [
+  ['by day', 'hour=13&from=Hakodate,JP', 'Aomori,JP'],
+  ['in the rain', 'hour=16&from=Barcelona,ES&weather=rain', 'Palma,ES'],
+  ['at a border', 'hour=13&from=Fuzhou,CN', 'Hsinchu,TW'],
+  ['by night', 'hour=22&from=Fuzhou,CN', 'Hsinchu,TW'],
+])
+  test(`a harbour in one draw a kind looks as it does thing by thing: ${name}`, async ({ wp }) => {
+    test.setTimeout(400000);
+    await wp.boot({ query: 'ts=20&' + query });
+    const r = await wp.eval(to => {
+      JOURNEY.go(WORLD.byName(...to.split(',')).id);
+      const port = () => LINE.places.find(q => q.port),
+        c = document.createElement('canvas'),
+        g = c.getContext('2d', { willReadFrequently: true }),
+        [W, H] = [(c.width = renderer.domElement.width), (c.height = renderer.domElement.height)],
+        // (the harbour laid anew while time stands, its post — at a border — left as it is)
+        shot = on => {
+          const p = port(),
+            post = p.post;
+          STRAIT.bunch.on = on;
+          p.post = null;
+          STRAIT.leave(p);
+          p.post = post;
+          for (let i = 0; i < 300 && (!p.units || p.todo.length); i++) STRAIT.update(p, 0);
+          STRAIT.update(p, 0);
+          LAMPS.again();
+          for (let i = 0; i < 2; i++) __t.render();
+          g.drawImage(renderer.domElement, 0, 0);
+          return {
+            px: g.getImageData(0, 0, W, H).data,
+            calls: renderer.info.render.drawCalls,
+            things: p.units.reduce((a, u) => a + u.n, 0),
+            at: p.units.flatMap(u => {
+              const M = new THREE.Matrix4();
+              u.mesh.updateWorldMatrix(true, false);
+              return Array.from({ length: u.n }, (_, k) => {
+                if (u.mesh.isInstancedMesh) u.mesh.getMatrixAt(k, M);
+                else M.identity();
+                const e = M.premultiply(u.mesh.matrixWorld).elements;
+                return [u.name, u.variant, ...[0, 2, 12, 13, 14].map(i => (e[i] + 1e-9).toFixed(2))].join();
+              });
+            }),
+          };
+        },
+        out = [],
+        look = () => {
+          const [a, b] = [shot(false), shot(true)];
+          let n = 0,
+            far = 0;
+          for (let i = 0; i < a.px.length; i += 4) {
+            const d = Math.max(...[0, 1, 2].map(k => Math.abs(a.px[i + k] - b.px[i + k])));
+            if (d > 8) n++;
+            far = Math.max(far, d);
+          }
+          const same =
+            a.at
+              .sort()
+              .join(';')
+              .replace(/-0\.00/g, '0.00') ===
+            b.at
+              .sort()
+              .join(';')
+              .replace(/-0\.00/g, '0.00');
+          out.push({ other: n / (W * H), far, calls: [a.calls, b.calls], things: [a.things, b.things], same });
+        };
+      // coming into it, and from aboard the ship
+      for (let i = 0; i < 9000 && !(port() && TRAIN.st.x > port().shore - 60); i++) __t.sim(0.25);
+      __t.sim(3);
+      look();
+      for (let i = 0; i < 9000 && !STRAIT.aboard(); i++) __t.sim(0.25);
+      look();
+      return out;
+    }, to);
+    for (const q of r) {
+      expect(q.things[1]).toBe(q.things[0]);
+      expect(q.things[0]).toBeGreaterThan(80);
+      expect(q.same).toBe(true);
+      // (a few points along the edges)
+      expect(q.other).toBeLessThan(0.0002);
+      expect(q.far).toBeLessThan(60);
+      expect(q.calls[1]).toBeLessThan(q.calls[0]);
+    }
+    expect(r[0].calls[1]).toBeLessThan(r[0].calls[0] * 0.9);
+  });

@@ -82,7 +82,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/infra-bridge.js` | bridges as rows of spans (deck top at y = 0, carrying the land's ballast and track; a span brings the pier under its −X end; piers follow `st.depth`, `st.pier: 0` leaves the first out, steel is the livery slot `steel`): `bridge-truss` (warren / parker / arch, 80 m), `bridge-deck` (deck truss / steel arch between towers, 80 m), `bridge-girder` (deck / through, 30 m), `bridge-arch` (stone / brick viaduct, 20 m an arch), `bridge-viaduct` (box 40 m / beam 30 m), `bridge-sea` (span 60 m / the cable-stayed span 240 m), `bridge-road` (over a road: girder / arch / frame), `bridge-abutment` (stone / concrete; `st.seat`); `INFRA.archWall`, `INFRA.MASONRY` |
 | `js/infra-tunnel.js` | `tunnel-portal` (stone / brick / concrete / box / hood; looks toward −X, its back at +len / 2) and `tunnel-lining` (the tunnel cut open for the camera — far wall and vault — in 50 m units: stone / concrete / box; its lamps burn by day) |
 | `js/infra-ferry.js` | the train ferry — a double-ended ship with an open rail deck (a railing, not a wall, on the camera's side; the houses along the far side; the bridge across on legs over the trains), built of joined units: `ferry-end` (stern / bow: the hull's end, king posts, the ramp on a bone), `ferry-deck` (house / open, 25 m), `ferry-bridge` (30 m: wheelhouse, funnels, mast, the radar turning) — one livery for all (`hull`, `boot`, `super`, `funnel`, `band`) — and `ferry-slip` (the quay's head, the link span on its hinge, the gantry, the berth); `st.open` 1 = ramps and span down |
-| `js/infra-port.js` | the harbour round the slip (group `port`): `quay-apron` (`yard` 100 m, `sea` the 22 m to the wall; 125 m to each side of the line, whose strip is free), `port-terminal`, `port-stuff` (crates, nets, drums, anchor, boat, cable), `port-mole` / `port-light` (the breakwater, its end), `port-pontoon`, `port-buoy`, `port-patrol` (afloat: y = 0 their water), `port-control` (the road's passport control, where the ferry crosses a border). js/strait.js `buildPort` sets it out, two things a step |
+| `js/infra-port.js` | the harbour round the slip (group `port`): `quay-apron` (`yard` 100 m, `sea` the 22 m to the wall; 125 m to each side of the line, whose strip is free), `port-terminal`, `port-stuff` (crates, nets, drums, anchor, boat, cable), `port-mole` / `port-light` (the breakwater, its end), `port-pontoon`, `port-buoy`, `port-patrol` (afloat: y = 0 their water), `port-control` (the road's passport control, where the ferry crosses a border). js/strait.js `buildPort` sets it out, two things a step; what only stands there is one draw a kind (`row`) |
 | `js/build.js` | `BUILD`: the building kit — a wall's own frame (`face`), `walls`, `band`, `corners`, openings (`outline`: square / round / pointed / segment heads; `win`, `door` with surrounds, bars, sills, pediments, shutters), every pitched roof from one function (`roof` through a profile `P`: gable, bell-cast, mansard, sweeping; hip or gable ends), round roofs (`turned`: dome, onion, cone, tent), `parapet`, `merlons`, `canopy`, `arcade`, `columns`, `kiosk`, `tank`, `chimney`, and what stands about (`lamp` of five kinds, `bench`, `nameSign`, `fence`, `clock`, `board`) — and `STYLE` / `STYLES`: the ten region styles (palette, platform height and surface, lamp, name board) |
 | `js/station.js` | stations as rows of `place: 'line'` units of one style (the variant): `station-platform` (25 m of both platforms) and `station-small` (50 m: the platforms and a town's station building, ten of them — `SMALL`); `STATION`: what the bigger stations share (`platform`, `lampAt`, `base`, the platforms' places) |
 | `js/station-city.js` | the station of a city (300k–1M): near platform · the line's two tracks · an island platform · tracks 3 and 4 (the station's own rails) · the side platform · the building. Units: `station-city` (75 m: all of that and the building put together from blocks by the style's rule — `CITY` — the island's canopy, the departure board), `station-wide` (25 m of platforms and tracks; `st.canopy: 0` no roof), `station-cross` (the way across: a footbridge from the station's side to the island, or a subway's stair wells; to the near platform a subway or boards, never a bridge), `station-people` (people waiting, laid over a platform unit; `st.crowd` 0–1); `STATION.yard(K, S, x0, x1, n)`: the platforms and tracks of a station with n more pairs of tracks |
@@ -152,7 +152,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=138`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=139`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -269,7 +269,7 @@ Reply to the user in Russian; code, docs and commits stay English.
   ≤ 1 segment built per step after start-up. Slots are a fixed pool: geometry rewritten in place (`needsUpdate`), tree
   instances rewritten; `STATS.built` counts builds. Nothing tall on the camera's side (z > 0): it would hide the train.
 - **Double track**: `LAND.TRACKS` — our train keeps right on the camera's side (`ours` +2.05), what comes the other
-  way runs on the far track (`other` −2.05); left-hand running (Japan, India, Britain…) would swap them: not built.
+  way runs on the far track (`other` −2.05); left-hand running (Japan, India, Britain…) would swap them: not wanted (the user, 2027-01-02).
   What runs there: `TRAFFIC`, see stage 7, part 3.
 - **Shadows: what stands is kept** (the user, 2026-12-22: as in PitWall). Two maps, the darker taken: `still` (land,
   trees, houses) drawn again once a second, or at once when its box is outrun, the sun jumps, the origin moves or land is
@@ -1052,8 +1052,12 @@ what was done, and what comes next — and wait for their word before the next s
         sound begins by `onGesture` (js/core.js), never by `pointerdown`: a finger's is no gesture. A uniform of a `U` goes
         into `renderGroup`: left in its object's own group it is sent to the card once for every object drawn.
         **The postcards' towns were baked before the haze of v=130**: baked now they are paler — all of them at once, or none.
-        Left, for the user to decide: a fallback when a card draws black frames without being lost, the harbour's things
-        in one draw a kind, left-hand running.
+        The user, 2027-01-02: **no left-hand running** (it would spoil the frame: our train keeps the camera's side); a fallback
+        when a card draws black frames without being lost only if there are complaints after the release.
+      - ✅ v=139 **the harbour's things in one draw a kind** (the user: if the picture stays as it is): `row` in js/strait.js, by
+        `CITY.bunch` — what stands still, by kind and by the way it is turned (the mesh is turned, its instances only moved: the
+        ribs' shade knows no instance's turn); what moves, floats or is there once is a mesh of its own. 210 draws → 165 coming
+        into a harbour; `STRAIT.bunch.on = false` lays it thing by thing, and a test holds the two pictures together.
       - **Passenger diesels** (the user, 2027-01-01: "hardly anyone has one"; all three before the release). Without wires a
         passenger train had its theme's freight diesel, a suburban electric was towed by it.
         1. ✅ the Soviet `sov-diesel`; `THEMES.*.diesel` (js/consist.js) is by the kind of train now.

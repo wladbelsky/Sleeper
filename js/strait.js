@@ -317,7 +317,11 @@ const STRAIT = (() => {
 
   /* ---------- the harbour ---------- */
   /* its things are set out a few a step, the nearest to the line first: x from the shore toward the sea, z, y
-     (0 the quay, `sea`: it floats), `way`: it looks toward the sea (else as it is, its front toward the camera) */
+     (0 the quay, `sea`: it floats), `way`: it looks toward the sea (else as it is, its front toward the camera).
+     What only stands there and is there more than once, turned the same way, is one draw in all its colours (`row`;
+     `bunch.on`: off, every thing is a mesh of its own — the picture is the same, tests/strait.spec.js) */
+  const bunch = { on: true },
+    ALONE = /^(ferry-|quay-|boat-|port-(crane|terminal|light|control|patrol|pontoon|buoy))/;
   function buildPort(p) {
     const on = p.way === 'on',
       d = on ? 1 : -1,
@@ -325,24 +329,8 @@ const STRAIT = (() => {
       any = l => l[Math.floor(rnd() * l.length)],
       cross = !!p.post,
       back = backOf(p.border),
-      put = (name, variant, x, z, o = {}) =>
-        p.todo.push(() => {
-          const lv = Object.keys(INFRA.DEFS[name].liveries || {}),
-            u = INFRA.make(name, { variant, livery: o.lv || any(lv.length ? lv : ['']), seed: rnd() });
-          u.st = o.st || {};
-          u.set(u.st);
-          u.y = o.sea ? WATER.LEVEL : o.y || 0;
-          u.bob = o.sea || 0;
-          u.mesh.position.set(p.shore + d * x - p.x, u.y, z);
-          u.mesh.rotation.y = (o.way && !on ? Math.PI : 0) + (o.ry || 0);
-          if (name === 'ferry-slip') u.mesh.userData.kitA.y = 1.35;
-          // (what does not stand on the road, waiting to go on, is parked: lamps out)
-          if (name.startsWith('car-') && (!o.way || o.lv)) u.mesh.userData.kitA.y = -1;
-          p.group.add(u.mesh);
-          p.units.push(u);
-        });
-    p.units = [];
-    p.todo = [];
+      set = [],
+      put = (name, variant, x, z, o = {}) => set.push({ name, variant, x: p.shore + d * x - p.x, z, o });
     put('ferry-slip', '', SLIP / 2, 0, { way: true, st: { open: 0 } });
     put('quay-apron', 'sea', EDGE / 2, 0, { way: true });
     for (let x = -50; x > -back; x -= 100) put('quay-apron', 'yard', x, 0);
@@ -442,9 +430,78 @@ const STRAIT = (() => {
     for (let k = 120; k < n * 50; k += 90 + rnd() * 80) put('boat-small', 'sail', k, -96 - rnd() * 30, { sea: 1.2 });
     put('port-buoy', on ? 'red' : 'green', n * 50 + 40, 30, { sea: 1.5 });
     put('port-buoy', on ? 'green' : 'red', n * 50 + 40, -44, { sea: 1.5 });
+
+    const rows = CITY.bunch(),
+      all = [];
+    set.forEach((q, i) => {
+      const { name, o } = q,
+        def = INFRA.DEFS[name],
+        lv = Object.keys(def.liveries || {}),
+        livery = o.lv || any(lv.length ? lv : ['']);
+      Object.assign(q, {
+        i, // (by which it bobs)
+        def,
+        livery: lv.includes(livery) ? livery : lv[0] || '',
+        variant: def.variants ? (def.variants.includes(q.variant) ? q.variant : def.variants[0]) : '',
+        seed: rnd(),
+        ry: (o.way && !on ? Math.PI : 0) + (o.ry || 0),
+        // (what does not stand on the road, waiting to go on, is parked: lamps out)
+        out: name.startsWith('car-') && (!o.way || !!o.lv),
+      });
+      if (!bunch.on || ALONE.test(name)) return void all.push([q]);
+      const g = rows.put([name, q.variant, q.ry.toFixed(3), q.out].join('|'), q.livery, q, () => ({
+        name,
+        variant: q.variant,
+      }));
+      if (g.n === 1) all.push(g);
+    });
+    p.units = [];
+    p.todo = all.map(g => () => {
+      const l = Array.isArray(g) ? g : rows.things(g);
+      p.units.push(l.length > 1 ? row(p, rows, g, l) : thing(p, l[0]));
+    });
+  }
+  function thing(p, q) {
+    const u = INFRA.make(q.name, { variant: q.variant, livery: q.livery, seed: q.seed });
+    u.st = q.o.st || {};
+    u.set(u.st);
+    u.n = 1;
+    u.i = q.i;
+    u.y = q.o.sea ? WATER.LEVEL : q.o.y || 0;
+    u.bob = q.o.sea || 0;
+    u.mesh.position.set(q.x, u.y, q.z);
+    u.mesh.rotation.y = q.ry;
+    if (q.name === 'ferry-slip') u.mesh.userData.kitA.y = 1.35;
+    if (q.out) u.mesh.userData.kitA.y = -1;
+    p.group.add(u.mesh);
+    return u;
+  }
+  /* the things of a row as one mesh. It is turned as they are, they are only moved in it: an instance's own turn is not
+     known to the ribs' shade (js/kit.js `instances`) */
+  function row(p, rows, g, l) {
+    const { def, ry, out, seed } = l[0],
+      mesh = rows.mesh(g, def, seed),
+      M = new THREE.Matrix4(),
+      v = new THREE.Vector3(),
+      up = new THREE.Vector3(0, 1, 0);
+    l.forEach((q, k) => {
+      v.set(q.x, q.o.y || 0, q.z).applyAxisAngle(up, -ry);
+      mesh.setMatrixAt(k, M.makeTranslation(v.x, v.y, v.z));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    mesh.frustumCulled = true;
+    mesh.rotation.y = ry;
+    mesh.userData.kitA.z = def.clean ?? 0;
+    if (out) mesh.userData.kitA.y = -1;
+    p.group.add(mesh);
+    return { name: g.name, variant: g.variant, def, mesh, n: l.length, bob: 0 };
   }
   function leave(p) {
-    for (const u of p.units || []) lose(u.mesh);
+    for (const u of p.units || []) {
+      lose(u.mesh);
+      if (u.mesh.isInstancedMesh) u.mesh.dispose();
+    }
     p.units = p.todo = null;
     if (p.post) BORDER.leave(p.post);
   }
@@ -480,12 +537,12 @@ const STRAIT = (() => {
       p.todo.shift()();
       SKY.fresh();
     }
-    p.units.forEach((u, i) => {
+    p.units.forEach(u => {
       if (u.name === 'ferry-slip') u.tick(dt, { t: T, open: here ? own.open : 0 });
       else if (u.name === 'port-crane') u.tick(dt, { ...u.st, t: T });
       else if (u.bob) {
-        u.mesh.position.y = u.y + u.bob * 0.09 * Math.sin(T * 0.9 + i * 1.7);
-        u.mesh.rotation.x = u.bob * 0.018 * Math.sin(T * 0.7 + i * 2.3);
+        u.mesh.position.y = u.y + u.bob * 0.09 * Math.sin(T * 0.9 + u.i * 1.7);
+        u.mesh.rotation.x = u.bob * 0.018 * Math.sin(T * 0.7 + u.i * 2.3);
       }
     });
   }
@@ -830,6 +887,7 @@ const STRAIT = (() => {
     prepare,
     claim,
     leave,
+    bunch,
     update,
     zoneOf,
   };
