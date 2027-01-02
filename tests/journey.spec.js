@@ -342,6 +342,9 @@ test('sent from place to place all the way, at any speed: the places stand in th
       JOURNEY.go(to);
       if (run) JOURNEY.route !== was ? out.joined++ : out.late++;
       if (JOURNEY.st.to !== to && JOURNEY.st.pendingTo !== to) out.bad.push('not sent to ' + q);
+      // (where its locomotive is changed first the clock waits for that, whatever it is told meanwhile: it is to run)
+      for (let k = 0; k < 300 && JOURNEY.st.phase === 'dwell'; k++) __t.sim(1);
+      if (JOURNEY.st.phase === 'dwell') out.bad.push('never left for ' + q);
       for (let k = 0; k < 60; k++) {
         __t.sim(1);
         const P = LINE.places.filter(p => p.of === JOURNEY.route && p.x > TRAIN.st.x).sort((a, b) => a.x - b.x);

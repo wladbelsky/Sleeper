@@ -22,7 +22,7 @@ const LOG = (() => {
 
   /* ---------- names and bits ---------- */
   const KEY = C.map(c => WORLD.keyOf(c.id)),
-    BY = { has: k => WORLD.byKey(k) !== undefined, get: WORLD.byKey },
+    BY = WORLD.BYKEY,
     STAMP = WORLD.STAMP;
   const bits = n => new Uint8Array(Math.ceil(n / 8)),
     get = (b, i) => !!(b[i >> 3] & (1 << (i & 7))),

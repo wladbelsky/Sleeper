@@ -85,7 +85,7 @@ const NAMES = (() => {
     MV: { Male: 'Malé' },
     NL: { 'Almere Stad': 'Almere' },
     OM: { Seeb: '=السيب', '‘Ibrī': '=عبري' },
-    PH: { 'NIA Valencia': 'Valencia', 'Magugpo Poblacion': 'Tagum', 'Cebu City': 'Cebu' },
+    PH: { 'Magugpo Poblacion': 'Tagum', 'Cebu City': 'Cebu' },
     PK: { 'Bahawalnagar@29': '=بہاولنگر', Umarkot: '=عمرکوٹ', Pishin: '=پشین', 'New Mirpur City': 'Mirpur=میرپور', 'Attock City': 'Attock' },
     RU: {
       'Nizhniy Novgorod': 'Nizhny Novgorod', 'Velikiy Novgorod': 'Veliky Novgorod', 'Staryy Oskol': 'Stary Oskol', 'Naberezhnyye Chelny': 'Naberezhnye Chelny',

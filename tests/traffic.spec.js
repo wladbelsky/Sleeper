@@ -291,7 +291,8 @@ for (const [name, from] of [
         waited = 0,
         most = 0;
       const was = new Map();
-      for (let k = 0; k < 6000; k++) {
+      // (till some have had to wait)
+      for (let k = 0; k < 15000 && (k < 6000 || waited < 30); k++) {
         __t.sim(0.1);
         const c = CROSSING.at;
         if (!c) continue;

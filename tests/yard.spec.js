@@ -63,7 +63,7 @@ const there = ([a, b, run]) => {
 
 test('the hump: all its cuts go over, no wagon in another, none lost', async ({ wp }) => {
   test.setTimeout(400000);
-  await wp.boot({ query: 'ts=1&from=Khimki,RU&train=soviet:mixed:16' });
+  await wp.boot({ query: 'ts=1&from=Odintsovo,RU&train=soviet:mixed:16' });
   await wp.eval(there, ['', 'Moscow,RU', 0]);
   const r = await wp.eval(() => {
     const p = LINE.places.find(q => q.yard),
@@ -136,7 +136,7 @@ test('a goods train beside a yard: its last wagons are left, others put on, the 
   wp,
 }) => {
   test.setTimeout(300000);
-  await wp.boot({ query: 'ts=1&from=Khimki,RU&train=soviet:mixed:16' });
+  await wp.boot({ query: 'ts=1&from=Odintsovo,RU&train=soviet:mixed:16' });
   await wp.eval(there, ['', 'Moscow,RU', 0]);
   const r = await wp.eval(() => {
     const p = LINE.places.find(q => q.yard),
@@ -232,14 +232,14 @@ test('what is left and what is put on: one kind stays one kind, by hand the same
 
 test('sent on in the middle of it: the train is whole, nothing is left behind', async ({ wp }) => {
   test.setTimeout(300000);
-  await wp.boot({ query: 'ts=1&from=Khimki,RU&train=soviet:mixed:16' });
+  await wp.boot({ query: 'ts=1&from=Odintsovo,RU&train=soviet:mixed:16' });
   await wp.eval(there, ['', 'Moscow,RU', 0]);
   const r = await wp.eval(() => {
     const n = TRAIN.vehicles().length;
     for (let i = 0; i < 1000 && !(TRAIN.exchanging && TRAIN.exchanging.stage === 'off'); i++) __t.sim(0.25);
     __t.sim(6);
     const off = TRAIN.exchanging.off;
-    JOURNEY.go(WORLD.byName('Khimki', 'RU').id);
+    JOURNEY.go(WORLD.byName('Odintsovo', 'RU').id);
     __t.sim(30);
     const v = TRAIN.vehicles();
     let gap = 0;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bake the real world into js/data/*.js (stage 0): cities, the rail graph, countries, map outlines.
 
-Run it in Docker (tools/build_world.ps1): needs numpy, scipy, pillow, pyshp. Sources are downloaded once into
+Run it in Docker (tools/build_world.ps1): needs numpy, scipy, pillow, pyshp, shapely. Sources are downloaded once into
 data_src/ (git-ignored):
   - GeoNames cities15000 + countryInfo + admin1 + alternateNamesV2 (~190 MB) (CC BY 4.0)
   - Natural Earth 1:50m admin-0 countries, lakes, rivers (public domain)
@@ -9,14 +9,17 @@ data_src/ (git-ignored):
   - Köppen-Geiger climate 1991–2020 (Beck et al. 2023, Scientific Data 10, 724), 0.1 degree (the archive is 131 MB)
 
 The graph: cities >= 100k (suburbs merged into the big city they touch), a Gabriel graph over them per hemisphere,
-each edge routed over land with A* on a 0.1 degree grid (slope and altitude cost); the islands and continents it
-leaves apart are joined by the cheapest crossings: a bridge / tunnel up to BRIDGE_KM of water, a train ferry beyond.
+each edge routed over land with A* on a 0.1 degree grid (slope and altitude cost), never from one landmass to another
+(`Coast`: the true shores; on the grid a strait of 20 km is no water at all); the islands and continents it leaves apart
+are joined by the cheapest crossings: a bridge / tunnel up to BRIDGE_KM of water, a train ferry beyond. Then the lines
+that are missing (`complete`): where the way between two neighbours of one country is a great way round, or abroad.
 Nothing joins the hemispheres (no Bering link)."""
 import heapq, io, json, math, os, pickle, sys, unicodedata, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import shapefile
+import shapely
 from PIL import Image, ImageDraw
 from scipy.spatial import ConvexHull, cKDTree
 
@@ -38,6 +41,14 @@ SHORT_WATER_KM = 25  # a Gabriel edge over this little water is kept as a bridge
 DETOUR_ADD = 250  # … or up to this many km longer (round a lake: Irkutsk – Ulan-Ude)
 BORDER_HUG = 40  # km abroad between two stretches of one country: the line hugs the border, no border post
 ABROAD = 3  # cost of a domestic line's step through another country
+GAP_KM = 1.1  # half of the widest water that is no strait: a river's mouth, the Bosporus, the channels between city islands
+LAND_SHARE = 0.5  # of a grid cell that has to be land for a line to run there
+# the lines that are missing: two neighbours of one country with no way of less than AROUND × their distance (and FAR_ROUND
+# km more) between them are given one of their own, if it is no longer than WORTH of that
+AROUND, FAR_ROUND, WORTH = 2.2, 250, 0.7
+HOME_KM = 2600  # the longest of them
+FERRY_KM = 1000  # … over the sea: one country's own ferry, or (`STRANGERS` × round) one to another country
+STRANGERS = 4
 COUNTRY_OF = {}  # city id -> country index (set in build_graph)
 SKIP_CODES = {'PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH'}
 
@@ -189,17 +200,6 @@ def countries_grid():
     grid = np.array(img, dtype=np.int32)
     log('  ', len(meta), 'countries')
     return grid, meta
-
-
-def lakes_mask():
-    sf = read_shp('ne_50m_lakes')
-    img = Image.new('L', (W, H), 0)
-    dr = ImageDraw.Draw(img)
-    for shp in sf.shapes():
-        for ring in rings(shp):
-            if signed_area(ring) < 0:
-                dr.polygon([to_px(x, y) for x, y in ring], fill=1)
-    return np.array(img, dtype=bool)
 
 
 def elevation_grid():
@@ -498,18 +498,20 @@ def load_cities():
             }
         )
     rows.sort(key=lambda c: -c['pop'])
-    kept, vec, rad = [], [], []
+    kept, vec, rad, own = [], [], [], []
     for c in rows:
         v = unit(c['lat'], c['lon'])
         if kept:
             # a suburb: inside the merge radius of any bigger city already kept (not only the nearest one: Kawaguchi is
             # nearer Saitama, but inside Tokyo's)
             d = 2 * R_EARTH * np.arcsin(np.minimum(1.0, np.linalg.norm(np.array(vec) - v, axis=1) / 2))
-            near = np.nonzero(d < np.array(rad))[0]
+            # (… of its own country: Brazzaville is no suburb of Kinshasa, nor El Paso of Ciudad Juárez)
+            near = np.nonzero((d < np.array(rad)) & (np.array(own) == c['cc']))[0]
             if len(near):
                 kept[int(near[np.argmin(d[near])])].setdefault('took', []).append(c)
                 continue
         kept.append(c)
+        own.append(c['cc'])
         vec.append(v)
         rad.append(8 + 6 * math.log10(max(1.0, c['pop'] / 1e6)) + (6 if c['pop'] > 5e6 else 0))
     log('  ', len(rows), '>= 100k,', len(kept), 'after merging suburbs')
@@ -570,11 +572,103 @@ def gc_points(a, b, step_km=5):
     return out
 
 
+# ---------- the true shores ----------
+class Coast:
+    """The landmasses and the lakes as they are drawn on the map (1:50m), not as the grid has them"""
+
+    T = 5  # degrees a tile
+
+    def __init__(self, meta):
+        log('shores')
+        polys = []
+        for m in meta:
+            outer = [shapely.Polygon(r) for r in rings(m['shape']) if signed_area(r) < 0]
+            polys += [p if p.is_valid else shapely.make_valid(p) for p in outer]
+        land = shapely.union_all([p.buffer(GAP_KM / 111.2) for p in polys])
+        self.mass = sorted(shapely.get_parts(land), key=lambda p: -p.area)
+        lakes = [shapely.Polygon(r) for s in read_shp('ne_50m_lakes').shapes() for r in rings(s) if signed_area(r) < 0]
+        self.lakes = shapely.STRtree(lakes)
+        self.lake = lakes
+        self.tiles = {}
+        self.parts = shapely.STRtree(self.mass)
+        log('  ', len(self.mass), 'landmasses,', len(lakes), 'lakes')
+
+    def tile(self, i, j):
+        """the land in a tile, less its lakes"""
+        t = self.tiles.get((i, j))
+        if t is None:
+            T = self.T
+            box = shapely.box(i * T, j * T, (i + 1) * T, (j + 1) * T)
+            got = [shapely.clip_by_rect(self.mass[k], *box.bounds) for k in self.parts.query(box)]
+            wet = [self.lake[k] for k in self.lakes.query(box)]
+            t = shapely.union_all(got)
+            if wet:
+                t = shapely.difference(t, shapely.union_all([p if p.is_valid else shapely.make_valid(p) for p in wet]))
+            shapely.prepare(t)
+            self.tiles[i, j] = t
+        return t
+
+    def dry(self, la, lo):
+        """is there land at the points → [bool]"""
+        la, lo = np.asarray(la, float), (np.asarray(lo, float) + 180) % 360 - 180
+        out = np.zeros(len(la), bool)
+        key = np.floor(lo / self.T).astype(int) * 1000 + np.floor(la / self.T).astype(int)
+        for k in np.unique(key):
+            at = key == k
+            j = (k + 500) % 1000 - 500
+            out[at] = shapely.contains_xy(self.tile((k - j) // 1000, j), lo[at], la[at])
+        return out
+
+    def mass_of(self, lat, lon):
+        """the landmass a place is on, or the nearest"""
+        return int(self.parts.query_nearest(shapely.Point(lon, lat))[0])
+
+    def labels(self):
+        """by cell of the grid: 1 + the landmass most of its land belongs to; 0 where there is too little of it"""
+        q = 6  # (six by six looks a cell)
+        out = np.zeros((H, W), np.int32)
+        best = np.zeros((H, W), np.int16)
+        for k, p in enumerate(self.mass):
+            x0, y0, x1, y1 = p.bounds
+            c0, c1 = max(0, int((x0 + 180) * RES) - 1), min(W - 1, int((x1 + 180) * RES) + 1)
+            r0, r1 = max(0, int((90 - y1) * RES) - 1), min(H - 1, int((90 - y0) * RES) + 1)
+            w, h = c1 - c0 + 1, r1 - r0 + 1
+            if w * h * q * q > 4e6:
+                # (a continent: in bands)
+                step = max(1, int(4e6 / (w * q * q)))
+            else:
+                step = h
+            for a in range(r0, r1 + 1, step):
+                b = min(r1 + 1, a + step)
+                img = Image.new('L', (w * q, (b - a) * q), 0)
+                dr = ImageDraw.Draw(img)
+                part = shapely.clip_by_rect(p, c0 / RES - 180, 90 - b / RES, (c1 + 1) / RES - 180, 90 - a / RES)
+                for g in shapely.get_parts(part):
+                    if g.geom_type != 'Polygon' or g.is_empty:
+                        continue
+                    xy = lambda ring: [(((x + 180) * RES - c0) * q - 0.5, ((90 - y) * RES - a) * q - 0.5) for x, y in ring]
+                    dr.polygon(xy(g.exterior.coords), fill=1)
+                    for hole in g.interiors:
+                        dr.polygon(xy(hole.coords), fill=0)
+                # (and its lakes: water, but for what lies in a corner of a cell)
+                for k2 in self.lakes.query(part):
+                    dr.polygon(xy(self.lake[k2].exterior.coords), fill=0)
+                n = np.asarray(img, np.int16).reshape(b - a, q, w, q).sum((1, 3))
+                sub, was = out[a:b, c0 : c1 + 1], best[a:b, c0 : c1 + 1]
+                more = n > was
+                sub[more] = k + 1
+                was[more] = n[more]
+        out[best < LAND_SHARE * q * q] = 0
+        return out
+
+
 # ---------- routing ----------
 class Grid:
-    def __init__(self, country, lake, elev):
+    def __init__(self, country, elev, coast):
         self.country = country
-        self.land = (country > 0) & ~lake
+        self.coast = coast
+        self.mass = coast.labels()
+        self.land = self.mass > 0
         self.elev = np.where(self.land, np.maximum(elev, 0), 0).astype(np.float32)
         # the land at the water's edge: a line runs along it on the level, whatever stands behind (Baikal, the Riviera)
         sea = np.pad(~self.land, 1, mode='edge')
@@ -582,35 +676,35 @@ class Grid:
         self.cosl = np.cos(np.radians(90 - (np.arange(H) + 0.5) / RES))
 
     def snap(self, lat, lon):
+        """the cell a city's lines begin in: its own, or the nearest of its landmass; a small island has at least that one"""
         r, c = cell_of(lat, lon)
-        if self.land[r, c]:
+        own = self.coast.mass_of(lat, lon) + 1
+        if self.mass[r, c] == own:
             return r, c
         best = None
-        for d in range(1, 6):
+        for d in range(1, 4):
             for dr in range(-d, d + 1):
                 for dc in range(-d, d + 1):
                     rr, cc = r + dr, c + dc
-                    if 0 <= rr < H and 0 <= cc < W and self.land[rr, cc]:
+                    if 0 <= rr < H and 0 <= cc < W and self.mass[rr, cc] == own:
                         k = dr * dr + dc * dc
                         if best is None or k < best[0]:
                             best = (k, rr, cc)
             if best:
                 return best[1], best[2]
-        return None
+        self.mass[r, c] = own
+        self.land[r, c] = True
+        return r, c
 
     def water_km(self, a, b):
         """total water and longest water run along the great circle a→b (km)"""
-        pts = gc_points(a, b, 2)
-        tot = run = best = 0.0
+        pts = gc_points(a, b, 0.5)
         step = gc_km(a, b) / max(1, len(pts) - 1)
-        for la, lo in pts[1:-1]:
-            r, c = cell_of(la, lo)
-            if self.land[r, c]:
-                run = 0
-            else:
-                tot += step
-                run += step
-                best = max(best, run)
+        tot = run = best = 0.0
+        for dry in self.coast.dry([p[0] for p in pts], [p[1] for p in pts])[1:-1]:
+            run = 0 if dry else run + step
+            tot += 0 if dry else step
+            best = max(best, run)
         return tot, best
 
     def astar(self, s, t, pad, home=-1):
@@ -619,7 +713,10 @@ class Grid:
             return None
         rmin, rmax = max(0, min(r0, r1) - pad), min(H - 1, max(r0, r1) + pad)
         cmin, cmax = max(0, min(c0, c1) - pad), min(W - 1, max(c0, c1) + pad)
-        land, elev, cosl, country, shore = self.land, self.elev, self.cosl, self.country, self.shore
+        mass, elev, cosl, country, shore = self.mass, self.elev, self.cosl, self.country, self.shore
+        own = mass[r0, c0]
+        if mass[r1, c1] != own:
+            return None
         ky = 111.2 / RES
 
         def hfun(r, c):
@@ -641,7 +738,7 @@ class Grid:
             hu = elev[r, c]
             for dr, dc in nb:
                 rr, cc = r + dr, c + dc
-                if rr < rmin or rr > rmax or cc < cmin or cc > cmax or not land[rr, cc]:
+                if rr < rmin or rr > rmax or cc < cmin or cc > cmax or mass[rr, cc] != own:
                     continue
                 dx, dy = dc * ky * cosl[r], dr * ky
                 d = math.sqrt(dx * dx + dy * dy)
@@ -671,6 +768,15 @@ class Grid:
 
 def path_km(pts):
     return sum(gc_km(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+
+
+def line_of(path, pa, pb):
+    """a way over the grid as points from city to city, and a cell for each of them (two in one cell have a line, too)"""
+    if len(path) < 2:
+        path = [path[0], path[0]]
+    pts = [cell_ll(r, c) for r, c in path]
+    pts[0], pts[-1] = pa, pb
+    return pts, path
 
 
 def rdp(pts, eps):
@@ -726,8 +832,9 @@ def borders_along(grid, cells, pts, ends=None):
     return [[round((clean[i - 1][2] + clean[i][1]) / 2, 1), clean[i - 1][0] - 1, clean[i][0] - 1] for i in range(1, len(clean))]
 
 
-def gabriel_2d(pts):
-    """Gabriel edges of a few points on a local plane (lon scaled by the cosine of the mean latitude)"""
+def gabriel_2d(pts, every=False):
+    """Gabriel edges of a few points on a local plane (lon scaled by the cosine of the mean latitude); `every`: all those
+    of the Delaunay triangles"""
     n = len(pts)
     if n < 4:
         return [(i, j) for i in range(n) for j in range(i + 1, n)]
@@ -750,14 +857,17 @@ def gabriel_2d(pts):
         for b in nbr[a]:
             if a < b:
                 m, r2 = (P[a] + P[b]) / 2, ((P[a] - P[b]) ** 2).sum() / 4
-                if all(((P[c] - m) ** 2).sum() >= r2 for c in (nbr[a] | nbr[b]) - {a, b}):
+                if every or all(((P[c] - m) ** 2).sum() >= r2 for c in (nbr[a] | nbr[b]) - {a, b}):
                     out.append((a, b))
     return out
 
 
 def build_graph(cities, grid, meta):
     log('graph')
-    iso_index = {m['iso']: k for k, m in enumerate(meta)}
+    # (the largest of an ISO code's records: Australia has three, two of them specks in the ocean)
+    iso_index = {}
+    for k, m in enumerate(meta):
+        iso_index.setdefault(m['iso'], k)
     for i, c in enumerate(cities):
         c['id'] = i
         c['hemi'] = 'W' if c['lon'] < SPLIT_LON else 'E'
@@ -786,6 +896,7 @@ def build_graph(cities, grid, meta):
                     if all(np.linalg.norm(V[c] - m) >= r for c in (nbr[a] | nbr[b]) - {a, b}):
                         cand.add((a, b))
         n_glob = len(cand)
+        pairs_all = sorted(cand)
         # the same within each country: a border in the way of the nearest neighbours (Chinese cities between Chita
         # and Blagoveshchensk) must not leave a country without its own line
         home_of = {}
@@ -803,7 +914,7 @@ def build_graph(cities, grid, meta):
                     home_of[(a, b)] = ci
         log(f'  {hemi}: {len(ids)} cities, {n_glob} Gabriel edges + {len(cand) - n_glob} domestic')
         cache = os.path.join(SRC, f'cache_{hemi}.pkl')
-        key = (3, len(ids), LAND_MAX_KM, DETOUR_MAX, DETOUR_ADD, ABROAD, SHORT_WATER_KM, MIN_POP, len(cand))
+        key = (6, GAP_KM, LAND_SHARE, len(ids), LAND_MAX_KM, DETOUR_MAX, DETOUR_ADD, ABROAD, SHORT_WATER_KM, MIN_POP, len(cand))
         land_edges, short_water = [], []
         if os.path.exists(cache):
             with open(cache, 'rb') as f:
@@ -827,14 +938,13 @@ def build_graph(cities, grid, meta):
             if done % 500 == 0:
                 log('   ', done)
             if path:
-                pts = [cell_ll(r, c) for r, c in path]
-                pts[0], pts[-1] = pa, pb
+                pts, path = line_of(path, pa, pb)
                 km = path_km(pts)
                 if km <= max(DETOUR_MAX * d + 15, d + DETOUR_ADD):
                     land_edges.append((A['id'], B['id'], km, path, pts))
                     continue
             wt, wrun = grid.water_km(pa, pb)
-            if wt <= SHORT_WATER_KM and d < 300:
+            if 0.5 <= wt <= SHORT_WATER_KM and d < 300:
                 short_water.append((A['id'], B['id'], d, wt))
         if cand:
             with open(cache, 'wb') as f:
@@ -883,6 +993,20 @@ def build_graph(cities, grid, meta):
                     x = parent[x]
                 return x
 
+            # (the tunnels first: there is one, whatever else is a little nearer)
+            for two in TUNNELS:
+                x, y = sorted(two)
+                best = None
+                for i in (i for i in ids if cities[i]['cc'] == x):
+                    for j in (j for j in ids if cities[j]['cc'] == y):
+                        pa, pb = (cities[i]['lat'], cities[i]['lon']), (cities[j]['lat'], cities[j]['lon'])
+                        d = gc_km(pa, pb)
+                        if d < 250:
+                            wt, _ = grid.water_km(pa, pb)
+                            if wt <= BRIDGE_KM and (best is None or wt + 0.25 * d < best[0]):
+                                best = (wt + 0.25 * d, i, j, d, wt)
+                if best:
+                    links.insert(0, best)
             for cost, i, j, d, wt in links:
                 ra, rb = find(comp[i]), find(comp[j])
                 if ra == rb:
@@ -894,16 +1018,91 @@ def build_graph(cities, grid, meta):
                     span = max(abs(A['cell'][0] - B['cell'][0]), abs(A['cell'][1] - B['cell'][1]))
                     path = grid.astar(A['cell'], B['cell'], max(8, int(span * 0.3)))
                     if path:
-                        pts = [cell_ll(r, c) for r, c in path]
-                        pts[0], pts[-1] = (A['lat'], A['lon']), (B['lat'], B['lon'])
+                        pts, path = line_of(path, (A['lat'], A['lon']), (B['lat'], B['lon']))
                         edges.append(edge_record(i, j, 'land', path_km(pts), 0, grid, path, pts))
                         continue
                 kind = 'bridge' if wt <= BRIDGE_KM else 'ferry'
                 if {cities[i]['cc'], cities[j]['cc']} in TUNNELS:
                     kind = 'tunnel'
                 edges.append(sea_record(cities, i, j, kind, d, wt, grid))
+        complete(cities, grid, edges, ids, bycountry, [(ids[a], ids[b]) for a, b in pairs_all])
     log('  ', len(edges), 'edges,', sum(e['kind'] == 'ferry' for e in edges), 'ferries,', sum(e['kind'] == 'bridge' for e in edges), 'bridges')
     return edges
+
+
+def way_round(adj, a, b, most):
+    """km of the shortest way over the graph from a to b (a km of ferry counts as two), inf if it is longer than most"""
+    far, pq = {a: 0.0}, [(0.0, a)]
+    while pq:
+        d, u = heapq.heappop(pq)
+        if u == b:
+            return d
+        if d > far[u]:
+            continue
+        for v, w in adj.get(u, ()):
+            if d + w <= most and d + w < far.get(v, 1e18):
+                far[v] = d + w
+                heapq.heappush(pq, (d + w, v))
+    return math.inf
+
+
+def complete(cities, grid, edges, ids, bycountry, neighbours):
+    """The lines that are missing. A pair that A* found no way for in its narrow frame, or only a long one, was dropped,
+    and whether a country hangs together nobody asked: Atyrau – Aktau went by way of Aktobe, Helsinki – Oulu by Murmansk,
+    Rome – Cagliari by Gibraltar. The nearest pairs first, each asked for with what has been added so far"""
+    adj = {}
+
+    def put(e):
+        w = e['km'] * (2 if e['kind'] == 'ferry' else 1)
+        adj.setdefault(e['a'], []).append((e['b'], w))
+        adj.setdefault(e['b'], []).append((e['a'], w))
+
+    have = set()
+    for e in edges:
+        put(e)
+        have.add((min(e['a'], e['b']), max(e['a'], e['b'])))
+    ll = lambda i: (cities[i]['lat'], cities[i]['lon'])
+    mine, pairs = {}, {}
+    for ci, ks in bycountry.items():
+        if len(ks) < 2:
+            continue
+        own = [ids[k] for k in ks]
+        for x, y in gabriel_2d([ll(i) for i in own], True):
+            pairs[min(own[x], own[y]), max(own[x], own[y])] = ci
+    for a, b in neighbours:
+        pairs.setdefault((min(a, b), max(a, b)), -1)
+    added = []
+    for d, a, b, ci in sorted((gc_km(ll(a), ll(b)), a, b, ci) for (a, b), ci in pairs.items()):
+        if (a, b) in have or d > HOME_KM:
+            continue
+        A, B = cities[a], cities[b]
+        most = max(AROUND * d, d + FAR_ROUND) if ci >= 0 else STRANGERS * d
+        if way_round(adj, a, b, most) < math.inf:
+            continue
+        way = way_round(adj, a, b, 30000)
+        e = None
+        if ci >= 0 and grid.mass[A['cell']] == grid.mass[B['cell']]:
+            span = max(abs(A['cell'][0] - B['cell'][0]), abs(A['cell'][1] - B['cell'][1]))
+            path = grid.astar(A['cell'], B['cell'], max(25, int(span * 0.7)), ci)
+            if path:
+                pts, path = line_of(path, ll(a), ll(b))
+                km = path_km(pts)
+                home = sum(grid.country[r, c] == ci + 1 for r, c in path) / len(path)
+                if km <= min(HOME_KM, WORTH * way) and home > 0.6:
+                    e = edge_record(a, b, 'land', km, 0, grid, path, pts)
+        elif d <= (FERRY_KM if ci >= 0 else 0.8 * FERRY_KM):
+            wt, _ = grid.water_km(ll(a), ll(b))
+            bridge = wt <= BRIDGE_KM
+            # (over the sea in a straight line: not where most of that lies over land)
+            if (d < 300 if bridge else wt > 0.3 * d) and d + wt <= WORTH * way:
+                e = sea_record(cities, a, b, 'bridge' if bridge else 'ferry', d, wt, grid)
+        if e:
+            edges.append(e)
+            put(e)
+            added.append((e, d, way))
+    log(f'  {len(added)} lines that were missing')
+    for e, d, way in added:
+        log(f"     {e['kind']:6} {cities[e['a']]['name']} {cities[e['a']]['cc']} – {cities[e['b']]['name']} {cities[e['b']]['cc']}: {e['km']:.0f} km (straight {d:.0f}, was {way:.0f})")
 
 
 def components(n, pairs, members):
@@ -949,6 +1148,19 @@ def sea_record(cities, a, b, kind, d, wt, grid):
     cells = [cell_of(*p) for p in pts]
     rec = edge_record(a, b, kind, d, wt, grid, cells, pts)
     rec['p'] = enc(rdp(pts, 0.04))
+    if kind == 'ferry':
+        # (a ship goes from one country to the other, whoever's islands lie on the straight line: the border is in the middle
+        # of the widest water)
+        ca, cb = COUNTRY_OF[a], COUNTRY_OF[b]
+        rec['bx'] = []
+        if ca != cb:
+            fine = gc_points(pa, pb, 1)
+            best = (0, 0)
+            run = 0
+            for k, dry in enumerate(grid.coast.dry([p[0] for p in fine], [p[1] for p in fine])):
+                run = 0 if dry else run + 1
+                best = max(best, (run, k - run / 2))
+            rec['bx'] = [[round(d * best[1] / (len(fine) - 1), 1), ca, cb]]
     return rec
 
 
@@ -1051,16 +1263,11 @@ def sea_along(edges, grid):
             km.append(km[-1] + gc_km(a, b))
         n = max(2, int(round(e['km'])))
         runs = []
-        j = 0
+        n *= 4
+        at = km[-1] * (np.arange(n) + 0.5) / n
+        dry = grid.coast.dry(np.interp(at, km, [p[0] for p in pts]), np.interp(at, km, [p[1] for p in pts]))
         for q in range(n):
-            k = km[-1] * (q + 0.5) / n
-            while j < len(km) - 2 and km[j + 1] < k:
-                j += 1
-            t = (k - km[j]) / max(1e-9, km[j + 1] - km[j])
-            la = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t
-            lo = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t
-            r, c = cell_of(la, lo)
-            if not grid.land[r, c]:
+            if not dry[q]:
                 x = e['km'] * q / n
                 y = e['km'] * (q + 1) / n
                 if runs and x - runs[-1][1] < 2:
@@ -1284,7 +1491,7 @@ def write_js(name, var, obj):
 def main():
     fetch_all()
     country, meta = countries_grid()
-    grid = Grid(country, lakes_mask(), elevation_grid())
+    grid = Grid(country, elevation_grid(), Coast(meta))
     cities = load_cities()
     edges = build_graph(cities, grid, meta)
     log('write')

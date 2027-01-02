@@ -358,7 +358,8 @@ const WORLD = (() => {
       }
       // (a ferry over a border: the train is looked at on the quays, on its way out and on its way in — js/strait.js)
       if (l.e.kind === 'ferry')
-        for (const s of seas.filter(s => s.edge === l.e.id)) {
+        // (this time over it: a way may go there and come back)
+        for (const s of seas.filter(s => s.edge === l.e.id && s.km0 > k0 - 1e-6)) {
           const over = (fwd ? l.e.bx : [...l.e.bx].reverse()).filter(b => b[1] !== b[2]);
           if (!over.length) continue;
           const [a, b] = [over[0], over[over.length - 1]],
@@ -504,6 +505,7 @@ const WORLD = (() => {
     byName,
     STAMP,
     keyOf: id => KEY[id],
+    BYKEY: BY,
     /* its number, or undefined */
     byKey: k => BY.get(k),
     hours,

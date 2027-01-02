@@ -111,7 +111,8 @@ const JOURNEY = (() => {
       stood = 0;
       if (from !== to && rest) Object.assign(st, { phase: 'dwell', wait: rest });
       // (the way there is another railway than the way here was: first the locomotive is changed, or the train)
-      if (from !== to && TRAIN.ready() && TRAIN.wrong()) {
+      // (or it is being changed this moment: the clock waits till that is done)
+      if (from !== to && TRAIN.ready() && (TRAIN.wrong() || TRAIN.shunting)) {
         st.phase = 'dwell';
         st.wait = Math.max(rest, swapFor(CFG.timeScale));
       }

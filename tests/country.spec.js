@@ -23,7 +23,7 @@ test('the country is laid ahead and let go behind: fields on the land, nothing t
       M = new THREE.Matrix4(),
       B = new THREE.Box3();
     JOURNEY.go(WORLD.byName('Saint Petersburg', 'RU').id);
-    for (let k = 0; k < 900; k++) {
+    for (let k = 0; k < 1100; k++) {
       __t.sim(1);
       const st = COUNTRY.stats();
       out.most = Math.max(out.most, st.made);

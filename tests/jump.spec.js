@@ -261,3 +261,67 @@ test('a great city’s yard is there before it comes into the picture', async ({
   expect(r[0]).toBeLessThan(-1200);
   expect(r[1]).toBe(true);
 });
+
+test('the world baked anew: a journey finds its cities by their names, its place on a way that has changed; one that names none goes on from the log’s last city', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'from=Moscow,RU&ts=20' });
+  const r = await wp.eval(() => {
+    const id = (n, c) => WORLD.byName(n, c).id,
+      out = {};
+    JOURNEY.go(id('Yekaterinburg', 'RU'));
+    for (let i = 0; i < 4000 && WORLD.lastCity(JOURNEY.route, JOURNEY.st.km) === id('Moscow', 'RU'); i++) __t.sim(1);
+    __t.sim(20);
+    JOURNEY.save();
+    const s = STORE.get('journey.E'),
+      last = WORLD.lastCity(JOURNEY.route, JOURNEY.st.km),
+      // (as another bake would have numbered them)
+      old = { ...s, stamp: 'another', from: 1, to: 2, stops: [3], visited: [4] };
+    out.same = JOURNEY.renumber(s) === s;
+    STORE.set('journey.E', old);
+    JOURNEY.load(id('Omsk', 'RU'));
+    out.back = [JOURNEY.st.to === id('Yekaterinburg', 'RU'), Math.abs(JOURNEY.st.km - s.km) < 0.1];
+    out.visited = JOURNEY.st.visited.join() === s.visited.join();
+    // … and the way is another: on from the city it had come by last
+    STORE.set('journey.E', { ...old, len: s.len + 300 });
+    JOURNEY.load(id('Omsk', 'RU'));
+    const ev = JOURNEY.route.events.find(e => e.kind === 'city' && e.city === last);
+    out.on = [JOURNEY.st.to === id('Yekaterinburg', 'RU'), JOURNEY.st.km >= ev.km, JOURNEY.st.km < s.km];
+    // from before it had names: nobody can tell where it was
+    STORE.set('journey.E', { ...old, as: undefined });
+    JOURNEY.load(id('Omsk', 'RU'));
+    out.log = [JOURNEY.stands(), JOURNEY.st.phase];
+    out.moscow = id('Moscow', 'RU');
+    return out;
+  });
+  expect(r.same).toBe(true);
+  expect(r.back).toEqual([true, true]);
+  expect(r.visited).toBe(true);
+  expect(r.on).toEqual([true, true, true]);
+  expect(r.log[1]).toBe('arrived');
+});
+
+test('the time scale turned down aboard a ferry: the ship does not lie at the far quay till the clock has crossed the sea', async ({
+  wp,
+}) => {
+  test.setTimeout(400000);
+  await wp.boot({ query: 'from=Barcelona,ES&ts=60' });
+  const r = await wp.eval(() => {
+    JOURNEY.go(WORLD.byName('Palma', 'ES').id);
+    // (till the far shore is laid)
+    for (let i = 0; i < 8000 && !(STRAIT.aboard() && STRAIT.list[0].b); i++) __t.sim(0.25);
+    const out = { sea: STRAIT.aboard() && !!STRAIT.list[0].b, still: 0, end: '' };
+    CFG.timeScale = 5;
+    let still = 0;
+    for (let i = 0; i < 6000 && JOURNEY.st.phase !== 'arrived'; i++) {
+      __t.sim(0.5);
+      still = STRAIT.aboard() && JOURNEY.st.phase === 'run' && STRAIT.ship.v < 0.01 ? still + 0.5 : 0;
+      out.still = Math.max(out.still, still);
+    }
+    out.end = JOURNEY.st.phase;
+    return out;
+  });
+  expect(r.sea).toBe(true);
+  expect(r.still).toBeLessThan(90);
+  expect(r.end).toBe('arrived');
+});

@@ -46,7 +46,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `js/save.js` | `SAVE`: all that is kept as one line of text (`code`, `copy`), read back checked (`read`, `load`; Wallpaper Engine's property `savecode`: `offer`) |
 | `js/journey.js` | `JOURNEY`: the trip state (`st`), stops & dwell, autopilot, `go` (mid-route: on to the next city first), `origin`, `halts(ev)` (a stop, a border that is checked), `border` (the one it is held at), `swap(ev)` (the locomotive is changed there; `refresh()` when the train is another), save / load per hemisphere, `advance` (time away) |
 | `js/sky.js` | `SKY`: the dome (follows the camera), the palette by the sun's elevation, the three fixed lights (sun / moon, hemisphere, fill; sun shadow box round the camera's target), the range fog |
-| `js/biome.js` | **pure** `BIOME`: the rows of the 15 biomes, Köppen class → biome, the sample at a km of a route (`at`), the season of a climate on a day (`season`), what the scene is made by there (`mix`) |
+| `js/biome.js` | **pure** `BIOME`: the rows of the biomes (19), Köppen class → biome, the sample at a km of a route (`at`), the season of a climate on a day (`season`), what the scene is made by there (`mix`) |
 | `js/water.js` | `WATER`: the rivers a line crosses with their bridges, streams of no name, the shore of a sea or a lake beside the line, ice, boats: `cut` (the land's height bent by the water), `shoreAt`, `lay` / `drop`, `crossing` (the river's name for the HUD) |
 | `js/clime.js` | `CLIME`: those samples laid along the scene's metres (`at(x)`, `here`), snow and haze by where the train is, laid anew after a jump, and from 6 km on for a new trip |
 | `js/weather.js` | `WEATHER`: the weather there and then — pure: `climate`, `wander`, `sky` — and how it is shown: the palette (`paint`), the sheet of cloud on the dome (`dome`), heaps of cloud, rain and snow (`over(pass)`: a scene and a pass of their own, laid over the picture after the lens and hidden by the scene's depth — in the scene they were blurred wherever something far lay behind them, and flickered; nothing smaller than a pixel and a half is drawn, but paler), wet ground, wind, lightning; `cur`, `text()` (the HUD's word) |
@@ -134,7 +134,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 | `models.html`, `js/show.js` | the showroom (not part of the wallpaper): the models on the wallpaper's track under its sky; `SHOW` |
 | `js/herd.js` | `HERD`: animals that live — `wild(P)` (who lives wild where), `graze` (groups that stand in wild stretches, for js/country.js), one herd at a time beside the line: `run` / `walk` / `start` (grazes, then flees the train), `GAIT`, `room(a, b)` (free ground), `ask(kind, how)` |
 | `js/aloft.js` | `ALOFT`: what flies over, one kind at a time — birds, an airliner by a city with an airport, a helicopter, balloons on a still morning or evening; `chances()`, `ask(kind)` |
-| `js/wonder.js` | `WONDER`: the night sky and the rare things — `stars` (turned as the sky is at the place and hour), the northern lights (`lights(ms, lat, lon, heading)`), aurora|meteor|rocket`s, a launch near a launch site (`SITES`); `text()` for the HUD, `clear`, `glow`, `ask(kind)`, `?wonder=aurora\|meteor\|rocket\|ghost` |
+| `js/wonder.js` | `WONDER`: the night sky and the rare things — `stars` (turned as the sky is at the place and hour), the northern lights (`lights(ms, lat, lon, heading)`), aurora|meteor|rocket`s, a launch near a launch site (`SITES`); `text()` for the HUD, `clear`, `glow`, `ask(kind)`, `?wonder=aurora\|meteor\|rocket` |
 | `js/spark.js` | `SPARKS`: one pool of glowing points moved by the shader (`fly`), and the arcs of pantographs, whose flash is a lamp (`flash`, js/lamps.js) |
 | `js/fireworks.js` | `FIREWORKS`: over a town by night on New Year and on the country's national day (`DAY`, `kept`); `ask(sec)`, `?feast=newyear\|national` |
 | `js/camera.js` | `CAM`: perspective 22°, cruise, high (at a stop) and `view` (at a stop in a city with a landmark: flatter, over the station's roof) poses on a critically damped spring, the locomotive a third in from the left |
@@ -152,7 +152,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=137`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=138`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -269,7 +269,7 @@ Reply to the user in Russian; code, docs and commits stay English.
   ≤ 1 segment built per step after start-up. Slots are a fixed pool: geometry rewritten in place (`needsUpdate`), tree
   instances rewritten; `STATS.built` counts builds. Nothing tall on the camera's side (z > 0): it would hide the train.
 - **Double track**: `LAND.TRACKS` — our train keeps right on the camera's side (`ours` +2.05), what comes the other
-  way runs on the far track (`other` −2.05); left-hand running (Japan, India, Britain…) swaps them in stage 6.
+  way runs on the far track (`other` −2.05); left-hand running (Japan, India, Britain…) would swap them: not built.
   What runs there: `TRAFFIC`, see stage 7, part 3.
 - **Shadows: what stands is kept** (the user, 2026-12-22: as in PitWall). Two maps, the darker taken: `still` (land,
   trees, houses) drawn again once a second, or at once when its box is outrun, the sun jumps, the origin moves or land is
@@ -547,7 +547,7 @@ what was done, and what comes next — and wait for their word before the next s
    **Part 5 ✅**: the seasons of what grows (a town's `season`: leaves turned, shed — a `bare` variant —, the
    evergreens under snow, blossom) and `field` (wheat, maize, rape, stubble, ploughed earth, a vineyard, a
    paddy, hay). **2.7 is done.** Left of stage 2: the landmark trial and the check on a real GPU.
-3. **Train & consist editor** ✅ — `js/consist.js` (five themes, seven presets, 2–30 cars; a list made by hand is
+3. **Train & consist editor** ✅ — `js/consist.js` (five themes, eight presets, 2–30 cars; a list made by hand is
    checked), `TRAIN.set` changes the train on the run without a leak; a freight gathers way and brakes slower, the
    couplings' play runs out and in from the locomotive back, every vehicle sways on its springs. **One's own train
    is the user's, put together in the depot panel** (`js/depot.js`, the button "Train": the row of vehicles, a
@@ -1002,7 +1002,7 @@ what was done, and what comes next — and wait for their word before the next s
 13. **Polish** — quality presets, perf on weak GPUs, preview GIF and screenshots, README, Workshop.
     - ✅ (js/quality.js, 2026-12-24) **A `low` preset for integrated graphics** (the user, 2026-12-22: as in the other wallpapers; PitWall's
       js/core.js): no multisampling, smaller shadow maps, a lower resolution, fewer trees and cars; property `quality`
-      auto / high / low, `?q=`; `auto` guesses by the card's name (`weakGPU`), then measures.
+      auto / high / low, `?q=`; `auto` guesses by the card's name (`QUALITY.weak`), then measures.
     - ~~A shorter detailed town~~: measured 2026-12-24, not done — what lies far off is a fifth of the triangles and next
       to nothing of the time (it is the pixels that cost). As it was meant (the user, 2026-12-22): as the distance is out of focus, the rows of whole buildings
       could end sooner and the quarters of little detail (`CITY.far`) begin nearer.
@@ -1046,6 +1046,14 @@ what was done, and what comes next — and wait for their word before the next s
         a number was spread by the lens over a whole disc, and the guard behind it painted that the sky's colour. Such a pixel is
         left out before anything is spread (`LENS.bad`), its own place filled from round it. Where it comes from is not known: not one in
         some 7000 frames of a real card (an Intel UHD 770) on that very line, nor in the tests' software one.
+      - ✅ v=137, v=138: **a review of all the code** (the user, 2027-01-01) and its faults mended, each with a test that fails
+        without the mending (tests/jump.spec.js above all); the world baked anew. What is kept or comes in a save code is
+        checked before it is used (`CONSIST.kept`, `custom`; no prototype in `STOCK.DEFS`, `THEMES`, `PAINTS`). A browser's
+        sound begins by `onGesture` (js/core.js), never by `pointerdown`: a finger's is no gesture. A uniform of a `U` goes
+        into `renderGroup`: left in its object's own group it is sent to the card once for every object drawn.
+        **The postcards' towns were baked before the haze of v=130**: baked now they are paler — all of them at once, or none.
+        Left, for the user to decide: a fallback when a card draws black frames without being lost, the harbour's things
+        in one draw a kind, left-hand running.
       - **Passenger diesels** (the user, 2027-01-01: "hardly anyone has one"; all three before the release). Without wires a
         passenger train had its theme's freight diesel, a suburban electric was towed by it.
         1. ✅ the Soviet `sov-diesel`; `THEMES.*.diesel` (js/consist.js) is by the kind of train now.

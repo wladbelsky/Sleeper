@@ -178,9 +178,10 @@ test('the scene is never laid anew before one’s eyes: at 20× with a heavy tra
           for (let i = 0; i < sec * 10; i++) {
             const x = TRAIN.st.x;
             step(0.1);
-            out.jump = Math.max(out.jump, Math.abs(TRAIN.st.x - x - TRAIN.st.v * 0.1));
+            // (a ferry carries it: it stands, and goes)
+            if (!STRAIT.aboard()) out.jump = Math.max(out.jump, Math.abs(TRAIN.st.x - x - TRAIN.st.v * 0.1));
             // (nor does it wait in a station for the journey to get there)
-            stood = JOURNEY.st.phase === 'run' && TRAIN.st.v < 0.01 ? stood + 0.1 : 0;
+            stood = JOURNEY.st.phase === 'run' && TRAIN.st.v < 0.01 && !STRAIT.aboard() ? stood + 0.1 : 0;
             out.stood = Math.max(out.stood, stood);
           }
         }

@@ -1,6 +1,6 @@
 [b]A train that crosses the real world, city to city, while you work.[/b]
 
-The train finds its way across a network of 5,027 cities in 170 countries: pick a city on the map, or let it choose for itself. By default it travels in real time — Moscow to Vladivostok takes about six days — or up to 60 times faster.
+The train finds its way across a network of 5,042 cities in 170 countries: pick a city on the map, or let it choose for itself. By default it travels in real time — Moscow to Vladivostok takes about six days — or up to 60 times faster.
 
 [h1]On the way[/h1]
 [list]

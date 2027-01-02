@@ -456,6 +456,10 @@ for (const [name, query, to, kind] of [
         const ev = JOURNEY.route.events.find(e => e.kind === kind && e.km > 50),
           v = new THREE.Vector3(),
           out = { left: 1, right: -1, far: 0, n: 0 };
+        // (no stop at a terminal before it: a goods train leaves that with its head out of the picture)
+        for (const e of JOURNEY.route.events)
+          if (kind !== 'city' && e.kind === 'city' && e.km > 1 && e.km < ev.km && JOURNEY.calls(e.city))
+            JOURNEY.halt(e.city);
         JOURNEY.advance(Math.max(0, ((ev.km - 60 - JOURNEY.st.km) / JOURNEY.speed()) * 3600));
         __t.sim(1);
         CAM.update(0, true); // (as `skip` does: at once after the leap)

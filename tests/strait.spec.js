@@ -72,7 +72,8 @@ test('the ferry: aboard at a walk, the ramps up, carried with its wheels still, 
       L = STRAIT.list[0] || L;
       if (S) ship = S.group;
       out.jump = Math.max(out.jump, Math.abs(st.x - x));
-      out.back = Math.max(out.back, x - st.x);
+      // (another locomotive, longer or shorter: its nose is somewhere else, the train is not)
+      if (!TRAIN.shunting) out.back = Math.max(out.back, x - st.x);
       x = st.x;
       // (where it is drawn is where it is: the ship's motion is a few cm, the origin's a jump of 2 km)
       out.drawn = Math.max(out.drawn, Math.abs(body().position.x + ORIGIN.x - st.x));
@@ -218,9 +219,9 @@ test('the bridge: a deck under the whole of the train, water on both sides, wire
   wp,
 }) => {
   test.setTimeout(400000);
-  await wp.boot({ query: 'ts=5&from=Haikou,CN' });
+  await wp.boot({ query: 'ts=5&from=Copenhagen,DK' });
   const o = await wp.eval(() => {
-    JOURNEY.go(WORLD.byName('Zhanjiang', 'CN').id);
+    JOURNEY.go(WORLD.byName('Malmö', 'SE').id);
     const s = JOURNEY.route.seas[0],
       out = { bare: [], dry: 0, wires: 0, most: 0, made: new Set(), stopped: false, stayed: 0, slow: 99 };
     for (let i = 0; i < 40000 && JOURNEY.st.km < s.km0 - 1.5; i++)

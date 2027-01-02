@@ -137,6 +137,57 @@ test('the seas are crossed by bridges, train ferries and the tunnel under the Ch
   for (const e of W.edges) if (e.kind === 'ferry') expect(e.water).toBeGreaterThan(60);
 });
 
+test('a strait is a strait, however narrow: none of them is run over on dry land', () => {
+  for (const [a, b, kind] of [
+    ['Algeciras,ES', 'Tétouan,MA', 'bridge'],
+    ['Copenhagen,DK', 'Malmö,SE', 'bridge'],
+    ['Messina,IT', 'Reggio Calabria,IT', 'bridge'],
+    ['Okayama,JP', 'Takamatsu,JP', 'bridge'],
+    ['Singapore,SG', 'Batam,ID', 'bridge'],
+    ['Helsinki,FI', 'Tallinn,EE', 'ferry'],
+  ]) {
+    const r = W.route(city(...a.split(',')), city(...b.split(',')));
+    expect([a, b, r.seas.map(s => s.kind)]).toEqual([a, b, [kind]]);
+  }
+});
+
+test('there and back over one ferry: each quay looks at the train from its own side', () => {
+  const [a, b] = [city('Busan', 'KR'), city('Fukuoka', 'JP')],
+    r = W.route(a, a, [b]),
+    iso = s => [s.cross.from, s.cross.to].map(c => W.countries[c].iso).join();
+  expect(r.seas.filter(s => s.cross).map(iso)).toEqual(['KR,JP', 'JP,KR']);
+});
+
+test('no two cities are the same place on a line, and a city over the border is a city', () => {
+  expect(W.edges.filter(e => !(e.km > 1) || e.pts.length < 2)).toEqual([]);
+  for (const [n, cc] of [
+    ['Brazzaville', 'CG'],
+    ['El Paso', 'US'],
+    ['Laredo', 'US'],
+    ['Windsor', 'CA'],
+    ['Macau', 'MO'],
+    ['Foz do Iguaçu', 'BR'],
+  ])
+    expect([n, city(n, cc) >= 0]).toEqual([n, true]);
+  // (and Australia has no border with itself)
+  for (const e of W.edges) for (const [, p, q] of e.bx) expect(W.countries[p].iso).not.toBe(W.countries[q].iso);
+});
+
+test('the way between two cities of a country is no great way round, nor abroad', () => {
+  for (const [a, b, most, borders = 0] of [
+    ['Atyrau,KZ', 'Aktau,KZ', 700],
+    ['Helsinki,FI', 'Oulu,FI', 900],
+    ['Perth,AU', 'Adelaide,AU', 2800],
+    ['Rome,IT', 'Cagliari,IT', 600],
+    ['Khabarovsk,RU', 'Yuzhno-Sakhalinsk,RU', 800],
+    ['Lisbon,PT', 'Funchal,PT', 1100],
+  ]) {
+    const r = W.route(city(...a.split(',')), city(...b.split(',')));
+    expect([a, b, r.length < most]).toEqual([a, b, true]);
+    expect([a, b, r.events.filter(e => e.kind === 'border').length]).toEqual([a, b, borders]);
+  }
+});
+
 test('the nearest city keeps to the hemisphere asked', () => {
   const lon = W.cities[W.nearest(51.5, -0.1, 'W')];
   expect(lon.hemi).toBe('W');
