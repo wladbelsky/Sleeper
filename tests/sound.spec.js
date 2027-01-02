@@ -187,3 +187,22 @@ test('in Wallpaper Engine there are none', async ({ page, wp }) => {
   const props = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../project.json'), 'utf8'));
   expect(Object.keys(props.general.properties).filter(k => k.startsWith('sound'))).toEqual([]);
 });
+
+test('a set that drives itself is heard: its engines without wires, its motors under them', async ({ page, wp }) => {
+  test.setTimeout(240000);
+  await begin(page, wp, 'from=Tver,RU&hour=12&month=6&weather=fair');
+  const r = await wp.eval(() => {
+    const heard = (...names) => {
+      TRAIN.set({ custom: names.map((name, i) => ({ name, flip: i === names.length - 1 })), auto: false });
+      __t.sim(3);
+      const { diesel = 0, hum = 0 } = SOUND.levels();
+      return [diesel > 0.01, hum > 0.01];
+    };
+    return {
+      european: heard('eur-dmu-end', 'eur-dmu-end'),
+      asian: heard('asia-dmu', 'asia-dmu'),
+      soviet: heard('sov-dmu-end', 'sov-emu-car', 'sov-dmu-end'),
+    };
+  });
+  expect(r).toEqual({ european: [true, false], asian: [true, false], soviet: [true, false] });
+});
