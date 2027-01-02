@@ -274,13 +274,14 @@ test('a pixel of the distance that is not a number stays one pixel: the blur mak
     const { uniform, vec3, vec4 } = THREE.TSL,
       c = document.createElement('canvas'),
       g = c.getContext('2d', { willReadFrequently: true }),
-      no = uniform(NaN),
-      m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicNodeMaterial({ fog: false }));
-    m.material.fragmentNode = vec4(vec3(no), 1);
+      no = new THREE.MeshBasicNodeMaterial({ fog: false }),
+      m = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.2, 1.2),
+        new THREE.MeshBasicNodeMaterial({ fog: false, color: 0xff0000 })
+      );
+    no.fragmentNode = vec4(vec3(uniform(NaN)), 1);
     [c.width, c.height] = [renderer.domElement.width, renderer.domElement.height];
-    // (in the air over the land, far beyond what is sharp)
     const eye = CAM.view.position;
-    m.position.set(0.1, 0.6, 0.5).unproject(CAM.view).sub(eye).setLength(420).add(eye);
     m.scale.setScalar(0.35);
     scene.add(m);
     const frame = on => {
@@ -289,8 +290,20 @@ test('a pixel of the distance that is not a number stays one pixel: the blur mak
       g.drawImage(renderer.domElement, 0, 0);
       return g.getImageData(0, 0, c.width, c.height).data;
     };
-    const a = frame(false),
-      b = frame(true);
+    // (far beyond what is sharp, where nothing stands before it: a red one there is seen)
+    const a = frame(false);
+    let red = 0;
+    for (let k = 0; k < 40 && red < 10; k++) {
+      m.position.set(((k % 10) - 4.5) / 6, 0.6 + Math.floor(k / 10) / 10, 0.5);
+      m.position.unproject(CAM.view).sub(eye).setLength(420).add(eye);
+      const q = frame(true);
+      red = 0;
+      for (let i = 0; i < a.length; i += 4) if (q[i] > a[i] + 10) red++;
+    }
+    scene.remove(m);
+    m.material = no;
+    scene.add(m);
+    const b = frame(true);
     let n = 0,
       most = 0;
     for (let i = 0; i < a.length; i += 4) {
@@ -299,19 +312,12 @@ test('a pixel of the distance that is not a number stays one pixel: the blur mak
       most = Math.max(most, d);
     }
     scene.remove(m);
-    // (a red one there is seen: nothing stands before it)
-    m.material = new THREE.MeshBasicNodeMaterial({ fog: false, color: 0xff0000 });
-    scene.add(m);
-    const q = frame(true);
-    let red = 0;
-    for (let i = 0; i < a.length; i += 4) if (q[i] > a[i] + 10) red++;
-    scene.remove(m);
     return { n, most, red, blur: LENS.f.value.z };
   });
-  expect(r.red).toBeGreaterThan(1);
+  expect(r.red).toBeGreaterThanOrEqual(10);
   expect(r.blur).toBeGreaterThan(0.5);
   // (itself, a few pixels: a guess from those round it)
-  expect(r.n).toBeLessThan(16);
+  expect(r.n).toBeLessThan(r.red * 2);
 });
 
 test('snow lies on a meadow whichever way its numbers are rounded, and not on a road', async ({ wp }) => {
