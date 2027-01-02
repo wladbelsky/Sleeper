@@ -588,3 +588,62 @@ test('a country’s great cities: all of them stopped at, a paint in its manner 
   expect(r.three).toEqual([3, false, false]);
   expect(r.four).toEqual([true, true, true, 'Livery “Steppe Ornament”, Yurt car']);
 });
+
+test('a save code with a train nobody knows — a theme, a cargo, a livery that are none — starts all the same', async ({
+  wp,
+  page,
+}) => {
+  await wp.boot();
+  const r = await wp.eval(async () => {
+    const out = {},
+      plain = async train => {
+        STORE.set('train', train);
+        // (as another computer would have written it: whatever is in there goes into the code)
+        const c = await SAVE.code();
+        return (await SAVE.read(c)).train;
+      };
+    out.theme = await plain({
+      theme: 'constructor',
+      preset: 'toString',
+      cars: 'many',
+      custom: null,
+      paint: 7,
+      deco: 5,
+    });
+    out.cargo = await plain({
+      theme: 'soviet',
+      custom: [
+        { name: 'sov-freight-electric' },
+        { name: 'sov-gondola', cargo: 'salt' },
+        { name: 'sov-gondola', cargo: 'ore', livery: 'constructor' },
+        { name: 'constructor' },
+        5,
+      ],
+      made: true,
+      auto: false,
+    });
+    out.none = await plain('a train');
+    return out;
+  });
+  expect(r.theme).toMatchObject({ custom: null });
+  for (const k of ['theme', 'preset', 'cars', 'paint', 'deco']) expect(r.theme[k]).toBeUndefined();
+  expect(r.cargo.custom).toEqual([
+    { name: 'sov-freight-electric' },
+    { name: 'sov-gondola' },
+    { name: 'sov-gondola', cargo: 'ore' },
+  ]);
+  expect(r.none).toBe(null);
+  // and where such a train is kept already (by a version that took it as it was) the wallpaper starts
+  for (const train of [
+    { theme: 'constructor', preset: 'valueOf', cars: 9, custom: null },
+    {
+      theme: 'soviet',
+      custom: [{ name: 'sov-freight-electric' }, { name: 'sov-gondola', cargo: 'salt' }],
+      auto: false,
+    },
+  ]) {
+    await page.evaluate(t => (STORE.set('train', t), (STORE.shut = true)), train);
+    await wp.boot();
+    expect(await wp.eval(() => [ready, TRAIN.vehicles().length > 1])).toEqual([true, true]);
+  }
+});

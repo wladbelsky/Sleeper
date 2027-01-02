@@ -202,6 +202,19 @@
   /* a board on a post at (x, z): 'stop' an eight-sided red one, 'give' a white triangle edged in red */
   function board(K, x, z, face, kind = 'stop', y = 2.3) {
     K.ink(0x9aa0a4, KIND.metal).cyl([x, 0, z], [x, y + 0.2, z], 0.035, 0.035, 5, true);
+    // (its back, bare metal: the far one is seen from behind)
+    K.at(K.frame(x, y, z + face * 0.04, face > 0 ? Math.PI : 0), () => {
+      if (kind === 'stop') K.at([0, 0, 0, 0, Math.PI / 8], () => K.circ(0, 0, 0.38, 0, 8));
+      else
+        K.poly(
+          [
+            [-0.42, 0.24],
+            [0, -0.48],
+            [0.42, 0.24],
+          ],
+          0
+        );
+    });
     K.at(K.frame(x, y, z + face * 0.045, face > 0 ? 0 : Math.PI), () => {
       if (kind === 'stop') {
         K.at([0, 0, 0, 0, Math.PI / 8], () => {

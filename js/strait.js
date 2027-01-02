@@ -37,6 +37,8 @@ const STRAIT = (() => {
     HALT = 0.11, // … and loses it
     WALK = 6; // m: an abutment
   const list = [];
+  // (a ship whose train is ashore already, while the next one waits at the next port: two straits close together)
+  const moored = [];
   let scene,
     ship = null,
     wake = null,
@@ -472,13 +474,14 @@ const STRAIT = (() => {
     if (far < 1700 && !p.units) buildPort(p);
     else if (far > 2200 && p.units) leave(p);
     if (!p.units) return;
-    const here = ship && (p.way === 'on' ? ship.at === 'a' : ship.at === 'b' || (ship.at === 'sea' && ship.open > 0));
+    const own = ship && ship.sea === p.sea ? ship : moored.find(s => s.sea === p.sea),
+      here = own && (p.way === 'on' ? own.at === 'a' : own.at === 'b' || (own.at === 'sea' && own.open > 0));
     for (let k = 0; k < 2 && p.todo.length; k++) {
       p.todo.shift()();
       SKY.fresh();
     }
     p.units.forEach((u, i) => {
-      if (u.name === 'ferry-slip') u.tick(dt, { t: T, open: here ? ship.open : 0 });
+      if (u.name === 'ferry-slip') u.tick(dt, { t: T, open: here ? own.open : 0 });
       else if (u.name === 'port-crane') u.tick(dt, { ...u.st, t: T });
       else if (u.bob) {
         u.mesh.position.y = u.y + u.bob * 0.09 * Math.sin(T * 0.9 + i * 1.7);
@@ -514,10 +517,12 @@ const STRAIT = (() => {
     /* at: a (at the slip it leaves from), sea, b (at the other one); on: the train is aboard */
     return { sea, at, on: false, n, len: x, x: 0, v: 0, open: at === 'a' ? 1 : 0, group, units };
   }
+  function sink(s) {
+    for (const u of s.units) lose(u.mesh);
+    scene.remove(s.group);
+  }
   function scrap() {
-    if (!ship) return;
-    for (const u of ship.units) lose(u.mesh);
-    scene.remove(ship.group);
+    if (ship) sink(ship);
     ship = null;
   }
   /* the train is on it: it goes where the ship goes */
@@ -551,10 +556,23 @@ const STRAIT = (() => {
   function sail(dt, cx) {
     const js = JOURNEY.st,
       stands = LINE.standing();
-    if (!ship) {
-      const L = list.find(L => L.a && L.a.port && L.of === JOURNEY.route && js.km < L.sea.km0 + 1e-6);
-      if (!L || Math.abs(L.x0 + SLIP - cx) > 1700) return;
-      ship = build(L.sea, 'a');
+    for (const s of [...moored])
+      if (cx > s.x + s.len + 1000) (sink(s), moored.splice(moored.indexOf(s), 1));
+      else {
+        s.group.position.set(s.x - ORIGIN.x, 0, 0);
+        for (const u of s.units) u.tick(dt, { open: s.open, t: T });
+      }
+    if (!ship || (ship.at === 'b' && !ship.on)) {
+      const L = list.find(L => L.a && L.a.port && L.of === JOURNEY.route && js.km < L.sea.km0 + 1e-6),
+        near = !!L && Math.abs(L.x0 + SLIP - cx) < 1700;
+      if (near) {
+        // (the train may be rolling off the last one still)
+        if (ship) {
+          ship.group.rotation.set(0, 0, 0);
+          moored.push(Object.assign(ship, { v: 0, open: 1 }));
+        }
+        ship = build(L.sea, 'a');
+      } else if (!ship) return;
     }
     // (the train is another, and longer or shorter: so is the ship)
     if (ship.n !== decks()) {
@@ -671,20 +689,17 @@ const STRAIT = (() => {
     return v;
   }
   /* the light of her lamps on what stands on her, by night, at world x (as GAUGE.lit); a tunnel's */
-  const lit = x =>
-    ship
-      ? 1.4 *
-        smoothstep(ship.x + 4, ship.x + 24, x) *
-        (1 - smoothstep(ship.x + ship.len - 24, ship.x + ship.len - 4, x))
-      : TUBE.lit(x);
+  const lamps = (ship, x) =>
+      1.4 * smoothstep(ship.x + 4, ship.x + 24, x) * (1 - smoothstep(ship.x + ship.len - 24, ship.x + ship.len - 4, x)),
+    lit = x => (ship ? moored.reduce((a, s) => Math.max(a, lamps(s, x)), lamps(ship, x)) : TUBE.lit(x));
   /* is the train at it, or on it: the camera shows the ship */
-  function shown() {
-    if (!ship) return false;
+  const shown = () => (!!ship && shows(ship)) || moored.some(shows);
+  function shows(ship) {
     const x = TRAIN.st.x,
       // (a border's zone reaches further back)
       far = ship.sea.cross ? POST + 60 : 0;
     return (
-      aboard() ||
+      ship.on ||
       (ship.at === 'a'
         ? x > ship.x - SLIP - 160 - (far && 90)
         : ship.at === 'b' && x < ship.x + ship.len + SLIP + 40 + far)
@@ -751,9 +766,20 @@ const STRAIT = (() => {
     for (const u of L.ends) if (u) lose(u.mesh);
     list.splice(list.indexOf(L), 1);
   }
+  /* another trip begins at x0 (js/line.js): the seas laid beyond it are not on its way — land again */
+  function turned(r, x0) {
+    for (const L of [...list]) {
+      if (L.of === r || L.x0 < x0) continue;
+      shut(L);
+      if (ship && ship.sea === L.sea) scrap();
+      relay(L.x0);
+    }
+  }
   function reset() {
     for (const L of [...list]) shut(L);
     scrap();
+    for (const s of moored) sink(s);
+    moored.length = 0;
     swell = 0;
     if (wake) wake.visible = false;
     find();
@@ -769,6 +795,8 @@ const STRAIT = (() => {
     init,
     step,
     reset,
+    turned,
+    moored,
     cut,
     sea,
     over,

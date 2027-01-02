@@ -107,7 +107,7 @@ test('a broken log is an empty one, or what is whole of it; an old wallpaper bri
     }
     // (kept from before there was a log)
     STORE.set('log', null);
-    STORE.set('journey.E', { visited: [3, 5, 5, 1e9, 'x'] });
+    STORE.set('journey.E', { stamp: WORLD.STAMP, visited: [3, 5, 5, 1e9, 'x'] });
     STORE.set('journey.W', null);
     LOG.blank();
     LOG.load();

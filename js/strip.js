@@ -79,6 +79,8 @@ const STRIP = (() => {
     return FMT.get(key).format(ms);
   }
   function when(n) {
+    // (it is there: when it came)
+    if (JOURNEY.came() && n.ev.city === JOURNEY.st.to) return hour(JOURNEY.came(), WORLD.cities[n.ev.city].tz);
     const h = JOURNEY.eta(n.km),
       days = Math.floor(h / 24);
     return hour(Date.now() + h * 3600e3, WORLD.cities[n.ev.city].tz) + (days ? ` +${days}d` : '');
@@ -275,8 +277,10 @@ const STRIP = (() => {
       const r = JOURNEY.route;
       if (!geo || !r) return null;
       // (in the canvas' own px, whatever the interface's size is)
+      // (older engines give the box without the interface's zoom)
       const rc = cv.getBoundingClientRect(),
-        x = ((e.clientX - rc.left) * W) / Math.max(1, rc.width);
+        z = UI.small > 1.01 && Math.abs(rc.width - W) < 2 ? UI.small : 1,
+        x = ((e.clientX - rc.left * z) * W) / Math.max(1, rc.width * z);
       if (x > geo.R) return null;
       let best = null,
         d = geo.step / 2;

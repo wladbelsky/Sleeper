@@ -124,6 +124,7 @@ const TRAIN = (() => {
     });
   }
   function build() {
+    stale = false;
     if (!st.gauge) st.gauge = rails();
     const state = railway(),
       list = dress(state).map(q => ({ ...q, n: q.eng ? 0 : q.item + 1 }));
@@ -183,10 +184,9 @@ const TRAIN = (() => {
     sh.n = sh.all ? train.vehicles.length : j0;
   }
   function init(sc) {
-    // (a train that is to be the country's, and none is kept: the one of the country it starts in)
-    if (CFG.train.auto && !CFG.train.kept) CFG.train.theme = railway().theme;
     scene = sc;
     build();
+    addEventListener('storage', elsewhere);
   }
   /* another train: the same place on the line, the same speed; the old one's meshes are let go (their templates
      and geometries stay: the next train of the theme uses them again) */
@@ -206,10 +206,34 @@ const TRAIN = (() => {
     if (typeof LINE !== 'undefined') LINE.refit();
   }
 
-  /* kept over a restart: what it is made of, and whether it is the country's */
-  function keep() {
+  /* Kept over a restart: what it is made of, and whether it is the country's. `hand`: a click changed it. What changes it
+     by itself — the country, a terminal, a yard — is written by the page that keeps the log only (`STORE.mine`): one that
+     looks on threw away the train put together on the other. A train changed by hand goes to every page that is open. */
+  let byHand = 0; // ms: when it last was
+  function keep(hand) {
+    if (!hand && !STORE.mine()) return;
+    if (hand) byHand = Date.now();
     const { theme, preset, cars, custom, auto, made, second, paint, deco } = CFG.train;
-    STORE.set('train', { theme, preset, cars, custom, auto, made, second, paint, deco });
+    STORE.set('train', { theme, preset, cars, custom, auto, made, second, paint, deco, hand: byHand });
+  }
+  /* … and read back, as it may be (js/consist.js `kept`) → is there one */
+  function recall() {
+    const raw = STORE.get('train'),
+      q = CONSIST.kept(raw);
+    if (!q) return false;
+    byHand = +raw.hand || 0;
+    for (const k of ['theme', 'preset', 'cars', 'paint', 'second', 'deco']) if (q[k] !== undefined) CFG.train[k] = q[k];
+    CFG.train.custom = q.custom;
+    CFG.train.made = !!q.custom && (q.made ?? !q.auto);
+    // (one kept from before there was such a choice was made by hand)
+    CFG.train.auto = q.auto ?? !q.custom;
+    return (CFG.train.kept = true);
+  }
+  function elsewhere(e) {
+    if (e.key !== 'sleeper.train' || STORE.shut) return;
+    const raw = STORE.get('train');
+    if (!raw || !(+raw.hand > byHand) || !recall()) return;
+    set();
   }
 
   /* ---------- the change of locomotives ---------- */
@@ -227,6 +251,15 @@ const TRAIN = (() => {
   function becomeLocal() {
     Object.assign(CFG.train, { theme: railway().theme, custom: null, made: false });
     keep();
+  }
+  /* A trip begins while nobody looks (a gap made up, the wallpaper's start): a train that is to be the country's is that
+     from the first kilometre on, as it would be if one had looked (js/journey.js). What stands in the scene is made
+     anew afterwards (`settle`) */
+  let stale = false;
+  function adopt() {
+    if (!CFG.train.auto || railway().theme === CFG.train.theme) return;
+    becomeLocal();
+    stale = true;
   }
   /* the bogies the tug is to move: all that are in the frame or ahead of it, and what it has gathered before it comes
      into the picture (of a long train the rest are changed behind it) */
@@ -246,6 +279,14 @@ const TRAIN = (() => {
   /* … where the tug has them now: each in its place till it comes to it — the same way back */
   function string() {
     sh.list.forEach((q, j) => (q.at = Math.max(q.x, sh.tug + TUG + PITCH * j)));
+  }
+  /* the train there will be once what is being changed is changed */
+  function coming() {
+    const own = CFG.train,
+      state = railway();
+    if (!sh.all) return FLAIR.painted(dress(state));
+    const list = CONSIST.list({ ...own, theme: state.theme }, CFG.seed);
+    return RAILS.dress(list, state, { auto: own.auto, made: false, second: own.second, seed: CFG.seed });
   }
   function shunt(dt) {
     const js = JOURNEY.st;
@@ -269,12 +310,14 @@ const TRAIN = (() => {
       }
       js.wait = Math.max(js.wait, 8);
       if (!stands || LINE.working()) return;
-      Object.assign(sh, { stage: 'wait', t: 0, off: 0, v: 0, all: other(), need: false });
+      Object.assign(sh, { stage: 'wait', t: 0, off: 0, v: 0, all: other(), need: false, next: null });
       Object.assign(sh, { to: due() ? JOURNEY.gauge.g[1] : 0, lift: 0, came: false, list: [] });
       sh.n = sh.all ? train.vehicles.length : train.vehicles.filter(v => v.eng).length;
     }
     js.wait = Math.max(js.wait, 8);
     sh.t += dt;
+    // (what comes instead is made while the old one leaves, a model a step)
+    if (sh.stage === 'wait' || sh.stage === 'off') STOCK.ready(sh.next || (sh.next = coming()));
     const top = sh.all ? PACE.all : PACE.one,
       len = train.vehicles.slice(0, sh.n).reduce((a, v) => a + v.length, 0),
       go = s => Object.assign(sh, { stage: s, t: 0 });
@@ -347,6 +390,7 @@ const TRAIN = (() => {
     for (const q of sh.list) if (q.at > q.x + 1e-3) q.v.run = sh.stage === 'out' ? sh.v : -sh.v;
   }
   function done() {
+    sh.next = null;
     Object.assign(sh, { stage: '', off: 0, v: 0, t: 0, all: false, to: 0, lift: 0, came: false, list: [] });
     for (const v of train.vehicles) v.run = undefined;
     JOURNEY.refresh();
@@ -376,8 +420,8 @@ const TRAIN = (() => {
       untail();
     }
     if (!due()) st.gauge = rails();
-    // (where it stands at a stop it is changed before one's eyes, as ever)
-    if (JOURNEY.st.phase === 'dwell' || !wrong()) return;
+    // (where it stands at a stop it is changed before one's eyes, as ever — but the cars it came with are its own)
+    if (!stale && (JOURNEY.st.phase === 'dwell' || !wrong())) return;
     if (other()) becomeLocal();
     rehead();
     JOURNEY.refresh();
@@ -586,8 +630,10 @@ const TRAIN = (() => {
     init,
     set,
     keep,
+    recall,
     update,
     settle,
+    adopt,
     exchange,
     /* wagons being left at a yard, others put on: null, or { stage, from, off, to } */
     get exchanging() {

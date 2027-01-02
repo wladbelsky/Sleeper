@@ -344,12 +344,12 @@
           ridge: 'z',
           wall: 'wall',
           ov: 0.35,
-          ovg: 0.25,
+          ovg: 0.03,
         });
         face(K, g, 'f', () => {
           door(K, 0, 0.14, 1.8, 3, { col: 'accent', frame: 'trim', arch: 'round', fan: 0.8 });
           for (const x of [-2.2, 0, 2.2]) win(K, x, 4.7, 1.1, 1.8, { ...FRAMED, sill: 'trim' });
-          B.clock(K, 0, y + 1.7, 0.75, 0.04);
+          B.clock(K, 0, y + 1.7, 0.75, 0.06);
         });
         for (const x of [b[0] + 3.4, b[0] + 7.4, b[1] - 7.4, b[1] - 3.4]) {
           const z = b[3] - 1.4,

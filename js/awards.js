@@ -74,7 +74,7 @@ const AWARDS = (() => {
   /* body; belt: the band of the windows (else the body's colour); band: the stripe under them; `all`: the wagons too.
      What is drawn and written on some of them: js/art.js */
   // prettier-ignore
-  const PAINTS = {
+  const PAINTS = Object.setPrototypeOf({
     meridian: { name: 'Meridian', body: 0x1a2f5c, band: 0xd9a441, roof: 0x39424f, trim: 0xd9a441 },
     moon: { name: 'Moon', body: 0x0c1018, belt: 0x0c1018, band: 0x0c1018, roof: 0x262a32, trim: 0x8d96a3 },
     express: { name: 'Express', body: 0x9c1f26, belt: 0xefe4c6, band: 0xd9a441, roof: 0x5a5d60, trim: 0xefe4c6 },
@@ -110,7 +110,7 @@ const AWARDS = (() => {
     porcelain: { name: 'Porcelain', body: 0xf4f7f9, belt: 0xf4f7f9, band: 0xf4f7f9, roof: 0x1d3f96, trim: 0x17399a },
     pharaoh: { name: 'Pharaoh', body: 0xe6cb91, belt: 0xe6cb91, band: 0xe6cb91, roof: 0x1f3f8a, trim: 0xb5401f },
     muertos: { name: 'Day of the Dead', body: 0x2a1046, belt: 0x2a1046, band: 0x2a1046, roof: 0x180a28, trim: 0xf58a12 },
-  };
+  }, null);
   const EXTRAS = {
     plate: 'Nameplate',
     names: 'More names for the nameplate',

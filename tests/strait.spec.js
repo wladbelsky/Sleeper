@@ -369,7 +369,9 @@ for (const [a, b] of [
       let x = TRAIN.st.x;
       for (let i = 0; i < 16000 && !(JOURNEY.st.phase === 'arrived' && LINE.standing()); i++) {
         __t.sim(0.25);
-        if (TRAIN.st.x < x - 1e-6 || TRAIN.st.x > x + 9) bad.add('jump');
+        // (another locomotive is longer or shorter: its nose is)
+        const change = TRAIN.shunting ? 6 : 0;
+        if (TRAIN.st.x < x - 1e-6 - change || TRAIN.st.x > x + 9) bad.add('jump');
         x = TRAIN.st.x;
         for (const L of STRAIT.list)
           if (L.of === route && x > L.x0 + 10 && x < L.x1) {

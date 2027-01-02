@@ -370,11 +370,18 @@ test('how warm it is: as it is there in January and in July, by day and by night
         'Sydney,AU': [23, 12.5],
         'Cape Town,ZA': [21, 12.5],
         'Singapore,SG': [26.5, 28],
+        // (by a cold sea, or a mild one)
+        'Lima,PE': [23, 17],
+        'Antofagasta,CL': [20, 14],
+        'Dakar,SN': [21.5, 27],
+        'Anchorage,US': [-8, 15],
+        'Petropavlovsk-Kamchatsky,RU': [-7, 12],
+        'Jeddah,SA': [23.5, 33],
       },
       temp = (c, day, hour, w, snow, ms = 1.75e12) => {
         const e = WORLD.adj[c.id][0],
           q = BIOME.at(WORLD.route(c.id, e.a === c.id ? e.b : e.a), 0);
-        return WEATHER.degrees(q.k, c.lat, c.lon, q.elev, ms, day, hour, w, snow);
+        return WEATHER.degrees(q.k, c.lat, c.lon, q.elev, ms, day, hour, w, snow, q.wet);
       };
     for (const k in REAL) {
       const c = WORLD.byName(...k.split(','));
@@ -444,4 +451,45 @@ test('snow is laid over the blurred distance, not blurred with it; nothing of it
   expect(r.sharp[0]).toBeGreaterThan(300);
   expect(Math.abs(r.soft[0] / r.sharp[0] - 1)).toBeLessThan(0.15);
   expect([r.soft[1], r.sharp[1]], 'the frame after the last flake is empty').toEqual([0, 0]);
+});
+
+test('rain falls in all of the picture: from twice as far off, on an upright phone, on a wide screen', async ({
+  wp,
+  page,
+}) => {
+  await wp.boot({ query: 'weather=rain&hour=12&from=Tver,RU' });
+  for (const [zoom, width, height] of [
+    [50, 1280, 720],
+    [100, 390, 844],
+    [100, 1920, 540],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const r = await wp.eval(zoom => {
+      CFG.zoom = zoom;
+      resize();
+      __t.sim(4);
+      const c = document.createElement('canvas'),
+        [W, H] = [(c.width = renderer.domElement.width), (c.height = renderer.domElement.height)],
+        g = c.getContext('2d', { willReadFrequently: true }),
+        look = () => {
+          __t.render();
+          g.drawImage(renderer.domElement, 0, 0);
+          return g.getImageData(0, 0, W, H).data;
+        },
+        a = look();
+      WEATHER.fall.visible = false;
+      look();
+      const b = look(),
+        col = Array(12).fill(0),
+        row = Array(6).fill(0);
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++)
+          if (Math.abs(a[(y * W + x) * 4] - b[(y * W + x) * 4]) > 4) {
+            col[Math.floor((x / W) * 12)]++;
+            row[Math.floor((y / H) * 6)]++;
+          }
+      return Math.min(...col, ...row);
+    }, zoom);
+    expect([width, height, zoom, r > 60]).toEqual([width, height, zoom, true]);
+  }
 });

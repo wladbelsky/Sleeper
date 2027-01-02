@@ -26,6 +26,7 @@ const JOURNEY = (() => {
   let haste = 1; // … and faster: the scene ahead was laid at a higher time scale (js/line.js)
   let stood = 0; // s it has stood where it arrived
   let back = 0; // s: how long ago what is reckoned now was (a gap being made up)
+  const unseen = () => back > 0 || !TRAIN.ready();
   let lived = 0; // ms: up to when the journey has been reckoned (a page may be hidden for hours before it is shut)
   let route = null,
     stopSet = new Set(),
@@ -201,6 +202,8 @@ const JOURNEY = (() => {
       st.phase = 'run';
     }
     if (st.phase !== 'run') return;
+    // (nobody sees it set off: its train is changed all the same)
+    if (st.km < 1e-6 && unseen()) TRAIN.adopt();
     const target = nextStop ? nextStop.km : route.length;
     const km0 = st.km;
     st.km = Math.min(target, st.km + (speed() * pace * haste * dt) / 3600);
@@ -260,7 +263,7 @@ const JOURNEY = (() => {
      that city unless it is to stop there anyway. Nothing that stands along the line already may lie beyond that city
      (`LINE.joint` knows). */
   function join(to) {
-    const x = LINE.joint();
+    const x = LINE.joint(to);
     if (!x) return false;
     const n0 = st.at.filter(k => k < x.km - 1e-6).length,
       via = [...st.via.slice(0, n0), x.city],
@@ -275,7 +278,10 @@ const JOURNEY = (() => {
     if (!r || !n || route.legs.slice(0, n).some((l, i) => !r.legs[i] || r.legs[i].e !== l.e)) return false;
     if (gauges(r) !== gauges(route)) return false;
     const old = route,
-      kept = old.events.filter(e => e.kind === 'city' && e.km < x.km - 1e-6 && st.stops.includes(e.city)),
+      // (those made already are none of this trip's: it may come back through them)
+      kept = old.events.filter(
+        e => e.kind === 'city' && e.km > st.km + 1e-6 && e.km < x.km - 1e-6 && st.stops.includes(e.city)
+      ),
       picks = WORLD.pickStops(r, seeded(CFG.seed * 7919 + x.city * 104729 + to * 31 + ++st.trip), x.km - 1e-6);
     route = r;
     swaps = null;
@@ -305,8 +311,17 @@ const JOURNEY = (() => {
      trip starts there */
   function go(to) {
     if (route && route.legs.length && to === st.to && st.phase !== 'arrived' && st.pendingTo === undefined) return true;
-    const from = origin();
+    const from = origin(),
+      way = onWay(to);
+    // (a city on the way ahead, and there is time to brake: the trip ends there)
+    if (way && LINE.canHalt(way)) {
+      shorten(way);
+      st.pendingTo = undefined;
+      findNext();
+      return true;
+    }
     if (route && st.phase === 'run' && route.legs.length && join(to)) return true;
+    if (way && from === to) return false;
     if (route && (st.phase === 'run' || heldAt())) {
       const ev = route.events.find(e => e.kind === 'city' && e.city === from && e.km >= st.km);
       if (ev && ev.km - st.km > 1e-6) {
@@ -321,6 +336,11 @@ const JOURNEY = (() => {
     if (from === to) return false;
     return begin(from, to);
   }
+  /* a city the train is under way to, or will come by: its event, or undefined */
+  const onWay = city =>
+    route && route.legs.length && (st.phase === 'run' || heldAt())
+      ? route.events.find(e => e.kind === 'city' && e.city === city && e.km > st.km + 1e-6)
+      : undefined;
   /* a city on the way ahead becomes a stop, or is one no more (a click on the line strip; the user, 2026-12-24) →
      'on' | 'off' | 'late': too near for the train to brake | '': no such thing (it is behind, or the trip's end) */
   function halt(city) {
@@ -336,8 +356,10 @@ const JOURNEY = (() => {
   }
   /* the route ends at a city on it */
   function shorten(ev) {
-    st.to = ev.city;
-    st.stops = [ev.city];
+    const n = st.at.filter(k => k < ev.km - 1e-6).length,
+      before = route.events.filter(e => e.kind === 'city' && e.km < ev.km - 1e-6 && stopSet.has(e.city));
+    Object.assign(st, { to: ev.city, via: st.via.slice(0, n), at: st.at.slice(0, n) });
+    st.stops = [...new Set([...before.map(e => e.city), ev.city])];
     stopSet = new Set(st.stops);
     return true;
   }
@@ -345,16 +367,69 @@ const JOURNEY = (() => {
   /* (kept as of when it last ran, not of now: a page hidden for five hours and then shut has those to make up) */
   function save() {
     if (!STORE.mine()) return;
-    STORE.set('journey.' + CFG.hemi, { v: 1, ...st, savedAt: lived || Date.now() });
+    STORE.set('journey.' + CFG.hemi, { v: 1, ...st, savedAt: lived || Date.now(), ...marks() });
     LOG.save();
   }
 
+  /* The world may be baked anew between two starts: its cities have other numbers, the way between two of them is another.
+     So the journey is kept with their names as well (`as`), the data's stamp, how long its way was and which city it
+     had come by last */
+  const IDS = ['from', 'to', 'pendingTo'],
+    LISTS = ['stops', 'visited', 'via'];
+  function marks() {
+    const as = {};
+    for (const k of IDS) if (WORLD.cities[st[k]]) as[k] = WORLD.keyOf(st[k]);
+    for (const k of LISTS) as[k] = st[k].map(WORLD.keyOf);
+    if (route) as.last = WORLD.keyOf(WORLD.lastCity(route, st.km + 1e-6));
+    return { stamp: WORLD.STAMP, len: route ? route.length : 0, as };
+  }
+  /* a journey as it was kept → with the numbers its cities have now; null: nobody can tell which they were */
+  function renumber(s) {
+    if (!s || typeof s !== 'object' || s.stamp === WORLD.STAMP) return s;
+    const as = s.as;
+    if (!as || typeof as !== 'object') return null;
+    const out = { ...s, stamp: WORLD.STAMP };
+    for (const k of IDS) out[k] = WORLD.byKey(as[k]);
+    for (const k of LISTS) {
+      const l = Array.isArray(as[k]) ? as[k].map(WORLD.byKey) : [];
+      // (`via` goes with `at`: all of it or none)
+      if (k === 'via' && l.includes(undefined)) Object.assign(out, { via: [], at: [] });
+      else out[k] = l.filter(c => c !== undefined);
+    }
+    return out;
+  }
+  /* the way is another than it was: on from the city it had come by last */
+  function rejoin(s) {
+    if (!(s.len > 0) || Math.abs(route.length - s.len) < 0.5) return;
+    const last = WORLD.byKey(s.as && s.as.last),
+      ev = route.events.find(e => e.kind === 'city' && e.city === last);
+    if (st.phase === 'arrived' || last === undefined) st.km = Math.min(st.km, route.length);
+    else if (ev) Object.assign(st, { km: ev.km, phase: 'run', wait: 0 });
+    else if (last !== st.to && begin(last, st.to)) return;
+    else st.km = 0;
+    findNext();
+  }
+  /* where the train of this half of the world stopped last, by the log: a journey that cannot be read goes on from there */
+  function lately() {
+    let best = -1,
+      at = -1;
+    for (const [id, q] of LOG.cities) if (WORLD.cities[id].hemi === CFG.hemi && q.l > at) ((at = q.l), (best = id));
+    return best;
+  }
+
   function load(defaultFrom) {
-    const s = STORE.get('journey.' + CFG.hemi);
+    const was = STORE.get('journey.' + CFG.hemi),
+      s = renumber(was),
+      // (the train of a country it is to be, where none is kept, or in the other half of the world: first of all, or the
+      // log would have another's)
+      dress = () => (TRAIN.ready() || !CFG.train.kept) && TRAIN.adopt();
     lived = Date.now();
     if (s && s.v === 1 && WORLD.cities[s.from] && WORLD.cities[s.to] && WORLD.cities[s.from].hemi === CFG.hemi) {
       Object.assign(st, { via: [], at: [], pendingTo: undefined }, s);
+      for (const k of ['stamp', 'len', 'as']) delete st[k];
       if (begin(s.from, s.to, true)) {
+        dress();
+        rejoin(s);
         const away = Math.min((Date.now() - (s.savedAt || Date.now())) / 1000, CFG.maxAway * 3600);
         if (away > 30) advance(away);
         return away;
@@ -371,9 +446,12 @@ const JOURNEY = (() => {
       via: [],
       at: [],
     });
-    begin(defaultFrom, defaultFrom);
+    const here = was ? lately() : -1,
+      from = here < 0 ? defaultFrom : here;
+    begin(from, from);
+    dress();
     // (where it all begins: the first postcard)
-    noted(defaultFrom, true);
+    if (here < 0) noted(from, true);
     return 0;
   }
 
@@ -401,8 +479,22 @@ const JOURNEY = (() => {
      the train is on; from where it is: km, hours (as long as they last, and `real`: at 1×; by what the train will do, not
      by the costs the way is looked for with), stops and borders: how many on the way } */
   function plan(to) {
-    const x = route && st.phase === 'run' && route.legs.length ? LINE.joint() : null,
-      from = x ? x.city : origin(),
+    const ahead = onWay(to);
+    if (ahead && LINE.canHalt(ahead)) {
+      const on = route.events.filter(e => e.km > st.km + 1e-6 && e.km < ahead.km - 1e-6),
+        r = WORLD.route(WORLD.lastCity(route, st.km), to);
+      return {
+        route: r,
+        km: ahead.km - st.km,
+        hours: eta(ahead.km),
+        real: eta(ahead.km, 1),
+        stops: on.filter(e => e.kind === 'city' && stopSet.has(e.city)).length,
+        borders: on.filter(e => e.kind === 'border').length,
+      };
+    }
+    const x = route && st.phase === 'run' && route.legs.length ? LINE.joint(to) : null;
+    if (ahead && !x && origin() === to) return { late: true };
+    const from = x ? x.city : origin(),
       at = x || (route && route.events.find(e => e.kind === 'city' && e.city === from && e.km >= st.km - 1e-6)),
       way = at ? Math.max(0, at.km - st.km) : 0,
       r = WORLD.route(from, to);
@@ -426,6 +518,8 @@ const JOURNEY = (() => {
 
   return {
     plan,
+    /* ms: when it came to where its trip ended, or null: it is under way */
+    came: () => (st.phase === 'arrived' && LOG.cities.has(st.to) ? LOG.cities.get(st.to).l : null),
     /* s: how long a train is looked at at a border now */
     checkTime: () => checkFor(CFG.timeScale),
     st,
@@ -480,6 +574,7 @@ const JOURNEY = (() => {
     stands,
     save,
     load,
+    renumber,
     eta,
     speed,
     where: () => (route ? WORLD.along(route, st.km) : null),

@@ -130,9 +130,15 @@ const SPLASH = (() => {
     });
   }
   /* what is said under the name; how much of the way to the start is done, 0 … 1 */
-  function say(text, done) {
+  function say(text, done, stay) {
     if (text) $('.s').textContent = text;
     if (done !== undefined) $('.way i').style.transform = `scaleX(${done})`;
+    /* (it goes by itself if nothing more is heard for a while — style.css `splashfail` —: a slow line gets as far as
+       this, and it begins to count anew; what is said at the end for good stays) */
+    const n = document.getElementById('splash');
+    n.style.animation = 'none';
+    void n.offsetWidth;
+    if (!stay) n.style.animation = '';
   }
   function off() {
     const n = document.getElementById('splash');

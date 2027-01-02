@@ -37,7 +37,11 @@ const QUALITY = {
   },
   weak(n) {
     return (
-      (/Intel/i.test(n) && /(UHD|HD Graphics|Iris)/i.test(n) && !/Arc/i.test(n)) ||
+      // (Intel's newest are called by no name at all, or Arc like its cards: those have a letter and three figures)
+      (/Intel/i.test(n) &&
+        /(UHD|HD Graphics|Iris|Intel\(R\) Graphics|Arc)/i.test(n) &&
+        !/Arc(\(TM\))? (Pro )?[AB]\d/i.test(n)) ||
+      /Radeon RX Vega \d+ Graphics|Radeon Graphics \((radeonsi|RADV)/i.test(n) ||
       (/AMD|ATI/i.test(n) &&
         /Radeon/i.test(n) &&
         /(Radeon\(TM\) (R\d |Vega \d+ )?Graphics|Vega \d+|\b\d{3}M\b)/i.test(n) &&
@@ -80,6 +84,7 @@ const VSYNC = {
   last: 0,
   d: [],
   hz: 60,
+  top: 0, // … the fastest it has been: a card that cannot keep up shows the page fewer than the screen has
   due: 0,
   tick(ms) {
     const d = ms - this.last;
@@ -91,16 +96,28 @@ const VSYNC = {
     const m = [...this.d].sort((a, b) => a - b)[45],
       u = this.d.filter(x => Math.abs(x - m) < m * 0.25);
     this.hz = 1000 / (u.reduce((a, x) => a + x, 0) / u.length);
+    this.top = Math.max(this.top, this.hz);
     this.d = [];
+  },
+  /* a limit of `fps` on a screen of `hz`: ms from frame to frame, and whether those are whole frames of it */
+  gap(fps, hz) {
+    const vs = 1000 / hz,
+      want = 1000 / fps,
+      snap = Math.max(1, Math.round(want / vs)) * vs,
+      whole = !CFG.we && snap >= want * 0.95 && snap <= want * 1.2501;
+    return { whole, gap: whole ? snap : want };
+  },
+  /* how many frames a second there are at the most, by the limit and by the screen: 30 on a screen of 75 are 25 */
+  gives() {
+    const fps = QUALITY.fps(),
+      hz = this.top || 60;
+    return fps ? Math.min(hz, 1000 / this.gap(fps, hz).gap) : hz;
   },
   skip(ms) {
     const fps = QUALITY.fps();
     if (!fps) return false;
     const vs = 1000 / this.hz,
-      want = 1000 / fps,
-      snap = Math.max(1, Math.round(want / vs)) * vs,
-      whole = !CFG.we && snap >= want * 0.95 && snap <= want * 1.25,
-      gap = whole ? snap : want;
+      { whole, gap } = this.gap(fps, this.hz);
     if (ms < this.due - vs * 0.5) return true;
     // (whole frames are counted from the one just shown: added up, the least error left one out every few seconds)
     if (whole) this.due = ms + gap;
@@ -123,8 +140,15 @@ const RES = {
   hz: 60,
   auto: !URLQ.has('res'),
   init() {
-    this.base = renderer.getPixelRatio();
+    this.fit();
     if (!this.auto) this.set(clamp(+URLQ.get('res') || 1, 0.3, 1));
+  },
+  /* the screen's own pixels, as the page is zoomed and on the screen it is on now */
+  fit() {
+    const b = Math.min(devicePixelRatio || 1, QUALITY.p.dpr);
+    if (b === this.base && ready) return;
+    this.base = b;
+    renderer.setPixelRatio(b * this.k);
   },
   set(k) {
     k = Math.round(k * 20) / 20;
@@ -141,12 +165,14 @@ const RES = {
     if ((this.t += dt) < 1) return;
     this.t = 0;
     const D = this.d.sort((a, b) => a - b),
-      fps = 1 / D[D.length >> 1],
+      // (the mean, but for the one longest: 30 frames on a screen of 75 are long and short ones by turns)
+      n = Math.max(1, D.length - 1),
+      fps = n / D.slice(0, n).reduce((a, x) => a + x, 0),
       best = 1 / D[Math.floor(D.length * 0.1)];
     this.d = [];
     if (this.k === 1 && best > 40 && best < 58) this.hz = lerp(this.hz, best, 0.3);
     else if (best >= 58) this.hz = 60;
-    const want = Math.min(this.hz, QUALITY.fps() || 60);
+    const want = Math.min(this.hz, QUALITY.fps() ? VSYNC.gives() : 60);
     if (fps < want * 0.8 && this.k > this.MIN) {
       if (this.age - this.up < 5) this.wait = Math.min(120, this.wait * 2);
       this.set(Math.max(this.MIN, this.k - (fps < want * 0.55 ? 0.2 : 0.1)));

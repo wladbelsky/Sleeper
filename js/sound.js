@@ -317,7 +317,8 @@ const SOUND = (() => {
       dp = 0,
       load = 0;
     for (const q of TRAIN.vehicles()) {
-      if (!q.eng) continue;
+      // (a set that drives itself has no locomotive: its motors, or its engines, are under its cars)
+      if (!q.eng && !q.electric && !(q.engine && q.def.power === 'diesel')) continue;
       const d = st.x + q.mesh.position.x - ear,
         w = clamp(q.work ?? 0.1, 0, 1);
       if (q.electric) {
@@ -370,7 +371,7 @@ const SOUND = (() => {
     loop('sea', sea ? 0.16 * quiet : 0);
   }
   function step(dt) {
-    if (!ctx || !CFG.sounds || !(dt > 0)) return;
+    if (!ctx || !CFG.sounds || !(dt > 0) || ctx.state !== 'running') return;
     if (T < at) at = hornAt = -1e9;
     ear = CAM.target.x + ORIGIN.x;
     const x = TRAIN.st.x,
@@ -384,6 +385,7 @@ const SOUND = (() => {
   }
 
   /* ---------- on and off ---------- */
+  let rest = 0;
   function heed() {
     if (!can || !begun) return;
     if (!ctx) {
@@ -398,20 +400,24 @@ const SOUND = (() => {
       make();
       load();
     }
-    if (ctx.state !== 'running') ctx.resume();
+    const quiet = document.hidden || !CFG.sounds;
+    clearTimeout(rest);
+    // (nobody hears it: once it has faded nothing is reckoned either)
+    if (quiet) rest = setTimeout(() => ctx.suspend(), 1500);
+    else if (ctx.state !== 'running') ctx.resume();
     const t = ctx.currentTime;
     master.gain.cancelScheduledValues(t);
     master.gain.setTargetAtTime(document.hidden ? 0 : level(), t, 0.15);
   }
   function init() {
     if (!can) return;
-    const begin = () => {
+    const off = onGesture(() => {
       if (!ready) return;
       begun = true;
-      removeEventListener('pointerdown', begin);
       heed();
-    };
-    addEventListener('pointerdown', begin);
+      // (till it is heard, or there is to be none)
+      if (ctx) ctx.resume().then(off, () => {});
+    });
     document.addEventListener('visibilitychange', heed);
   }
   return {

@@ -30,7 +30,9 @@ const CONSIST = (() => {
     MAX = 30;
   /* a theme: what pulls a passenger train and a freight (several names: one is drawn; `diesel`: what does where there
      are no wires, if none of those can, by the kind of train; `heads`: how many of them, the second turned round), its coaches by role, its wagons by role, what closes a freight */
-  const THEMES = {
+  // (no key of an object's own is a theme, a vehicle or a paint: a list may come from outside, js/save.js)
+  const bare = o => Object.setPrototypeOf(o, null);
+  const THEMES = bare({
     soviet: {
       title: 'Soviet',
       prefix: 'sov-',
@@ -136,11 +138,11 @@ const CONSIST = (() => {
         ...Array.from({ length: n }, () => ({ name: 'ind-general' })),
       ],
     },
-  };
+  });
   /* what takes the place of the car at the head of a suburban electric where there are no wires: one with an engine,
      of the same body and in the same paint; the cars behind it stay, the motor cars with their pantographs down (the
      user, 2027-01-01) */
-  const TWIN = { 'sov-emu-end': 'sov-dmu-end', 'asia-commuter-end': 'asia-dmu' };
+  const TWIN = bare({ 'sov-emu-end': 'sov-dmu-end', 'asia-commuter-end': 'asia-dmu' });
   const D = () => STOCK.DEFS,
     has = n => !!D()[n],
     pick = (list, rnd) => list[Math.floor(rnd() * list.length)],
@@ -241,12 +243,47 @@ const CONSIST = (() => {
   }
   /* a list made by hand: only what exists, something that drives at its head, no longer than a train may be →
      { list, ok, why } */
+  /* … and every entry of it only what its vehicle can have: a cargo nobody knows (a code from a newer version) is the
+     vehicle's usual one, a livery likewise */
+  function entry(v) {
+    const d = D()[v.name],
+      no = {
+        cargo: v.cargo !== undefined && !(d.cargo || []).includes(v.cargo),
+        livery: v.livery !== undefined && !(typeof v.livery === 'string' && Object.hasOwn(d.liveries, v.livery)),
+        paint: v.paint !== undefined && typeof v.paint !== 'string',
+      };
+    if (!no.cargo && !no.livery && !no.paint) return v;
+    const out = { ...v };
+    for (const k in no) if (no[k]) delete out[k];
+    return out;
+  }
   function custom(items) {
-    const out = (items || []).filter(v => v && has(v.name) && !D()[v.name].front).slice(0, MAX + 3),
+    const out = (Array.isArray(items) ? items : [])
+        .filter(v => v && typeof v.name === 'string' && has(v.name) && !D()[v.name].front)
+        .slice(0, MAX + 3)
+        .map(entry),
       first = out[0] && D()[out[0].name];
     if (!out.length) return { list: [], ok: false, why: 'empty' };
     if (first.kind !== 'loco' && !first.cab) return { list: out, ok: false, why: 'nothing pulls it' };
     return { list: out, ok: true, why: '' };
+  }
+  /* what is kept of a train (`TRAIN.keep`) as it may be: from the storage, from a code; null: nothing of it is any good */
+  function kept(o) {
+    const plain = q => !!q && typeof q === 'object' && !Array.isArray(q),
+      text = s => (typeof s === 'string' ? s.slice(0, 40) : undefined);
+    if (!plain(o)) return null;
+    const c = custom(o.custom);
+    return {
+      theme: THEMES[o.theme] ? o.theme : undefined,
+      preset: PRESETS.includes(o.preset) ? o.preset : undefined,
+      cars: Number.isFinite(o.cars) ? clampCars(o.cars) : undefined,
+      custom: c.ok ? c.list : null,
+      auto: typeof o.auto === 'boolean' ? o.auto : undefined,
+      made: typeof o.made === 'boolean' ? o.made : undefined,
+      second: text(o.second),
+      paint: text(o.paint),
+      deco: plain(o.deco) ? o.deco : undefined,
+    };
   }
   /* what a theme can be built from, for the depot panel: { locos, pass, freight } — names */
   function stock(theme) {
@@ -262,7 +299,7 @@ const CONSIST = (() => {
   const BY_ISO = {
     soviet: 'RU BY UA KZ UZ TM KG TJ AZ AM GE MD LT LV EE MN',
     asian: 'CN JP KR KP TW VN TH MY ID PH SG LA KH MM HK',
-    indian: 'IN PK BD LK NP',
+    indian: 'IN PK BD LK NP MU MV RE',
     american: 'US CA MX AU NZ',
   };
   function themeOf(iso, cont) {
@@ -290,6 +327,7 @@ const CONSIST = (() => {
     MAX,
     list,
     custom,
+    kept,
     stock,
     head: headOf,
     free,

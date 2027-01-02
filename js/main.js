@@ -130,6 +130,9 @@ const PROP = {
 };
 /* the interface has another size, or the window: what is drawn on canvases of its own goes with it */
 function resized() {
+  // (another screen, perhaps: with a rhythm and a pixel ratio of its own)
+  VSYNC.top = 0;
+  if (renderer) RES.fit();
   UI.fit();
   MAP.resize();
   DEPOT.resize();
@@ -181,21 +184,10 @@ function setHemi(h) {
   CFG.hemi = h;
   if (ready) {
     JOURNEY.load(startCity());
-    TRAIN.set(CFG.train.auto ? { theme: RAILS.at(JOURNEY.route, JOURNEY.st.km).theme, custom: null } : {});
-    CLIME.reset();
-    WEATHER.reset();
-    TUBE.reset();
-    WATER.reset();
-    LAND.renew();
-    LINE.reset();
-    COUNTRY.reset();
-    DRESS.reset();
-    TRAFFIC.reset();
-    LOOP.reset();
-    SMOKE.reset();
-    HERD.reset();
-    ALOFT.reset();
-    WONDER.reset();
+    // (what was being changed on it, a locomotive, its bogies, was changed in the other half)
+    TRAIN.settle();
+    TRAIN.set();
+    elsewhere();
     MAP.rebuild();
   }
 }
@@ -246,8 +238,9 @@ function initRenderer() {
     forceWebGL: GL === 'webgl2',
   });
   renderer.onDeviceLost = info => LOST.now(info);
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.p.dpr));
   RES.init();
+  // (no multisampling: open ironwork is dithered whole, or it closes up)
+  KIT.U.cut.value = QUALITY.p.samples > 1 ? 0.25 : 1;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = QUALITY.p.soft ? THREE.PCFShadowMap : THREE.BasicShadowMap;
@@ -370,7 +363,12 @@ function skyMs(lon) {
   const h = URLQ.has('hour') ? +URLQ.get('hour') : CFG.timeMode === 'pc' ? pcHour() : null;
   if (h === null) return Date.now();
   const d = dateNow();
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + (h - lon / 15) * 3600e3;
+  // (the PC's hour is of the PC's day: New Year's night went out at the stroke of midnight)
+  const day =
+    h !== null && !URLQ.has('hour')
+      ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+      : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return day + (h - lon / 15) * 3600e3;
 }
 function pcHour() {
   const d = new Date();
@@ -380,7 +378,9 @@ function pcHour() {
 function zoneOf(c, d) {
   try {
     const [h, m] = d.toLocaleTimeString('en-GB', { ...HM, timeZone: c.tz }).split(':');
-    return h * 60 + +m - d.getUTCHours() * 60 - d.getUTCMinutes();
+    // (across midnight too: from −10 hours to +13, never the other way round the day)
+    const z = h * 60 + +m - d.getUTCHours() * 60 - d.getUTCMinutes();
+    return ((((z + 630) % 1440) + 1440) % 1440) - 630;
   } catch (e) {
     return c.lon * 4;
   }
@@ -503,6 +503,17 @@ function anew(towns) {
   SPARKS.reset();
   FIREWORKS.reset();
 }
+/* the train is at once somewhere else: a gap was made up, the other half of the world chosen. Nothing of what was round it
+   goes over into what is: not the sun, the snow, the sea, nor how fast it ran — where the journey stands it stands, at
+   the mark, and does not run past it */
+function elsewhere() {
+  if (JOURNEY.st.phase !== 'run') TRAIN.st.v = 0;
+  EASE.reset();
+  CLIME.reset(true);
+  anew(true);
+  // (the frame is there at once, it does not go there)
+  CAM.update(0, true);
+}
 /* a gap made up at once: `sec` seconds of the journey. When it has gone further than the scene is laid, nothing of
    the scene is true any more */
 function skip(sec) {
@@ -515,11 +526,9 @@ function skip(sec) {
   if (JOURNEY.route !== r || JOURNEY.st.km !== km || JOURNEY.st.phase !== was) TRAIN.settle();
   // (nor when it went aboard a ship meanwhile, or ashore)
   const ports = r && r.events.some(e => e.port && e.km > km - 1e-6 && e.km < JOURNEY.st.km + 1e-6);
-  if (JOURNEY.route === r && !ports && LINE.metres(JOURNEY.st.km - km) < 3000) return;
-  CLIME.reset();
-  anew(true);
-  // (the frame is there at once, it does not go there)
-  CAM.update(0, true);
+  // (… and it may run on to the place where the journey stands, if that is laid: if it is not, it is no more ahead)
+  if (JOURNEY.route === r && !ports && LINE.metres(JOURNEY.st.km - km) < 3000 && LINE.awaits()) return;
+  elsewhere();
 }
 const SUN_EVERY = 1; // s between sun updates
 let sunAt = -1;
@@ -556,9 +565,12 @@ function lodgers(dt) {
   LODGERS.n++;
   KIT.U.turn.value = (KIT.U.turn.value + 0.004) % 1;
 }
+const AGE = 20000 * Math.PI; // s, 17 hours
 function step(dt) {
   T += dt;
-  KIT.U.time.value = T;
+  // (a float has no room for days: after a week the leaves moved in jerks. What goes by it is back where it was then,
+  // or as good as)
+  KIT.U.time.value = T % AGE;
   MUSIC.step();
   AUDIO.step(dt);
   MEDIA.step();
@@ -571,6 +583,8 @@ function step(dt) {
   STRAIT.step(dt);
   // (the train is somewhere else than the land shows: the land is laid anew)
   if (CLIME.update(dt)) anew(JOURNEY.st.phase === 'run');
+  // (… or it has stood there since another season)
+  else if (CLIME.aged()) elsewhere();
   CAM.update(dt);
   WEATHER.update(dt, CAM.view, CAM.target);
   WATER.update(dt, CAM.view);
@@ -639,12 +653,13 @@ function frame(ms) {
   const t1 = performance.now();
   if (!under || FRAME.stale) renderFrame();
   FRAME.stale = false;
-  const bare = HUD.bare();
+  const bare = HUD.bare(),
+    map = document.body.dataset.map !== 'hidden' && !bare;
   if (!bare) STRIP.draw();
   HUD.flip(now);
-  if (MAP.dirty || now - FRAME.map > 0.25) {
+  if ((MAP.dirty && map) || now - FRAME.map > 0.25) {
     FRAME.map = now;
-    if (document.body.dataset.map !== 'hidden' && !bare) MAP.draw();
+    if (map) MAP.draw();
     HUD.update();
   }
   const t2 = performance.now();
@@ -663,18 +678,7 @@ function init() {
   addEventListener('resize', resized);
   QUALITY.init();
   // (the train put together in the depot panel is kept; ?train= wins)
-  const kept = STORE.get('train');
-  if (kept && !URLQ.has('train')) {
-    for (const k of ['theme', 'preset', 'cars']) if (kept[k]) CFG.train[k] = kept[k];
-    if (Array.isArray(kept.custom)) CFG.train.custom = kept.custom;
-    CFG.train.made = !!kept.custom && (kept.made ?? !kept.auto);
-    // (one kept from before there was such a choice was made by hand)
-    CFG.train.auto = kept.auto ?? !kept.custom;
-    if (typeof kept.paint === 'string') CFG.train.paint = kept.paint;
-    if (typeof kept.second === 'string') CFG.train.second = kept.second;
-    if (kept.deco && typeof kept.deco === 'object') CFG.train.deco = kept.deco;
-    CFG.train.kept = true;
-  }
+  if (!URLQ.has('train')) TRAIN.recall();
   LOG.load();
   const away = JOURNEY.load(startCity());
   // (stopped in before a stop counted as seeing its landmark: v=131)
@@ -767,7 +771,7 @@ function init() {
       },
       e => {
         console.error('renderer could not start', e);
-        SPLASH.say('Neither WebGPU nor WebGL 2 is available here: the scene cannot be drawn');
+        SPLASH.say('Neither WebGPU nor WebGL 2 is available here: the scene cannot be drawn', undefined, true);
       }
     );
 }

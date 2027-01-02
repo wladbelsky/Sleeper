@@ -342,3 +342,31 @@ test('a postcard is saved as a picture; in Wallpaper Engine, which saves no file
   });
   expect(await page.locator('#book [data-act="picture"]').count()).toBe(0);
 });
+
+test('in a window lower than the depot is laid out for, all of it can be come by; the postcard makes room for the map', async ({
+  wp,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  await wp.boot({ query: 'from=Madrid,ES' });
+  const r = await wp.eval(() => {
+    DEPOT.open(true);
+    document.querySelector('#depot [data-act="theme"][data-arg="european"]').click();
+    const book = document.querySelector('#depot .book'),
+      all = [...document.querySelectorAll('#depot [data-act="add"]')],
+      last = all[all.length - 1];
+    last.scrollIntoView();
+    const b = last.getBoundingClientRect(),
+      hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+    const out = { n: all.length, seen: !!hit && last.contains(hit), flows: getComputedStyle(book).overflowY };
+    DEPOT.open(false);
+    // a card in the corner, and the map opened over it
+    document.getElementById('card').classList.add('on');
+    HUD.mapView('full');
+    out.card = document.getElementById('card').classList.contains('on');
+    return out;
+  });
+  expect(r.n).toBeGreaterThan(8);
+  expect(r.seen).toBe(true);
+  expect(r.card).toBe(false);
+});

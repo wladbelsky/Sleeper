@@ -117,6 +117,39 @@ test('on low the resolution goes down when frames come late, and up again when t
   expect(r.again).toBe(1);
 });
 
+test('on low, after a slow spell, the resolution comes back on a screen of any rhythm', async ({ wp }) => {
+  await wp.boot({ query: 'q=low' });
+  const r = await wp.eval(() => {
+    const out = {};
+    for (const hz of [48, 50, 60, 72, 75, 100, 120, 144, 165, 240]) {
+      Object.assign(VSYNC, { last: 0, d: [], hz: 60, due: 0, top: 0 });
+      Object.assign(RES, { d: [], t: 0, age: 0, wait: 6, calm: 0, up: -1e9, hz: 60 });
+      RES.set(1);
+      let ms = 1000,
+        last = ms;
+      // (`slow`: what a frame takes at least, ms)
+      const go = (s, slow) => {
+        for (const end = ms + s * 1000; ms < end;) {
+          const n = Math.max(1, Math.ceil((slow * hz) / 1000 - 0.01));
+          ms += (n * 1000) / hz;
+          VSYNC.tick(ms);
+          if (VSYNC.skip(ms)) continue;
+          RES.tick((ms - last) / 1000);
+          last = ms;
+        }
+      };
+      go(20, 0);
+      const calm = RES.k;
+      go(12, 90);
+      const late = RES.k;
+      go(400, 0);
+      out[hz] = [calm, late < 0.75, RES.k];
+    }
+    return out;
+  });
+  for (const hz in r) expect([hz, ...r[hz]]).toEqual([hz, 1, true, 1]);
+});
+
 test('the preset is chosen in the settings: the page begins again with it, the train where it was', async ({ wp }) => {
   await wp.boot();
   const page = wp.page;

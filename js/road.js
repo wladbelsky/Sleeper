@@ -459,7 +459,9 @@ const ROADS = (() => {
     LEFT = { japanese: true, indian: true, british: true },
     // … and countries that do, of styles that do not
     LEFT_IN =
-      'TH MY SG ID BN TL AU NZ PG FJ KE TZ UG ZM ZW MW MZ BW NA ZA LS SZ MU CY MT HK MO JM TT BB BS GY SR'.split(' '),
+      'TH MY SG ID BN TL AU NZ PG FJ KE TZ UG ZM ZW MW MZ BW NA ZA LS SZ MU MV CY MT HK MO JM TT BB BS GY SR'.split(
+        ' '
+      ),
     // (Korea keeps right in towns that look like Japan's; Burma though it once was of the Raj)
     RIGHT_IN = 'KR KP MM'.split(' '),
     left = (style, iso) => !RIGHT_IN.includes(iso) && (!!LEFT[style] || LEFT_IN.includes(iso));

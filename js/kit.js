@@ -592,43 +592,57 @@ const KIT = (() => {
   }
 
   /* ---------- templates, geometries, meshes ---------- */
-  /* close the writer: weld what is the same, keep what the paint needs */
+  /* close the writer: weld what is the same, keep what the paint needs. What a vertex is, is a row of F whole numbers,
+     looked for in a table by their hash (as a string of them it took most of the time a model takes) */
   function close() {
     const n = W.P.length / 3,
-      seen = new Map(),
+      F = 12,
       idx = new Uint32Array(n),
       keep = [];
+    let cap = 1024;
+    while (cap < n * 2) cap *= 2;
+    const mask = cap - 1,
+      tab = new Int32Array(cap).fill(-1),
+      R = new Int32Array(n * F), // (the kept ones' rows, one after another)
+      P = W.P,
+      N = W.N,
+      K = W.K,
+      C = W.C,
+      S = W.S,
+      H = W.H;
+    let kn = 0;
     for (let i = 0; i < n; i++) {
-      const q = x => Math.round(x * WELD),
-        key =
-          q(W.P[i * 3]) +
-          ',' +
-          q(W.P[i * 3 + 1]) +
-          ',' +
-          q(W.P[i * 3 + 2]) +
-          ',' +
-          Math.round(W.N[i * 3] * 400) +
-          ',' +
-          Math.round(W.N[i * 3 + 1] * 400) +
-          ',' +
-          Math.round(W.N[i * 3 + 2] * 400) +
-          ',' +
-          W.K[i * 4] +
-          ',' +
-          q(W.K[i * 4 + 1]) +
-          ',' +
-          q(W.K[i * 4 + 2]) +
-          ',' +
-          q(W.K[i * 4 + 3]) +
-          ',' +
-          W.S[i] +
-          ',' +
-          (W.S[i] ? Math.round(W.H[i] * 100) : (W.C[i * 3] << 16) | (W.C[i * 3 + 1] << 8) | W.C[i * 3 + 2]);
-      let k = seen.get(key);
-      if (k === undefined) {
-        k = keep.length;
-        keep.push(i);
-        seen.set(key, k);
+      const o = kn * F,
+        p = i * 3,
+        q = i * 4;
+      R[o] = Math.round(P[p] * WELD);
+      R[o + 1] = Math.round(P[p + 1] * WELD);
+      R[o + 2] = Math.round(P[p + 2] * WELD);
+      R[o + 3] = Math.round(N[p] * 400);
+      R[o + 4] = Math.round(N[p + 1] * 400);
+      R[o + 5] = Math.round(N[p + 2] * 400);
+      R[o + 6] = K[q];
+      R[o + 7] = Math.round(K[q + 1] * WELD);
+      R[o + 8] = Math.round(K[q + 2] * WELD);
+      R[o + 9] = Math.round(K[q + 3] * WELD);
+      R[o + 10] = S[i];
+      R[o + 11] = S[i] ? Math.round(H[i] * 100) : (C[p] << 16) | (C[p + 1] << 8) | C[p + 2];
+      let h = 0;
+      for (let j = 0; j < F; j++) h = Math.imul(h ^ R[o + j], 0x9e3779b1) ^ (h >>> 15);
+      h = (h ^ (h >>> 13)) & mask;
+      let k;
+      for (;;) {
+        k = tab[h];
+        if (k < 0) {
+          k = tab[h] = kn++;
+          keep.push(i);
+          break;
+        }
+        const e = k * F;
+        let j = 0;
+        while (j < F && R[e + j] === R[o + j]) j++;
+        if (j === F) break;
+        h = (h + 1) & mask;
       }
       idx[i] = k;
     }
@@ -983,6 +997,9 @@ const KIT = (() => {
     // open ironwork: how far the dither of its edge reaches — a sample's worth with four samples a pixel; 1 where
     // there is no multisampling (a low preset: the holes are then dithered whole)
     U.cut = uniform(0.25);
+    // (one copy for all there is: left to themselves each of the 300 things in a frame has its own, sent to the card by
+    // itself — 500 small writes a frame)
+    for (const k in U) U[k].setGroup(THREE.TSL.renderGroup);
   }
   uniforms();
   /* Wet ground. `pools(P, N)` (inside a `Fn`): how much of a puddle there is at P (the scene's metres) on a face that

@@ -457,7 +457,8 @@ const FAUNA = (() => {
         );
         // the windows: a dark line along each side; the flight deck's glass
         K.glass(GLASS.saloon, Y + 0.3);
-        for (const s of [-1, 1]) K.at([0, 0, s * 1.96], () => K.rect(-9, 0.3, 13, 0.62, 0));
+        K.at([0, 0, 1.96], () => K.rect(-9, 0.3, 13, 0.62, 0));
+        K.at(K.frame(0, 0, -1.96, Math.PI), () => K.rect(-13, 0.3, 9, 0.62, 0));
         K.glass(GLASS.dark, 0).slab(16.4, 17.6, 0.55, 1.1, -1.0, 1.0, { t: [0.3, 0.2], skip: '-y' });
         // the wings, swept back; the tailplane; the fin in the airline's colour
         K.ink(0xdcdcd8);

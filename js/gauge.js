@@ -79,6 +79,7 @@ const GAUGE = (() => {
       p.siding = LOOP.siding(p.x1 + long(true) + 5, SIDING);
       p.tug = INFRA.make('gauge-tug');
       p.tug.mesh.visible = false;
+      SKY.moving(p.tug.mesh);
       p.group.add(p.tug.mesh);
     }
     if (typeof SKY.fresh === 'function') SKY.fresh();

@@ -204,17 +204,7 @@ const TRAFFIC = (() => {
   /* ---------- it is made, and set down out of sight ---------- */
   function make(j) {
     // (its models first, one a step)
-    for (const q of j.list) {
-      const d = STOCK.DEFS[q.name];
-      for (const u of d.unit || [{}]) {
-        const name = u.name || q.name,
-          D = STOCK.DEFS[name],
-          key = name + '|' + (D.cargo ? (q.cargo ?? D.cargo[0]) : '');
-        if (STOCK.TPL.has(key)) continue;
-        STOCK.template(name, D.cargo ? (q.cargo ?? D.cargo[0]) : '');
-        return false;
-      }
-    }
+    if (!STOCK.ready(j.list)) return false;
     j.train = STOCK.consist(j.list, { seed: (j.seed % 97) + 50 });
     for (const v of j.train.vehicles) {
       v.wheels.forEach((w, k) => v.rail(k, j.gauge / 1000));

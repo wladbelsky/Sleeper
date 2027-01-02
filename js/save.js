@@ -59,7 +59,8 @@ const SAVE = (() => {
     return m && m[0].length <= LONG ? m[0] : null;
   }
   /* a journey as it may be, or null */
-  function trip(s) {
+  function trip(old) {
+    const s = JOURNEY.renumber(old);
     const n = WORLD.cities.length,
       id = x => Number.isInteger(x) && x >= 0 && x < n,
       num = x => (typeof x === 'number' && isFinite(x) && x >= 0 ? x : 0);
@@ -82,6 +83,9 @@ const SAVE = (() => {
       ...(id(s.pendingTo) ? { pendingTo: s.pendingTo } : {}),
       // (from now on: the time since the code was made is nobody's)
       savedAt: Date.now(),
+      stamp: WORLD.STAMP,
+      len: num(s.len),
+      ...(s.as && typeof s.as === 'object' && typeof s.as.last === 'string' ? { as: { last: s.as.last } } : {}),
     };
   }
   /* the trains of one's own that are kept (js/depot.js), as they may be; undefined: a code from before they were in it */
@@ -101,6 +105,16 @@ const SAVE = (() => {
   }
   /* a code → what is in it, or null */
   async function read(text) {
+    // (a word after it has been taken for a part of it: one less, and one less)
+    const t = String(text || '').trim();
+    let o = await open(t);
+    for (let s = t, n = 0; !o && n < 8 && /\s/.test(s.slice(Math.max(0, s.search(/SLEEPER[01]-/)))); n++) {
+      s = s.replace(/\s+\S*$/, '');
+      o = await open(s);
+    }
+    return o;
+  }
+  async function open(text) {
     try {
       const c = pick(text);
       if (!c) return null;
@@ -110,6 +124,7 @@ const SAVE = (() => {
       if (!o || typeof o !== 'object' || o.v !== 1 || !o.log || o.log.v !== 1) return null;
       for (const k of ['journey.E', 'journey.W']) o[k] = trip(o[k]);
       o.stable = trains(o.stable);
+      o.train = CONSIST.kept(o.train);
       return o;
     } catch (e) {
       return null;

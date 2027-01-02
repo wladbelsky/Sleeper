@@ -49,6 +49,7 @@ const CLIME = (() => {
       n = r ? BIOME.mix(BIOME.at(r, km, k * D), day()) : BIOME.mix(BIOME.plain('mixed'), day());
       n.span = k * D;
       n.km = km;
+      n.day = day();
       nodes.set(i, n);
     }
     return n;
@@ -67,10 +68,12 @@ const CLIME = (() => {
     }
     return P;
   }
-  function reset() {
+  /* `far`: the train is at once somewhere else — what is shown there is what is there */
+  function reset(far) {
     nodes.clear();
     cache.clear();
     was = null;
+    if (far) shown = -1;
   }
   /* the land out of sight is laid again: for the way as it is now */
   function relay() {
@@ -111,6 +114,15 @@ const CLIME = (() => {
     if (of && nodes.size && !forced()) relay();
     of = r;
   }
+  /* The train has stood for days where it arrived, and the season has gone on: the land is as it was on the day it was
+     laid (a page left open in autumn had green lawns in January) */
+  const AGED = 3; // days
+  function aged() {
+    if (!nodes.size || forced() || !JOURNEY.route || JOURNEY.st.phase !== 'arrived') return false;
+    const n = nodes.values().next().value,
+      d = Math.abs(day() - n.day);
+    return Math.min(d, 365 - d) >= AGED;
+  }
   let shown = -1;
   function update(dt) {
     if (typeof JOURNEY !== 'undefined') turn();
@@ -149,6 +161,7 @@ const CLIME = (() => {
     turf,
     reset,
     update,
+    aged,
     day,
     nodes,
     get here() {

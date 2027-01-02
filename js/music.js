@@ -132,7 +132,8 @@ const MUSIC = (() => {
     });
     const can = all.filter(q => q[1] > 0),
       // (none of the last ones: two thirds of what there is are heard before one comes again)
-      late = new Set(past.filter(id => can.some(q => q[0].id === id)).slice(-Math.floor((can.length * 2) / 3))),
+      rest = Math.floor((can.length * 2) / 3),
+      late = new Set(rest ? past.filter(id => can.some(q => q[0].id === id)).slice(-rest) : []),
       of = can.filter(q => !late.has(q[0].id));
     let v = rnd() * of.reduce((s, q) => s + q[1], 0);
     for (const [t, w] of of) if ((v -= w) <= 0) return t;
@@ -369,7 +370,10 @@ const MUSIC = (() => {
     });
   }
   /* there is nothing to play */
+  const AGAIN = 90; // s
+  let tried = 0;
   function hush() {
+    tried = T;
     cur = null;
     MEDIA.own(null);
     button();
@@ -394,9 +398,20 @@ const MUSIC = (() => {
       d.a.volume = level();
       old.a.pause();
     }
-    d.a.play().catch(() => {});
+    play(d);
     button();
   }
+  /* (the browser would not yet: at the next click, then) */
+  function play(d) {
+    d.a.play().catch(e => {
+      if (!e || e.name !== 'NotAllowedError' || !begun) return;
+      begun = false;
+      listen();
+    });
+  }
+  let deaf = null;
+  const listen = () => void (deaf ??= onGesture(begin)),
+    heard = () => void (deaf && deaf(), (deaf = null));
   /* it is to play, or not: by the setting; the first time by a click */
   function heed() {
     if (!can || !begun) return button();
@@ -407,7 +422,7 @@ const MUSIC = (() => {
     if (CFG.music) {
       if (ctx && ctx.state !== 'running') ctx.resume();
       if (!cur && failed < TRIES) next();
-      else if (cur && decks[on].a.paused) decks[on].a.play().catch(() => {});
+      else if (cur && decks[on].a.paused) play(decks[on]);
     } else {
       MEDIA.own(null);
       const d = decks;
@@ -422,7 +437,7 @@ const MUSIC = (() => {
     // (the button's own click says what it wants)
     if (e && e.target.closest && e.target.closest('#notebtn')) return;
     begun = true;
-    removeEventListener('pointerdown', begin);
+    heard();
     heed();
   }
 
@@ -442,10 +457,11 @@ const MUSIC = (() => {
   function click() {
     if (!begun) {
       begun = true;
-      removeEventListener('pointerdown', begin);
+      heard();
       if (!CFG.music) SETTINGS.set('music', true);
       return heed();
     }
+    failed = 0;
     SETTINGS.set('music', !CFG.music);
   }
   function init() {
@@ -455,7 +471,7 @@ const MUSIC = (() => {
     const b = document.getElementById('notebtn');
     b.hidden = false;
     b.onclick = click;
-    addEventListener('pointerdown', begin);
+    listen();
     // (the network is back, there is something to play again)
     addEventListener('online', () => ((failed = 0), !cur && heed()));
     button();
@@ -467,6 +483,12 @@ const MUSIC = (() => {
   const bins = new Float32Array(64);
   let raw = null;
   function step() {
+    // (it fell silent: nothing there is fits this hour, or no file came. Now and then it is tried again)
+    if (begun && decks.length && CFG.music && !cur && Math.abs(T - tried) > AGAIN) {
+      tried = T;
+      failed = 0;
+      next();
+    }
     if (!ctx || !cur || !CFG.music) return;
     if (T < fedAt) fedAt = fogAt = -1e9;
     if (T - fedAt > 1 / 31) {

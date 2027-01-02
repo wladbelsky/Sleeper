@@ -29,7 +29,7 @@ const FLAIR = (() => {
       'Morning Dew',
     ],
     // … and more with the award for 10,000 km
-    NAMES = [
+    PLATES = [
       'Sleeper',
       'Meridian',
       'Polar Star',
@@ -51,7 +51,7 @@ const FLAIR = (() => {
     AREA = { board0: [0, 0, 1024, 96], plate: [0, 100, 768, 100], flag: [0, 208, 432, 288] },
     BOARDS = 5, // … and as many boards as the coaches have colours, up to so many (`board1` … under all the rest)
     FLAGGED = [8, 6], // … so many across and down
-    texts = () => (AWARDS.extra('names') ? [...FIRST, ...NAMES] : FIRST);
+    texts = () => (AWARDS.extra('names') ? [...FIRST, ...PLATES] : FIRST);
   for (let i = 1; i < BOARDS; i++) AREA['board' + i] = [0, 1024 + (i - 1) * 100, 1024, 96];
   const deco = () => (CFG.train.deco && typeof CFG.train.deco === 'object' ? CFG.train.deco : (CFG.train.deco = {})),
     /* worn: chosen, and earned */
@@ -563,7 +563,8 @@ const FLAIR = (() => {
     const r = JOURNEY.route,
       C = WORLD.cities,
       from = r ? C[r.from].name : '',
-      to = r ? C[r.to].name : '',
+      // (where it goes, not where the way it is on would end: js/journey.js `end`)
+      to = r ? C[JOURNEY.st.to].name : '',
       // (the countries seen, the latest first: as many as there is room for)
       seen = Object.entries(LOG.S.countries)
         .filter(e => FLAGS.SPEC[e[0]])
@@ -596,7 +597,8 @@ const FLAIR = (() => {
     // (a board the other way about: letters in the body's colour, so that it is seen on the wall)
     tints.boards.forEach(([body, ink], i) => {
       card(AREA['board' + i], ink, body);
-      text((from === to ? from : `${from} – ${to}`).toUpperCase(), AREA['board' + i], 62, body);
+      const [a, b] = [NAMES.upper(from, C[r.from].cc), NAMES.upper(to, C[JOURNEY.st.to].cc)];
+      text(a === b ? a : `${a} – ${b}`, AREA['board' + i], 62, body);
     });
     card(AREA.plate, ...tints.plate);
     text(nameOf().toUpperCase(), AREA.plate, 62, tints.plate[1]);
@@ -790,24 +792,24 @@ const FLAIR = (() => {
     // (the plough is a vehicle: the train is made anew)
     if (k === 'rotary') TRAIN.set();
     else dress({ vehicles: TRAIN.vehicles() });
-    TRAIN.keep();
+    TRAIN.keep(true);
   }
   function colour(k) {
     CFG.train.paint = AWARDS.PAINTS[k] ? k : '';
     TRAIN.set();
-    TRAIN.keep();
+    TRAIN.keep(true);
   }
   function rename(n) {
     if (!texts().includes(n)) return;
     deco().name = n;
     write();
-    TRAIN.keep();
+    TRAIN.keep(true);
   }
   function reflag(iso) {
     if (!AWARDS.whole().includes(iso)) return;
     deco().flag = iso;
     write();
-    TRAIN.keep();
+    TRAIN.keep(true);
   }
 
   return {

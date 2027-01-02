@@ -462,6 +462,24 @@ const WORLD = (() => {
     return c;
   }
 
+  /* A city is known to what is kept (the log, a journey) by its name and country, `name|cc` (one of several of a name:
+     `~2` …), not by its number: the data may be baked anew. `STAMP`: this data's; numbers are good as long as it is the
+     same */
+  const KEY = [],
+    BY = new Map();
+  for (const c of cities) {
+    const k = c.key + '|' + c.cc;
+    let q = k;
+    for (let i = 2; BY.has(q); i++) q = k + '~' + i;
+    BY.set(q, c.id);
+    KEY.push(q);
+  }
+  const STAMP = (() => {
+    let h = N;
+    for (const e of edges) h = (Math.imul(h, 31) + e.a * 7 + e.b) | 0;
+    return `${edges.length}.${N}.${(h >>> 0).toString(36)}`;
+  })();
+
   const byName = (name, cc) =>
     cities.find(c => c.key === name && (!cc || c.cc === cc)) ||
     cities.find(c => c.name === name && (!cc || c.cc === cc));
@@ -484,6 +502,10 @@ const WORLD = (() => {
     seaAt,
     lastCity,
     byName,
+    STAMP,
+    keyOf: id => KEY[id],
+    /* its number, or undefined */
+    byKey: k => BY.get(k),
     hours,
     STOP_GAP,
   };

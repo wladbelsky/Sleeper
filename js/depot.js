@@ -31,7 +31,8 @@ const DEPOT = (() => {
     swap = false, // the next one from the catalogue takes the chosen one's place
     steps = [], // what can be undone, the last of it last: { was: all there was before, now: the train after it }
     win = null, // the small window: { kind: paint | name | flag | second, page }
-    why = '';
+    why = '',
+    known = ''; // the train as the book has it: has something else changed it since?
   const D = () => STOCK.DEFS,
     esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
     cap = s => s[0].toUpperCase() + s.slice(1),
@@ -49,6 +50,18 @@ const DEPOT = (() => {
     return (c && c.ok ? c.list : CONSIST.list(CFG.train, CFG.seed)).map(v => ({ ...v }));
   }
   const themeOf = CONSIST.themeBy;
+  /* A terminal has unloaded its wagons, a yard has given it others, another page another train: the book goes on with
+     that one → was it so (nothing of it can be undone then) */
+  function sync() {
+    const now = JSON.stringify(current());
+    if (now === known) return false;
+    known = now;
+    list = current();
+    sel = Math.min(sel, list.length - 1);
+    steps = [];
+    judge(CONSIST.custom(list));
+    return true;
+  }
   /* the list → the train, if something pulls it. Put together by hand it is one's own from then on, not the
      country's; a whole train of the country's theme by a click stays the country's: the next is of that kind too; a
      coat of paint changes neither */
@@ -60,7 +73,8 @@ const DEPOT = (() => {
       if (what !== 'paint' && (what !== 'preset' || whole !== CFG.train.theme)) o.auto = false;
       if (what === 'preset') Object.assign(o, { theme: whole, cars });
       TRAIN.set(o);
-      TRAIN.keep();
+      TRAIN.keep(true);
+      known = JSON.stringify(current());
     }
     draw();
   }
@@ -90,9 +104,10 @@ const DEPOT = (() => {
     win = null;
     STORE.set('stable', o.stable);
     // (`deco` goes in as it was: what hangs on the train is hung anew with it)
-    TRAIN.set({ custom: null, ...o.train });
-    TRAIN.keep();
+    TRAIN.set({ custom: null, ...o.train, made: !!o.train.made });
+    TRAIN.keep(true);
     judge(CONSIST.custom(list));
+    known = JSON.stringify(current());
   }
   const judge = c =>
     (why = c.ok ? '' : c.why === 'empty' ? 'Add a locomotive' : 'Nothing pulls it: put a locomotive at the head');
@@ -211,12 +226,12 @@ const DEPOT = (() => {
       CFG.train.auto = k === 'on';
       if (CFG.train.auto && list.length) CFG.train.theme = themeOf(list[0].name);
       TRAIN.set();
-      TRAIN.keep();
+      TRAIN.keep(true);
     },
     second: k => {
       win = null;
       TRAIN.set({ second: k });
-      TRAIN.keep();
+      TRAIN.keep(true);
     },
     preset: k => {
       list = CONSIST.list({ theme: whole, preset: k, cars }, CFG.seed);
@@ -227,7 +242,7 @@ const DEPOT = (() => {
     },
     keep: () => {
       const s = stable();
-      if (s.length < STABLE)
+      if (s.length < STABLE && CONSIST.custom(list).ok)
         STORE.set('stable', [...s, { list: list.map(v => ({ ...v })), paint: CFG.train.paint, deco: CFG.train.deco }]);
     },
     take: i => {
@@ -438,7 +453,9 @@ const DEPOT = (() => {
       kept = (q, i) => {
         const c = CONSIST.custom(q.list),
           v = c.list[0];
-        if (!c.ok) return '';
+        // (one that nothing pulls, kept by mistake: it can be thrown away)
+        if (!c.ok)
+          return `<div class="kept"><button disabled><b>Nothing pulls it</b></button>${btn('drop', i, '✕', false, 'x')}</div>`;
         const p = AWARDS.PAINTS[q.paint] ? ', ' + AWARDS.PAINTS[q.paint].name : '';
         return `<div class="kept"><button data-act="take" data-arg="${i}">${pic({ paint: q.paint || '', ...v })}<b>${esc(title(v.name))}</b><span>${c.list.length} vehicle${c.list.length === 1 ? '' : 's'}${esc(p)}</span></button>${btn('drop', i, '✕', false, 'x')}</div>`;
       };
@@ -460,7 +477,7 @@ const DEPOT = (() => {
         'Always mine',
         'The train stays as you put it together. Another locomotive stands in only where yours cannot run: an electric where there are no wires.'
       )}</div>${standIn()}<h3>Your own trains</h3><div class="pair">${own.map(kept).join('')}${
-        own.length < STABLE ? btn('keep', '', '＋ Save the current train', !list.length, 'dim') : ''
+        own.length < STABLE ? btn('keep', '', '＋ Save the current train', !CONSIST.custom(list).ok, 'dim') : ''
       }</div></div></div>`
     );
   }
@@ -570,7 +587,10 @@ const DEPOT = (() => {
       ...AWARDS.told()
         .filter(k => FLAIR.wears(v.name, k) && !secret(k))
         .sort((a, b) => AWARDS.paint(b) - AWARDS.paint(a))
-        .map(k => swatch('coat', k, shown(v, k), AWARDS.PAINTS[k].name, v.paint === k, AWARDS.paint(k) ? '' : how(k))),
+        // (each drawn when its page is open: every one of them is photographed)
+        .map(
+          k => () => swatch('coat', k, shown(v, k), AWARDS.PAINTS[k].name, v.paint === k, AWARDS.paint(k) ? '' : how(k))
+        ),
     ];
   }
   function windowed() {
@@ -600,9 +620,10 @@ const DEPOT = (() => {
     win.page = Math.min(win.page, last);
     return (
       `<div class="veil"><div class="win"><div class="line top"><h3>${esc(head)}</h3><span class="gap"></span>${btn('shut', '', '✕', false, 'x')}</div>` +
-      `<div class="${tiled ? 'paints' : 'names'}">${items.slice(win.page * per, win.page * per + per).join('')}</div>${
-        last ? pager('turnover', win.page, last) : ''
-      }</div></div>`
+      `<div class="${tiled ? 'paints' : 'names'}">${items
+        .slice(win.page * per, win.page * per + per)
+        .map(q => (typeof q === 'function' ? q() : q))
+        .join('')}</div>${last ? pager('turnover', win.page, last) : ''}</div></div>`
     );
   }
 
@@ -630,6 +651,7 @@ const DEPOT = (() => {
       HUD.mapView('back');
       SETTINGS.shut();
       list = current();
+      known = JSON.stringify(list);
       // (what can be undone is what was done here: not once the train was changed elsewhere, at a border or a terminal)
       if (steps.length && steps[steps.length - 1].now !== JSON.stringify(train())) steps = [];
       sel = -1;
@@ -638,7 +660,12 @@ const DEPOT = (() => {
       win = null;
       swap = false;
       theme = whole = list.length ? themeOf(list[0].name) : 'soviet';
-      cars = clamp(list.filter(v => D()[v.name].kind !== 'loco').length || 9, CONSIST.MIN, CONSIST.MAX);
+      // (a set that drives itself counts its own cars)
+      cars = clamp(
+        list.filter(v => D()[v.name].kind !== 'loco' || D()[v.name].set).length || 9,
+        CONSIST.MIN,
+        CONSIST.MAX
+      );
       draw();
       if (typeof THUMBS === 'undefined') later('js/data/thumbs.js').then(ok => ok && !el.hidden && draw());
     }
@@ -646,7 +673,10 @@ const DEPOT = (() => {
     document.body.classList.toggle('depot', on);
     // (the train goes up into what is left of the picture over the book)
     CAM.lower(on);
-    if (!on) CAM.focus(null);
+    if (!on) {
+      CAM.focus(null);
+      PHOTO.drop();
+    }
     HUD.pressed('trainbtn', on, 'The depot: put your train together', 'Close the depot');
   }
   function init() {
@@ -672,11 +702,14 @@ const DEPOT = (() => {
       }
       if (b.disabled) return;
       // (what changes the train goes to it at once; the rest only redraws the book)
+      sync();
       const was = snap(),
         view = [sel, page],
         what = ACT[b.dataset.act](b.dataset.arg);
       if (what) apply(what);
       else if (!el.hidden) draw();
+      // (… what else a click changes of it: its country's own, a whole train)
+      known = JSON.stringify(current());
       if (b.dataset.act !== 'undo') mark(was, view);
     });
   }
@@ -685,6 +718,8 @@ const DEPOT = (() => {
     init,
     open,
     resize: () => el && !el.hidden && draw(),
+    /* looked at now and then while it is open (js/hud.js) */
+    update: () => void (el && !el.hidden && sync() && draw()),
     /* a step back (Esc): out of the small window, out of the depot */
     back() {
       if (!win && !swap) return open(false);

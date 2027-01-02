@@ -9,7 +9,7 @@
      for only later (the postcards' pictures: js/data/cards.js) is kept when it comes, the depot's from the start (`LATE`);
    - the radio's tracks (js/app.js `track` keeps those that were played): the kept one, else the network.
    The files are read out of the page, so there is no list of them to forget. */
-const V = 136,
+const V = 137,
   NAME = 'sleeper-v',
   STORE = NAME + V,
   TRACKS = 'sleeper-tracks',
@@ -53,9 +53,13 @@ async function fill() {
   // (a site put up by halves: the browser tries again at the next start)
   if (!page.ok || !files.length || files.some(f => !f.endsWith('?v=' + V))) throw new Error('not version ' + V);
   const c = await caches.open(STORE),
-    all = [...files.map(f => [f, 'default']), ...LATE.map(f => [`${f}?v=${V}`, 'default']), ...PLAIN.map(f => [f, 'no-cache'])],
+    all = [
+      ...files.map(f => [f, 'default']),
+      ...LATE.map(f => [`${f}?v=${V}`, 'default']),
+      ...PLAIN.map(f => [f, 'no-cache']),
+    ],
     one = async () => {
-      for (let q; (q = all.shift()); ) {
+      for (let q; (q = all.shift());) {
         const url = new URL(q[0], HOME).href,
           r = await fetch(url, { cache: q[1] });
         if (!r.ok) throw new Error(r.status + ' ' + url);

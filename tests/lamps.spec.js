@@ -345,3 +345,30 @@ test('a lamp goes with what carries it, and is kept while that stands; bones go 
   expect(r.one).toBeLessThan(8);
   expect(r.calls).toBeGreaterThan(60);
 });
+
+test('a great station by night: every lantern of its platforms burns, in every style', async ({ wp }) => {
+  await wp.boot({ query: 'hour=23' });
+  const r = await wp.eval(() => {
+    const out = [];
+    for (const n of ['station-big', 'station-hub', 'station-city'])
+      for (const v of INFRA.DEFS[n].variants) {
+        // (the lanterns on the platform the train stands at: as many as are written on it, a lens each)
+        const t = INFRA.template(n, v),
+          kit = t.attr.kit.array,
+          p = t.attr.position.array,
+          at = [];
+        for (let i = 0; i < p.length / 3; i++) {
+          const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+          if (kit[i * 4] % 16 !== KIND.lamp || z < 3 || y < 2.5) continue;
+          if (!at.some(q => Math.hypot(q[0] - x, q[1] - y, q[2] - z) < 1.5)) at.push([x, y, z]);
+        }
+        const got = LAMPS.of(t),
+          dark = at.filter(q => !got.some(l => Math.hypot(l.p.x - q[0], l.p.y - q[1], l.p.z - q[2]) < 2.5)).length;
+        out.push([n, v, at.length, dark, got.filter(l => l.win).length]);
+      }
+    return out;
+  });
+  expect(r.some(q => q[2] > 5)).toBe(true);
+  expect(r.filter(q => q[3] > 0)).toEqual([]);
+  for (const q of r) expect(q[4]).toBeLessThanOrEqual(60);
+});

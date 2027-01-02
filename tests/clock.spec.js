@@ -62,3 +62,49 @@ test('the clocks show the time where the train is; no dial is drawn mirrored; no
   expect(r.bad).toEqual([]);
   expect(r.prog).toBe(0);
 });
+
+test('the day on a postcard is the city’s own, on either side of midnight', async ({ wp }) => {
+  await wp.boot();
+  const bad = await wp.eval(() => {
+    const out = [];
+    for (const [n, cc] of [
+      ['Tokyo', 'JP'],
+      ['Chicago', 'US'],
+      ['New York', 'US'],
+      ['Moscow', 'RU'],
+      ['Auckland', 'NZ'],
+      ['Honolulu', 'US'],
+      ['Almaty', 'KZ'],
+    ]) {
+      const c = WORLD.cities.find(q => q.cc === cc && (q.key === n || q.key.startsWith(n)));
+      if (!c) continue;
+      for (const month of [0, 6])
+        for (let h = 0; h < 24; h += 3) {
+          const ms = Date.UTC(2026, month, 10, h, 20),
+            is = new Date(ms).toLocaleDateString('en-GB', { timeZone: c.tz }),
+            f = CARD.facts(c.id, { n: 1, t: ms, l: ms, no: 1, at: 0, tr: '', w: '', h: -1 }),
+            d = f.date,
+            said = [d.getUTCDate(), d.getUTCMonth() + 1].map(v => String(v).padStart(2, '0')).join('/');
+          if (!is.startsWith(said)) out.push([n, h, is, said].join(' '));
+        }
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
+});
+
+test.describe('a PC far east of Greenwich', () => {
+  test.use({ timezoneId: 'Asia/Almaty' });
+  test('by its own clock the sky’s day is the PC’s: New Year’s night does not end at midnight', async ({ wp }) => {
+    await wp.boot();
+    const r = await wp.eval(() => {
+      CFG.timeMode = 'pc';
+      // (one minute past midnight there, still yesterday in Greenwich)
+      __t.clock(Date.UTC(2026, 11, 31, 19, 1) - Date.now());
+      const lon = 76.9,
+        d = new Date(skyMs(lon) + (lon / 15) * 3600e3);
+      return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours()];
+    });
+    expect(r).toEqual([2027, 0, 1, 0]);
+  });
+});

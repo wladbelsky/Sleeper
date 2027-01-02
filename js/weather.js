@@ -132,8 +132,16 @@ const WEATHER = (() => {
       Cwc: [-1, 3.5, 6], Cfa: [-0.5, 9.5, 4.5], Cfb: [1.5, 6.5, 3.8], Cfc: [1, 5, 2.5], Dsa: [-1, 13, 6], Dsb: [-1, 12.5, 6],
       Dwa: [-3, 16.5, 4.5], Dwb: [-4.5, 17.5, 5], Dfa: [-0.5, 14, 5], Dfb: [-0.5, 13, 4.5], ET: [-2, 9, 3], EF: [-12, 14, 3],
     };
+  /* deserts by a cold sea: [lat, lat, lon, lon, how much colder the year is there] — the Humboldt, the Benguela, the
+     Canary and the California current */
+  const CURRENT = [
+    [-36, -3, -82, -69, -7],
+    [-32, -10, 8, 17, -6],
+    [10, 34, -26, -5, -3.5],
+    [22, 37, -125, -112, -4],
+  ];
   const COLD = { c: [-3.5, 18, 4.5], d: [-8, 27, 4.5] }; // (D climates with a short summer, with a terrible winter)
-  function degrees(k, lat, lon, elev, ms, day, hour, w = NEUTRAL, snow = 0) {
+  function degrees(k, lat, lon, elev, ms, day, hour, w = NEUTRAL, snow = 0, wet = 0) {
     const K = BIOME.KOPPEN[k] || 'Cfb',
       al = Math.abs(lat),
       [off, half, daily] = YEAR[K] || (K[0] === 'D' && COLD[K[2]]) || [0, 10, 5],
@@ -149,7 +157,18 @@ const WEATHER = (() => {
             step01(28, 44, lat) *
             Math.max(step01(-108, -92, lon) * (1 - step01(-60, -50, lon)), step01(100, 118, lon))
           : 0,
-      mean = mixN(a[1], b[1], (al - a[0]) / (b[0] - a[0])) + off + gulf + east - 0.0045 * Math.max(0, elev),
+      // (by the sea — `wet`, js/biome.js — a desert is no oven, and a winter of the far north no Siberia's: in the
+      // climates that are named for the middle of a continent. Europe's is in `gulf` and `far` already)
+      sea =
+        K[0] === 'B' || K[0] === 'E' || (K[0] === 'D' && al > 50) ? step01(0, 0.3, wet) * (1 - step01(0, 2, gulf)) : 0,
+      cool = CURRENT.find(q => K[0] === 'B' && lat > q[0] && lat < q[1] && lon > q[2] && lon < q[3]),
+      mean =
+        mixN(a[1], b[1], (al - a[0]) / (b[0] - a[0])) +
+        off +
+        gulf +
+        east -
+        0.0045 * Math.max(0, elev) +
+        (cool ? cool[4] * sea : K[0] === 'D' ? 5 * sea : 0),
       // (the sea evens the year out in the west of Europe; the middle of Siberia knows neither sea nor measure)
       far =
         K[0] === 'D'
@@ -158,12 +177,19 @@ const WEATHER = (() => {
             ? 1 - 0.3 * step01(-14, -8, lon) * (1 - step01(8, 25, lon))
             : 1,
       // (the sun is highest in June, the warmth a month later: day 200)
-      year = Math.cos((2 * Math.PI * (day - 200)) / 365) * (lat < 0 ? -0.85 : 1) * half * far,
+      year =
+        Math.cos((2 * Math.PI * (day - 200)) / 365) * (lat < 0 ? -0.85 : 1) * half * mixN(far, cool ? 0.35 : 0.55, sea),
       clear = 1 - 0.7 * w.cover,
-      sun = Math.cos((2 * Math.PI * (hour - 15)) / 24) * daily * (0.35 + 0.65 * clear) * (1 - 0.45 * (snow > 0.3)),
+      sun =
+        Math.cos((2 * Math.PI * (hour - 15)) / 24) *
+        daily *
+        (1 - 0.45 * sea) *
+        (0.35 + 0.65 * clear) *
+        (1 - 0.45 * (snow > 0.3)),
       odd =
         (2 * wander(lat, lon, ms, 900, 60, 6) - 1) *
         ({ A: 1.6, B: 4.5, C: 4, D: 5.5, E: 5 }[K[0]] || 4) *
+        (1 - 0.5 * sea) *
         (year < 0 ? 1.25 : 0.9);
     let t = mean + year + sun + odd - (w.rain > 0 ? (year > 0 ? 3.5 : 0) * w.rain : 0) + 3 * w.dust;
     if (snow > 0.4) t = Math.min(t, 2);
@@ -287,9 +313,12 @@ const WEATHER = (() => {
       size: uniform(new THREE.Vector2(0.03, 1)), // of a drop: its width, its length
       veil: uniform(0), // how much of what is behind a drop hides
       far: uniform(16000),
+      span: uniform(1), // how much larger that box is
       eye: uniform(130), // m from the camera to what it looks at
       pixel: uniform(0.06), // … and a pixel there
     };
+    // (one copy for all: js/kit.js)
+    for (const q in U) U[q].setGroup(THREE.TSL.renderGroup);
     return U;
   }
   /* what a cloud is lit by, and its shaded side (nodes: smoke is lit so too, js/smoke.js) */
@@ -430,7 +459,8 @@ const WEATHER = (() => {
      went out and lit up again on its way (the user, 2026-12-30: "in snow it ripples a lot"). What stands before a drop
      hides it by the scene's own depth. Out of focus are those near the camera: wider, and one sees through them. */
   const DROPS = 7000,
-    BOX = [120, 60, 150]; // m, round the camera's target: along the line, up, toward the camera
+    BOX = [120, 60, 150], // m, round the camera's target: along the line, up, toward the camera
+    SEES = [70, 38]; // … for a camera that sees so many m to each side of it, up and down; one further off: × as much
   let fall = null,
     sheet = null,
     left = false; // something of them is left in their picture
@@ -464,9 +494,9 @@ const WEATHER = (() => {
         .mul(0.45)
         .mul(U.snow),
       at = vec3(
-        fract(s.x.add(U.off.x)).sub(0.5).mul(BOX[0]).add(sway),
-        fract(s.y.add(U.off.y)).mul(BOX[1]).sub(5),
-        s.z.mul(BOX[2]).sub(50)
+        fract(s.x.add(U.off.x)).sub(0.5).mul(U.span.mul(BOX[0])).add(sway),
+        fract(s.y.add(U.off.y)).mul(BOX[1]).sub(5).mul(U.span),
+        s.z.mul(BOX[2]).sub(50).mul(U.span)
       ),
       // (the camera looks along −z: how far off a drop is, and how much nearer than what is in focus)
       away = U.eye.sub(at.z).max(8),
@@ -613,13 +643,14 @@ const WEATHER = (() => {
         vx = snow ? wind * 0.3 - v * 0.14 : wind * 0.45 - v * 0.38,
         vy = snow ? -1.5 : -10.5,
         l = Math.hypot(vx, vy),
+        high = Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(target),
+        span = Math.max(1, (high * cam.aspect) / SEES[0], high / SEES[1]),
         // (a pixel of the picture as it is drawn: on a weak card it is smaller than the window)
-        px =
-          (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(target)) /
-          Math.max(1, Math.min(innerHeight, renderer.domElement.height));
+        px = (2 * high) / Math.max(1, Math.min(innerHeight, renderer.domElement.height));
+      U.span.value = span;
       U.way.value.set(vx / l, vy / l);
-      U.off.value.x = (((U.off.value.x + (vx * dt) / BOX[0]) % 1) + 1) % 1;
-      U.off.value.y = (((U.off.value.y + (vy * dt) / BOX[1]) % 1) + 1) % 1;
+      U.off.value.x = (((U.off.value.x + (vx * dt) / (BOX[0] * span)) % 1) + 1) % 1;
+      U.off.value.y = (((U.off.value.y + (vy * dt) / (BOX[1] * span)) % 1) + 1) % 1;
       U.snow.value = snow ? 1 : 0;
       U.pixel.value = px;
       if (snow) U.size.value.set(0, 0.12);
@@ -690,13 +721,13 @@ const WEATHER = (() => {
         ms = Date.now(),
         h = (((skyMs(c.lon) / 3600e3 + c.lon / 15) % 24) + 24) % 24,
         w = sky(q.k, c.lat, c.lon, ms, CLIME.day(), h, S.flakes);
-      return { text: words(w), deg: degrees(q.k, c.lat, c.lon, q.elev, ms, CLIME.day(), h, w, S.snow) };
+      return { text: words(w), deg: degrees(q.k, c.lat, c.lon, q.elev, ms, CLIME.day(), h, w, S.snow, q.wet) };
     },
     /* … where the train is, now */
     here() {
       const P = CLIME.here,
         h = skyMs(P.lon) / 3600e3 + P.lon / 15;
-      return degrees(P.k, P.lat, P.lon, P.elev, Date.now(), CLIME.day(), ((h % 24) + 24) % 24, cur, P.S.snow);
+      return degrees(P.k, P.lat, P.lon, P.elev, Date.now(), CLIME.day(), ((h % 24) + 24) % 24, cur, P.S.snow, P.wet);
     },
   };
 })();

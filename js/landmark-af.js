@@ -425,7 +425,7 @@
         ST,
         { n: 8 }
       );
-      for (const x of [-28, 28]) B.columns(K, [78, 89], 0, 3, 34, 1.9, ST, { n: 8 });
+      for (const z of [78, 89]) B.columns(K, [-28, 28], z, 3, 34, 1.9, ST, { n: 8 });
       K.ink(SH).slab(-31, 31, 34, 39, 60, 103);
       K.ink(ST).poly(
         [

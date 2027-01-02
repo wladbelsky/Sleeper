@@ -269,7 +269,9 @@ test('the depot’s book: a paint for one vehicle from a list, replaced, its car
   });
   expect(d.wait).toBe(0);
   expect(d.empty).toBe(0);
-  expect(d.sheets).toEqual(['aurora']);
+  // (the train's, and the one the studio drew last: its shaders are kept)
+  expect(d.sheets).toContain('aurora');
+  expect(d.sheets.length).toBeLessThanOrEqual(2);
   expect(d.target).toBe(null);
 });
 
@@ -368,4 +370,156 @@ test('the depot: the few vehicles of the last page stand at the right, next to t
     expect(Math.abs(r.gap), `${w}: at the right`).toBeLessThan(2);
     expect(Math.abs(r.wide[1] - r.wide[0]), `${w}: as wide as on the other pages`).toBeLessThan(2);
   }
+});
+
+test('the depot: a train nothing pulls is not kept; a set that drives itself keeps its length; what a terminal did stands', async ({
+  wp,
+  page,
+}) => {
+  await wp.boot({ query: 'from=Madrid,ES' });
+  const r = await wp.eval(() => {
+    const out = {},
+      act = (k, arg = '') =>
+        document.querySelector(`#depot [data-act="${k}"]${arg === '' ? '' : `[data-arg="${arg}"]`}`).click();
+    // the length of every preset, chosen, the depot shut and opened again
+    out.cars = [];
+    for (const theme of Object.keys(CONSIST.THEMES))
+      for (const preset of ['fast', 'local', 'express', 'bulk']) {
+        DEPOT.open(true);
+        act('tab', 'whole');
+        act('whole', theme);
+        act('preset', preset);
+        const n = +document.querySelector('#depot .many .n').textContent.match(/\d+/)[0];
+        DEPOT.open(false);
+        DEPOT.open(true);
+        act('tab', 'whole');
+        const m = +document.querySelector('#depot .many .n').textContent.match(/\d+/)[0];
+        if (m !== n) out.cars.push([theme, preset, n, m].join());
+        DEPOT.open(false);
+      }
+    // its locomotive taken out: nothing to keep
+    DEPOT.open(true);
+    act('tab', 'whole');
+    act('whole', 'soviet');
+    act('preset', 'bulk');
+    act('tab', 'train');
+    while (CONSIST.custom(DEPOT.state().list).ok) {
+      if (DEPOT.state().sel !== 0) act('pick', '0');
+      act('remove');
+    }
+    act('tab', 'whole');
+    out.keep = document.querySelector('#depot [data-act="keep"]').disabled;
+    out.kept = (STORE.get('stable') || []).length;
+    // a terminal unloads the train while the book lies open: the next click does not load it again
+    act('preset', 'bulk');
+    CFG.train.custom = TRAIN.list().map(v => (v.cargo ? { ...v, cargo: 'none' } : v));
+    act('tab', 'train');
+    act('pick', '1');
+    act('turn');
+    out.load = [...new Set(CFG.train.custom.map(v => v.cargo).filter(Boolean))];
+    // nor does a step back make the country's train one's own
+    return out;
+  });
+  expect(r).toEqual({ cars: [], keep: true, kept: 0, load: ['none'] });
+});
+
+test('two pages: the one that looks on does not write its train over the other’s; one built by hand goes to both', async ({
+  wp,
+  page,
+}) => {
+  await wp.boot({ query: 'from=Madrid,ES' });
+  const r = await wp.eval(() => {
+    TRAIN.set({ custom: [{ name: 'eur-electric' }, { name: 'eur-coach' }], auto: false });
+    TRAIN.keep(true);
+    const mine = STORE.get('train');
+    // (another page keeps the log)
+    STORE.set('owner', { id: 'another', t: Date.now() });
+    CFG.train.custom = null;
+    TRAIN.keep();
+    const same = JSON.stringify(STORE.get('train')) === JSON.stringify(mine);
+    // … and one is put together there
+    const raw = { ...mine, custom: [{ name: 'eur-diesel' }, { name: 'eur-tank' }], hand: mine.hand + 5000 };
+    localStorage.setItem('sleeper.train', JSON.stringify(raw));
+    dispatchEvent(new StorageEvent('storage', { key: 'sleeper.train' }));
+    return [same, TRAIN.list().map(v => v.name)];
+  });
+  expect(r).toEqual([true, ['eur-diesel', 'eur-tank']]);
+});
+
+test('pictures for the depot: the shaders of one serve the next; none is taken once the depot is shut', async ({
+  wp,
+}) => {
+  await wp.boot({ query: 'from=Madrid,ES' });
+  const r = await wp.eval(async () => {
+    const P = () => renderer.info.memory.programs;
+    await PHOTO.shoot({ name: 'eur-coach', paint: 'moon' });
+    await PHOTO.shoot({ name: 'eur-electric' });
+    const a = P();
+    let most = 0,
+      least = Infinity;
+    for (const q of [
+      { name: 'eur-couchette', paint: 'moon' },
+      { name: 'eur-tank' },
+      { name: 'sov-sleeper', paint: 'moon' },
+      { name: 'eur-flat' },
+    ]) {
+      await PHOTO.shoot(q);
+      most = Math.max(most, P());
+      least = Math.min(least, P());
+    }
+    const out = { grown: most - a, lost: a - least };
+    for (let i = 0; i < 20; i++) PHOTO.of({ name: 'eur-coach', livery: 'x' + i });
+    PHOTO.drop();
+    await new Promise(r => setTimeout(r, 1500));
+    out.idle = PHOTO.idle();
+    return out;
+  });
+  expect(r.idle).toBe(true);
+  expect(r.grown).toBeLessThanOrEqual(0);
+  expect(r.lost).toBeLessThanOrEqual(0);
+});
+
+test('a whole train of another country is made a model a step, while the old one leaves', async ({ wp }) => {
+  test.setTimeout(300000);
+  await wp.boot({ query: 'from=Minsk,BY&ts=20' });
+  const r = await wp.eval(() => {
+    // (the old train is the east's, the trip begins in the west)
+    JOURNEY.go(WORLD.byName('Warsaw', 'PL').id);
+    for (let i = 0; i < 4000 && JOURNEY.st.phase !== 'arrived'; i++) __t.sim(1);
+    __t.sim(30);
+    const was = CFG.train.theme;
+    // (as if none of that country's had been met yet)
+    for (const k of STOCK.TPL.keys()) if (k.startsWith('eur-')) STOCK.TPL.delete(k);
+    JOURNEY.go(WORLD.byName('Berlin', 'DE').id);
+    let most = 0,
+      made = 0;
+    for (let i = 0; i < 3000 && (TRAIN.shunting || TRAIN.wrong()); i++) {
+      const n = STOCK.TPL.size;
+      __t.sim(0.05);
+      most = Math.max(most, STOCK.TPL.size - n);
+      made += STOCK.TPL.size - n;
+    }
+    return { was, now: CFG.train.theme, most, made, cars: TRAIN.list().every(v => v.name.startsWith('eur-')) };
+  });
+  expect(r).toMatchObject({ was: 'soviet', now: 'european', cars: true });
+  expect(r.made).toBeGreaterThan(2);
+  // (one of ours, one of a train that comes the other way)
+  expect(r.most).toBeLessThanOrEqual(2);
+});
+
+test('under a closed sky no shadow maps are drawn; under a clear one they are', async ({ wp }) => {
+  const draws = {};
+  for (const w of ['clear', 'rain']) {
+    await wp.boot({ query: `from=Hamburg,DE&hour=13&weather=${w}` });
+    draws[w] = await wp.eval(() => {
+      __t.sim(2);
+      __t.render();
+      const a = [];
+      scene.traverse(o => o.isDirectionalLight && o.castShadow && o.shadow && a.push(o));
+      // (drawn with the maps and without: what they add)
+      __t.render();
+      return { n: renderer.info.render.drawCalls, tris: renderer.info.render.triangles };
+    });
+  }
+  expect(draws.rain.n).toBeLessThan(draws.clear.n * 0.92);
 });

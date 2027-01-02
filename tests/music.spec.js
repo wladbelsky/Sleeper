@@ -218,3 +218,17 @@ test('in Wallpaper Engine there is none of it', async ({ page, wp }) => {
   const props = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../project.json'), 'utf8'));
   expect(Object.keys(props.general.properties).filter(k => k.startsWith('music'))).toEqual([]);
 });
+
+test.describe('a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 860 } });
+  test('the first tap on the scene is enough: the music plays, the sounds are heard', async ({ page, wp }) => {
+    await files(page, wav(), []);
+    await wp.boot({ query: 'from=Tver,RU&hour=12&radio=1&sound=1&weather=fair' });
+    await page.touchscreen.tap(200, 400);
+    await expect
+      .poll(() => wp.eval(() => [MUSIC.decks.some(d => !d.a.paused), !!SOUND.ctx && SOUND.ctx.state]), {
+        timeout: 60000,
+      })
+      .toEqual([true, 'running']);
+  });
+});

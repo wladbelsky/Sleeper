@@ -265,7 +265,8 @@ body[data-map='hidden'] #map {
 /* (the train waits to be sent somewhere) */
 body.waiting:not([data-map='full']) #mapbtn {
   border-color: #ffd23f;
-  animation: call 2.4s ease-in-out infinite;
+  /* (a few times, not for hours: every beat has the whole window drawn again) */
+  animation: call 2.4s ease-in-out 10;
 }
 /* … and says so, beside that button (js/hud.js) */
 #hint {
@@ -1057,7 +1058,9 @@ body.depot #notebtn {
   display: flex;
   flex-direction: column;
   padding: 0 26px calc(14px + var(--tb));
-  overflow: hidden;
+  /* (a browser's window lower than the book is laid out for: what is under its edge can be come by) */
+  overflow: hidden auto;
+  scrollbar-width: thin;
   background: #f5eddb;
   box-shadow: 0 -8px 28px #0008;
 }
@@ -2006,8 +2009,13 @@ body.depot #notebtn {
     bottom: calc(var(--foot) + 12px);
     height: 42px;
   }
-  body.waiting #medal {
+  /* (over the word that asks where to go next) */
+  body.waiting #medal,
+  body.waiting #card {
     bottom: calc(var(--foot) + 64px);
+  }
+  body.waiting #card:not(.on) {
+    transform: translateY(calc(130% + var(--foot) + 64px)) rotate(5deg);
   }
   #settings {
     left: 8px;

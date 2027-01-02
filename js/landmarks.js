@@ -15,7 +15,21 @@
    the check of the models (not shipped) holds a model to both. */
 const LANDMARKS = {
   BY: {},
-  of: c => LANDMARKS.BY[c.key + '|' + c.cc] || null,
+  of: c => {
+    const k = c.key + '|' + c.cc;
+    return LANDMARKS.BY[k] && LANDMARKS.chief(k) === c.id ? LANDMARKS.BY[k] : null;
+  },
+  /* of several cities of one name in a country — there are two Suzhous — the greatest has it */
+  chief(k) {
+    if (!LANDMARKS.ids) {
+      const m = (LANDMARKS.ids = new Map());
+      for (const c of WORLD.cities) {
+        const q = c.key + '|' + c.cc;
+        if (LANDMARKS.BY[q] && !(m.has(q) && WORLD.cities[m.get(q)].pop >= c.pop)) m.set(q, c.id);
+      }
+    }
+    return LANDMARKS.ids.get(k);
+  },
   /* what it is called on a card, on the map ('' for a city that has none) */
   title: c =>
     ((INFRA.DEFS[LANDMARKS.of(c)] || {}).title || '').replace(/^the /, '').replace(/^./, s => s.toUpperCase()),

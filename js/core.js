@@ -66,7 +66,17 @@ const CFG = {
   strip: true, // the line strip over the scene (js/strip.js)
   // js/consist.js; `auto`: the train is the country's (js/rails.js, js/train.js); `second`: what stands in for one's own
   // locomotive where there are no wires ('': whatever its railways have)
-  train: { theme: 'soviet', preset: 'express', cars: 9, custom: null, auto: true, second: '', paint: '', deco: {} },
+  train: {
+    theme: 'soviet',
+    preset: 'express',
+    cars: 9,
+    custom: null,
+    made: false,
+    auto: true,
+    second: '',
+    paint: '',
+    deco: {},
+  },
 };
 if (URLQ.has('hemi')) CFG.hemi = URLQ.get('hemi').toUpperCase() === 'W' ? 'W' : 'E';
 if (URLQ.has('ts')) CFG.timeScale = Math.max(0.1, +URLQ.get('ts') || 1);
@@ -159,6 +169,16 @@ function later(file) {
   return LATER.get(file);
 }
 
+/* A browser makes no sound before one has done something on the page: `fn` at every click, tap and key from now on, till
+   what comes back is called. (Not at a touch's `pointerdown`: that is no such thing yet, only a mouse's is.) */
+function onGesture(fn) {
+  const on = ['pointerup', 'click', 'keydown'];
+  for (const k of on) addEventListener(k, fn);
+  return () => {
+    for (const k of on) removeEventListener(k, fn);
+  };
+}
+
 /* a distance in the unit asked for (property `units`), as a number and in words; `fmtM`: metres, or feet */
 const inUnit = km => (CFG.units === 'mi' ? km * 0.621371 : km);
 const fmtKm = km => Math.round(inUnit(km)).toLocaleString('en-US') + ' ' + CFG.units;
@@ -167,7 +187,10 @@ const fmtM = m =>
     ? Math.round(m * 3.28084).toLocaleString('en-US') + ' ft'
     : Math.round(m).toLocaleString('en-US') + ' m';
 /* … and a sentence that names kilometres (js/awards.js `how`) */
-const saidIn = s => (CFG.units === 'mi' ? s.replace(/([\d,]+) km\b/g, (_, n) => fmtKm(+n.replace(/,/g, ''))) : s);
+const saidIn = s =>
+  CFG.units === 'mi'
+    ? s.replace(/([\d,]+) (km|m)\b/g, (_, n, u) => (u === 'km' ? fmtKm : fmtM)(+n.replace(/,/g, '')))
+    : s;
 
 /* How large the interface is (property `uisize`): `small` — the bar, the buttons, the cards —, `big` — the depot and the
    log, which want room: no larger than leaves them the 1280 × 720 they are laid out for. style.css lays both on by

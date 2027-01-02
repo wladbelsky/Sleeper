@@ -454,7 +454,10 @@ const COUNTRY = (() => {
         m = ((CLIME.day() / 30.4 + (P.lat < 0 ? 6 : 0)) % 12) + 1,
         lv = m < 3.5 || m > 11.5 ? 'bare' : m < 6 ? 'young' : m < 9.3 ? 'green' : 'gold';
       for (let i = 0; i < 4; i++) {
-        const v = i === 0 && !joins(-1) ? 'left' : i === 3 && !joins(1) ? 'right' : 'mid';
+        // (it runs out where a town or a post has the next piece, too; one piece alone is no hill)
+        const on = d => (i + d < 0 ? joins(-1) : i + d > 3 ? joins(1) : !!fr[i + d]);
+        if (!fr[i] || (!on(-1) && !on(1))) continue;
+        const v = !on(-1) ? 'left' : !on(1) ? 'right' : 'mid';
         put('dress-terrace', v, lv, 50 + i * SEG, -foot, { w: 49, y: 0.1 });
         for (let n = 0; n < 26; n++) {
           const x = i * SEG + rnd() * SEG,

@@ -379,15 +379,19 @@
       feat(K, S, Y, o, k) {
         const R = S.rule,
           red = 0xa8322a,
-          xs = [-15, -11, -7, -3, 3, 7, 11, 15];
+          // (a metropolis' middle is wider: what stands before it and over it with it)
+          f = o.C[1] / 16,
+          xs = [-15, -11, -7, -3, 3, 7, 11, 15].map(x => x * f);
         B.columns(K, xs, 2.2, 0, o.yc - 0.5, 0.36, red, { taper: 1, cap: KIT.shade(red, 0.7) });
-        K.ink(red).slab(-16.2, 16.2, o.yc - 0.5, o.yc, 1.8, 2.6);
-        const y1 = roof(K, [-16.4, 16.4, -16, 2.6], o.yc, P.sweep(3.2), R.roof.ink, { ov: 1.5, crease: 30 }),
-          u = [-9, 9, -12, -2.4];
+        K.ink(red).slab(-16.2 * f, 16.2 * f, o.yc - 0.5, o.yc, 1.8, 2.6);
+        const y1 = roof(K, [-16.4 * f, 16.4 * f, -16, 2.6], o.yc, P.sweep(3.2), R.roof.ink, { ov: 1.5, crease: 30 }),
+          u = [-9 * f, 9 * f, -12, -2.4];
         walls(K, u, o.yc + 1, y1 + 2.2 * k, R.wall);
         band(K, u, y1 + 2.2 * k - 0.3, 0.3, red, 0.05);
         face(K, u, 'f', () =>
-          B.row(-8, 8, 6, x => win(K, x, y1 + 0.2, 1.9, 1.3 * k, { frame: red, fw: 0.08, bars: [4, 2], barCol: red }))
+          B.row(-8 * f, 8 * f, 6, x =>
+            win(K, x, y1 + 0.2, 1.9, 1.3 * k, { frame: red, fw: 0.08, bars: [4, 2], barCol: red })
+          )
         );
         const top = roof(K, u, y1 + 2.2 * k, P.sweep(3.0), R.roof.ink, { ov: 1.5, crease: 30 }),
           zr = (u[2] + u[3]) / 2;
@@ -492,17 +496,20 @@
       d: { cx: 15, wx: 25, D: 13, nc: 3, nw: 2, fwd: 0, doors: 3, croof: false },
       feat(K, S, Y, o, k) {
         const R = S.rule,
-          iron = R.roof.ink;
-        roof(K, [-15.4, 15.4, -13, 2.9], o.yc, P.gable(3.4), iron, { ov: 0.4 });
+          iron = R.roof.ink,
+          W = o.C[1],
+          bays = Math.round((2 * W) / 3);
+        roof(K, [-W - 0.4, W + 0.4, -13, 2.9], o.yc, P.gable(3.4), iron, { ov: 0.4 });
         K.ink(WHITE);
-        for (let x = -15; x <= 15.01; x += 3) {
+        for (let i = 0; i <= bays; i++) {
+          const x = -W + (i * 2 * W) / bays;
           K.slab(x - 0.09, x + 0.09, 0, o.yc, 2.6, 2.78, { skip: '-y+y' });
           for (const s of [-1, 1])
             bar(K, [x, o.yc - 0.7, 2.69], [x + s * 0.6, o.yc - 0.02, 2.69], 0.1, 0.1, { skip: '-x+x' });
         }
         for (const yy of [3.8, 3.8 + R.storey]) {
-          K.ink(0x9a8a72).slab(-15.4, 15.4, yy - 0.18, yy, 0, 2.8);
-          balusters(K, -15, 15, 2.69, yy, WHITE);
+          K.ink(0x9a8a72).slab(-W - 0.4, W + 0.4, yy - 0.18, yy, 0, 2.8);
+          balusters(K, -W, W, 2.69, yy, WHITE);
         }
         for (const q of [o.L, o.R])
           B.canopy(K, [q[0] + 0.2, q[1] - 0.2, 0, 2.5], 0, 3.3, {

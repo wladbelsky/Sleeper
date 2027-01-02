@@ -1091,8 +1091,21 @@ const CITY = (() => {
           const m = c.mesh;
           m.setMatrixAt(c.k, M.compose(V.set(x, 0, -z), Q.setFromAxisAngle(UP, ry), SC.set(1, 1, 1)));
           touched.add(m);
+          const b = (m.userData.span ||= [Infinity, -Infinity, Infinity, -Infinity]);
+          b[0] = Math.min(b[0], x);
+          b[1] = Math.max(b[1], x);
+          b[2] = Math.min(b[2], -z);
+          b[3] = Math.max(b[3], -z);
         }
-        for (const m of touched) m.instanceMatrix.needsUpdate = true;
+        // (each kind's sphere is round where its cars are now: out of the picture and of the sun's box they are not drawn)
+        for (const m of touched) {
+          m.instanceMatrix.needsUpdate = true;
+          const b = m.userData.span;
+          m.boundingSphere.center.set((b[0] + b[1]) / 2, 0, (b[2] + b[3]) / 2);
+          m.boundingSphere.radius = Math.hypot(b[1] - b[0], b[3] - b[2]) / 2 + 12;
+          b[0] = b[2] = Infinity;
+          b[1] = b[3] = -Infinity;
+        }
       },
       dispose() {
         for (const m of meshes) {

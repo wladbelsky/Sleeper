@@ -47,9 +47,9 @@
     for (let k = 0; k < n; k++) {
       const zi = isl(k) + 7.5;
       platform(K, S, x0, x1, -zi, -isl(k), 0);
-      K.ink(0x7a7266).slab(x0, x1, 0, BT, -isl(k + 1), -zi, { skip: '-y' });
+      K.ballast(0x7a7266).slab(x0, x1, 0, BT, -isl(k + 1), -zi, { skip: '-y' });
       for (const z of [-zi - 1.9, -zi - 6.0]) {
-        K.ribs(0x4a3c30, 0.6, RIB.x, 1).slab(x0, x1, BT, BT + 0.1, z - 1.3, z + 1.3, { skip: '-y' });
+        K.ties(0x4a3c30).slab(x0, x1, BT, BT + 0.1, z - 1.3, z + 1.3, { skip: '-y' });
         K.ink(0x7d838a, KIND.metal);
         for (const s of [-1, 1])
           K.slab(x0, x1, BT + 0.1, RT, z + (s * G) / 2 - 0.0375, z + (s * G) / 2 + 0.0375, { skip: '-y' });
@@ -948,8 +948,9 @@
           K.at(K.frame(0, y + 2.82, -IM, f), () => {
             K.lampInk(0xffd88a, LAMP.night, 0.5).greek(-1.5, -0.42, 3.0, 0.84, 4, 0.085);
           });
-        for (const f of [0, Math.PI]) K.at(K.frame(-9.4, y + 3.1, -IM, f), () => B.clock(K, 0, 0, 0.36, 0.06));
-        K.ink(0x17181a).slab(-9.44, -9.36, y + 3.1 - 0.42, y + 3.1 + 0.42, -IM - 0.05, -IM + 0.05);
+        // (between two of the canopy's columns, `canopy`)
+        for (const f of [0, Math.PI]) K.at(K.frame(-12.5, y + 3.1, -IM, f), () => B.clock(K, 0, 0, 0.36, 0.06));
+        K.ink(0x17181a).slab(-12.54, -12.46, y + 3.1 - 0.42, y + 3.1 + 0.42, -IM - 0.05, -IM + 0.05);
       });
     K.at([0, y, -SB], () => CITY[o.variant](K, S, y));
     // the near platform: lamps, the name, benches; the island: the name, benches, the departure board and a clock

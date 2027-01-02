@@ -103,9 +103,17 @@ const SKY = (() => {
     L.shadow.needsUpdate = true;
   }
   const every = () => (typeof TRAIN !== 'undefined' && TRAIN.st.v > SHADOW.SLOW ? SHADOW.EVERY : QUALITY.p.still);
+  /* Under a closed sheet of cloud, and on a night without a moon, no shadow is to be seen, and the two maps are not drawn:
+     a fifth of a frame's draws. `casts`: how much of them there is, by how strong the light is that throws them */
+  const FAINT = [0.25, 0.45];
+  let casts = null;
   function shadows(target) {
     const K = CAST.still,
       M = SHADOW.MARGIN;
+    const much = smoothstep(...FAINT, sunLight.intensity);
+    if (!casts.value && much) CAST.fresh = true;
+    casts.value = much;
+    if (!much) return;
     toSun.copy(sunLight.position).sub(target).normalize();
     aim(CAST.move, target);
     // a frame drawn while time stands (the warm-up, a review sheet, a test): the scene may have been changed by hand,
@@ -147,6 +155,7 @@ const SKY = (() => {
     U.sun = uniform(new THREE.Color());
     U.dir = uniform(new THREE.Vector3(0, 1, 0));
     U.glow = uniform(1);
+    for (const q in U) U[q].setGroup(THREE.TSL.renderGroup);
     const v = normalize(positionWorld.sub(cameraPosition)),
       up = cl(v.y, 0, 1),
       base = mix(U.hor, U.zen, pow(up, float(0.45))),
@@ -185,9 +194,14 @@ const SKY = (() => {
       inBox = uniform(CAST.move.light.shadow.matrix).setGroup(renderGroup),
       q = abs(inBox.mul(v4(positionWorld, 1)).xy.sub(0.5)).mul(2),
       out = soft(SHADOW.FADE, 1, max(q.x, q.y));
-    sunLight.shadow.shadowNode = min(
-      mix(shadow(CAST.still.light, CAST.still.light.shadow), 1, out),
-      shadow(CAST.move.light, CAST.move.light.shadow)
+    casts = uniform(1).setGroup(renderGroup);
+    sunLight.shadow.shadowNode = mix(
+      float(1),
+      min(
+        mix(shadow(CAST.still.light, CAST.still.light.shadow), 1, out),
+        shadow(CAST.move.light, CAST.move.light.shadow)
+      ),
+      casts
     );
     hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
     fill = new THREE.DirectionalLight(0xffffff, 1);
@@ -196,7 +210,8 @@ const SKY = (() => {
     // toward it
     const { fog, positionView, exp } = THREE.TSL;
     U.fogNear = uniform(1500);
-    U.fogFar = uniform(16000);
+    U.fogFar = uniform(16000).setGroup(THREE.TSL.renderGroup);
+    U.fogNear.setGroup(THREE.TSL.renderGroup);
     const far = positionView.z.negate(),
       ahead = max(dot(normalize(positionWorld.sub(cameraPosition)), U.dir), 0);
     scene.fogNode = fog(

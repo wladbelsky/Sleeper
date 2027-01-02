@@ -233,7 +233,8 @@ const LAND = (() => {
       out.setRGB(P.grass[0], P.grass[1], P.grass[2]);
       // farmland: a patchwork of fields, one crop each; by winter most of them ploughed or stubble
       // (beside the line the fields are real ones: js/country.js)
-      const open = smoothstep(120, 260, az);
+      // (nor is a steep slope farmed: its fields were upright stripes of colour down the face of it)
+      const open = smoothstep(120, 260, az) * (1 - smoothstep(0.06, 0.2, slope));
       if (open > 0 && hash(fi, fj, 12) < P.field) {
         const F = BIOME.rowOf(P, hash(fi, fj, 13)).fields;
         tint(out, F[Math.floor(hash(fi, fj, 11) * F.length)], open * (1 - smoothstep(1500, 6000, az)));

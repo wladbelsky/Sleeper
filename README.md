@@ -56,6 +56,7 @@ Vladivostok takes about six days); it can go faster.
 | Interface size | How large the bar, the map, the buttons, the depot and the log are; on a small screen no larger than there is room for |
 | Taskbar space | Wallpaper Engine only: how much room, in pixels, is left at the bottom for Windows' taskbar |
 | Zoom | The camera's distance |
+| Route strip | The line of the journey in the bar along the top: its cities, stops and borders (a click on a city ahead makes the train stop there, or run through) |
 | Mini map | Shown in a corner (a click opens the full map to choose where to go) or hidden |
 | Postcard on arrival | A card of the city slides in when the train stops there for the first time, or at a trip's end |
 | Load a save code | The code copied from the log on another computer: it replaces the log, the train and the journeys here |

@@ -181,6 +181,7 @@ const HUD = (() => {
       where = phase + (cn && !JOURNEY.border && !STRAIT.checking() ? ' · ' + cn.name : '');
     dusk();
     OFFERS.show();
+    DEPOT.update();
     const all = {
         phase: where,
         next,
@@ -199,7 +200,8 @@ const HUD = (() => {
       since = now;
     }
     // (parts of a long name turn while nothing else changes)
-    const parts = leaves(SHORT[next] || next),
+    const own = ns && ns.kind === 'city' ? C[ns.city].cc : !ns ? C[JOURNEY.origin()].cc : '',
+      parts = leaves(SHORT[next] || next).map(t => NAMES.upper(t, own)),
       part = parts[Math.floor(Math.max(0, now - since) / LEAF) % parts.length];
     if (!force && s === last) {
       if (parts.length > 1) F.next.set(part);
@@ -221,7 +223,7 @@ const HUD = (() => {
     F.clock.set(all.clock, force);
     F.temp.set(temp.padStart(4), force);
     document.body.classList.toggle('waiting', waits && !CFG.autoNext);
-    const trip = !r.legs.length ? C[r.to].name : `${C[r.from].name} → ${C[r.to].name}`;
+    const trip = !r.legs.length ? C[r.to].name : `${C[r.from].name} → ${C[st.to].name}`;
     if ($('hud').title !== trip) $('hud').title = trip;
   }
   /* The books — the log, the depot — are a little darker while it is night where the train is. `--dusk` 0 … 1:
@@ -270,6 +272,8 @@ const HUD = (() => {
       if (!$('book').hidden) BOOK.open(false);
       if (!$('depot').hidden) DEPOT.open(false);
       SETTINGS.shut();
+      // (nor does the postcard lie over its buttons)
+      BOOK.hide();
     }
     // (the scene was not drawn under the full map: the very next frame is)
     else VSYNC.due = 0;

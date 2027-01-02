@@ -70,6 +70,7 @@ const LAMPS = (() => {
     };
   }
   const CACHE = new WeakMap(),
+    PANES = 60, // of a template at the most
     NONE = [];
   function of(t) {
     let r = CACHE.get(t);
@@ -145,23 +146,28 @@ const LAMPS = (() => {
       }
     }
     if (!all.length) return NONE;
-    return all
-      .map(g => ({
-        p: new THREE.Vector3(...g.p.map(v => v / g.A)),
-        n: new THREE.Vector3(...g.n.map(v => v / g.A)),
-        A: g.A,
-        bone: g.bone,
-        ch: g.ch,
-        col: g.col,
-        win: g.win,
-        // (a bone named so carries a searchlight: js/place-border.js)
-        search: /^search/.test(t.bones[g.bone] ? t.bones[g.bone].name : ''),
-        ...(g.sub ? lenses(g) : null),
-      }))
-      .sort((a, b) => b.A - a.A)
-      .slice(0, 60)
-      .map(sort)
-      .filter(Boolean);
+    let panes = 0;
+    return (
+      all
+        .map(g => ({
+          p: new THREE.Vector3(...g.p.map(v => v / g.A)),
+          n: new THREE.Vector3(...g.n.map(v => v / g.A)),
+          A: g.A,
+          bone: g.bone,
+          ch: g.ch,
+          col: g.col,
+          win: g.win,
+          // (a bone named so carries a searchlight: js/place-border.js)
+          search: /^search/.test(t.bones[g.bone] ? t.bones[g.bone].name : ''),
+          ...(g.sub ? lenses(g) : null),
+        }))
+        .sort((a, b) => b.A - a.A)
+        // (of its panes the largest; every lamp: a great station's panes are larger than the lanterns on its platforms, and
+        // those were left out)
+        .filter(g => !g.win || ++panes <= PANES)
+        .map(sort)
+        .filter(Boolean)
+    );
   }
   /* what a lamp is, by where it is and how it looks: → its light: I, R (m), the cone (the cosine of its edge; −2: all
      round), `wrap` (how much of it falls on what is turned away) */
@@ -472,8 +478,24 @@ const LAMPS = (() => {
   /* inside a `Fn`: the lamps' light at P (the scene's metres) on a face looking along N → { d: on a dull face (× its
      colour), s: what a wet face sends back toward V (× how wet; `gloss`: how sharp) } */
   function shine(P, N, V, gloss = 90) {
-    const { vec3, ivec2, int, float, floor, If, Loop, Break, textureLoad, dot, max, min, smoothstep, mix, normalize } =
-        THREE.TSL,
+    const {
+        vec3,
+        ivec2,
+        int,
+        float,
+        floor,
+        If,
+        Loop,
+        Break,
+        textureLoad,
+        dot,
+        max,
+        min,
+        smoothstep,
+        mix,
+        normalize,
+        inverseSqrt,
+      } = THREE.TSL,
       d = vec3(0).toVar(),
       s = vec3(0).toVar();
     ready();
@@ -500,7 +522,7 @@ const LAMPS = (() => {
             r = d2.div(a.w.mul(a.w)).toVar();
           If(r.lessThan(1), () => {
             const e = textureLoad(field, ivec2(id.sub(1), 2)).toVar(),
-              l = L.div(d2.sqrt()).toVar(),
+              l = L.mul(inverseSqrt(d2)).toVar(),
               win = float(1).sub(r.mul(r)),
               cone = smoothstep(e.w, mix(e.w, float(1), 0.5), dot(l.negate(), e.xyz)),
               // (a strong lamp does not burn what is right beside it)
@@ -546,6 +568,8 @@ const LAMPS = (() => {
     U.org = uniform(new THREE.Vector2());
     U.right = uniform(new THREE.Vector3(1, 0, 0));
     U.up = uniform(new THREE.Vector3(0, 1, 0));
+    // (one copy for all: js/kit.js)
+    for (const q in U) U[q].setGroup(THREE.TSL.renderGroup);
   }
   function init(sc) {
     scene = sc;

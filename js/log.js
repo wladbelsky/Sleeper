@@ -21,20 +21,9 @@ const LOG = (() => {
   const C = WORLD.cities;
 
   /* ---------- names and bits ---------- */
-  const KEY = [],
-    BY = new Map();
-  for (const c of C) {
-    const k = c.key + '|' + c.cc;
-    let q = k;
-    for (let i = 2; BY.has(q); i++) q = k + '~' + i;
-    BY.set(q, c.id);
-    KEY.push(q);
-  }
-  const STAMP = (() => {
-    let h = C.length;
-    for (const e of WORLD.edges) h = (Math.imul(h, 31) + e.a * 7 + e.b) | 0;
-    return `${WORLD.edges.length}.${C.length}.${(h >>> 0).toString(36)}`;
-  })();
+  const KEY = C.map(c => WORLD.keyOf(c.id)),
+    BY = { has: k => WORLD.byKey(k) !== undefined, get: WORLD.byKey },
+    STAMP = WORLD.STAMP;
   const bits = n => new Uint8Array(Math.ceil(n / 8)),
     get = (b, i) => !!(b[i >> 3] & (1 << (i & 7))),
     put = (b, i) => {
@@ -305,7 +294,8 @@ const LOG = (() => {
     if (read(STORE.get('log'), STORE.get('log.cities'))) return;
     for (const h of ['E', 'W']) {
       const j = STORE.get('journey.' + h);
-      for (const id of (j && Array.isArray(j.visited) && j.visited) || []) {
+      // (its cities are numbers: good for the data they were written with)
+      for (const id of (j && j.stamp === STAMP && Array.isArray(j.visited) && j.visited) || []) {
         if (!C[id] || cities.has(id)) continue;
         cities.set(id, { n: 1, t: 0, l: 0, no: cities.size + 1, at: 0, tr: '', w: '', h: -1 });
         put(seen, id);

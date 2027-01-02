@@ -61,6 +61,11 @@ const PHOTO = (() => {
       back();
     }
   };
+  const last = { car: null, art: null };
+  const part = m => {
+    m.removeFromParent();
+    forget(m);
+  };
   /* one picture → a data URL */
   async function shoot(q) {
     if (!scene) studio();
@@ -97,11 +102,14 @@ const PHOTO = (() => {
       console.warn('no picture of ' + q.name, e);
     }
     scene.remove(c.group);
-    for (const m of own) {
-      m.removeFromParent();
-      forget(m);
+    /* The last vehicle and the last paint stay, out of the scene: with nobody left who uses them three throws the shaders
+       of this studio away, and compiled them anew for every picture, the train above the book standing still */
+    if (own.length) {
+      if (last.art) last.art.own.forEach(part);
+      last.art = { own, coat };
     }
-    c.dispose();
+    if (last.car) last.car.dispose();
+    last.car = c;
     return url;
   }
   /* linear light, its alpha multiplied in → a picture for the page */
@@ -136,17 +144,25 @@ const PHOTO = (() => {
   async function work() {
     if (busy) return;
     busy = true;
-    while (queue.length) {
-      const [key, q] = queue.shift();
-      if (done.get(key)) continue;
-      const url = await shoot(q);
-      if (done.size >= KEEP) done.delete(done.keys().next().value);
-      done.set(key, url);
-      if (api.onready) api.onready(key, url);
+    try {
+      while (queue.length) {
+        const [key, q] = queue.shift();
+        if (done.get(key)) continue;
+        let url = '';
+        try {
+          url = await shoot(q);
+        } catch (e) {
+          console.warn('no picture of ' + q.name, e);
+        }
+        if (done.size >= KEEP) done.delete(done.keys().next().value);
+        done.set(key, url);
+        if (api.onready) api.onready(key, url);
+        // (the sheets of paints the train does not wear: 16 MB each, and one click asks for thirty)
+        ART.tend(new Set([...TRAIN.vehicles().map(v => v.coat), last.art ? last.art.coat : '']));
+      }
+    } finally {
+      busy = false;
     }
-    // (the sheets of paints the train does not wear)
-    ART.tend(new Set(TRAIN.vehicles().map(v => v.coat)));
-    busy = false;
   }
   /* '' while there is none yet; what is asked for last is taken first */
   function of(q) {
@@ -159,6 +175,20 @@ const PHOTO = (() => {
     }
     return url || '';
   }
-  const api = { of, keyOf, shoot, onready: null, idle: () => !busy && !queue.length, clear: () => done.clear(), W, H };
+  /* nobody looks any more: what is not taken yet is not taken */
+  function drop() {
+    for (const [key] of queue.splice(0)) if (!done.get(key)) done.delete(key);
+  }
+  const api = {
+    of,
+    drop,
+    keyOf,
+    shoot,
+    onready: null,
+    idle: () => !busy && !queue.length,
+    clear: () => done.clear(),
+    W,
+    H,
+  };
   return api;
 })();

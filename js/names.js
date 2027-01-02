@@ -27,7 +27,7 @@ const NAMES = (() => {
       Taonan: '=洮南', Didao: '=滴道', Yakeshi: '=牙克石', Wushan: '=巫山', Taishan: '=台山', Anning: '=安宁',
       Hailun: '=海伦', Jiading: '=嘉定', Wanzhou: '=万州', Shangyu: '=上虞', Huocheng: '=霍城', Xinyuan: '=新源',
       Aihui: '=爱辉', Anda: '=安达', Jiagedaqi: '=加格达奇', Huinong: '=惠农', Zhujing: '=朱泾', Baisha: '=白沙',
-      Shuifu: '=水富', Tongren: '=同仁',
+      Shuifu: '=水富', Tongren: '=同仁', 'Pingxiang@22': '=凭祥', Encheng: '=恩城',
       Chengtangcun: 'Tengzhou', Heshan: 'Yiyang', 'Changsha@22': 'Kaiping', Guankou: 'Liuyang=浏阳', Gujangbagh: 'Hotan',
       Longshan: 'Liaoyuan', Basuo: 'Dongfang=东方', Nada: 'Danzhou', Fengxiang: 'Fengxian=奉贤', Daliang: 'Shunde=顺德',
       Yunjinghong: 'Jinghong', Jinshanlu: 'Altay=阿勒泰', Xincheng: 'Kuqa=库车', 'Fengcheng@29': 'Changshou=长寿',
@@ -86,7 +86,7 @@ const NAMES = (() => {
     NL: { 'Almere Stad': 'Almere' },
     OM: { Seeb: '=السيب', '‘Ibrī': '=عبري' },
     PH: { 'NIA Valencia': 'Valencia', 'Magugpo Poblacion': 'Tagum', 'Cebu City': 'Cebu' },
-    PK: { 'Bahawalnagar@30': '=بہاولنگر', Umarkot: '=عمرکوٹ', Pishin: '=پشین', 'New Mirpur City': 'Mirpur=میرپور', 'Attock City': 'Attock' },
+    PK: { 'Bahawalnagar@29': '=بہاولنگر', Umarkot: '=عمرکوٹ', Pishin: '=پشین', 'New Mirpur City': 'Mirpur=میرپور', 'Attock City': 'Attock' },
     RU: {
       'Nizhniy Novgorod': 'Nizhny Novgorod', 'Velikiy Novgorod': 'Veliky Novgorod', 'Staryy Oskol': 'Stary Oskol', 'Naberezhnyye Chelny': 'Naberezhnye Chelny',
       'Orël': 'Oryol', 'Artëm': 'Artyom', 'Kiselëvsk': 'Kiselyovsk', 'Kamensk-Ural’skiy': 'Kamensk-Uralsky', 'Al’met’yevsk': 'Almetyevsk',

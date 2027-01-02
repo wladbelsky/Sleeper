@@ -29,6 +29,8 @@ const TOWN = (() => {
      doorAt, door (its colour), win (a window's options), ww, wh (its size), roof: { flat, h } | { prof, ink, ov,
      gable, ridge }, porch: { d, col, post } (a roof on posts along the front), chimney: [x, z], tank: a colour (a
      water tank on the roof), fence: an ink, extra(K, b, yt) } → its width with the plot */
+  const OVG = 0.25, // how far a gable stands before the wall under it
+    GABLE = OVG + 0.06; // … and what is hung on one
   function house(K, h) {
     const w = h.w,
       d = h.d,
@@ -60,7 +62,7 @@ const TOWN = (() => {
       );
     const r = h.roof;
     if (r.flat) B.parapet(K, b, yt, r.h ?? 0.4, h.wall, r.cope ?? trim);
-    else roof(K, b, yt, r.prof, r.ink, { ov: r.ov ?? 0.5, gable: r.gable, ridge: r.ridge, wall: h.wall, ovg: 0.25 });
+    else roof(K, b, yt, r.prof, r.ink, { ov: r.ov ?? 0.5, gable: r.gable, ridge: r.ridge, wall: h.wall, ovg: OVG });
     if (h.porch)
       B.canopy(K, [b[0] + (h.porch.in ?? 0), b[1] - (h.porch.in ?? 0), 0, h.porch.d - 0.2], Y0, Y0 + 2.35, {
         slope: 0.45,
@@ -611,10 +613,10 @@ const TOWN = (() => {
   function nave(K, b, y1, wall, rf, o = {}) {
     foot(K, b);
     walls(K, b, Y0, y1, wall);
-    roof(K, b, y1, P.gable(o.rh ?? 4), rf, { gable: true, ridge: 'z', wall, ov: 0.4, ovg: 0.2 });
+    roof(K, b, y1, P.gable(o.rh ?? 4), rf, { gable: true, ridge: 'z', wall, ov: 0.4, ovg: 0.03 });
     face(K, b, 'f', () => {
       door(K, 0, Y0, 2, 3.4, { arch: o.arch ?? 'round', col: 0x5a4634, frame: o.trim ?? WHITE, fw: 0.2 });
-      if (o.rose) K.glass(GLASS.room, y1 - 1).circ(0, y1 + 0.2, 1.1, 0.03, 12);
+      if (o.rose) K.glass(GLASS.room, y1 - 1).circ(0, y1 + 0.2, 1.1, 0.06, 12);
     });
     for (const f of 'lr')
       face(K, b, f, wd =>
@@ -1243,7 +1245,7 @@ const TOWN = (() => {
             fence: 0x8a7a62,
             bays: 3,
             doorAt: 9,
-            extra: (K2, b, yt) => face(K2, b, 'f', () => win(K2, 0, yt + 0.5, 0.9, 1, { frame: WHITE, off: 0.06 })),
+            extra: (K2, b, yt) => face(K2, b, 'f', () => win(K2, 0, yt + 0.5, 0.9, 1, { frame: WHITE, off: GABLE })),
           }),
         // a cottage of brick, two storeys
         'house-c': K =>
@@ -1283,7 +1285,7 @@ const TOWN = (() => {
             roof: { prof: P.gable(4.6), ink: tile('z'), gable: true, ridge: 'z', ov: 0.3 },
             chimney: [2, -5, 4.4],
             fence: 0x3f6b52,
-            extra: (K2, b, yt) => face(K2, b, 'f', () => win(K2, 0, yt + 0.9, 0.9, 1.2, { ...w, off: 0.06 })),
+            extra: (K2, b, yt) => face(K2, b, 'f', () => win(K2, 0, yt + 0.9, 0.9, 1.2, { ...w, off: GABLE })),
           }),
         // a timber frame: dark beams on white
         'house-b': K =>

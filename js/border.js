@@ -176,6 +176,25 @@ const BORDER = (() => {
       KZ: 'Қазақстан',
       HK: '香港',
       MO: '澳門',
+      // (the browsers have the names of countries in the languages they speak themselves)
+      GE: 'საქართველო',
+      AM: 'Հայաստան',
+      AZ: 'Azərbaycan',
+      UZ: 'Oʻzbekiston',
+      KG: 'Кыргызстан',
+      TJ: 'Тоҷикистон',
+      TM: 'Türkmenistan',
+      MN: 'Монгол Улс',
+      NP: 'नेपाल',
+      LK: 'ශ්‍රී ලංකාව',
+      MM: 'မြန်မာ',
+      LA: 'ລາວ',
+      KH: 'កម្ពុជា',
+      IS: 'Ísland',
+      AL: 'Shqipëria',
+      MK: 'Северна Македонија',
+      XK: 'Kosova',
+      BA: 'Bosna i Hercegovina',
       HT: 'Ayiti',
       PG: 'Papua Niugini',
       CF: 'Centrafrique',
@@ -652,6 +671,7 @@ const BORDER = (() => {
         [-PE - 1.1, 'guard'],
       ].slice(0, WATCH[p.kind][2])) {
         const g = INFRA.make('border-guard', { variant, livery: p.coat });
+        SKY.moving(g.mesh);
         g.at = { x: NOSE + 4 - p.guards.length * 3, z, dir: -1, t: 0, walk: 0, gone: 0, ry: 0, i: -1 };
         p.guards.push(g);
         p.units.push(g);

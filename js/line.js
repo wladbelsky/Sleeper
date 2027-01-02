@@ -25,6 +25,7 @@ const LINE = (() => {
   const places = [];
   let scene,
     route = null, // the one it was last planned for
+    gone = -1, // km of its last place that was let go behind the train: what lies before that is not laid again
     stop = null;
 
   const WARM = ['landmark-eiffel', 'landmark-isaac']; // kept, hidden, for the warm-up
@@ -38,11 +39,13 @@ const LINE = (() => {
     chinese: 'CN TW HK MO',
     japanese: 'JP KR KP',
     indian: 'IN PK BD LK NP BT',
-    arabian: 'SA AE QA KW BH OM YE IQ SY JO LB IL PS IR AF EG LY TN DZ MA SD',
+    arabian: 'SA AE QA KW BH OM YE IQ SY JO LB IL PS IR AF EG LY TN DZ MA SD MV',
     turan: 'KZ UZ TM KG TJ',
     tropical: 'VN LA KH TH MM MY SG ID PH BN TL',
     brazilian: 'BR VE GY SR GF',
     british: 'GB IE',
+    // (islands that are no part of a continent in the data, or of the wrong one)
+    latin: 'MU RE',
   };
   function styleOf(iso, cont) {
     for (const k in STYLE_OF) if (STYLE_OF[k].split(' ').includes(iso)) return k;
@@ -86,7 +89,10 @@ const LINE = (() => {
       return o;
     });
   }
-  const isHere = p => !!stop && stop.id === p.id && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - stop.x) < 1.5;
+  /* its stop is this place: by the km of the route, too — it may come through a city twice */
+  const isStop = p => !!stop && stop.id === p.id && Math.abs(stop.km - p.km) < 1e-6,
+    stopPlace = () => (stop ? places.find(isStop) : undefined);
+  const isHere = p => isStop(p) && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - stop.x) < 1.5;
   /* What stands along the line at a place, by its size, by chance — and, where the train stops, **by the train**
      (the user: "a station by the consist"): rows of units, x in metres from the place's middle.
      - the **station**: where the coaches come to stand (a train without any: out of the way of its terminal);
@@ -683,8 +689,11 @@ const LINE = (() => {
     const id = idOf(ev),
       h = kindOf(ev).halfOf(ev);
     let x = snap(ev, TRAIN.st.x + d - (held(ev) ? noseAt(ev) : 0));
-    const old = places.find(q => q.id === id && (here || q.x + 400 > TRAIN.st.x));
+    const own = places.find(q => q.id === id && q.of === JOURNEY.route && Math.abs(q.km - ev.km) < 1e-6),
+      old = own || places.find(q => q.id === id && (here || q.x + 400 > TRAIN.st.x));
     if (old) return old;
+    // (the train is past it already, a little before the journey)
+    if (!here && !held(ev) && ev.km < gone + 1e-6) return undefined;
     for (let again = true, n = 0; again && n < 9; n++) {
       again = false;
       for (const q of places) {
@@ -750,6 +759,7 @@ const LINE = (() => {
     if (!r) return;
     // (a trip begins: another line leaves on the way out of the town it stands in)
     if (r !== route) {
+      turned(r);
       route = r;
       const p = places.find(q => q.city === r.from && Math.abs(q.x - TRAIN.st.x) < q.half);
       if (p) fork(p, r);
@@ -757,9 +767,14 @@ const LINE = (() => {
     const kmh = JOURNEY.speed(),
       w = Math.min(TRAIN.cap(), kmh / 3.6),
       target = JOURNEY.nextStop ? idOf(JOURNEY.nextStop) : js.to,
+      goal = JOURNEY.nextStop ? JOURNEY.nextStop.km : JOURNEY.end,
       // (while the journey stands somewhere the train stops there — it may not have come to it yet)
-      next = js.phase === 'run' ? target : null,
-      half = Math.min(TRAIN.length(), 400) / 2;
+      next = ev => js.phase === 'run' && idOf(ev) === target && Math.abs(ev.km - goal) < 1e-6,
+      set = (ev, id, x) => {
+        if (!stop || stop.id !== id || Math.abs(stop.km - ev.km) > 1e-6) stop = { id, km: ev.km, x };
+      },
+      half = Math.min(TRAIN.length(), 400) / 2,
+      own = (ev, q) => q.of === r && Math.abs(q.km - ev.km) < 1e-6 && q.id === idOf(ev);
     for (const ev of r.events) {
       if (!isPlace(ev)) continue;
       const dk = ev.km - js.km,
@@ -770,7 +785,7 @@ const LINE = (() => {
       const chg = RAILS.change(r, ev),
         at = Math.abs(dk) < 1e-6 && js.phase !== 'run',
         here = at && !late,
-        stops = ev.kind !== 'city' ? held(ev) : here || ev.city === target,
+        stops = ev.kind !== 'city' ? held(ev) : here || next(ev),
         // (a stop, if not the next one yet: it is given the room of one)
         // (… and where the wires end or begin)
         halt = stops || JOURNEY.halts(ev) || !!chg,
@@ -787,26 +802,29 @@ const LINE = (() => {
       if (!here && will) d = Math.max(TRAIN.needs() + 20, d - (w * w) / (2 * TRAIN.brake()));
       if (ev.kind !== 'city') {
         // (as far ahead as any town is laid: the places are laid in the order of the route)
-        if (d > CITY.HALF.metropolis + MARGIN) break;
+        // (… but what is laid already — at a higher time scale — is known, however far off it is by this one)
+        if (d > CITY.HALF.metropolis + MARGIN && !places.some(q => own(ev, q))) break;
         const p = planBorder(ev, d, here);
         if (p === null) break;
         const nose = noseAt(ev, p);
         if (p && chg) wire(p, r, chg, p.x + nose);
-        if (p && held(ev) && (at || id === next) && (!stop || stop.id !== id)) stop = { id, x: p.x + nose };
+        if (p && held(ev) && (at || next(ev))) set(ev, id, p.x + nose);
         continue;
       }
       const size = sizeOf(WORLD.cities[ev.city].pop);
-      if (d > CITY.HALF[size] + MARGIN) break;
+      if (d > CITY.HALF[size] + MARGIN && !places.some(q => own(ev, q))) break;
       // (the nose stands half a train ahead of the station's middle)
       let x = TRAIN.st.x + d - (will ? half : 0);
       // (its place, if it has one — not the one behind the train: a city come back to at a high time scale; however
-      // far on it was moved, by a sea before it)
+      // far on it was moved, by a sea before it. One the train has run through already, a little before the journey —
+      // the time scale was turned down —, is not laid a second time)
       let p = places.find(
         q =>
           q.city === ev.city &&
-          (here || q.x + 250 > TRAIN.st.x) &&
-          ((q.of === r && Math.abs(q.km - ev.km) < 1e-6) || Math.abs(q.x - x) < q.half + 4000)
+          (here || q.x + 250 > TRAIN.st.x || (!will && own(ev, q))) &&
+          (own(ev, q) || (q.of !== r && Math.abs(q.x - x) < q.half + 4000))
       );
+      if (!p && !here && !will && ev.km < gone + 1e-6) continue;
       if (!p) {
         // (never before what the route comes to first: a border that has moved on, a town by it)
         if (!here)
@@ -864,14 +882,43 @@ const LINE = (() => {
       else if (ev.km === 0 && p.trip !== r) {
         p.trip = r;
         const [before, after] = [WIRES.at(p.x), RAILS.at(r, 0).wire];
-        if (before !== after) p.wire = { of: r, before, after, x: WIRES.edge(p.x + half, half * 2, after) };
+        p.wire = before !== after ? { of: r, before, after, x: WIRES.edge(p.x + half, half * 2, after) } : null;
       }
-      if ((here || id === next) && (!stop || stop.id !== id)) stop = { id, x: p.x + half };
+      // (they ended here on the way the train was on, and do not on this one)
+      else if (p.wire && p.wire.of !== r) p.wire = null;
+      if (here || next(ev)) set(ev, id, p.x + half);
     }
     // under way to another city: the stop behind is no stop any more
-    if (stop && js.phase === 'run' && stop.id !== target) stop = null;
+    if (stop && js.phase === 'run' && (stop.id !== target || Math.abs(stop.km - goal) > 1e-6)) stop = null;
   }
 
+  /* A new trip begins in the city the train stands in (it may not have come to its mark yet): what was laid beyond that
+     city stands on the way of the last one — a harbour, a border, a town inside which the new one's would be built —
+     and goes. What the new trip comes to first, in the same order and as far off, may stay */
+  function turned(r) {
+    gone = -1;
+    const from = places.find(p => p.city === r.from && p.x + p.half > TRAIN.st.x),
+      x0 = from ? from.x : TRAIN.st.x,
+      km0 = from && from.of ? from.km : 0,
+      on = places.filter(p => p !== from && p.x > x0 && p.of && p.of !== r).sort((a, b) => a.x - b.x);
+    let same = !!from;
+    for (const p of on) {
+      const ev =
+        same && !p.sea && !p.gauge && r.events.find(e => idOf(e) === p.id && Math.abs(e.km - (p.km - km0)) < 0.01);
+      if (!ev) same = false;
+      if (!same) drop(p);
+      else {
+        Object.assign(p, { of: r, km: ev.km });
+        if (p.border) p.border = ev;
+      }
+    }
+    if (from) {
+      if (isStop(from)) stop.km = 0;
+      Object.assign(from, { of: r, km: 0 });
+    }
+    STRAIT.turned(r, x0);
+    if (!stopPlace()) stop = null;
+  }
   /* a branch where the town stands already, out of sight: its stretches there are laid anew */
   function fork(p, r) {
     const was = p.o.cuts || [];
@@ -901,12 +948,14 @@ const LINE = (() => {
     const r = JOURNEY.route,
       js = JOURNEY.st;
     let next = null;
-    if (r && js.phase === 'run' && !WORLD.seaAt(r, js.km))
+    if (r && js.phase === 'run')
       for (const p of places) if (p.of === r && p.km > js.km + 1e-6 && (!next || p.km < next.km)) next = p;
-    if (!next || next.sea) return 1;
-    const x = stop && stop.id === next.id ? stop.x : next.x,
+    if (!next) return 1;
+    const x = isStop(next) ? stop.x : next.x,
       need = ((next.km - js.km) / JOURNEY.speed()) * 3600,
-      have = Math.max(0, x - TRAIN.st.x) / TRAIN.VMAX + LATE;
+      // (as fast as it runs there, or the ship sails)
+      v = Math.max(1, Math.min(TRAIN.cap(), JOURNEY.speed() / 3.6)),
+      have = Math.max(0, x - TRAIN.st.x) / v + LATE;
     return need > 1.5 * have ? need / have : 1;
   }
 
@@ -920,18 +969,26 @@ const LINE = (() => {
     for (const p of [...places]) {
       p.group.position.x = p.x - ORIGIN.x;
       if (cx - p.x > p.half + BEHIND + 600) {
+        if (p.of === route) gone = Math.max(gone, p.km);
         drop(p);
         continue;
       }
       if (p.border) {
-        const o = !!stop && stop.id === p.id;
+        const o = isStop(p);
         kindOf(p.border).update(p, dt, { coming: o, standing: isHere(p) });
         continue;
       }
       // the station
-      const near = Math.abs(cx - p.x) < 1700;
+      // (from its rows' own ends on: a great city's yard begins two kilometres before its station)
+      const ends = p.lay.rows,
+        off = Math.max(
+          Math.min(...ends.map(q => q.x0)) - (cx - p.x) - 1300,
+          cx - p.x - Math.max(...ends.map(q => q.x1)) - 1300,
+          -1e6
+        ),
+        near = off < 0 || Math.abs(cx - p.x) < 1700;
       if (near && !p.units) buildStation(p);
-      else if (!near && p.units && Math.abs(cx - p.x) > 2300) dropStation(p);
+      else if (!near && p.units && off > 600 && Math.abs(cx - p.x) > 2300) dropStation(p);
       work(p, dt);
       YARD.update(p, dt);
       if (p.units)
@@ -1005,7 +1062,7 @@ const LINE = (() => {
      A train that was standing there when the wallpaper began is left as it is. */
   function work(p, dt) {
     const here = isHere(p);
-    if (stop && stop.id === p.id && TRAIN.st.v > 0.5 && TRAIN.st.x < stop.x) p.came = true;
+    if (isStop(p) && TRAIN.st.v > 0.5 && TRAIN.st.x < stop.x) p.came = true;
     if (here) p.crowd = Math.max(0.34, p.crowd - dt / 30);
     const j = p.job;
     if (j) {
@@ -1084,10 +1141,9 @@ const LINE = (() => {
   /* the train is another (js/train.js): the stations ahead are laid for it anew — also the one it stands at
      (`ahead`: not that one, only its locomotive was changed) */
   function refit(ahead) {
-    for (const p of places)
-      if (!p.job && !p.border && !(ahead && stop && stop.id === p.id)) relay(p, !ahead && isHere(p));
+    for (const p of places) if (!p.job && !p.border && !(ahead && isStop(p))) relay(p, !ahead && isHere(p));
     if (ahead) return;
-    const p = stop && places.find(q => q.id === stop.id);
+    const p = stopPlace();
     if (p && !isHere(p) && (!p.border || p.gauge || p.sea))
       stop.x = p.x + (p.gauge || p.sea ? noseAt(p.border, p) : Math.min(TRAIN.length(), 400) / 2);
   }
@@ -1097,7 +1153,9 @@ const LINE = (() => {
      strait is laid, the train is at sea, stands or is held somewhere */
   const FAR_ON = 2600, // m from the frame's middle: what is laid further off is not in it, not a landmark's depth behind
     DETOUR = 400; // km further than the next city
-  function joint() {
+  /* `to`: where it is to go — not that city itself: the train is too near to stop there (`canHalt`), it runs through,
+     and comes back */
+  function joint(to = -1) {
     const r = JOURNEY.route,
       js = JOURNEY.st;
     if (!r || js.phase !== 'run' || TRAIN.shunting || JOURNEY.border || JOURNEY.gauge) return null;
@@ -1110,6 +1168,7 @@ const LINE = (() => {
       if (ev.kind !== 'city' || ev.km <= js.km + 1e-6) continue;
       first ??= ev.km;
       if (ev.km - first > DETOUR) return null;
+      if (ev.city === to) continue;
       const on = laid.filter(p => p.km > ev.km + 1e-6);
       if (on.some(p => p.sea || p.units || p.chunks.size || p.x - p.half < cx + FAR_ON)) continue;
       const own = laid.find(p => p.city === ev.city && Math.abs(p.km - ev.km) < 1e-6);
@@ -1117,7 +1176,7 @@ const LINE = (() => {
         city: ev.city,
         km: ev.km,
         x: own ? own.x : TRAIN.st.x + metres(ev.km - js.km),
-        stops: !!own && own.stops,
+        stops: !!own && own.stops && JOURNEY.calls(ev.city),
       };
     }
     return null;
@@ -1143,7 +1202,7 @@ const LINE = (() => {
       if (p.wire && p.wire.of === old) p.wire.of = r;
     }
     route = r;
-    if (stop && !places.some(p => p.id === stop.id)) stop = null;
+    if (!stopPlace()) stop = null;
   }
 
   function init(sc) {
@@ -1177,6 +1236,15 @@ const LINE = (() => {
     /* the train stands at its stop; its cars are being loaded there; its nose is `d` metres further on (another
        locomotive: its cars have not moved) */
     standing: () => !!stop && TRAIN.st.v < 0.01 && Math.abs(TRAIN.st.x - stop.x) < 1.5,
+    /* does the train find the place where the journey stands now laid ahead of it, or is the journey under way */
+    awaits: () =>
+      JOURNEY.st.phase === 'run' ||
+      places.some(
+        p =>
+          p.of === JOURNEY.route &&
+          Math.abs(p.km - JOURNEY.st.km) < 1e-6 &&
+          p.x + (p.border ? noseAt(p.border, p) : Math.min(TRAIN.length(), 400) / 2) - TRAIN.st.x > TRAIN.needs() - 1
+      ),
     /* what kind of terminal is at work on the train that stands here, or null */
     job: () => {
       const p = places.find(q => q.job);
@@ -1197,25 +1265,25 @@ const LINE = (() => {
     styleOf,
     /* its place has another point for it to stand at now (a ferry's quay: js/strait.js) */
     restop(p) {
-      if (stop && stop.id === p.id) stop.x = p.x + noseAt(p.border, p);
+      if (isStop(p)) stop.x = p.x + noseAt(p.border, p);
     },
     /* where the nose is to stand (world x), or null: nothing to stop at */
     stopX: () => (stop ? stop.x : null),
     markNear,
     /* the place the train is at, or is coming to a stand at, has a landmark to look at */
     sight() {
-      const p = stop && places.find(q => q.id === stop.id);
+      const p = stopPlace();
       return !!(p && p.landmark);
     },
     /* the border post (or the hall where the gauge changes) the train is at, or is coming to a stand at, or null */
     border() {
-      const p = stop && places.find(q => q.id === stop.id);
+      const p = stopPlace();
       return p && p.border ? p : null;
     },
     /* what the frame is to be centred on at the stop ahead (world x), or null: the train as ever — the terminal a
        goods train is loaded at */
     frameX() {
-      const p = stop && places.find(q => q.id === stop.id),
+      const p = stopPlace(),
         t = p && p.lay.term;
       if (p && p.border) return p.gauge ? GAUGE.frameX(p) : p.x + 6;
       if (p && p.lay.shunt) return p.x + p.lay.shunt.x;

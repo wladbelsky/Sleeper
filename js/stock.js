@@ -858,7 +858,8 @@ for (const k of ['bogieFreight', 'bogiePass', 'bogieLoco', 'bogieY25', 'bogieCoa
 }
 
 const STOCK = (() => {
-  const DEFS = {},
+  // (no prototype: a name out of a save code is a vehicle's, or nothing)
+  const DEFS = Object.create(null),
     TPL = new Map();
   // what a locomotive's panes show by night (`kitA.y`, js/kit.js): its engine on, and which cab it is driven from
   const ENGINE = { on: 0.2, front: 0.5, rear: 0.8 };
@@ -886,6 +887,21 @@ const STOCK = (() => {
     t.meta = meta;
     if (!fresh) TPL.set(key, t);
     return t;
+  }
+  /* are the models of a list all made? One of those that are not is made, and it says no: a step for each, or a whole
+     train of a country not seen before is a hitch of several frames */
+  function ready(list) {
+    for (const q of list) {
+      for (const u of DEFS[q.name].unit || [{}]) {
+        const name = u.name || q.name,
+          D = DEFS[name],
+          cargo = D.cargo ? (q.cargo ?? D.cargo[0]) : '';
+        if (TPL.has(name + '|' + cargo)) continue;
+        template(name, cargo);
+        return false;
+      }
+    }
+    return true;
   }
   /* a vehicle: o = { livery (a key of the definition's, or { slot: colour }), cargo, seed } */
   function make(name, o = {}) {
@@ -1052,5 +1068,5 @@ const STOCK = (() => {
     return c;
   }
 
-  return { def, make, consist, template, DEFS, TPL, names: () => Object.keys(DEFS) };
+  return { def, make, consist, template, ready, DEFS, TPL, names: () => Object.keys(DEFS) };
 })();

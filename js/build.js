@@ -631,9 +631,11 @@ const BUILD = (() => {
         row(-wd / 2 + m, wd / 2 - m, nb, (x, i) => {
           for (let l = 0; l < n; l++) {
             const w = l ? R.win : (R.winG ?? R.win);
+            // (the ground floor's own wall is two centimetres out: what is on it lies before that, not in it)
+            const out = !l && R.base ? { off: (w.o?.off ?? 0.02) + 0.02 } : null;
             if (!l && f === 'f' && o.door && o.door(i, nb))
-              door(K, x, y0, R.door?.w ?? 1.6, R.door?.h ?? 2.8, { frame: R.trim, ...(R.door?.o || {}) });
-            else win(K, x, levels[l] + w.y, w.w, w.h, w.o);
+              door(K, x, y0, R.door?.w ?? 1.6, R.door?.h ?? 2.8, { frame: R.trim, ...(R.door?.o || {}), ...out });
+            else win(K, x, levels[l] + w.y, w.w, w.h, out ? { ...w.o, ...out } : w.o);
           }
         });
       });

@@ -239,10 +239,11 @@ const BOOK = (() => {
         if (a.hidden && !won)
           return `<div class="m">${medal({ ...a, pic: 'star' }, false)}<div><b>A secret</b><i>Keep an eye on the window</i></div></div>`;
         const km = a.unit === 'km',
-          n = x => (km ? inUnit(x) : x),
+          feet = a.unit === 'm' && CFG.units === 'mi',
+          n = x => (km ? inUnit(x) : feet ? x * 3.28084 : x),
           far =
             a.of > 1
-              ? `${big(Math.floor(n(got)))} of ${big(n(a.of))}${a.unit ? ' ' + (km ? CFG.units : a.unit) : ''} · `
+              ? `${big(Math.floor(n(got)))} of ${big(Math.round(n(a.of)))}${a.unit ? ' ' + (km ? CFG.units : feet ? 'ft' : a.unit) : ''} · `
               : '';
         return `<div class="m${won ? ' won' : ''}">${medal(a, won)}<div><b>${esc(a.name)}</b><i>${esc(saidIn(a.how))}</i>${
           won
@@ -263,6 +264,8 @@ const BOOK = (() => {
   let pin,
     pinTill = -1,
     pinNext = 0;
+  /* something large lies over the scene: nothing slides in under it */
+  const covered = () => !el.hidden || !document.getElementById('depot').hidden || document.body.dataset.map === 'full';
   function won(list) {
     queue.push(...list);
     if (!el.hidden && tab === 'awards') draw();
@@ -273,7 +276,7 @@ const BOOK = (() => {
       pinTill = -1;
       pinNext = T + 1.2;
     }
-    if (pinTill >= 0 || !queue.length || T < pinNext || document.body.dataset.map === 'full') return;
+    if (pinTill >= 0 || !queue.length || T < pinNext || covered()) return;
     const a = queue.shift();
     pin.innerHTML = `${medal(a, true)}<div><span>Award</span><b>${esc(a.name)}</b><i>${esc(AWARDS.gift(a))}</i></div>`;
     pin.classList.add('on');
@@ -502,8 +505,7 @@ const BOOK = (() => {
     pins();
     if (until >= 0 && T > until) hide();
     if (!due || due.busy) return;
-    const covered = !el.hidden || !document.getElementById('depot').hidden || document.body.dataset.map === 'full';
-    if (covered || (!LINE.standing() && T - due.at < 90) || T - due.at < 2) return;
+    if (covered() || (!LINE.standing() && T - due.at < 90) || T - due.at < 2) return;
     const d = due;
     d.busy = true;
     const cv = pop.querySelector('canvas');

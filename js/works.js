@@ -458,8 +458,10 @@ const WORKS = (() => {
       // the mainsail and the jib: two faces each
       K.ink(0xf2efe4);
       for (const s of [-1, 1]) {
-        K.tri([0.55, 2.0, 0.02 * s], [-3.3, 1.9, 0.02 * s], [0.55, 10.6, 0.02 * s]);
-        K.tri([0.7, 1.4, 0.02 * s], [3.7, 1.0, 0.02 * s], [0.7, 9.4, 0.02 * s]);
+        // (the mainsail's corners go round the one way, the jib's the other)
+        const sail = (a, b, c, e) => (e * s > 0 ? K.tri(a, b, c) : K.tri(a, c, b));
+        sail([0.55, 2.0, 0.02 * s], [-3.3, 1.9, 0.02 * s], [0.55, 10.6, 0.02 * s], -1);
+        sail([0.7, 1.4, 0.02 * s], [3.7, 1.0, 0.02 * s], [0.7, 9.4, 0.02 * s], 1);
       }
       return { len: 8.5 };
     },
@@ -515,7 +517,8 @@ const WORKS = (() => {
       K.glass(GLASS.room, 11).slab(-36.52, -25.48, 11, 12.1, -4.82, 4.82, { skip: '-y+y' });
       for (const y of [6, 8.2]) {
         K.glass(GLASS.room, y);
-        for (const s of [-1, 1]) K.at([0, 0, s * 5.62], () => K.rect(-37, y, -25, y + 0.8, 0));
+        K.at([0, 0, 5.62], () => K.rect(-37, y, -25, y + 0.8, 0));
+        K.at(K.frame(0, 0, -5.62, Math.PI), () => K.rect(25, y, 37, y + 0.8, 0));
       }
       K.ink('hull').cyl([-33, 12.6, 0], [-33, 17, 0], 1.5, 1.3, 8, true);
       K.ink(WHITE).cyl([-33, 15.2, 0], [-33, 16, 0], 1.48, 1.44, 8, false);

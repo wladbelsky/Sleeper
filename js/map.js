@@ -517,7 +517,7 @@ const MAP = (() => {
       set = (k, t) => (el.querySelector('.' + k).textContent = t),
       w = WEATHER.there(c),
       many = (n, w) => `${n || 'no'} ${w}${n === 1 ? '' : 's'}`;
-    asked = plan && plan.route;
+    asked = (plan && plan.route) || null;
     ask = id;
     set('t', c.name + (c.nat ? ' · ' + c.nat : ''));
     set(
@@ -534,20 +534,22 @@ const MAP = (() => {
         ? 'In the other half of the world, where another train is on a journey of its own'
         : here
           ? 'The train is here'
-          : `${fmtKm(plan.km)} · ${many(plan.borders, 'border')} · ${many(plan.stops, 'stop')}`
+          : plan.late
+            ? 'The train is too close to stop there now'
+            : `${fmtKm(plan.km)} · ${many(plan.borders, 'border')} · ${many(plan.stops, 'stop')}`
     );
     set(
       'h',
-      here || far
+      here || far || plan.late
         ? ''
         : CFG.timeScale === 1
           ? `about ${fmtDur(plan.hours)}`
           : `about ${fmtDur(plan.hours)} at ${CFG.timeScale}× · ${fmtDur(plan.real)} in real time`
     );
     const go = el.querySelector('[data-act="go"]');
-    go.hidden = here;
+    go.hidden = here || !!(plan && plan.late);
     go.textContent = far ? `Switch to the ${c.hemi === 'W' ? 'West' : 'East'}` : 'Go there';
-    el.querySelector('[data-act="no"]').textContent = here ? 'Close' : 'Cancel';
+    el.querySelector('[data-act="no"]').textContent = go.hidden ? 'Close' : 'Cancel';
     if (cn) FLAGS.paint(flag.getContext('2d'), cn.iso, 0, 0, flag.width, flag.height);
     el.hidden = false;
     dirty = true;
@@ -691,7 +693,7 @@ const MAP = (() => {
         HUD.mapView('full');
         return void showAsk(id);
       }
-      JOURNEY.go(id);
+      if (!JOURNEY.go(id)) HUD.say('The train is too close to stop there now');
       JOURNEY.save();
       // the destination is set: back to the scene
       HUD.mapView('back');

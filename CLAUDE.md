@@ -152,7 +152,7 @@ Reply to the user in Russian; code, docs and commits stay English.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html`
-  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=136`.
+  (WE's CEF caches aggressively), and `V` in `sw.js`. Current: `v=137`.
 - **New WE property**: add it to `project.json`, handle it in `PROP` (`main.js`), run `python tools/gen_properties.py`.
   Dropdown labels ≤ 18 characters (WE cuts them; a test checks). `order`: 0–9 journey / time, 10–19 audio,
   20–29 train, 30–39 interface, 40–49 graphics.
@@ -194,6 +194,13 @@ Reply to the user in Russian; code, docs and commits stay English.
   name we have.
 - A city's country is GeoNames' (`cc` → Natural Earth index); the grid only where there is no match (a city on a
   border river falls in either country's cell: Blagoveshchensk on the Amur once counted as Chinese).
+- A suburb is merged into a city of its own country only (Brazzaville is none of Kinshasa's).
+- **The true shores** (`Coast`): on the 0.1° grid a strait of 20 km is no water at all, so lines ran over Gibraltar on dry
+  land. Every cell has the number of its landmass (1:50m; water under 2 km wide is a river's mouth, no strait), a line over
+  land never leaves its own; how much water a crossing has, and where (`sea_along`), is measured on the shores themselves.
+- **The lines that were missing** (`complete`): neighbours in one country with no way of less than 2.2 × their distance are
+  given a line, or a ferry of its own; neighbours in two countries over a sea a ferry, where the way is over 4 × as long.
+  The bake prints them all: read that list after a change.
 - Graph per hemisphere (`SPLIT_LON` −30°): Gabriel graph over the cities (convex hull of unit vectors = spherical
   Delaunay) **plus a Gabriel graph within each country** (nearest neighbours across a border — Chinese cities between
   Chita and Blagoveshchensk — must not leave a country without its own line). Each edge is routed by A* over land
@@ -448,11 +455,18 @@ pixel of `KIT.material` computes — not triangles (5 ms of a million), not over
   browser, where `#hint` asks to choose: the user, 2026-12-31; js/settings.js `HERE`) the next one is picked at once
   (`pickNext`: unvisited first, 800–6000 km, bigger likelier) and shown, and the new trip begins with a stop of 5 min
   (/ √timeScale, at least 60 s; the user, 2026-12-30).
+- **A kept city is a name, not a number** (`WORLD.keyOf`, `byKey`: `name|cc`): a journey is kept with both and with the data's
+  `STAMP`; after a new bake `renumber` finds its cities again, `rejoin` its place on a way that has changed. What has neither
+  goes on from the city the log knows last.
 - Saved every 10 s, on pagehide / hidden / WE pause, one journey per hemisphere (`sleeper.journey.E|W`), as of when it last
   ran (`lived`: a page hidden for hours and then shut has those to make up). On load, and
   after a frame gap > 30 s, the time away is made up (`JOURNEY.advance`), at most `CFG.maxAway` hours.
+- **Jumps** (`elsewhere`, js/main.js; tests/jump.spec.js): a gap made up, the other half of the world, a page left standing into
+  another season — one list of what is reset, for all of them. Where the journey stands the train is at rest at its mark.
+  Another destination chosen at a stop: `LINE` `turned` takes away what was laid for the last way, its sea too (`STRAIT.turned`).
 - **One page of a storage writes** (`STORE.mine`, js/core.js): a tab and the app, two monitors would write their logs over one
-  another. The others look on, and start again when the one that wrote is gone. Whatever replaces the log ends with
+  another. The train is written by it alone when it changes by itself, by any page when a click changes it (`TRAIN.keep(true)`:
+  the other pages take it over). The others look on, and start again when the one that wrote is gone. Whatever replaces the log ends with
   `STORE.again(true)`.
 - A trip's end is `JOURNEY.end`, not the route's: sent elsewhere at a border or at sea the train goes on to the next city and
   turns off there. A card's hours (`plan`) are reckoned as the bar's (`hours`), never by `route.hours`: those are the
